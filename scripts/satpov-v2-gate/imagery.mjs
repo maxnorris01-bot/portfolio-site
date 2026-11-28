@@ -10,7 +10,9 @@ import { createServer } from 'vite'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
 const control = args.includes('--control'), shift = control ? 30 : 0
+// --serve (I7 for Max): only serve the harness on 127.0.0.1:4463 until Ctrl-C
 const PORT = 4463, T = '2026-01-01T00:00:00Z'
+if (args.includes('--serve')) { const s = await createServer({ root, server: { port: PORT, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await s.listen(); console.log(`Harness on http://127.0.0.1:${PORT}/scripts/satpov-v2-gate/harness/imagery.html?mode=fps (Ctrl-C to stop)`); await new Promise(() => {}) }
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const dev = await createServer({ root, server: { port: PORT, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()

@@ -96,3 +96,42 @@ async function landmarkCheck(n, shiftDeg = 0) {
   return { body: n, landmark: lm.name, ncc: +best.ncc.toFixed(3), dlon: best.dlon, dlat: best.dlat, offsetDeg: +offDeg.toFixed(2), edge, pass: offDeg <= 2 && !edge }
 }
 window.I = { gridCheck, landmarkCheck, BODIES, landmarkBodies: Object.keys(LANDMARKS) }
+
+// ---- I7 readouts for Max (?mode=fps): the shipped mount, full window, native resolution ----
+import { mountSolarView } from '/src/satpov2/mount.ts'
+if (new URLSearchParams(location.search).get('mode') === 'fps') {
+  document.getElementById('host').style.cssText = 'position:relative;width:100vw;height:100vh'
+  canvas.remove()
+  const ui = document.createElement('div'); ui.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:5;background:#000a;color:#9fd;font:14px monospace;padding:4px'
+  ui.innerHTML = '<button id="b-solar">Solar view 10 s</button> <button id="b-jup">Jupiter (landing, real texture) 10 s</button> <button id="b-jup8k">Jupiter 8k (harness only) 10 s</button> <span id="out">ready</span>'
+  document.body.append(ui)
+  const r = new THREE.WebGLRenderer({ antialias: true }), M = mountSolarView(document.getElementById('host'), r, time, window.devicePixelRatio || 1)
+  window.M = M
+  const out = document.getElementById('out')
+  const run = (label, step) => new Promise((done) => {
+    const dts = []; let t0 = null, last = null
+    const tick = (now) => {
+      if (t0 === null) t0 = now
+      if (last !== null) dts.push(now - last)
+      last = now
+      if (now - t0 >= 10000) {
+        const f = dts.map((d) => 1000 / d).sort((a, b) => a - b), g = r.getContext()
+        out.textContent = `${label} | ${f.length} frames | median ${f[f.length >> 1].toFixed(1)} fps | 5th percentile ${f[Math.floor(f.length * 0.05)].toFixed(1)} fps | canvas ${g.drawingBufferWidth}x${g.drawingBufferHeight}, pixel ratio ${window.devicePixelRatio}`
+        window.__fps = { label, median: f[f.length >> 1], p5: f[Math.floor(f.length * 0.05)] }
+        return done()
+      }
+      step(); M.draw(); requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  const toJupiter = () => new Promise((done) => { M.focusOn('Jupiter'); const t = () => (!M.flying && M.focus ? done() : requestAnimationFrame(t)); t() })
+  document.getElementById('b-solar').onclick = async () => { document.querySelector('.sp2-reset').click(); await run('Solar view', () => M.setState({ ...M.state, az: M.state.az + 0.2 * D2R })) }
+  document.getElementById('b-jup').onclick = async () => { if (M.focus?.body !== 'Jupiter') await toJupiter(); await run('Jupiter at landing, real texture', () => M.turn(0.2 * D2R)) }
+  document.getElementById('b-jup8k').onclick = async () => {
+    if (M.focus?.body !== 'Jupiter') await toJupiter()
+    out.textContent = 'building the 8k texture (upscaled from the shipped 3600x1800, harness only)...'
+    const img = await loadImg(PLANET_TEXTURES.Jupiter.file), c = document.createElement('canvas'); c.width = 8192; c.height = 4096; c.getContext('2d').drawImage(img, 0, 0, 8192, 4096)
+    const t = mapTexture(new THREE.CanvasTexture(c), PLANET_TEXTURES.Jupiter.convention); M.view.bodies.setTexture('Jupiter', t)
+    await run('Jupiter at landing, 8k texture (harness only)', () => M.turn(0.2 * D2R))
+  }
+}
