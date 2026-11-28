@@ -67,3 +67,7 @@ New files:
 - `src/satpov2/frames.ts`, `src/satpov2/bodies.ts`
 - `scripts/satpov-v2-gate/focus.mjs`
 - `scripts/satpov-v2-gate/harness/focus.html` and `focus-harness.js`
+
+## Later note (after the report)
+
+The real build's flights did show the same pattern (lost probe frames). The cause is my F3 path definition: the 1.5-radii probe leaves the screen below about 2.2 radii. The "pops" were the harness's own probe changes, fixed in iteration 1. Amendment 1's diagnostic, with the probe at the body's centre, is within the F3 limits: 0 lost, hand-off jumps ≤ 0.0085 px. The scored F3 stays FAIL. See the session note.

@@ -93,3 +93,33 @@ cd ~/Desktop/Projects/portfolio-site && node scripts/satpov-v2-gate/focus.mjs --
 - Safari's own pinch and gesture events.
 - Real textures: all globes are placeholders.
 - The shipped page renders with antialiasing; since iteration 1, the measurements use none.
+
+## Follow-ups (Max, after the report; no product code changed, `src/satpov2/` as in f040f5f)
+
+### 1. F3 diagnostic (amendment 1, `docs/satpov-v2-pr3-rules-amendment-1.md`, c4da185, committed before the run)
+
+**The scored F3 run stays FAIL on record.** This is a diagnostic, not a rescore.
+
+Set-up: the same 9 off-centre flights, with the tracked probe at the focused body's centre instead of 1.5 radii out. Globes and rings are hidden with the existing `setLayers({ bodies: false })`, otherwise the globe would cover its own centre within about 100 radii. Run with `node scripts/satpov-v2-gate/focus.mjs --f3-centre`.
+
+| Body | Lost frames | Worst step error | Median step | Max step | > 3 × windowed median | Pops | Hand-off jumps |
+|---|---|---|---|---|---|---|---|
+| Mercury | 0 | 0.15 px | 0.00 px | 0.15 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Venus | 0 | 0.15 px | 0.00 px | 0.15 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Earth | 0 | 0.18 px | 0.00 px | 0.18 px | 0 | 0 | in 0.0025, out 0.0085 px |
+| Mars | 0 | 0.09 px | 0.00 px | 0.09 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Jupiter | 0 | 0.16 px | 0.00 px | 0.16 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Saturn | 0 | 0.21 px | 0.00 px | 0.21 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Uranus | 0 | 0.0000 px | 0.00 px | 0.00 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Neptune | 0 | 0.0000 px | 0.00 px | 0.00 px | 0 | 0 | in 0.0000, out 0.0000 px |
+| Moon | 0 | 0.14 px | 0.00 px | 0.14 px | 0 | 0 | Earth in, Moon in, Moon out, Earth out: all 0.0000 px |
+
+All 20 hand-offs jump at most 0.0085 px, and every flight is within the F3 limits. **Caveat:** this path holds the body's centre at a fixed spot on screen (12 degrees off-centre), so the median step is 0.00 px. Any jump would stand out against that, but the "3 × median" rule is only tested against its 0.5 px floor.
+
+### 2. Solar gate maintenance (4278b34)
+
+In `scripts/satpov-v2-gate/solar.mjs`:
+- V7 now compares `src/globe/clock.ts` with `main`. The deleted branch `feat/satpov-v2-skeleton` made the old command error out, which was reported as "CHANGED".
+- The ownership check now compares the canvas only at a fixed scroll position (top), after scrolling has stopped (scrollY unchanged over 300 ms) and two frames.
+
+Rerun once on the step 2 flag-on build (`src/satpov2/` unchanged): **17 of 17 pass**. V1 to V7 all pass, and so do V6 ownership (header wheel leaves the view; canvas wheel changes it with scrollY 0 → 0) and V10.
