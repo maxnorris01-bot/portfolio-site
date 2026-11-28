@@ -1,0 +1,277 @@
+// SatPOV v2 PR 3 harness page (docs/satpov-v2-pr3-rules.md). Served only by `vite dev` from scripts/satpov-v2-gate/focus.mjs; never built.
+// ?mode=measure (default, window.F): F2 to F7 and the controls on a 640x360 view the harness owns. ?mode=mount (window.M): the shipped
+// mount with an injected flight clock (window.__T, ms). ?mode=fps: the shipped mount full window at native resolution (F10).
+// The truth is computed here independently: astronomy-engine called directly and a double-precision pinhole projection.
+import * as A from 'astronomy-engine'
+import * as THREE from 'three'
+import { mountSolarView } from '/src/satpov2/mount.ts'
+import { createSolarView } from '/src/satpov2/view.ts'
+import { computeFocusWorld, clockFrom } from '/src/satpov2/world.ts'
+import '/src/satpov2/SatpovV2Page.css'
+
+const q = new URLSearchParams(location.search), mode = q.get('mode') || 'measure'
+const W = 640, H = 360, VFOV = 60, D2R = Math.PI / 180, AU_KM = 149597870.7
+const NAMES = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon']
+const RKM = { Mercury: 2439.7, Venus: 6051.8, Earth: 6378.137, Mars: 3396.2, Jupiter: 71492, Saturn: 60268, Uranus: 25559, Neptune: 24764, Moon: 1737.4 }
+const time = clockFrom(location.search)
+
+// ---- independent truth ----
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k]
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const len = (a) => Math.hypot(...a), norm = (a) => mul(a, 1 / len(a))
+const ROT = A.Rotation_EQJ_ECL(), T = A.MakeTime(time)
+const map = (v) => { const e = A.RotateVector(ROT, new A.Vector(v.x, v.y, v.z, T)); return [e.x, e.z, -e.y] }
+const helio = (n, d = time) => { const e = A.RotateVector(ROT, A.HelioVector(A.Body[n], d)); return [e.x, e.z, -e.y] }
+const truePos = (n) => (n === 'Moon' ? add(helio('Earth'), map(A.GeoMoon(time))) : helio(n))
+const rAU = (n) => RKM[n] / AU_KM
+const dirOf = (az, el) => [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)]
+const U = dirOf(20 * D2R, 35 * D2R), MHAT = (() => { const ax = norm(cross([0, 1, 0], U)), a = 20 * D2R; return add(mul(U, Math.cos(a)), mul(cross(ax, U), Math.sin(a))) })()
+const wholeDist = (aspect) => { const v = (VFOV * D2R) / 2, hh = Math.atan(Math.tan(v) * aspect); return 31 / Math.tan(Math.min(v, hh)) }
+const WHOLE = { pos: mul(U, wholeDist(W / H)), target: [0, 0, 0] }
+function proj(pose, p, w = W, h = H) {
+  const f = norm(sub(pose.target, pose.pos)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f), d = sub(p, pose.pos), z = dot(d, f)
+  if (z <= 0) return null
+  const k = h / 2 / Math.tan((VFOV * D2R) / 2)
+  return [w / 2 + (dot(d, r) / z) * k, h / 2 - (dot(d, u) / z) * k]
+}
+const Mpt = (n) => add(truePos(n), mul(MHAT, 1.5 * rAU(n)))
+
+// ---- pixels ----
+let gl = null
+function read(x0, y0, x1, y1) {
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1))
+  const bw = x1 - x0, bh = y1 - y0; if (bw <= 0 || bh <= 0) return null
+  const buf = new Uint8Array(bw * bh * 4); gl.readPixels(x0, H - y1, bw, bh, gl.RGBA, gl.UNSIGNED_BYTE, buf)
+  return { at: (x, y) => { const o = ((y1 - 1 - y) * bw + (x - x0)) * 4; return [buf[o], buf[o + 1], buf[o + 2]] }, x0, y0, x1, y1 }
+}
+function centroid(ref, R = 12) {
+  if (!ref) return null
+  const b = read(ref[0] - R, ref[1] - R, ref[0] + R + 1, ref[1] + R + 1); if (!b) return null
+  let sw = 0, sx = 0, sy = 0
+  for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) { const c = b.at(x, y), v = Math.max(0, Math.min(c[0], c[2]) - c[1]) / 255; if (v > 0) { sw += v; sx += v * (x + 0.5); sy += v * (y + 0.5) } }
+  return sw >= 0.2 ? { x: sx / sw, y: sy / sw } : null
+}
+const px = (x, y) => { const b = read(x, y, x + 1, y + 1); return b ? b.at(Math.floor(x), Math.floor(y)) : null }
+const near = (c, t, tol) => c && c.every((v, i) => Math.abs(v - t[i]) <= tol)
+const hexRGB = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255]
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0 }
+
+// ---- measuring views ----
+let renderer = null
+function setup() {
+  const canvas = document.createElement('canvas'); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; document.getElementById('host').append(canvas)
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setSize(W, H, false); gl = renderer.getContext()
+}
+const sabotage = (w) => ({ ...w, planets: w.planets.map((p) => ({ ...p, pos: p.pos.map(Math.fround), orbit: p.orbit.map((v) => v.map(Math.fround)) })), moon: { ...w.moon, pos: w.moon.pos.map(Math.fround) } })
+function viewOf(kind = 'real') {
+  const world = kind === 'sabotage' ? sabotage(computeFocusWorld(time)) : computeFocusWorld(time)
+  const v = createSolarView(renderer, world, 1, { bodies: true }); v.setSize(W, H, 1); return v
+}
+const MAGENTA = 0xff00ff, MAGENTA_P = MAGENTA
+
+// ---- the naive build (spike 1's naive.js, ported): one scene in Earth radii from the Sun, positions baked into float32 vertices ----
+function naiveView() {
+  const ER = 6378.137 / AU_KM, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(VFOV, W / H, 0.01, 1e7)
+  const bake = (p) => mul(p, 1 / ER)
+  const pts = (list, color, size) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(list.flatMap(bake)), 3))
+    const o = new THREE.Points(g, new THREE.PointsMaterial({ color, size, sizeAttenuation: false })); o.frustumCulled = false; return o
+  }
+  for (const n of NAMES) { const r = RKM[n] / 6378.137, s = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 24), new THREE.MeshBasicMaterial({ color: 0x334466 })); s.position.set(...bake(truePos(n))); s.frustumCulled = false; scene.add(s) }
+  const probes = new Map()
+  return {
+    events: [],
+    attach(n, color, size, offsetR) { const o = pts([add(truePos(n), mul(offsetR, rAU(n)))], color, size); scene.add(o); const k = Symbol(); probes.set(k, o); return { detach() { scene.remove(o); probes.delete(k) } } },
+    render(pose) { renderer.setClearColor(0x05070d, 1); cam.position.set(...bake(pose.pos)); cam.lookAt(...bake(pose.target)); renderer.render(scene, cam) },
+    info: () => renderer.info.render.calls,
+    dispose() {},
+  }
+}
+
+// ---- F2 ----
+function f2cells(n) {
+  const c = truePos(n), r = rAU(n)
+  return [
+    { id: 'whole', pose: WHOLE },
+    { id: '100R', pose: { pos: add(c, mul(U, 100 * r)), target: c } },
+    { id: '10R', pose: { pos: add(c, mul(U, 10 * r)), target: c } },
+    { id: '1.1R', pose: { pos: add(c, mul(U, 1.1 * r)), target: Mpt(n) } },
+  ]
+}
+function still(view, pose, truth) {
+  const cs = []
+  for (let f = 0; f < 60; f++) { view.render(pose); const m = centroid(proj(pose, truth)); if (m) cs.push(m) }
+  const ref = proj(pose, truth)
+  return cs.length === 60 ? { drift: Math.max(...cs.map((m) => Math.hypot(m.x - cs[0].x, m.y - cs[0].y))), err: Math.hypot(cs[0].x - ref[0], cs[0].y - ref[1]) } : { found: cs.length }
+}
+function f2(kind = 'real', controlOnly = false) {
+  const view = viewOf(kind), rows = []
+  if (!controlOnly) for (const n of NAMES) {
+    const probe = view.attach(n, MAGENTA, 6, mul(MHAT, 1.5))
+    for (const c of f2cells(n)) { const r = still(view, c.pose, Mpt(n)); rows.push({ body: n, cell: c.id, ...r, pass: r.drift !== undefined && r.drift < 0.005 && r.err <= 1 }) }
+    probe.detach()
+  }
+  for (const n of ['Uranus', 'Neptune']) {
+    const probe = view.attach(n, MAGENTA, 6, [0, 0, 0]), c = truePos(n), pose = { pos: add(c, mul(U, 0.5 * rAU(n))), target: c }
+    const r = still(view, pose, c); rows.push({ body: n, cell: 'control 0.5R', control: true, ...r, pass: r.drift !== undefined && r.drift < 0.005 && r.err <= 1 })
+    probe.detach()
+  }
+  view.dispose()
+  return rows
+}
+
+// ---- F3 (and F8's off-centre Moon flight) ----
+function flightPoses(n, N = 600) {
+  const c = truePos(n), r = rAU(n), D0 = len(WHOLE.pos), perp = norm(cross(U, [0, 1, 0]))
+  const at = (p) => { const s = p * p * (3 - 2 * p), d = Math.exp(Math.log(D0) + (Math.log(1.1 * r) - Math.log(D0)) * s); return { pos: add(c, mul(U, d)), target: add(c, mul(perp, Math.tan(12 * D2R) * d)), d } }
+  return Array.from({ length: 2 * N + 1 }, (_, k) => at(k <= N ? k / N : (2 * N - k) / N))
+}
+function flight(n, kind = 'real') {
+  const view = kind === 'naive' ? naiveView() : viewOf(kind), poses = flightPoses(n), r = rAU(n)
+  const M = view.attach(n, MAGENTA, 6, mul(MHAT, 1.5)); let C = null
+  const steps = [], errs = [], hand = [], pops = []; let lost = 0, prev = null, prevCalls = null
+  for (let k = 0; k < poses.length; k++) {
+    const p = poses[k], far = p.d > 20 * r
+    if (far && !C) C = view.attach(n, MAGENTA, 6, [0, 0, 0])
+    if (!far && C) { C.detach(); C = null }
+    renderer.info.reset(); view.render(p)
+    const ev = view.events || [], calls = renderer.info.render.calls
+    if (ev.length) hand.push({ frame: k, events: ev.map((e) => `${e.frame} ${e.to}`).join(', ') })
+    if (prevCalls !== null && calls !== prevCalls && !ev.length) pops.push(k)
+    prevCalls = calls
+    const truth = Mpt(n), ref = proj(p, truth), m = centroid(ref)
+    if (!m) { lost++; steps.push(null); errs.push(null); prev = null; continue }
+    if (prev) { steps.push(Math.hypot(m.x - prev.m.x, m.y - prev.m.y)); errs.push(Math.hypot(m.x - prev.m.x - (ref[0] - prev.ref[0]), m.y - prev.m.y - (ref[1] - prev.ref[1]))) } else { steps.push(null); errs.push(null) }
+    prev = { m, ref }
+  }
+  M.detach(); if (C) C.detach(); view.dispose()
+  let over = 0, maxRatio = 0
+  for (let k = 1; k < steps.length; k++) {
+    if (steps[k] == null) continue
+    const win = steps.slice(Math.max(1, k - 4), k + 5).filter((s) => s != null), base = Math.max(median(win), 0.5)
+    maxRatio = Math.max(maxRatio, steps[k] / base)
+    if (steps[k] > 3 * base) over++
+  }
+  const handJumps = hand.map((h) => ({ ...h, jump: errs[h.frame] }))
+  const maxHand = Math.max(0, ...handJumps.map((h) => h.jump ?? Infinity))
+  const maxErr = Math.max(0, ...errs.filter((e) => e != null))
+  return { body: n, kind, frames: poses.length, lost, maxStepErr: maxErr, handoffs: handJumps.length, maxHandJump: maxHand, handList: handJumps.map((h) => `${h.frame}:${h.events}:${h.jump == null ? 'lost' : h.jump.toFixed(3)}`), over3x: over, maxRatio, pops: pops.length,
+    pass: lost === 0 && maxHand <= 1 && over === 0 && pops.length === 0 }
+}
+
+// ---- F4 rings ----
+function f4() {
+  const view = viewOf(), S = truePos('Saturn'), r = rAU('Saturn'), o = view.bodies.orientation('Saturn'), pole = o.y
+  const h = norm(cross(pole, [0, 1, 0])), RING = hexRGB(0x8c7c68), isRing = (c) => near(c, RING, 6)
+  const poseAt = (el) => { const e = el * D2R, c = add(mul(h, Math.cos(e)), mul(pole, Math.sin(e))); return { pos: add(S, mul(c, 8 * r)), target: S } }
+  const p = poseAt(25); view.render(p)
+  const front = px(...proj(p, add(S, mul(h, 1.7 * r)))), back = px(...proj(p, add(S, mul(h, -1.7 * r))))
+  let worst = 0
+  const k = H / 2 / Math.tan((VFOV * D2R) / 2)
+  for (let i = 0; i < 30; i++) {
+    const e = poseAt(0.2 + 0.002 * i); view.render(e)
+    const c0 = proj(e, S), c1 = proj(e, add(S, mul(norm(cross(pole, h)), r))), d = [c1[0] - c0[0], c1[1] - c0[1]], dl = Math.hypot(...d), rpx = k * Math.tan(Math.asin(1 / 8)) * 0.9
+    const b = read(c0[0] - rpx, c0[1] - rpx, c0[0] + rpx, c0[1] + rpx); let n = 0
+    for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) {
+      const dx = x + 0.5 - c0[0], dy = y + 0.5 - c0[1]
+      if (Math.hypot(dx, dy) > rpx || Math.abs(dx * d[1] - dy * d[0]) / dl <= 2) continue
+      if (isRing(b.at(x, y))) n++
+    }
+    worst = Math.max(worst, n)
+  }
+  view.dispose()
+  return { front, back, frontIsRing: isRing(front), backIsRing: isRing(back), edgeStray: worst, pass: isRing(front) && !isRing(back) && worst === 0 }
+}
+
+// ---- F5 orbit line ----
+function f5() {
+  const out = []
+  for (const n of ['Earth', 'Jupiter']) {
+    const view = viewOf(), c = truePos(n), r = rAU(n), period = A.PlanetOrbitalPeriod(A.Body[n]) * 86400000
+    const df = norm(sub(helio(n, new Date(time.getTime() + period * 1e-6)), c)), db = mul(df, -1)
+    const ax = norm(cross(df, [0, 1, 0])), e = 25 * D2R, dir = add(mul(df, Math.cos(e)), mul(cross(ax, df), Math.sin(e)))
+    const pose = { pos: add(c, mul(dir, 6 * r)), target: c }
+    view.setLayers({ markers: false }); view.render(pose)
+    const planet = computeFocusWorld(time).planets.find((p) => p.name === n), lineCol = hexRGB(new THREE.Color(planet.color).multiplyScalar(0.55).getHex())
+    const lineAt = (p) => { const s = proj(pose, p); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const q = px(s[0] + dx, s[1] + dy); if (q && near(q, lineCol, 4)) return true } return false }
+    out.push({ body: n, front: lineAt(add(c, mul(df, 2 * r))), back: lineAt(add(c, mul(db, 2 * r))) })
+    view.dispose()
+  }
+  return { rows: out, pass: out.every((o) => o.front && !o.back) }
+}
+
+// ---- F6 orientation, F7 frames ----
+function f6() {
+  const view = viewOf(), rows = []
+  for (const n of NAMES) {
+    const a = A.RotationAxis(A.Body[n], time), pole = norm(map(a.north)), al = (a.ra * 15 * Math.PI) / 180, Q = norm(map({ x: -Math.sin(al), y: Math.cos(al), z: 0 }))
+    const o = view.bodies.orientation(n), poleErr = Math.acos(Math.min(1, dot(norm(o.y), pole))) / D2R
+    const sp = Math.atan2(dot(cross(Q, o.x), pole), dot(Q, o.x)) / D2R, want = ((a.spin % 360) + 360) % 360
+    rows.push({ body: n, poleErr, spinErr: Math.abs(((((sp - want) % 360) + 540) % 360) - 180) })
+  }
+  view.dispose()
+  return { rows, pass: rows.every((r) => r.poleErr <= 0.01 && r.spinErr <= 0.01) }
+}
+function f7() {
+  const view = viewOf(), rows = []
+  for (const n of NAMES.slice(0, 8)) {
+    const P = Mpt(n), inF = view.frames.toFrame(n, P), want = mul(sub(P, truePos(n)), 1 / rAU(n)), back = view.frames.fromFrame(n, inF)
+    rows.push({ body: n, convR: len(sub(inF, want)), roundTripR: len(sub(back, P)) / rAU(n) })
+  }
+  view.dispose()
+  return { rows, worst: Math.max(...rows.map((r) => Math.max(r.convR, r.roundTripR))), pass: rows.every((r) => r.convR <= 1e-3 && r.roundTripR <= 1e-3) }
+}
+
+// ---- modes ----
+if (mode === 'measure') {
+  setup()
+  window.F = { f2, f4, f5, f6, f7, flight, names: NAMES }
+} else {
+  if (mode === 'fps') document.body.classList.add('fps')
+  window.__T = 0
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: mode === 'mount' })
+  const M = mountSolarView(document.getElementById('host'), r, time, mode === 'fps' ? window.devicePixelRatio || 1 : 1, mode === 'mount' ? { now: () => window.__T } : {})
+  window.M = M
+  window.HM = {
+    proj: (p) => { const pose = M.pose(); return proj(pose, p, M.size.w, M.size.h) },
+    truePos, rAU, wholeDist: () => wholeDist(M.size.w / M.size.h),
+    /** F8: step a flight with a magenta probe at the destination body's centre; the probe's step error on every hand-off frame. */
+    flyTrack: (body) => {
+      gl = r.getContext()
+      const probe = M.view.attach(body, MAGENTA_P, 6, [0, 0, 0]), out = []; let prev = null
+      while (M.flying) {
+        window.__T += 1000 / 60; const n0 = M.handoffs.length; M.draw()
+        const ev = M.handoffs.length > n0 ? M.handoffs[M.handoffs.length - 1].events : []
+        const ref = window.HM.proj(truePos(body)), m = ref && centroid(ref)
+        if (ev.length) out.push({ events: ev.map((e) => `${e.frame} ${e.to}`).join(', '), jump: prev && prev.m && m ? Math.hypot(m.x - prev.m.x - (ref[0] - prev.ref[0]), m.y - prev.m.y - (ref[1] - prev.ref[1])) : null })
+        prev = { m, ref }
+      }
+      probe.detach()
+      return out
+    },
+    /** Step the injected clock until the flight ends; returns the frames drawn. */
+    fly: () => { let n = 0; while (M.flying && n < 2000) { window.__T += 1000 / 60; M.draw(); n++ } return n },
+  }
+  if (mode === 'fps') {
+    const out = document.getElementById('out')
+    const run = (label, setup) => {
+      setup(); const dts = []; let t0 = null, last = null
+      const step = (now) => {
+        if (t0 === null) t0 = now
+        if (last !== null) dts.push(now - last)
+        last = now
+        if (now - t0 >= 10000) {
+          const f = dts.map((d) => 1000 / d).sort((a, b) => a - b), med = f[f.length >> 1], p5 = f[Math.floor(f.length * 0.05)], g = r.getContext()
+          out.textContent = `${label} | ${f.length} frames | median ${med.toFixed(1)} fps | 5th percentile ${p5.toFixed(1)} fps | canvas ${g.drawingBufferWidth}x${g.drawingBufferHeight}, pixel ratio ${window.devicePixelRatio}`
+          window.__fps = { label, median: med, p5, frames: f.length }
+          return
+        }
+        if (M.focus) M.turn(0.2 * D2R); else M.setState({ ...M.state, az: M.state.az + 0.2 * D2R })
+        M.draw(); requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step)
+    }
+    document.getElementById('solar').onclick = () => run('Solar view', () => { document.querySelector('.sp2-reset').click() })
+    document.getElementById('jupiter').onclick = () => run('Jupiter close-up (1.5 radii)', () => { M.focusAt('Jupiter', 1.5) })
+  }
+}
