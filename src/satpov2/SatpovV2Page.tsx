@@ -3,14 +3,14 @@ import * as THREE from 'three'
 import PageHeader from '../components/PageHeader'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { satpovV2 } from './flag'
+import { mountSolarView } from './mount'
+import { clockFrom } from './world'
 import './SatpovV2Page.css'
 
-/** The clear colour of the empty view (later PRs draw into it). */
-const CLEAR = 0x05070d
-
 /**
- * SatPOV v2: a lazy-loaded page behind VITE_SHOW_SATPOV_V2 (App.tsx). For now a blank canvas: one WebGLRenderer created on mount,
- * cleared to one colour, redrawn on resize, and disposed with its context released on unmount.
+ * SatPOV v2: a lazy-loaded page behind VITE_SHOW_SATPOV_V2 (App.tsx). The solar system at the clock time (`?t=<ISO time>` or now):
+ * the Sun, the eight orbits, the ecliptic grid and the planet markers, with drag, zoom, pan and a reset. One WebGL context, created on
+ * mount and released on unmount.
  */
 export default function SatpovV2Page() {
   usePageMeta(`${satpovV2.name} | Max Norris`, 'SatPOV v2, in progress.')
@@ -19,27 +19,13 @@ export default function SatpovV2Page() {
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
+    // The page owns the one WebGL context: created here, released on unmount.
     const renderer = new THREE.WebGLRenderer({ antialias: true })
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    renderer.setClearColor(CLEAR, 1)
-    renderer.domElement.className = 'sp2-canvas'
-    host.appendChild(renderer.domElement)
-
-    const draw = () => {
-      const { width, height } = host.getBoundingClientRect()
-      if (width < 1 || height < 1) return
-      renderer.setSize(width, height, false)
-      renderer.clear()
-    }
-    draw()
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(draw)
-    ro?.observe(host)
-
+    const mounted = mountSolarView(host, renderer, clockFrom(window.location.search))
     return () => {
-      ro?.disconnect()
+      mounted.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
-      renderer.domElement.remove()
     }
   }, [])
 
