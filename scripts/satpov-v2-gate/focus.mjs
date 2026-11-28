@@ -37,6 +37,18 @@ const open = async (q, viewport = { width: 700, height: 420 }, extra = {}) => {
 }
 try {
   const { ctx, page } = await open(`t=${T}`)
+  if (args.includes('--f3-centre')) {
+    // Amendment 1: the F3 diagnostic only (probe at the body's centre, globes hidden). Not a rescore of F3.
+    const rows = []
+    for (const n of await page.evaluate(() => window.F.names)) rows.push(await page.evaluate((b) => window.F.flightCentre(b), n))
+    report.f3centre = rows
+    for (const r of rows) console.log(`  ${r.body.padEnd(8)} lost ${r.lost}, worst step err ${f2(r.maxStepErr)} px, median step ${f2(r.medianStep)} px, max step ${f2(r.maxStep)} px, >3x windowed median ${r.over3x}, pops ${r.pops}; hand-offs: ${r.jumps.map((j) => `${j.events} @${j.frame} ${j.jump == null ? 'lost' : f2(j.jump) + ' px'}`).join('; ')}${r.pass ? '' : '  OVER LIMITS'}`)
+    const js = rows.flatMap((r) => r.jumps)
+    check(`F3 diagnostic (amendment 1): ${rows.filter((r) => r.pass).length} of 9 within the F3 limits; lost ${rows.reduce((a, r) => a + r.lost, 0)}; worst step err ${f2(Math.max(...rows.map((r) => r.maxStepErr)))} px; ${js.length} hand-offs, worst jump ${f2(Math.max(...js.map((j) => j.jump ?? Infinity)))} px; pops ${rows.reduce((a, r) => a + r.pops, 0)}`, rows.every((r) => r.pass))
+    await ctx.close(); await dev.close(); await browser.close()
+    if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ results, report }, null, 2))
+    process.exit(results.every((r) => r.ok) ? 0 : 1)
+  }
   // ---- controls ----
   const real = await page.evaluate(() => window.F.f2('real', true)), sab = await page.evaluate(() => window.F.f2('sabotage', true))
   report.control = { real, sab }

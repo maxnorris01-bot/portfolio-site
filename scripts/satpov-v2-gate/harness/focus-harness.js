@@ -165,6 +165,33 @@ function flight(n, kind = 'real') {
     pass: lost === 0 && maxHand <= 1 && over === 0 && pops.length === 0 }
 }
 
+// ---- Amendment 1 (docs/satpov-v2-pr3-rules-amendment-1.md): F3 diagnostic, probe at the body's centre, globes hidden ----
+function flightCentre(n) {
+  const view = viewOf('real'), poses = flightPoses(n)
+  view.setLayers({ bodies: false })
+  const P = view.attach(n, MAGENTA, 6, [0, 0, 0]), truth = truePos(n)
+  const steps = [], errs = [], hand = [], pops = []; let lost = 0, prev = null, prevCalls = null
+  for (let k = 0; k < poses.length; k++) {
+    const p = poses[k]
+    renderer.info.reset(); view.render(p)
+    const ev = view.events || [], calls = renderer.info.render.calls
+    if (prevCalls !== null && calls !== prevCalls && !ev.length) pops.push(k)
+    prevCalls = calls
+    const ref = proj(p, truth), m0 = centroid(ref), m = m0 && ref && Math.hypot(m0.x - ref[0], m0.y - ref[1]) <= 3 ? m0 : null
+    if (ev.length) hand.push({ frame: k, events: ev.map((e) => `${e.frame} ${e.to}`).join(', ') })
+    if (!m) { lost++; steps.push(null); errs.push(null); prev = null; continue }
+    if (prev) { steps.push(Math.hypot(m.x - prev.m.x, m.y - prev.m.y)); errs.push(Math.hypot(m.x - prev.m.x - (ref[0] - prev.ref[0]), m.y - prev.m.y - (ref[1] - prev.ref[1]))) } else { steps.push(null); errs.push(null) }
+    prev = { m, ref }
+  }
+  P.detach(); view.dispose()
+  let over = 0
+  for (let k = 1; k < steps.length; k++) { if (steps[k] == null) continue; const win = steps.slice(Math.max(1, k - 4), k + 5).filter((x) => x != null); if (steps[k] > 3 * Math.max(median(win), 0.5)) over++ }
+  const all = steps.filter((x) => x != null), e = errs.filter((x) => x != null)
+  const jumps = hand.map((h) => ({ ...h, jump: errs[h.frame] }))
+  return { body: n, frames: poses.length, lost, maxStepErr: Math.max(0, ...e), medianStep: median(all), maxStep: Math.max(0, ...all), over3x: over, pops: pops.length, jumps,
+    pass: lost === 0 && Math.max(0, ...e) <= 1 && over === 0 && pops.length === 0 && jumps.every((j) => j.jump != null && j.jump <= 1) }
+}
+
 // ---- F4 rings ----
 function f4() {
   const view = viewOf(), S = truePos('Saturn'), r = rAU('Saturn'), o = view.bodies.orientation('Saturn'), pole = o.y
@@ -231,7 +258,7 @@ function f7() {
 // ---- modes ----
 if (mode === 'measure') {
   setup()
-  window.F = { f2, f4, f5, f6, f7, flight, names: NAMES }
+  window.F = { f2, f4, f5, f6, f7, flight, flightCentre, names: NAMES }
 } else {
   if (mode === 'fps') document.body.classList.add('fps')
   window.__T = 0
