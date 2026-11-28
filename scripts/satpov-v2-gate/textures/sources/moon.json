@@ -1,0 +1,11 @@
+{
+  "body": "Moon",
+  "width": 4096,
+  "height": 2048,
+  "sources": {
+    "LROC WAC global morphology mosaic 100 m (USGS)": 8388608
+  },
+  "filled": 0,
+  "exactly_zero_source_pixels_sampled": 0,
+  "constant_rows": 0
+}

@@ -227,6 +227,9 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       m.color.set(0xffffff)
       m.needsUpdate = true
       for (const c of g.children) c.visible = false
+      // PR 5b: the Moon is also drawn as a copy inside Earth's pass while its own frame is not active.
+      const copy = n === 'Moon' ? passes.get('Earth')?.moonCopy : undefined
+      if (copy) { const cm = copy.material as THREE.MeshLambertMaterial; cm.map = tex; cm.color.set(0xffffff); cm.needsUpdate = true; for (const c of copy.children) c.visible = false }
     },
     /** PR 4: the engine-built Earth (its mesh, shader uniforms and texture readiness). */
     earth: earthLook!,
