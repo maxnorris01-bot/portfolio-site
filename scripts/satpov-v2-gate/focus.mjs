@@ -89,21 +89,24 @@ try {
     const m = await open(`mode=mount&t=${T}`, { width: 700, height: 420 }, { hasTouch: true })
     const p = m.page, st = () => p.evaluate(() => JSON.parse(JSON.stringify({ focus: window.M.focus, state: window.M.state, flying: window.M.flying, back: !document.querySelector('.sp2-back').hidden })))
     const whole = await p.evaluate(() => window.HM.wholeDist())
+    // PR 4d gate maintenance: the landing and zoom-in limits of the shipped camera for this view (PR 3 amendment 2).
+    const { LAND, ZMIN } = await p.evaluate(async () => { const c = await import('/src/satpov2/camera.ts'); const s = window.M.size; return { LAND: c.landingDistance(s.w, s.h), ZMIN: c.zoomInLimit(s.w, s.h) } })
     const f1 = []
     for (const n of ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon']) {
       await p.evaluate((b) => window.M.focusOn(b), n); const fin = await p.evaluate(() => window.HM.fly()); const s1 = await st()
       const lands = await p.evaluate((b) => { const pose = window.M.pose(), c = window.HM.truePos(b), r = window.HM.rAU(b), d = Math.hypot(pose.pos[0] - c[0], pose.pos[1] - c[1], pose.pos[2] - c[2]) / r, t = Math.hypot(pose.target[0] - c[0], pose.target[1] - c[1], pose.target[2] - c[2]) / r; return { d, t } }, n)
       await p.evaluate(() => window.M.back()); const fout = await p.evaluate(() => window.HM.fly()); const s2 = await st()
       const ret = !s2.focus && Math.abs(s2.state.dist - whole) < 1e-9 && s2.state.target.every((v) => v === 0) && Math.abs(s2.state.el - (35 * Math.PI) / 180) < 1e-12
-      f1.push({ n, ok: s1.focus?.body === n && Math.abs(lands.d - 1.1) <= 1e-9 && lands.t <= 1e-9 && s1.back && ret && !s2.back, d: lands.d, fin, fout })
+      const want = n === 'Earth' ? 1.1 : LAND // PR 4d gate maintenance (PR 3 amendment 2)
+      f1.push({ n, ok: s1.focus?.body === n && Math.abs(lands.d - want) <= 1e-9 && lands.t <= 1e-9 && s1.back && ret && !s2.back, d: lands.d, fin, fout })
     }
     await p.evaluate(() => window.M.focusOn('Earth')); await p.evaluate(() => window.HM.fly())
     await p.evaluate(() => window.M.focusOn('Mars')); const em = await p.evaluate(() => window.HM.fly()); const sm = await st()
     const mars = await p.evaluate(() => { const pose = window.M.pose(), c = window.HM.truePos('Mars'); return Math.hypot(pose.pos[0] - c[0], pose.pos[1] - c[1], pose.pos[2] - c[2]) / window.HM.rAU('Mars') })
     await p.evaluate(() => window.M.back()); await p.evaluate(() => window.HM.fly())
-    f1.push({ n: 'Earth>Mars', ok: sm.focus?.body === 'Mars' && Math.abs(mars - 1.1) <= 1e-9, d: mars, fin: em, fout: 0 })
+    f1.push({ n: 'Earth>Mars', ok: sm.focus?.body === 'Mars' && Math.abs(mars - LAND) <= 1e-9, d: mars, fin: em, fout: 0 })
     report.f1 = f1
-    check(`F1 flights land at 1.1 radii and return: ${f1.map((r) => `${r.n} ${r.ok ? 'ok' : 'FAIL'} (${r.d.toFixed(6)} R)`).join(', ')}`, f1.every((r) => r.ok))
+    check(`F1 flights land at ${LAND.toFixed(3)} radii (Earth 1.1) and return: ${f1.map((r) => `${r.n} ${r.ok ? 'ok' : 'FAIL'} (${r.d.toFixed(6)} R)`).join(', ')}`, f1.every((r) => r.ok))
     // F8: solar -> Earth -> Moon -> back on the shipped mount; a magenta probe at the destination body's centre, its step error on each hand-off frame
     const f8 = []
     await p.evaluate(() => window.M.focusOn('Earth')); f8.push(...(await p.evaluate(() => window.HM.flyTrack('Earth'))))
@@ -135,7 +138,7 @@ try {
     const focusOk = sMars.focus?.body === 'Mars' && !sBack.focus && sBack.back === false && sJ.focus?.body === 'Jupiter' && kb && opts.length === 9
     check(`F9 focus list ${opts.length} names (${opts.join(' ')}), keyboard-reachable ${kb}; list -> ${sMars.focus?.body}; Back -> ${sBack.focus ? 'still focused' : 'solar'}; marker click -> ${sJ.focus?.body}`, focusOk)
     const ctl = { drag: fDrag.az !== f0.az || fDrag.el !== f0.el, touch: fTouch.az !== fDrag.az || fTouch.el !== fDrag.el, wheel: fWheel.dist > fTouch.dist, pinch: fPinch.dist < fWheel.dist, min: fMin.dist, max: fMax.dist }
-    check(`F9 in focus: drag ${ctl.drag}, touch drag ${ctl.touch}, wheel ${ctl.wheel}, pinch ${ctl.pinch}; 400 wheel in -> ${ctl.min.toFixed(4)} R, out -> ${ctl.max.toFixed(1)} R`, ctl.drag && ctl.touch && ctl.wheel && ctl.pinch && ctl.min >= 1.05 && Math.abs(ctl.min - 1.05) < 1e-9 && ctl.max <= 2500)
+    check(`F9 in focus: drag ${ctl.drag}, touch drag ${ctl.touch}, wheel ${ctl.wheel}, pinch ${ctl.pinch}; 400 wheel in -> ${ctl.min.toFixed(4)} R, out -> ${ctl.max.toFixed(1)} R`, ctl.drag && ctl.touch && ctl.wheel && ctl.pinch && ctl.min >= 1.05 && Math.abs(ctl.min - ZMIN) < 1e-9 && ctl.max <= 2500)
     await p.click('.sp2-reset'); const sR = await st()
     await p.evaluate(() => { window.M.setState({ target: [0, 0, 0], dist: 3, az: (20 * Math.PI) / 180, el: (35 * Math.PI) / 180 }); window.M.draw() })
     const ep = await p.evaluate(() => window.HM.proj(window.HM.truePos('Earth'))); await p.mouse.move(ep[0], ep[1])
