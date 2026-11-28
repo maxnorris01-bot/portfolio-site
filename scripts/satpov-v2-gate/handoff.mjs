@@ -223,9 +223,12 @@ if (old) {
     const srv = await serve(dir, PORT)
     try {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(); watch(page); await routeBucket(ctx)
-      await page.goto(`${base}/satellite-conjunction-screening`, { waitUntil: 'load' }); await page.waitForSelector('canvas', { timeout: 30000 })
+      await page.goto(`${base}/satellite-conjunction-screening`, { waitUntil: 'load' })
+      // Gate crash fix before E1's first result: the page has hidden canvases; use the largest visible one (the globe).
+      await page.waitForFunction(() => [...document.querySelectorAll('canvas')].some((c) => c.getBoundingClientRect().width > 300), null, { timeout: 30000 })
       await page.evaluate(() => new Promise((r) => setTimeout(r, 2000)))
-      const cv = page.locator('canvas').first(), box = await cv.boundingBox(), png = await cv.screenshot()
+      const idx = await page.evaluate(() => { const cs = [...document.querySelectorAll('canvas')]; let b = 0; cs.forEach((c, i) => { if (c.getBoundingClientRect().width * c.getBoundingClientRect().height > cs[b].getBoundingClientRect().width * cs[b].getBoundingClientRect().height) b = i }); return b })
+      const cv = page.locator('canvas').nth(idx), box = await cv.boundingBox(), png = await cv.screenshot()
       const found = await page.evaluate(async ({ b64, w, h }) => {
         const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
         const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0)
