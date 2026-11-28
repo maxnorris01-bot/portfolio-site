@@ -72,7 +72,52 @@ const open = async (q, opts = {}) => {
   return { ctx, page }
 }
 try {
-  if (!args.includes('--control') && !args.includes('--skip-harness')) {
+  if (args.includes('--round2')) {
+    // ---- Round 2 (Max): Back diagnostic without and with a pick, zoom-out with dots hidden, amended ramp, E6, E7 ----
+    const { ctx, page } = await open(`t=${T}`)
+    if (shots) { mkdirSync(shots, { recursive: true }); await page.evaluate(() => { window.__wantShots = true }) }
+    await page.evaluate(() => window.HM.premount())
+    const hin = await page.evaluate(() => window.HM.handIn())
+    if (shots && hin.e3) for (const [k, f] of [['pngV2', 'r2-in-v2-last.png'], ['pngEngine', 'r2-in-engine.png']]) if (hin.e3[k]) writeFileSync(join(shots, f), Buffer.from(hin.e3[k].split(',')[1], 'base64'))
+    await page.evaluate(() => { window.__wantShots = false })
+    const ramp = (rd) => { const fin = rd[rd.length - 1], st = Math.max(rd[0], ...rd.slice(1).map((x, i) => Math.abs(x - rd[i]))); return { fin, st, pass: fin > 0 && st <= fin / 6 } }
+    const r1 = hin.e3, rr = ramp(r1.rampDiff)
+    check(`E3 in: ${e3line(r1)}`, r1.pass)
+    check(`E4 (amendment 1) dot amount by frame ${r1.rampDiff.slice(0, 10).map((x) => x.toFixed(1)).join(', ')} ... final ${f2(rr.fin)}; largest change ${f2(rr.st)} (limit ${f2(rr.fin / 6)}); orbit/grid line pixels in the last v2 frame ${r1.linePxLastV2}`, rr.pass && r1.linePxLastV2 === 0)
+    // Back, no pick
+    const b1 = await page.evaluate(() => window.HM.backDiag())
+    report.backNoPick = b1
+    console.log('DIAG  Back, no pick: ' + JSON.stringify({ engine: b1.engine, v2: b1.v2, readRel: b1.readRel }))
+    check(`E3/E7 out by Back, no pick: ${e3line(b1.e3)}`, b1.e3.pass)
+    const d0 = await page.evaluate(() => window.HM.engineState().draws); await page.evaluate(() => new Promise((r) => setTimeout(r, 1000))); const d1 = await page.evaluate(() => window.HM.engineState().draws)
+    // Back after a pick
+    await page.evaluate(() => window.HM.handIn())
+    const sat = await page.evaluate(() => window.HM.satOnScreen())
+    if (sat) { await page.mouse.click(sat.x, sat.y); await page.waitForFunction((nm) => document.querySelector('.sp2-satlabel')?.textContent === nm, sat.name, { timeout: 3000 }).catch(() => {}); for (let i = 0; i < 100; i++) await page.evaluate(() => window.HM.raf()) }
+    const b2 = await page.evaluate(() => window.HM.backDiag())
+    report.backPick = b2
+    console.log('DIAG  Back after a pick: ' + JSON.stringify({ engine: b2.engine, v2: b2.v2, readRel: b2.readRel, picked: sat?.name }))
+    const label = await page.evaluate(() => document.querySelector('.sp2-satlabel').hidden)
+    check(`E3/E7 out by Back after picking "${sat?.name}": ${e3line(b2.e3)}; label hidden after Back ${label}; engine draws in 1 s after the first Back ${d1 - d0}`, b2.e3.pass && label && d1 - d0 === 0)
+    // zoom-out
+    await page.evaluate(() => window.HM.handIn())
+    const box = await page.locator('.sp2-engine canvas').boundingBox()
+    await page.evaluate(() => window.HM.captureAll(true)); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 150)
+    for (let i = 0; i < 120 && (await page.evaluate(() => window.M.earth.shown)); i++) { await page.mouse.wheel(0, 400); await page.evaluate(() => window.HM.raf()) }
+    await page.evaluate(() => window.HM.captureAll(false))
+    const z = await page.evaluate(() => window.HM.zoomDiag())
+    report.zoom = z
+    check(`E3/E7 out by zoom: with dots ${e3line(z.withDots)} | dots hidden (same camera): ${e3line(z.dotsHidden)}`, z.withDots.pass)
+    await ctx.close()
+    // E6
+    const d = await open(`t=${T}`, { delay: 3000 })
+    const h6 = await d.page.evaluate(() => window.HM.handIn({ timeoutMs: 20000 }))
+    const r6 = ramp(h6.e3?.rampDiff ?? [0])
+    report.slow = { ...h6, e3: h6.e3 && { ...h6.e3, pngV2: undefined, pngEngine: undefined } }
+    check(`E6 slow engine (3 s): flight ended ${(h6.flightEndedMs / 1000).toFixed(1)} s; ${e3line(h6.e3)}; amended ramp final ${f2(r6.fin)}, largest change ${f2(r6.st)}`, !!h6.e3 && h6.e3.pass && h6.flightEndedMs <= 10000 && r6.pass)
+    await d.ctx.close()
+  }
+  if (!args.includes('--control') && !args.includes('--skip-harness') && !args.includes('--round2')) {
     // ---- E3 in, E4, E5 (harness, fixture) ----
     const { ctx, page } = await open(`t=${T}`, { ctx: { hasTouch: false } })
     if (shots) { mkdirSync(shots, { recursive: true }); await page.evaluate(() => { window.__wantShots = true }) }

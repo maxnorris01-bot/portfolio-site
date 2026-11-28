@@ -78,7 +78,10 @@ function hookEngine() {
 let engArm = null
 const nextEngineFrame = (fn) => new Promise((res) => { engArm = (e, gl) => res(fn(e, gl)) })
 const raf = () => new Promise((r) => requestAnimationFrame(r))
-const engineSide = (e, gl) => { const fr = readGL(gl); return { png: window.__wantShots ? toPng(fr) : null, a: analyse(fr), fov: e.camera.fov, sun: e.earthUniforms.sunDir.value.toArray(), cam: e.camera.clone(), simMs: e.debugState().simMs, pos: e.camera.position.toArray(), up: e.camera.up.toArray() } }
+let rampFrames = []
+const lumOf = ({ buf }) => { const L = new Float32Array(buf.length / 4); for (let i = 0, j = 0; i < buf.length; i += 4, j++) L[j] = 0.2126 * buf[i] + 0.7152 * buf[i + 1] + 0.0722 * buf[i + 2]; return L }
+function rampDiffOf(ref, frames) { return frames.map((L) => { let s = 0; for (let i = 0; i < L.length; i++) s += Math.max(0, L[i] - ref[i]) / 255; return s }) }
+const engineSide = (e, gl) => { const fr = readGL(gl); return { ref: lumOf(fr), png: window.__wantShots ? toPng(fr) : null, a: analyse(fr), fov: e.camera.fov, sun: e.earthUniforms.sunDir.value.toArray(), cam: e.camera.clone(), simMs: e.debugState().simMs, pos: e.camera.position.toArray(), up: e.camera.up.toArray() } }
 function v2Side() {
   const pose = M.pose(), E = M.view.world.planets.find((p) => p.name === 'Earth').pos, rE = 6378.137 / AU_KM
   const rel = pose.pos.map((x, i) => (x - E[i]) / rE), f = pose.target.map((x, i) => x - pose.pos[i])
@@ -131,7 +134,10 @@ async function handIn({ control = false, shots = false, timeoutMs = 60000 } = {}
       const g = await nextEngineFrame((e, gl) => engineSide(e, gl))
       if (shots) await window.__shot?.('handin-engine')
       res = e3(lastV2, g); inFrame = frames; res.linePxLastV2 = lastV2.linePx; res.spin = spin()
-      for (let k = 0; k < 20; k++) rampDots.push(await nextEngineFrame((e, gl) => analyse(readGL(gl))?.dots ?? null))
+      rampFrames = []
+      for (let k = 0; k < 20; k++) rampDots.push(await nextEngineFrame((e, gl) => { const fr = readGL(gl); rampFrames.push(lumOf(fr)); return analyse(fr)?.dots ?? null }))
+      // Amendment 1 (round 2): what the dots add against the alpha-0 reference (the engine's first frame), same camera.
+      res.rampDiff = rampDiffOf(g.ref, rampFrames)
     }
     await raf()
     if (frames > 2000) break
@@ -168,7 +174,33 @@ function satOnScreen() {
   return null
 }
 const engineState = () => { const e = M.earth.engine; return { mode: e.viewMode, simMs: e.debugState().simMs, inspected: e.debugState().inspected, fromCentre: e.debugState().cameraFromCentre, pos: e.camera.position.toArray(), draws: e.renderer.domElement.__draws || 0 } }
-window.HM = { premount, handIn, spin, backOut, captureAll, afterZoomOut, satOnScreen, engineState, hookEngine, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf, nextEngineFrame, analyse, readGL }
+/** Round 2 diagnostic: Back, with what each side has just before and just after. */
+async function backDiag() {
+  const e = M.earth.engine, g = await nextEngineFrame((en, gl) => engineSide(en, gl))
+  const before = { pose: e.getCameraPose(), fov: e.camera.fov, fromCentre: e.debugState().cameraFromCentre, viewOffset: e.camera.view ? { ...e.camera.view } : null, zoom: e.camera.zoom, aspect: e.camera.aspect, inspected: e.debugState().inspected }
+  let read = null
+  const ho = M.earth.handOut
+  M.earth.handOut = (...a) => { read = ho.apply(M.earth, a); return read }
+  M.back(); M.draw()
+  M.earth.handOut = ho
+  const v = v2Side(), r = e3(v, g), pose = M.pose()
+  const out = { e3: r, engine: before, v2: { dist: v.dist, fov: v.fov, target: pose.target, aspect: M.size.w / M.size.h }, readRel: read && Math.hypot(...read.rel) }
+  while (M.flying) { window.__T += 1000 / 60; M.draw() }
+  delete out.e3.pngV2; delete out.e3.pngEngine
+  return out
+}
+/** Round 2: after the zoom-out hand-back, an engine frame at the same camera with the dots hidden (public setColors), then paused again. */
+async function zoomDiag() {
+  const e = M.earth.engine, withDots = window.__lastEng
+  M.draw(); const v = v2Side()
+  const n = M.earth.objects.length; e.setColors(new Float32Array(n * 4))
+  e.resume(); const noDots = await nextEngineFrame((en, gl) => engineSide(en, gl)); e.pause()
+  const c = new Float32Array(n * 4).fill(1); e.setColors(c)
+  const a = e3(v, withDots), b = e3(v, noDots)
+  for (const x of [a, b]) { delete x.pngV2; delete x.pngEngine }
+  return { withDots: a, dotsHidden: b, v2dist: v.dist, engineFromCentre: e.debugState().cameraFromCentre }
+}
+window.HM = { premount, handIn, backDiag, zoomDiag, spin, backOut, captureAll, afterZoomOut, satOnScreen, engineState, hookEngine, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf, nextEngineFrame, analyse, readGL }
 // Spy on handIn (harness wrapper; shipped code unchanged).
 const hi = M.earth?.handIn
 if (M.earth && hi) M.earth.handIn = (...a) => { window.__inCalled = true; return hi.apply(M.earth, a) }
