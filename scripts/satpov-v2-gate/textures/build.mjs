@@ -22,14 +22,14 @@ const jobs = [
   { name: 'mercury', parts: ['mercury.jpg'] },
   { name: 'venus', parts: ['venus_w.png', 'venus_e.png'], join: true },
   { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
-  { name: 'saturn', parts: ['saturn_opal_2026a.png'], fill: true },
+  { name: 'saturn', parts: ['saturn_opal_2026a.png'], fill: true, darkRows: true },
   { name: 'uranus', parts: ['uranus_opal_2026a.png'], fill: true },
   { name: 'neptune', parts: ['neptune_opal_2026a.png'], fill: true },
 ]
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage()
 for (const j of jobs) {
-  const r = await page.evaluate(async ({ srcs, join: isJoin, fill }) => {
+  const r = await page.evaluate(async ({ srcs, join: isJoin, fill, darkRows }) => {
     const imgs = await Promise.all(srcs.map(async (s) => { const i = new Image(); i.src = s; await i.decode(); return i }))
     const w = isJoin ? imgs[0].width + imgs[1].width : imgs[0].width, h = imgs[0].height
     const c = document.createElement('canvas'); c.width = w; c.height = h
@@ -38,6 +38,15 @@ for (const j of jobs) {
     if (fill) {
       const im = g.getImageData(0, 0, w, h), d = im.data, L = (o) => 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2]
       const bad = new Uint8Array(w * h); for (let p = 0; p < w * h; p++) bad[p] = L(p * 4) < 10 ? 1 : 0
+      // Iteration 1 (Saturn): the ring-occultation band is noisy dark stripes, not black. Whole rows whose median luma is under 40% of
+      // the map's median are no-data too (interpolated below between the nearest good rows).
+      let darkRowCount = 0
+      if (darkRows) {
+        const med = (a) => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] }
+        const rowMed = Array.from({ length: h }, (_, y) => med(Array.from({ length: w }, (_, x) => L((y * w + x) * 4))))
+        const all = med(rowMed.filter((v) => v >= 10))
+        for (let y = 0; y < h; y++) if (rowMed[y] < 0.4 * all) { darkRowCount++; for (let x = 0; x < w; x++) bad[y * w + x] = 1 }
+      }
       const ringMean = (y) => { let n = 0, s = [0, 0, 0]; for (let x = 0; x < w; x++) if (!bad[y * w + x]) { const o = (y * w + x) * 4; s[0] += d[o]; s[1] += d[o + 1]; s[2] += d[o + 2]; n++ } return n > w * 0.5 ? s.map((v) => v / n) : null }
       // nearest well-observed ring from each edge (more than half the ring observed)
       let top = 0; while (top < h && !ringMean(top)) top++
@@ -62,14 +71,14 @@ for (const j of jobs) {
       }
       g.putImageData(im, 0, 0)
       const deg = (rows) => +((rows / h) * 180).toFixed(1)
-      filled = { pctFilled: +((nFill / (w * h)) * 100).toFixed(1), northCapDeg: deg(capTop), southCapDeg: deg(capBot), innerPixels: inner }
+      filled = { darkRows: darkRowCount, pctFilled: +((nFill / (w * h)) * 100).toFixed(1), northCapDeg: deg(capTop), southCapDeg: deg(capBot), innerPixels: inner }
     }
     let q = 0.9, data
     for (; q >= 0.4; q -= 0.05) { data = c.toDataURL('image/jpeg', q); if ((data.length - 23) * 0.75 <= 1.5e6) break }
     return { w, h, q: +q.toFixed(2), data, filled }
-  }, { srcs: j.parts.map(url), join: !!j.join, fill: !!j.fill })
+  }, { srcs: j.parts.map(url), join: !!j.join, fill: !!j.fill, darkRows: !!j.darkRows })
   const buf = Buffer.from(r.data.split(',')[1], 'base64')
   writeFileSync(join(out, `${j.name}.jpg`), buf)
-  console.log(`${j.name}.jpg ${r.w}x${r.h} q${r.q} ${(buf.length / 1e6).toFixed(2)} MB${r.filled ? ` filled ${r.filled.pctFilled}% (north cap ${r.filled.northCapDeg} deg, south cap ${r.filled.southCapDeg} deg, inner ${r.filled.innerPixels} px)` : ''}`)
+  console.log(`${j.name}.jpg ${r.w}x${r.h} q${r.q} ${(buf.length / 1e6).toFixed(2)} MB${r.filled ? ` filled ${r.filled.pctFilled}% (dark rows ${r.filled.darkRows}) (north cap ${r.filled.northCapDeg} deg, south cap ${r.filled.southCapDeg} deg, inner ${r.filled.innerPixels} px)` : ''}`)
 }
 await browser.close()
