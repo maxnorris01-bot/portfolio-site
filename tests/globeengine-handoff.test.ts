@@ -65,3 +65,25 @@ test('the engine diff is the two additions: dispose() still does not force the c
   assert.match(src, /\n {2}pause\(\) \{\n/)
   assert.match(src, /\n {2}resume\(\) \{\n/)
 })
+
+// Round 2 (Max): read-only getters and releaseContext(), additions only.
+test('getCameraPose reads position, up and target without changing them; texturesLoaded needs both textures; releaseContext force-releases the context', async () => {
+  const THREE = await loadModule<typeof import('three')>('three')
+  const { GlobeEngine } = await loadModule<{ GlobeEngine: { prototype: { getCameraPose(this: unknown): { position: number[]; up: number[]; target: number[] }; texturesLoaded(this: unknown): boolean; releaseContext(this: unknown): void } } }>('/src/globe/engine.ts')
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 200)
+  camera.position.set(1, 2, 3)
+  camera.up.set(0, 0, 1)
+  const self = { camera, controls: { target: new THREE.Vector3(0.5, 0, 0) } }
+  const pose = GlobeEngine.prototype.getCameraPose.call(self)
+  assert.deepEqual(pose, { position: [1, 2, 3], up: [0, 0, 1], target: [0.5, 0, 0] })
+  pose.position[0] = 99
+  assert.equal(camera.position.x, 1, 'a copy, not the live vector')
+  const tex = (complete: boolean | undefined, night: boolean) => ({ earthUniforms: { dayMap: { value: complete === undefined ? null : { image: { complete } } } }, nightTextureReady: night })
+  assert.equal(GlobeEngine.prototype.texturesLoaded.call(tex(true, true)), true)
+  assert.equal(GlobeEngine.prototype.texturesLoaded.call(tex(true, false)), false)
+  assert.equal(GlobeEngine.prototype.texturesLoaded.call(tex(false, true)), false)
+  assert.equal(GlobeEngine.prototype.texturesLoaded.call(tex(undefined, true)), false)
+  let lost = 0
+  GlobeEngine.prototype.releaseContext.call({ renderer: { forceContextLoss: () => { lost++ } } })
+  assert.equal(lost, 1)
+})

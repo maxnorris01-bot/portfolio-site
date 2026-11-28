@@ -2950,6 +2950,20 @@ export class GlobeEngine {
     this.raf = requestAnimationFrame(this.frame)
   }
 
+  /** SatPOV v2 hand-off (additive, read-only): the globe camera's position, up and target (Earth radii, scene axes). */
+  getCameraPose(): { position: [number, number, number]; up: [number, number, number]; target: [number, number, number] } {
+    const p = this.camera.position, u = this.camera.up, t = this.controls.target
+    return { position: [p.x, p.y, p.z], up: [u.x, u.y, u.z], target: [t.x, t.y, t.z] }
+  }
+  /** SatPOV v2 hand-off (additive, read-only): the day texture has loaded and the night lights are in. */
+  texturesLoaded(): boolean {
+    return !!(this.earthUniforms.dayMap.value?.image as { complete?: boolean } | undefined)?.complete && this.nightTextureReady
+  }
+  /** SatPOV v2 (additive): force-release the WebGL context; call after dispose() so the count does not wait for garbage collection. */
+  releaseContext() {
+    this.renderer.forceContextLoss()
+  }
+
   debugState() {
     return {
       cameraFromCentre: this.camera.position.length(),
