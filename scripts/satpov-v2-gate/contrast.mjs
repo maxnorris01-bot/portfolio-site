@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2)
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-const dist = opt('--dist'), tag = opt('--tag') ?? 'run', shots = opt('--shots')
+const dist = opt('--dist'), tag = opt('--tag') ?? 'run', shots = opt('--shots'), shotSizes = (opt('--shot-sizes') ?? '1280,390').split(',') // PR 4b step 2: limit screenshots to the cap
+const layout = []
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
 
@@ -44,7 +45,9 @@ try {
       }
       const still = async () => { await page.evaluate(() => scrollTo(0, 0)); await page.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) }); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))) }
       await still()
-      if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: join(shots, `${tag}-${view}-${w}.png`), scale: 'css', ...(w === 1280 ? { clip: { x: 0, y: 0, width: 1280, height: 720 } } : {}) }) }
+      // P9 (PR 4b step 2): the bar's controls inside the view, none overlapping another, no sideways scroll from the v2 page.
+      layout.push({ size: w, view, ...(await page.evaluate(() => { const v = document.querySelector('.sp2-view').getBoundingClientRect(), rs = [...document.querySelectorAll('.sp2-bar > *')].filter((e) => !e.hidden && e.getBoundingClientRect().width > 0).map((e) => e.getBoundingClientRect()); const inside = rs.every((r) => r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1); let overlaps = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) overlaps++ } const pg = document.querySelector('.sp2-page'); return { controls: rs.length, inside, overlaps, pageScroll: pg.scrollWidth - pg.clientWidth } })) })
+      if (shots && shotSizes.includes(String(w))) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: join(shots, `${tag}-${view}-${w}.png`), scale: 'css', ...(w === 1280 ? { clip: { x: 0, y: 0, width: 1280, height: 720 } } : {}) }) }
       const n = await page.evaluate(() => { const els = [...document.querySelectorAll('.sp2-bar > *')].filter((e) => !e.hidden && e.getBoundingClientRect().width > 0); els.forEach((e, i) => e.setAttribute('data-p8', String(i))); return els.length })
       for (let i = 0; i < n; i++) {
         const sel = `[data-p8="${i}"]`
@@ -103,5 +106,6 @@ const worst = {}
 for (const c of cells) { const k = `${c.control} | ${c.state}`; if (!worst[k] || c.contrast < worst[k].contrast) worst[k] = c }
 console.log(`P8 contrast (${tag}): ${cells.length - bad.length} of ${cells.length} cells pass; console/page errors ${errors.length}`)
 for (const [k, c] of Object.entries(worst)) console.log(`  ${k.padEnd(36)} worst ${String(c.contrast).padStart(6)} (${c.view} ${c.size})${c.state === 'focus' ? ` ring ${c.ring} focused ${c.focused}` : ''}${c.pass ? '' : '  FAIL'}`)
-if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ cells, errors }, null, 2))
+for (const l of layout) console.log(`P9 ${l.view} ${l.size}: ${l.controls} controls inside the view ${l.inside}, overlaps ${l.overlaps}, v2 page sideways scroll ${l.pageScroll}${l.inside && !l.overlaps && l.pageScroll <= 0 ? '' : '  FAIL'}`)
+if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ cells, layout, errors }, null, 2))
 process.exit(bad.length ? 1 : 0)
