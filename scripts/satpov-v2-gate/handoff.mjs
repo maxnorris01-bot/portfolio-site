@@ -4,6 +4,7 @@
 // The bucket is answered from the fixture (tests/fixtures/objects-stations-2026-10-10.json, 15 records x 20 = 300, as in the seam test)
 // by request interception; every other bucket request gets 404 and is listed.
 import { createRequire } from 'node:module'
+import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,7 +72,7 @@ const open = async (q, opts = {}) => {
   return { ctx, page }
 }
 try {
-  if (!args.includes('--control')) {
+  if (!args.includes('--control') && !args.includes('--skip-harness')) {
     // ---- E3 in, E4, E5 (harness, fixture) ----
     const { ctx, page } = await open(`t=${T}`, { ctx: { hasTouch: false } })
     if (shots) { mkdirSync(shots, { recursive: true }); await page.evaluate(() => { window.__wantShots = true }) }
@@ -166,8 +167,104 @@ try {
     await ctx.close()
   }
 } finally { await dev.close() }
+
+// ---- preview builds: E2 lifecycle, E13 layout (flag on), E1 old tab (main vs branch, flag off), E10 real-data smoke (4173) ----
+const serve = async (dir, port) => {
+  const srv = spawn(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--outDir', dir, '--host', port === 4173 ? 'localhost' : '127.0.0.1', '--port', String(port), '--strictPort'], { cwd: root, stdio: 'ignore' })
+  for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://${port === 4173 ? 'localhost' : '127.0.0.1'}:${port}/`)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 250)) }
+  return srv
+}
+const pv = opt('--preview')
+if (pv) {
+  const srv = await serve(pv, PORT)
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(); watch(page)
+    await ctx.addInitScript(INIT); await routeBucket(ctx)
+    const cdp = await ctx.newCDPSession(page)
+    const gc = async () => { for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await page.evaluate(() => new Promise((r) => setTimeout(r, 50))) } }
+    await page.goto(`${base}/?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('main'); await gc()
+    const start = await page.evaluate(() => ({ alive: window.__ctx.alive, heap: performance.memory.usedJSHeapSize }))
+    const per = []
+    for (let c = 0; c < 5; c++) {
+      await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas')
+      await page.selectOption('.sp2-focus', 'Earth')
+      const ok = await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).then(() => true, () => false)
+      const inV = await page.evaluate(() => ({ alive: window.__ctx.alive, created: window.__ctx.created, engines: document.querySelectorAll('.sp2-engine canvas').length }))
+      await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live')
+      per.push({ ok, ...inV, engineLeft: await page.evaluate(() => document.querySelectorAll('.sp2-engine').length) })
+    }
+    await gc(); await page.evaluate(() => new Promise((r) => setTimeout(r, 300))); await gc()
+    const end = await page.evaluate(() => ({ alive: window.__ctx.alive, max: window.__ctx.max, created: window.__ctx.created, heap: performance.memory.usedJSHeapSize }))
+    report.e2 = { start, end, per }
+    const growth = (end.heap / start.heap - 1) * 100
+    check(`E2 five cycles: hand-off each time ${per.map((x) => x.ok).join('/')}; engines per visit ${per.map((x) => x.engines).join('/')}, removed on leaving ${per.every((x) => x.engineLeft === 0)}; contexts max alive ${end.max}, start ${start.alive} -> end ${end.alive} after GC (created ${end.created}); heap ${(start.heap / 1e6).toFixed(1)} -> ${(end.heap / 1e6).toFixed(1)} MB (${growth.toFixed(1)}%)`, per.every((x) => x.ok && x.engines === 1 && x.engineLeft === 0) && end.max <= 2 && end.alive === start.alive && growth <= 20)
+    await ctx.close()
+    for (const [w, h] of [[1280, 720], [390, 844]]) {
+      const c2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 640 / w : 1 }), pg = await c2.newPage(); watch(pg); await routeBucket(c2)
+      await pg.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
+      await pg.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).catch(() => {})
+      await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
+      const L = await pg.evaluate(() => {
+        const v = document.querySelector('.sp2-view').getBoundingClientRect(), e = document.querySelector('.sp2-engine canvas')?.getBoundingClientRect(), pg = document.querySelector('.sp2-page')
+        const items = [...document.querySelectorAll('.sp2-bar > *')].filter((x) => !x.hidden).map((x) => x.getBoundingClientRect())
+        const inside = (r) => r.left >= v.left - 1 && r.right <= v.right + 1 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1
+        return { engine: e && [Math.round(e.width), Math.round(e.height)], engineIn: !!e && inside(e), ctl: items.length, ctlIn: items.every(inside), pageScroll: pg.scrollWidth - pg.clientWidth, shown: document.querySelector('.sp2-engine').style.visibility }
+      })
+      check(`E13 ${w}x${h} (engine ${L.shown}): engine canvas ${L.engine?.join('x')} inside the view ${L.engineIn}; ${L.ctl} controls inside ${L.ctlIn}; v2 page sideways scroll ${L.pageScroll}`, L.shown === 'visible' && L.engineIn && L.ctlIn && L.pageScroll <= 0)
+      if (shots) await pg.screenshot({ path: join(shots, `preview-earth-${w}.png`) })
+      await c2.close()
+    }
+  } finally { srv.kill() }
+}
+const old = opt('--oldtab')
+if (old) {
+  const outcome = {}
+  for (const [tag, dir] of old.split(',').map((x, i) => [i ? 'branch' : 'main', x])) {
+    const srv = await serve(dir, PORT)
+    try {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(); watch(page); await routeBucket(ctx)
+      await page.goto(`${base}/satellite-conjunction-screening`, { waitUntil: 'load' }); await page.waitForSelector('canvas', { timeout: 30000 })
+      await page.evaluate(() => new Promise((r) => setTimeout(r, 2000)))
+      const cv = page.locator('canvas').first(), box = await cv.boundingBox(), png = await cv.screenshot()
+      const found = await page.evaluate(async ({ b64, w, h }) => {
+        const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+        const d = g.getImageData(0, 0, c.width, c.height).data, lum = (x, y) => { const o = (y * c.width + x) * 4; return 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2] }
+        let dots = 0, best = null
+        for (let y = 3; y < c.height - 3; y += 1) for (let x = 3; x < c.width - 3; x += 1) {
+          const L = lum(x, y); if (L < 200) continue
+          if (lum(x + 3, y) < 60 && lum(x - 3, y) < 60 && lum(x, y + 3) < 60 && lum(x, y - 3) < 60) { dots++; const dc = Math.hypot(x - c.width / 2, y - c.height / 2); if (!best || dc < best.dc) best = { x, y, dc } }
+        }
+        return { dots, best, sx: w / c.width, sy: h / c.height }
+      }, { b64: png.toString('base64'), w: box.width, h: box.height })
+      let named = false
+      if (found.best) { await page.mouse.click(box.x + found.best.x * found.sx, box.y + found.best.y * found.sy); named = await page.waitForFunction(() => / #\d+/.test(document.body.innerText), null, { timeout: 4000 }).then(() => true, () => false) }
+      outcome[tag] = { loaded: found.dots > 0, dots: found.dots, named }
+      await ctx.close()
+    } finally { srv.kill() }
+  }
+  report.e1 = outcome
+  check(`E1 old tab, identical script: main ${JSON.stringify(outcome.main)}; branch ${JSON.stringify(outcome.branch)}`, outcome.main.loaded && outcome.branch.loaded && outcome.main.named === outcome.branch.named && outcome.main.loaded === outcome.branch.loaded)
+}
+const sm = opt('--smoke')
+if (sm) {
+  const srv = await serve(sm, 4173)
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage()
+    const errs = []; page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()) }); page.on('pageerror', (e) => errs.push(String(e)))
+    let count = null
+    page.on('response', async (r) => { if (r.url().endsWith('/objects/current.json')) { try { count = (await r.json()).objects.length } catch { count = -1 } } })
+    await page.goto('http://localhost:4173/satpov-v2', { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+    await page.selectOption('.sp2-focus', 'Earth')
+    const ok = await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 60000 }).then(() => true, () => false)
+    report.smoke = { count, ok, errs }
+    check(`E10 real-data smoke (localhost:4173, real bucket): ${count} objects; hand-off ${ok}; errors ${errs.length}`, count >= 15000 && ok && errs.length === 0, errs.slice(0, 2).join(' | '))
+    await ctx.close()
+  } finally { srv.kill() }
+}
 await browser.close()
 const bad = results.filter((r) => !r.ok)
 console.log(`\nstubbed: ${[...stubbed].join('; ') || 'none'}\n${results.length - bad.length} of ${results.length} checks passed`)
+if (!args.includes('--control')) check(`errors over all fixture runs: ${errors.console.length} console, ${errors.page.length} page`, !errors.console.length && !errors.page.length, [...errors.console, ...errors.page].slice(0, 3).join(' | '))
 if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ results, report, errors, stubbed: [...stubbed] }, null, 2))
 process.exit(bad.length ? 1 : 0)
