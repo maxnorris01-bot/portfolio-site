@@ -72,19 +72,24 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   host.append(satLabel)
   const earth = opts.earthHandoff === false ? null : createEarthHandoff(host, time, {
     onShown: (shown) => { canvas.style.visibility = shown ? 'hidden' : 'visible'; if (shown) label.hidden = true },
-    onZoomOut: () => { leaveEngine(false); request() },
+    onZoomOut: () => leaveEngine(false, () => request()),
     onPickName: (name) => { satLabel.hidden = !name; satLabel.textContent = name ?? '' },
   })
   const EARTH_LAND = 4
   let gridOn = true, linesOff = false
-  /** Leave the engine view: v2 takes over at the engine's pose, focused on Earth (Back also clears the selected satellite). */
-  const leaveEngine = (clear: boolean) => {
-    const r = earth?.handOut(clear)
-    if (!r) return false
-    const d = len(r.rel), n = norm(r.rel)
-    flight = null
-    focus = clampFocus({ body: 'Earth', dist: d, az: Math.atan2(n[2], n[0]), el: Math.asin(Math.max(-1, Math.min(1, n[1]))) })
-    return true
+  /**
+   * Leave the engine view: the dots ramp out, then v2 takes over at the engine's pose, focused on Earth (Back also clears the selected
+   * satellite); `then` runs after the swap (round 2: the hand-back waits for the ramp, so it is asynchronous).
+   */
+  const leaveEngine = (clear: boolean, then: () => void) => {
+    earth!.requestOut(clear, (r) => {
+      if (r) {
+        const d = len(r.rel), n = norm(r.rel)
+        flight = null
+        focus = clampFocus({ body: 'Earth', dist: d, az: Math.atan2(n[2], n[0]), el: Math.asin(Math.max(-1, Math.min(1, n[1]))) })
+      }
+      then()
+    })
   }
   const earthBound = () => !!earth && (focus?.body === 'Earth' || (!!flight && flight.body === 'Earth'))
   const handoffs: { frame: number; events: { frame: string; to: string }[] }[] = []
@@ -137,7 +142,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   /** Fly to a body and stay focused on it, 1.1 radii from its centre (0.1 radii above the surface), on the side the camera comes from. */
   const focusOn = (name: string) => {
     if (!(BODY_NAMES as readonly string[]).includes(name) || (focus && focus.body === name && !flight)) return
-    if (earth?.shown) leaveEngine(true)
+    if (earth?.shown) return leaveEngine(true, () => focusOn(name))
     const from = currentPose(), d = norm(sub(from.pos, centre(name)))
     const el = Math.asin(Math.max(-1, Math.min(1, d[1]))), az = Math.atan2(d[2], d[0])
     if (name === 'Earth' && earth) void earth.ensure(() => loadObjects('current'))
@@ -149,8 +154,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     request()
   }
   /** Fly back to the whole-system view. */
-  const back = () => {
-    if (earth?.shown) leaveEngine(true)
+  const back = (): void => {
+    if (earth?.shown) return leaveEngine(true, back)
     if (!focus && !flight) return
     const from = currentPose(), whole = wholeSystem(aspect()), body = focus?.body ?? flight?.body
     focus = null
@@ -246,7 +251,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   canvas.addEventListener('pointerleave', onLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   canvas.addEventListener('contextmenu', noMenu)
-  const onReset = () => { if (earth?.shown) leaveEngine(true); focus = null; flight = null; syncUi(); set(wholeSystem(aspect())) }
+  const onReset = (): void => { if (earth?.shown) return leaveEngine(true, onReset); focus = null; flight = null; syncUi(); set(wholeSystem(aspect())) }
   const onFocus = () => { if (focusSel.value) focusOn(focusSel.value) }
   const onGrid = () => {
     gridOn = !gridOn

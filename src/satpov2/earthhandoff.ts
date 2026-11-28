@@ -11,7 +11,10 @@ import type { Vec3 } from './world'
 
 export const HANDOFF_IN = 25
 export const HANDOFF_OUT = 27
-const RAMP_FRAMES = 8
+// Round 2: 10 frames, eased (alpha = (k/10)^1.6): the dots' brightness grows faster than alpha at first (round 1's linear 8-frame ramp
+// put 22% of the final amount in its first frame). The same ramp runs out before a hand-back, so the dots never vanish in one frame.
+const RAMP_FRAMES = 10
+const rampAlpha = (k: number) => Math.pow(Math.max(0, Math.min(1, k / RAMP_FRAMES)), 1.6)
 
 export type EarthHandoff = ReturnType<typeof createEarthHandoff>
 
@@ -25,6 +28,8 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
   let objects: CatalogObject[] = []
   let catalogSet = false, framesSinceMount = 0, shown = false, paused = false, ramp = -1, disposed = false, mounting: Promise<void> | null = null
   let onFirstFrame: (() => void) | null = null
+  // A requested hand-back: the dots ramp out first; the swap follows the first frame drawn with them at alpha 0.
+  let outReq: { clear: boolean; done: (r: { rel: Vec3; up: Vec3 } | null) => void; n: number } | null = null
   const log: { kind: string; at: number }[] = []
 
   const texturesReady = () => !!engine && engine.texturesLoaded()
@@ -34,10 +39,14 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     if (!engine) return
     framesSinceMount++
     if (onFirstFrame) { const f = onFirstFrame; onFirstFrame = null; f() }
-    if (ramp >= 0 && ramp < RAMP_FRAMES) { ramp++; setAlpha(ramp / RAMP_FRAMES) }
+    if (outReq) {
+      outReq.n--
+      setAlpha(rampAlpha(outReq.n - 1))
+      if (outReq.n <= 0) { const r = outReq; queueMicrotask(() => { outReq = null; r.done(handOutNow(r.clear)) }) }
+    } else if (ramp >= 0 && ramp < RAMP_FRAMES) { ramp++; setAlpha(rampAlpha(ramp)) }
     // Not yet handed in: once ready, stop drawing (outside this callback: the frame re-arms itself after onTick).
     if (!shown && !paused && ready()) queueMicrotask(() => { if (!shown && engine) { engine.pause(); paused = true } })
-    if (shown && engine.debugState().cameraFromCentre >= HANDOFF_OUT) queueMicrotask(() => { if (shown) hooks.onZoomOut() })
+    if (shown && !outReq && engine.debugState().cameraFromCentre >= HANDOFF_OUT) queueMicrotask(() => { if (shown && !outReq) hooks.onZoomOut() })
   }
   const ready = () => !!engine && catalogSet && framesSinceMount > 1 && texturesReady()
 
@@ -80,8 +89,25 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     },
     /** While shown and v2 still flies (the rest of a flight): the engine follows v2's pose. */
     follow(rel: Vec3, up: Vec3) { if (engine && shown) engine.setCameraPose(axes.v2ToEngine(rel), axes.v2ToEngine(up), [0, 0, 0]) },
-    /** Hand back: the engine's camera (relative to Earth, radii) and up in v2 axes. Back clears the selected satellite. */
-    handOut(clear: boolean): { rel: Vec3; up: Vec3 } | null {
+    /** Hand back after the dots ramp out (about 11 engine frames); `done` gets the engine's pose. Back clears the selected satellite. */
+    requestOut(clear: boolean, done: (r: { rel: Vec3; up: Vec3 } | null) => void) {
+      if (!engine || !shown) return done(null)
+      if (outReq) return
+      outReq = { clear, done, n: Math.max(1, ramp >= 0 ? ramp : RAMP_FRAMES) + 1 }
+      ramp = -1
+    },
+    get leaving() { return !!outReq },
+    /** Hand back at once (the camera relative to Earth in radii and up, in v2 axes). */
+    handOut: (clear: boolean) => handOutNow(clear),
+    dispose() {
+      disposed = true
+      engine?.dispose()
+      engine?.releaseContext()
+      engine = null
+      box.remove()
+    },
+  }
+  function handOutNow(clear: boolean): { rel: Vec3; up: Vec3 } | null {
       if (!engine || !shown) return null
       const c = engine.getCameraPose()
       const rel = axes.engineToV2(c.position), up = axes.engineToV2(c.up)
@@ -95,13 +121,5 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
       hooks.onShown(false)
       log.push({ kind: clear ? 'out-back' : 'out', at: performance.now() })
       return { rel, up }
-    },
-    dispose() {
-      disposed = true
-      engine?.dispose()
-      engine?.releaseContext()
-      engine = null
-      box.remove()
-    },
   }
 }
