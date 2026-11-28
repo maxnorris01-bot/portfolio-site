@@ -60,12 +60,17 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length 
 let renderer = null
 function setup() {
   const canvas = document.createElement('canvas'); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; document.getElementById('host').append(canvas)
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setSize(W, H, false); gl = renderer.getContext()
+  // Iteration 1: no antialiasing on the measuring view, as spike 2 (the first run's F5 line pixels were split over two columns by MSAA).
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false }); renderer.setSize(W, H, false); gl = renderer.getContext()
 }
 const sabotage = (w) => ({ ...w, planets: w.planets.map((p) => ({ ...p, pos: p.pos.map(Math.fround), orbit: p.orbit.map((v) => v.map(Math.fround)) })), moon: { ...w.moon, pos: w.moon.pos.map(Math.fround) } })
 function viewOf(kind = 'real') {
   const world = kind === 'sabotage' ? sabotage(computeFocusWorld(time)) : computeFocusWorld(time)
-  const v = createSolarView(renderer, world, 1, { bodies: true }); v.setSize(W, H, 1); return v
+  const v = createSolarView(renderer, world, 1, { bodies: true }); v.setSize(W, H, 1)
+  // Iteration 1: probes are drawn last, as spike 2's (the first run's planet markers covered them from 3,000 to about 70 radii).
+  const attach = v.attach
+  v.attach = (...a) => { const h = attach(...a); for (const p of h.copies.values()) p.renderOrder = 10; return h }
+  return v
 }
 const MAGENTA = 0xff00ff, MAGENTA_P = MAGENTA
 
@@ -132,12 +137,13 @@ function flight(n, kind = 'real') {
   const steps = [], errs = [], hand = [], pops = []; let lost = 0, prev = null, prevCalls = null
   for (let k = 0; k < poses.length; k++) {
     const p = poses[k], far = p.d > 20 * r
-    if (far && !C) C = view.attach(n, MAGENTA, 6, [0, 0, 0])
-    if (!far && C) { C.detach(); C = null }
+    let mine = false // iteration 1: the harness's own attach or detach on this frame is not a pop
+    if (far && !C) { C = view.attach(n, MAGENTA, 6, [0, 0, 0]); mine = k > 0 }
+    if (!far && C) { C.detach(); C = null; mine = true }
     renderer.info.reset(); view.render(p)
     const ev = view.events || [], calls = renderer.info.render.calls
     if (ev.length) hand.push({ frame: k, events: ev.map((e) => `${e.frame} ${e.to}`).join(', ') })
-    if (prevCalls !== null && calls !== prevCalls && !ev.length) pops.push(k)
+    if (prevCalls !== null && calls !== prevCalls && !ev.length && !mine) pops.push(k)
     prevCalls = calls
     const truth = Mpt(n), ref = proj(p, truth), m = centroid(ref)
     if (!m) { lost++; steps.push(null); errs.push(null); prev = null; continue }
