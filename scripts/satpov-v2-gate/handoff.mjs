@@ -59,7 +59,7 @@ const INIT = () => {
   const g = HTMLCanvasElement.prototype.getContext
   HTMLCanvasElement.prototype.getContext = function (t, ...r) {
     const c = g.call(this, t, ...r)
-    if (c && /webgl/.test(t) && !this.__ctxCounted) { this.__ctxCounted = true; window.__ctx.alive++; window.__ctx.created++; window.__ctx.max = Math.max(window.__ctx.max, window.__ctx.alive); reg.register(this, 1, this); this.addEventListener('webglcontextlost', () => { if (!this.__lost) { this.__lost = true; window.__ctx.alive--; reg.unregister(this) } }) // round 2: unregister token, so a released context is not counted down twice }
+    if (c && /webgl/.test(t) && !this.__ctxCounted) { this.__ctxCounted = true; window.__ctx.alive++; window.__ctx.created++; window.__ctx.max = Math.max(window.__ctx.max, window.__ctx.alive); reg.register(this, 1, this); this.addEventListener('webglcontextlost', () => { if (!this.__lost) { this.__lost = true; window.__ctx.alive--; reg.unregister(this) } }) /* round 2: unregister token, so a released context is not counted down twice */ }
     return c
   }
 }
