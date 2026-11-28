@@ -218,6 +218,16 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** The globe's local +X (prime meridian) and +Y (pole) in world axes. */
+    /** PR 5: put a real texture on a body's globe (the material turns white so the map shows its own colours) and hide the graticule. */
+    setTexture(n: BodyName, tex: THREE.Texture) {
+      const g = passes.get(n)?.globe
+      if (!g || n === 'Earth') return
+      const m = g.material as THREE.MeshLambertMaterial
+      m.map = tex
+      m.color.set(0xffffff)
+      m.needsUpdate = true
+      for (const c of g.children) c.visible = false
+    },
     /** PR 4: the engine-built Earth (its mesh, shader uniforms and texture readiness). */
     earth: earthLook!,
     orientation(n: BodyName) { const q = n === 'Earth' ? earthLook!.mesh.getWorldQuaternion(new THREE.Quaternion()) : passes.get(n)!.globe.quaternion; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return { x: [x.x, x.y, x.z] as Vec3, y: [y.x, y.y, y.z] as Vec3 } },
