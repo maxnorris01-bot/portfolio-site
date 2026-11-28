@@ -120,7 +120,8 @@ try {
           await page.waitForFunction(() => window.__gl.some((s) => s.canvas.classList.contains('sp2-canvas') && !s.lost))
           const inside = await page.evaluate(glState)
           const box = await page.locator('.sp2-canvas').boundingBox()
-          const container = await page.locator('.sp2-page .page-container').boundingBox()
+          // The container's content box (padding excluded): the width the view can fill (iteration 1: the first run used the border box).
+          const container = await page.locator('.sp2-page .page-container').evaluate((el) => { const cs = getComputedStyle(el); return { width: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) } })
           const buf = await page.evaluate(() => { const c = document.querySelector('.sp2-canvas'); return { w: c.width, h: c.height } })
           await page.getByRole('link', { name: 'Home', exact: true }).first().click()
           await page.waitForSelector('.home-slot-live, .home-title')
