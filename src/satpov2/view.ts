@@ -1,0 +1,159 @@
+// The v2 solar system view: one pass, rendered camera-relative. The camera stays at three's origin and every object is placed at its own
+// double-precision position minus the camera's (so nothing large ever reaches float32). Near and far planes are set every frame from the
+// nearest and farthest things; orbit and grid lines are clipped against the near plane in doubles on the CPU and written camera-relative.
+// Sun, lines and markers share the one pass, so the depth test sorts them.
+import * as THREE from 'three'
+import { type Pose, VFOV_DEG } from './camera'
+import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type Vec3, type World } from './world'
+
+export const CLEAR = 0x05070d
+export const SUN_COLOR = 0xffd24a
+export const GRID_COLOR = 0x2a4466
+export const MARKER_PX = 9
+export const SUN_MARKER_PX = 12
+const RING_SEGMENTS = 256
+
+export type Layers = { grid: boolean; orbits: boolean; markers: boolean; sun: boolean }
+
+/** A constant-size, soft-edged round point (size in CSS px, times the pixel ratio). */
+function marker(color: number, px: number) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
+  const c = new THREE.Color(color)
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: 'uniform float uSize; void main(){ gl_PointSize=uSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform float uSize; uniform vec3 uColor; void main(){ float R=uSize*0.5; float d=length(gl_PointCoord-0.5)*uSize; float a=1.0-smoothstep(R-1.5,R,d); if(a<=0.0) discard; gl_FragColor=vec4(uColor,a); }',
+  })
+  const p = new THREE.Points(g, m)
+  p.frustumCulled = false
+  p.renderOrder = 2
+  return p
+}
+
+/** A set of closed polylines (world AU doubles) drawn as segments, clipped and written camera-relative each frame. */
+function lineSet(loops: Vec3[][], color: number) {
+  const segs = loops.reduce((n, l) => n + l.length, 0)
+  const pts = new Float64Array(segs * 6)
+  let k = 0
+  for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; pts.set(a, k); pts.set(b, k + 3); k += 6 }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 6), 3))
+  const obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }))
+  obj.frustumCulled = false
+  obj.renderOrder = 1
+  return { obj, pts }
+}
+
+/** Clip every segment against the plane `dot(p - cam, f) = m` and write the kept parts relative to the camera. */
+function clipInto(set: ReturnType<typeof lineSet>, cam: Vec3, f: Vec3, m: number) {
+  const src = set.pts, attr = set.obj.geometry.attributes.position as THREE.BufferAttribute, out = attr.array as Float32Array
+  let k = 0
+  for (let i = 0; i < src.length; i += 6) {
+    const ax = src[i] - cam[0], ay = src[i + 1] - cam[1], az = src[i + 2] - cam[2], bx = src[i + 3] - cam[0], by = src[i + 4] - cam[1], bz = src[i + 5] - cam[2]
+    const da = ax * f[0] + ay * f[1] + az * f[2] - m, db = bx * f[0] + by * f[1] + bz * f[2] - m
+    if (da < 0 && db < 0) continue
+    const t = da / (da - db)
+    if (da < 0) { out[k] = ax + (bx - ax) * t; out[k + 1] = ay + (by - ay) * t; out[k + 2] = az + (bz - az) * t } else { out[k] = ax; out[k + 1] = ay; out[k + 2] = az }
+    if (db < 0) { out[k + 3] = ax + (bx - ax) * t; out[k + 4] = ay + (by - ay) * t; out[k + 5] = az + (bz - az) * t } else { out[k + 3] = bx; out[k + 4] = by; out[k + 5] = bz }
+    k += 6
+  }
+  set.obj.geometry.setDrawRange(0, k / 3)
+  attr.needsUpdate = true
+}
+
+const ringLoop = (r: number): Vec3[] => Array.from({ length: RING_SEGMENTS }, (_, i) => { const a = (i / RING_SEGMENTS) * 2 * Math.PI; return [r * Math.cos(a), 0, r * Math.sin(a)] as Vec3 })
+
+/** The view draws with a renderer its owner creates and releases (the page owns the one WebGL context). */
+export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pixelRatio = 1) {
+  renderer.setPixelRatio(pixelRatio)
+  renderer.setClearColor(CLEAR, 1)
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(VFOV_DEG, 1, 1e-6, 1e3)
+  const dim = (c: number) => new THREE.Color(c).multiplyScalar(0.55).getHex()
+
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: SUN_COLOR }))
+  sun.scale.setScalar(SUN_RADIUS_AU)
+  sun.frustumCulled = false
+  const sunMarker = marker(SUN_COLOR, SUN_MARKER_PX)
+  const grid = lineSet(GRID_RINGS_AU.map(ringLoop), GRID_COLOR)
+  const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color)))
+  const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
+  scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...markers)
+  // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
+  const lineVerts = [grid, ...orbits]
+
+  const layers: Layers = { grid: true, orbits: true, markers: true, sun: true }
+  let ratio = pixelRatio
+  const setMarkerSize = () => {
+    for (const m of markers) (m.material as THREE.ShaderMaterial).uniforms.uSize.value = MARKER_PX * ratio
+    ;(sunMarker.material as THREE.ShaderMaterial).uniforms.uSize.value = SUN_MARKER_PX * ratio
+  }
+  setMarkerSize()
+
+  return {
+    renderer,
+    world,
+    layers,
+    setLayers(l: Partial<Layers>) { Object.assign(layers, l) },
+    setSize(w: number, h: number, pr = ratio) {
+      ratio = pr
+      renderer.setPixelRatio(pr)
+      renderer.setSize(w, h, false)
+      camera.aspect = w / h
+      setMarkerSize()
+    },
+    /** Draw the world from a pose (heliocentric AU doubles). */
+    render(pose: Pose) {
+      const cam = pose.pos, f = norm(sub(pose.target, cam))
+      let dBody = len(cam) - SUN_RADIUS_AU
+      for (const p of world.planets) dBody = Math.min(dBody, len(sub(p.pos, cam)))
+      dBody = Math.max(dBody, 1e-9)
+      let dLine = Infinity
+      for (const s of lineVerts) {
+        if ((s === grid && !layers.grid) || (s !== grid && !layers.orbits)) continue
+        const a = s.pts
+        for (let i = 0; i < a.length; i += 6) dLine = Math.min(dLine, Math.hypot(a[i] - cam[0], a[i + 1] - cam[1], a[i + 2] - cam[2]))
+      }
+      const near = 0.4 * Math.min(dBody, Math.max(dLine, 0.05 * dBody))
+      camera.near = near
+      camera.far = len(cam) + 60
+      camera.updateProjectionMatrix()
+      camera.position.set(0, 0, 0)
+      camera.up.set(0, 1, 0)
+      camera.lookAt(f[0], f[1], f[2])
+      camera.updateMatrixWorld()
+
+      const rel = (p: Vec3) => sub(p, cam)
+      sun.position.set(...rel([0, 0, 0]))
+      sunMarker.position.copy(sun.position)
+      sun.visible = sunMarker.visible = layers.sun
+      grid.obj.position.set(0, 0, 0)
+      grid.obj.visible = layers.grid
+      if (layers.grid) clipInto(grid, cam, f, near * 1.01)
+      world.planets.forEach((p, i) => {
+        orbits[i].obj.visible = layers.orbits
+        if (layers.orbits) clipInto(orbits[i], cam, f, near * 1.01)
+        markers[i].position.set(...rel(p.pos))
+        markers[i].visible = layers.markers
+      })
+      renderer.render(scene, camera)
+    },
+    /** The grid's normal in world axes (its local +Y). */
+    gridNormal(): Vec3 {
+      const v = new THREE.Vector3(0, 1, 0).applyQuaternion(grid.obj.quaternion)
+      return [v.x, v.y, v.z]
+    },
+    dispose() {
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        m.geometry?.dispose()
+        const mat = m.material as THREE.Material | undefined
+        mat?.dispose()
+      })
+    },
+  }
+}
+export type SolarView = ReturnType<typeof createSolarView>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SatPOV v2 PR 2 harness (not shipped)</title>
+<style>
+  html, body { margin: 0; background: #000; color: #9fd; font: 14px monospace; }
+  #host { position: relative; width: 640px; height: 360px; }
+  body.fps #host { width: 100vw; height: 100vh; }
+  #ui { position: fixed; top: 8px; left: 8px; z-index: 5; background: #000a; padding: 4px; display: none; }
+  body.fps #ui { display: block; }
+  button { font: inherit; padding: 6px 10px; }
+  #measure { display: block; }
+</style>
+</head>
+<body>
+<div id="ui"><button id="run">Run 10 s</button> <span id="out">ready: press Run 10 s (whole-system view turning, native resolution)</span></div>
+<div id="host"></div>
+<script type="module" src="./solar-harness.js"></script>
+</body>
+</html>
