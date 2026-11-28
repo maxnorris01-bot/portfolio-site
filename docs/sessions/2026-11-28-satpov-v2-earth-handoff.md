@@ -111,3 +111,49 @@ Note: the flag module turns on only for the exact string `true`, so `VITE_SHOW_S
 - The old-tab pick A/B (E1).
 - Whether the engine glow is the cause of the E3 zoom-out and E4 failures.
 - Real textures beyond the 2k day and night (the same files on both sides).
+
+## Round 2 (Max: one labelled extra iteration, 30 min cap), 13:27 to 13:34
+
+**Engine additions (Max), `src/globe/engine.ts` +14 lines, 0 changed:**
+- `getCameraPose()`: a copy of the camera's position and up, and the controls' target.
+- `texturesLoaded()`: the day image is complete and the night lights are ready.
+- `releaseContext()`: `renderer.forceContextLoss()`.
+
+Tests in `tests/globeengine-handoff.test.ts` (+1 test). `earthhandoff.ts` uses them; the private casts are deleted, and v2 calls `releaseContext()` after `dispose()`.
+
+**Diagnostics:**
+- **Back without a pick:** centre 1.43 px, diameter 0.19%, at 4.00 radii, FOV 40/40.
+- **Back after picking "CALSPHERE 1 #0":** identical. The pick changed neither the camera nor the target (0, 0, 0); `inspected` stayed null.
+- Round 1's 71% does not reproduce. FOV, distance (4.0000 on both), zoom (1), view offset (none) and the pose v2 reads (`getCameraPose`) all agree. I could not identify round 1's cause. Its Back followed the E8 momentum test and the E9 wheel, which round 2 does not repeat.
+- **Remaining Back miss: the 1 px jump.** Both sides' fitted disc centres are about 7 px off the true centre: v2 (633.2, 363.0), engine (633.2, 364.4). Both cameras aim exactly at Earth's centre, which projects to (640, 360). The fit of a 498 px disc with a dark night limb is biased on both sides. The 1.47 px is the difference of two biased fits. Measurement definition: Max decides.
+- **Zoom-out, same camera:** dots hidden, centre 0.19 px and diameter 0.31%; dots shown, centre 0.53 px and diameter 6.79%. Round 1's 7.2% was the **catalog dots** at the limb, not glow (Globe mode has none) and not a real size mismatch.
+
+**Product fixes (the extra iteration):**
+- The dots **ramp out before every hand-back** (Back, zoom-out, the list, Reset), so the engine's last frame has none. The swap follows the first dotless frame, after 11 engine frames.
+- The ramp-in is eased: alpha = (k/10)^1.6 over 10 frames.
+
+**Amendment 1** (`docs/satpov-v2-pr4-rules-amendment-1.md`, ae9e540): the ramp metric is the difference against the alpha-0 frame at the same camera.
+
+**Re-runs:** one round 2 gate mode run; a harness fix and a rerun; E2 with a counter fix and a rerun.
+
+| Rule | Round 2 result |
+|---|---|
+| E2 | **PASS**: max 2 contexts alive, 0 → 0 after GC, 10 created, one engine per visit, removed on leaving, 0 errors |
+| E3 in | PASS (unchanged): centre 0.51 px, diameter 1.70% |
+| E3/E7 out by zoom-out | **PASS**: centre 0.19 px, diameter 0.31% at 30.00 radii |
+| E3/E7 out by Back | **FAIL on the 1 px jump only**: centre 1.47 px, diameter 0.20%; the rest within limits. Both fits sit about 7 px off the true centre (measurement, see above) |
+| E4 | **FAIL on the line check only**: the amended ramp passes (largest change 29.3, limit 42.7, final 256.1); the last v2 frame has 5 pixels within 4 of a line colour, Earth-texture pixels inside the disc (lines and grid are off by state). Not amended. |
+| E6 | **PASS**: flight ended at 5.5 s; hand-in within E3; amended ramp passes |
+| E7 | Zoom-out return PASS; Back return fails only on the jump as above. Paused draws 0; the label is hidden and the selection cleared after Back. |
+| E13 | PASS (rerun with E2) |
+| E1 | Old-tab pick skipped (Max by hand). Tests 952 (948 + 4 new), 0 fail. Build and lint pass. Page text and `check:layout` from round 1 (`main`-equal). |
+
+**Not rerun in round 2:** PR 2's and PR 3's gates and the page-text comparison. The product changes touch only the Earth engine path, which those gates do not use (PR 3 runs with the hand-off off).
+
+**Caps:**
+- 4 screenshots this round.
+- **A third test-suite run** (product code changed).
+- **A second build and lint.**
+- **Four gate invocations** with fixes in between.
+- One commit fixed my own broken comment in the gate script.
+- About 7 minutes.
