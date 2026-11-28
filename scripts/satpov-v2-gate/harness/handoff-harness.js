@@ -54,6 +54,13 @@ function analyse({ buf, w, h }) {
   for (let p = 0; p < N; p++) { const x = p % w, y = (p - x) / w; if (Math.hypot(x + 0.5 - fit.cx, y + 0.5 - fit.cy) <= fit.r + 3) continue; dots += Math.max(0, lum[p] - 6.8) / 255 }
   return { cx: fit.cx, cy: fit.cy, d: 2 * fit.r, dots }
 }
+/** A frame buffer (bottom-up rows) as a 640 px wide PNG data URL (E3's visual comparison). */
+function toPng({ buf, w, h }) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h)
+  for (let y = 0; y < h; y++) im.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4)
+  g.putImageData(im, 0, 0); const s = document.createElement('canvas'); s.width = 640; s.height = Math.round((640 * h) / w); s.getContext('2d').drawImage(c, 0, 0, s.width, s.height)
+  return s.toDataURL('image/png')
+}
 const compare = (a, b) => (!a || !b ? { ok: false, reason: 'no disc', a, b } : { centrePx: Math.hypot(a.cx - b.cx, a.cy - b.cy), diamPct: (Math.abs(b.d - a.d) / a.d) * 100, a, b })
 const ang = (u, v) => (Math.acos(Math.min(1, Math.max(-1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v))))) * 180) / Math.PI
 const screenAngle = (cam, dir) => { cam.updateMatrixWorld(); const v = new THREE.Vector3(...dir).transformDirection(cam.matrixWorldInverse); return (Math.atan2(v.y, v.x) * 180) / Math.PI }
@@ -62,7 +69,7 @@ const wrap = (d) => { let x = Math.abs(d) % 360; return x > 180 ? 360 - x : x }
 // ---- engine hooks (measurement casts) ----
 let hooked = null
 function hookEngine() {
-  const e = M.earth.engine
+  const e = M.earth?.engine
   if (!e || hooked === e) return
   hooked = e
   const r = e.renderer, orig = r.render.bind(r)
@@ -71,12 +78,16 @@ function hookEngine() {
 let engArm = null
 const nextEngineFrame = (fn) => new Promise((res) => { engArm = (e, gl) => res(fn(e, gl)) })
 const raf = () => new Promise((r) => requestAnimationFrame(r))
-const engineSide = (e, gl) => ({ a: analyse(readGL(gl)), fov: e.camera.fov, sun: e.earthUniforms.sunDir.value.toArray(), cam: e.camera.clone(), simMs: e.debugState().simMs, pos: e.camera.position.toArray(), up: e.camera.up.toArray() })
+const engineSide = (e, gl) => { const fr = readGL(gl); return { png: window.__wantShots ? toPng(fr) : null, a: analyse(fr), fov: e.camera.fov, sun: e.earthUniforms.sunDir.value.toArray(), cam: e.camera.clone(), simMs: e.debugState().simMs, pos: e.camera.position.toArray(), up: e.camera.up.toArray() } }
 function v2Side() {
   const pose = M.pose(), E = M.view.world.planets.find((p) => p.name === 'Earth').pos, rE = 6378.137 / AU_KM
   const rel = pose.pos.map((x, i) => (x - E[i]) / rE), f = pose.target.map((x, i) => x - pose.pos[i])
   const cam = new THREE.PerspectiveCamera(M.view.fov, 1280 / 720); cam.position.set(...rel); cam.up.set(0, 1, 0); cam.lookAt(rel[0] + f[0], rel[1] + f[1], rel[2] + f[2])
-  return { a: analyse(readGL(renderer.getContext())), fov: M.view.fov, sun: M.view.bodies.earth.uniforms.sunDir.value.toArray(), cam, rel, dist: Math.hypot(...rel) }
+  const gl = renderer.getContext(), fr = readGL(gl)
+  const cols = [...M.view.world.planets.map((p) => new THREE.Color(p.color).multiplyScalar(0.55).getHex()), 0x2a4466].map((c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255])
+  let linePx = 0
+  for (let i = 0; i < fr.buf.length; i += 4) { const r = fr.buf[i], g = fr.buf[i + 1], b = fr.buf[i + 2]; if (cols.some((c) => Math.abs(c[0] - r) <= 4 && Math.abs(c[1] - g) <= 4 && Math.abs(c[2] - b) <= 4)) linePx++ }
+  return { png: window.__wantShots ? toPng(fr) : null, linePx, a: analyse(fr), fov: M.view.fov, sun: M.view.bodies.earth.uniforms.sunDir.value.toArray(), cam, rel, dist: Math.hypot(...rel) }
 }
 function e3(v, g) {
   const c = compare(v.a, g.a)
@@ -84,6 +95,7 @@ function e3(v, g) {
   const moonE = geocentricDirection(geocentricBodies(time).find((b) => b.key === 'moon'), j2000ToDateMatrix(time))
   const termDeg = wrap(screenAngle(v.cam, v.sun) - screenAngle(g.cam, g.sun))
   const out = { ...c, sunDeg: ang(vSunE, sunDirectionScene(time)), engineSunUniformDeg: ang(g.sun, sunDirectionScene(time)), moonDeg: ang(axes.v2ToEngine(moonV2), moonE), termDeg, fovV2: v.fov, fovEngine: g.fov, clockSame: Math.abs(g.simMs - time.getTime()) < 1, dist: v.dist }
+  out.pngV2 = v.png; out.pngEngine = g.png
   out.pass = !!(c.a && c.b) && out.centrePx <= 2 && out.diamPct <= 2 && out.sunDeg <= 1 && out.moonDeg <= 1 && termDeg <= 1 && Math.abs(v.fov - g.fov) < 1e-9 && out.clockSame && out.centrePx <= 1
   delete out.a; delete out.b
   out.v2 = c.a && { cx: c.a.cx, cy: c.a.cy, d: c.a.d }; out.engine = c.b && { cx: c.b.cx, cy: c.b.cy, d: c.b.d }
@@ -100,29 +112,63 @@ async function premount(timeoutMs = 20000) {
   return true
 }
 /** Fly to Earth from the solar view (injected clock), measuring the hand-in. `control`: no camera matching. */
-async function handIn({ control = false, shots = false } = {}) {
-  hookEngine()
-  if (control) M.earth.engine.setCameraPose = () => {}
+async function handIn({ control = false, shots = false, timeoutMs = 60000 } = {}) {
+  window.__inCalled = false
+  const t0 = performance.now()
   M.focusOn('Earth')
-  let lastV2 = null, res = null, frames = 0, inFrame = null, rampDots = []
+  let lastV2 = null, res = null, frames = 0, inFrame = null, rampDots = [], flightEnded = null
   while (M.flying || !M.earth.shown) {
     window.__T += 1000 / 60; frames++
+    hookEngine()
+    if (control && M.earth.engine && !M.earth.engine.__noop) { M.earth.engine.setCameraPose = () => {}; M.earth.engine.__noop = true }
+    if (performance.now() - t0 > timeoutMs) break
     const wasShown = M.earth.shown
     M.draw()
+    if (!M.flying && flightEnded === null) flightEnded = performance.now() - t0
     if (!wasShown && !M.earth.shown) { const p = M.pose(), E = M.view.world.planets.find((pp) => pp.name === 'Earth').pos; if (Math.hypot(...p.pos.map((x, i) => x - E[i])) * AU_KM / 6378.137 < 40) lastV2 = v2Side() }
     if (window.__inCalled && !res) {
       // this draw triggered the hand-in: the engine's next frame is its first
       const g = await nextEngineFrame((e, gl) => engineSide(e, gl))
       if (shots) await window.__shot?.('handin-engine')
-      res = e3(lastV2, g); inFrame = frames
+      res = e3(lastV2, g); inFrame = frames; res.linePxLastV2 = lastV2.linePx; res.spin = spin()
       for (let k = 0; k < 20; k++) rampDots.push(await nextEngineFrame((e, gl) => analyse(readGL(gl))?.dots ?? null))
     }
     await raf()
     if (frames > 2000) break
   }
-  return { e3: res, frames, inFrame, rampDots, shown: M.earth.shown, flying: M.flying }
+  return { e3: res, frames, inFrame, rampDots, shown: M.earth.shown, flying: M.flying, ms: performance.now() - t0, flightEndedMs: flightEnded }
 }
-window.HM = { premount, handIn, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf, nextEngineFrame, analyse, readGL }
+// E5: v2 Earth's prime meridian (world, v2 axes) mapped to engine axes against the engine Earth's (cast read of earth.rotation.y).
+function spin() {
+  const q = M.view.bodies.earth.mesh.getWorldQuaternion(new THREE.Quaternion()), xV2 = new THREE.Vector3(1, 0, 0).applyQuaternion(q).toArray(), yV2 = new THREE.Vector3(0, 1, 0).applyQuaternion(q).toArray()
+  const e = M.earth.engine, ry = e.earth.rotation.y
+  return { spinDeg: ang(axes.v2ToEngine(xV2), [Math.cos(ry), 0, -Math.sin(ry)]), poleDeg: ang(axes.v2ToEngine(yV2), [0, 1, 0]) }
+}
+/** E3 out by Back: the engine's last frame, then v2's first frame at that pose. */
+async function backOut() {
+  const g = await nextEngineFrame((e, gl) => engineSide(e, gl))
+  M.back(); M.draw()
+  const v = v2Side(), r = e3(v, g)
+  while (M.flying) { window.__T += 1000 / 60; M.draw() }
+  return { e3: r, inspectedAfter: M.earth.engine.debugState().inspected, shown: M.earth.shown, focus: M.focus }
+}
+/** Capture every engine frame (for the zoom-out hand-back, whose last engine frame is not known in advance). */
+function captureAll(on) { window.__lastEng = null; hookEngine(); const e = M.earth.engine, r = e.renderer, base = r.render; if (on) { r.__base = base; r.render = (sc, c) => { base(sc, c); if (M.earth.shown) window.__lastEng = engineSide(e, r.getContext()) } } else if (r.__base) r.render = r.__base }
+function afterZoomOut() { M.draw(); const v = v2Side(); return { e3: e3(v, window.__lastEng), focus: M.focus } }
+/** A fixture satellite on screen in the engine view (cast reads of positions and camera), for the pick. */
+function satOnScreen() {
+  const e = M.earth.engine, pos = e.positions, cam = e.camera, w = 1280, h = 720, v = new THREE.Vector3()
+  cam.updateMatrixWorld()
+  for (let i = 0; i < pos.length / 3; i++) {
+    v.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])
+    const d = v.distanceTo(cam.position), toC = cam.position.length(), p = v.clone().project(cam)
+    if (p.z > 1 || Math.abs(p.x) > 0.8 || Math.abs(p.y) > 0.8 || d > toC) continue // in view and on the near side
+    return { i, name: M.earth.objects[i].name, x: (p.x * 0.5 + 0.5) * w, y: (-p.y * 0.5 + 0.5) * h }
+  }
+  return null
+}
+const engineState = () => { const e = M.earth.engine; return { mode: e.viewMode, simMs: e.debugState().simMs, inspected: e.debugState().inspected, fromCentre: e.debugState().cameraFromCentre, pos: e.camera.position.toArray(), draws: e.renderer.domElement.__draws || 0 } }
+window.HM = { premount, handIn, spin, backOut, captureAll, afterZoomOut, satOnScreen, engineState, hookEngine, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf, nextEngineFrame, analyse, readGL }
 // Spy on handIn (harness wrapper; shipped code unchanged).
 const hi = M.earth?.handIn
 if (M.earth && hi) M.earth.handIn = (...a) => { window.__inCalled = true; return hi.apply(M.earth, a) }
