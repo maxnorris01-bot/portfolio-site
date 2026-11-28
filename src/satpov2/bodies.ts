@@ -5,6 +5,8 @@
 // is drawn last when it is. Objects are placed camera-relative from doubles every frame.
 import * as THREE from 'three'
 import type { Frames, FrameId } from './frames'
+import { EARTH_FRAGMENT_SHADER, EARTH_VERTEX_SHADER } from '../globe/daynight'
+import { axesAt } from './earthaxes'
 import { AU_KM, len, mul, norm, sub, type BodyName, type Orientation, type Vec3, type World } from './world'
 
 export const BODY_TINT: Record<BodyName, number> = {
@@ -92,13 +94,41 @@ function clippedLoop(pts: Vec3[], color: number) {
 
 type Attachment = { body: BodyName; offset: Vec3; copies: Map<FrameId, THREE.Points> }
 
+/**
+ * PR 4 (E5): v2's Earth is built as the globe engine's: the same sphere, the engine's day/night shader and textures, spun by the engine's
+ * earthRotationY(gstime). A group carries the fixed rotation from the engine's axes to v2's. The shader lights by `sunDir` in world (v2) axes.
+ */
+function engineEarth(time: Date, sunDirV2: Vec3) {
+  const axes = axesAt(time)
+  const loader = new THREE.TextureLoader()
+  const day = loader.load('/textures/earth-day-2k.jpg')
+  day.colorSpace = THREE.SRGBColorSpace
+  const night = loader.load('/textures/earth-night-2k.jpg')
+  night.colorSpace = THREE.SRGBColorSpace
+  const uniforms = {
+    dayMap: { value: day }, nightMap: { value: night }, tint: { value: new THREE.Color(0xc4c4c4) },
+    sunDir: { value: new THREE.Vector3(...sunDirV2) }, enabled: { value: 1 }, hasLights: { value: 1 },
+  }
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms, vertexShader: EARTH_VERTEX_SHADER, fragmentShader: EARTH_FRAGMENT_SHADER }))
+  mesh.rotation.y = axes.spinY
+  mesh.frustumCulled = false
+  const group = new THREE.Mesh()
+  const ex = axes.engineToV2([1, 0, 0]), ey = axes.engineToV2([0, 1, 0]), ez = axes.engineToV2([0, 0, 1])
+  group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...ey), new THREE.Vector3(...ez)))
+  group.add(mesh)
+  group.frustumCulled = false
+  return { group, mesh, uniforms, ready: () => !!((day.image as HTMLImageElement | undefined)?.complete && (night.image as HTMLImageElement | undefined)?.complete) }
+}
+
 export function createBodyPasses(world: World, frames: Frames, solarScene: THREE.Scene, markerPx: number, dim: (c: number) => number) {
   const moon = world.moon!
   const bodies = [...world.planets.map((p) => ({ name: p.name as BodyName, color: p.color, rKm: p.radiusKm, orient: p.orient!, track: p.track })), { name: 'Moon' as BodyName, color: moon.color, rKm: moon.radiusKm, orient: moon.orient, track: undefined as Vec3[] | undefined }]
   const passes = new Map<BodyName, { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof clippedLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh }>()
+  let earthLook: ReturnType<typeof engineEarth> | null = null
   for (const b of bodies) {
     const scene = new THREE.Scene()
-    const g = globe(b.name, b.orient)
+    if (b.name === 'Earth') earthLook = engineEarth(world.time, norm(mul(world.planets.find((p) => p.name === 'Earth')!.pos, -1)))
+    const g = b.name === 'Earth' ? earthLook!.group : globe(b.name, b.orient)
     const light = new THREE.DirectionalLight(0xffffff, 2.6)
     scene.add(g, light, light.target, new THREE.AmbientLight(0xffffff, 0.35))
     const entry: { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof clippedLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh } = { scene, globe: g, light }
@@ -188,7 +218,9 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** The globe's local +X (prime meridian) and +Y (pole) in world axes. */
-    orientation(n: BodyName) { const q = passes.get(n)!.globe.quaternion; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return { x: [x.x, x.y, x.z] as Vec3, y: [y.x, y.y, y.z] as Vec3 } },
+    /** PR 4: the engine-built Earth (its mesh, shader uniforms and texture readiness). */
+    earth: earthLook!,
+    orientation(n: BodyName) { const q = n === 'Earth' ? earthLook!.mesh.getWorldQuaternion(new THREE.Quaternion()) : passes.get(n)!.globe.quaternion; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return { x: [x.x, x.y, x.z] as Vec3, y: [y.x, y.y, y.z] as Vec3 } },
     dispose() { for (const e of passes.values()) e.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.() }) },
   }
 }

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SatPOV v2 PR 4 harness (not shipped)</title>
+<style>
+  html, body { margin: 0; background: #000; color: #9fd; font: 14px monospace; }
+  #host { position: relative; width: 1280px; height: 720px; overflow: hidden; }
+  body.fps #host { width: 100vw; height: 100vh; }
+  #ui { position: fixed; bottom: 8px; left: 8px; z-index: 5; background: #000a; padding: 4px; display: none; }
+  body.fps #ui { display: block; }
+  button { font: inherit; padding: 6px 10px; }
+</style>
+</head>
+<body>
+<div id="ui"><button id="solar">Solar view (engine hidden, paused) 10 s</button> <button id="earthv">Earth view 10 s</button> <button id="bare">Bare engine 10 s</button> <span id="out">ready</span></div>
+<div id="host"></div>
+<script type="module" src="./handoff-harness.js"></script>
+</body>
+</html>
