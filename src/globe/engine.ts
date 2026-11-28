@@ -2919,6 +2919,37 @@ export class GlobeEngine {
   }
 
   /** Read-only state for dev-time checks (exposed on window in dev builds only). */
+  /**
+   * SatPOV v2 hand-off (additive): put the globe camera at `position` (Earth radii, scene axes) with `up`, looking at
+   * `target`. Any camera animation and any leftover drag, zoom or pan momentum are stopped, so the pose stays as set.
+   */
+  setCameraPose(position: readonly [number, number, number], up: readonly [number, number, number], target: readonly [number, number, number] = [0, 0, 0]) {
+    this.camAnim = null
+    this.controls.target.set(target[0], target[1], target[2])
+    this.camera.position.set(position[0], position[1], position[2])
+    this.camera.up.set(up[0], up[1], up[2])
+    this.camera.lookAt(this.controls.target)
+    const c = this.controls as unknown as { _movePrev: THREE.Vector2; _moveCurr: THREE.Vector2; _zoomStart: THREE.Vector2; _zoomEnd: THREE.Vector2; _panStart: THREE.Vector2; _panEnd: THREE.Vector2; _lastAngle: number }
+    c._movePrev.copy(c._moveCurr)
+    c._zoomStart.copy(c._zoomEnd)
+    c._panStart.copy(c._panEnd)
+    c._lastAngle = 0
+  }
+
+  private handoffPaused = false
+  /** SatPOV v2 hand-off (additive): stop the animation frame; nothing is drawn until resume(). Call it outside the engine's own callbacks. */
+  pause() {
+    if (this.handoffPaused) return
+    this.handoffPaused = true
+    cancelAnimationFrame(this.raf)
+  }
+  /** SatPOV v2 hand-off (additive): restart the animation frame after pause(). */
+  resume() {
+    if (!this.handoffPaused || this.disposed) return
+    this.handoffPaused = false
+    this.raf = requestAnimationFrame(this.frame)
+  }
+
   debugState() {
     return {
       cameraFromCentre: this.camera.position.length(),
