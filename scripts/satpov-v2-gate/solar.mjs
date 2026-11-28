@@ -72,7 +72,7 @@ try {
     const r4 = await page.evaluate(() => window.H.v4()); report.v4 = r4
     for (const v of ['whole', 'inner']) {
       const rows = r4.rows.filter((r) => r.view === v)
-      check(`V4 orbit lines, ${v} view: through marker worst ${f2(Math.max(...rows.map((r) => r.throughPx ?? 99)))} px; path worst ${f2(Math.max(...rows.map((r) => r.worstPx)))} px over ${rows.reduce((n, r) => n + r.samples, 0)} samples; failing: ${rows.filter((r) => !r.pass).map((r) => `${r.planet} (through ${f2(r.throughPx)}, ${r.fails} of ${r.samples})`).join(', ') || 'none'}`, rows.every((r) => r.pass))
+      check(`V4 orbit lines, ${v} view: measurable ${rows.filter((r) => r.measurable).map((r) => r.planet).join(' ') || 'none'}; through marker worst ${f2(Math.max(0, ...rows.filter((r) => r.throughPx != null).map((r) => r.throughPx)))} px; path worst ${f2(Math.max(...rows.map((r) => r.worstPx)))} px over ${rows.reduce((n, r) => n + r.samples, 0)} samples; failing: ${rows.filter((r) => !r.pass).map((r) => `${r.planet} (through ${f2(r.throughPx)}, ${r.fails} of ${r.samples})`).join(', ') || 'none'}`, rows.every((r) => r.pass))
     }
     check(`V4 depth: ${r4.depthBleedPixels} pixels behind the Sun bleed through (disc ${f2(r4.sunDiscPx)} px)`, r4.depthBleedPixels === 0)
     const r5 = await page.evaluate(() => window.H.v5()); report.v5 = r5
@@ -109,9 +109,9 @@ try {
     let s = await state(); lims.push(['zoom in', s.dist, inLimits(s)])
     for (let i = 0; i < 400; i++) await p.mouse.wheel(0, 500)
     s = await state(); lims.push(['zoom out', s.dist, inLimits(s)])
-    await p.mouse.move(320, 300); await p.mouse.down(); for (let i = 1; i <= 40; i++) await p.mouse.move(320, 300 - i * 100); await p.mouse.up()
+    for (let i = 0; i < 40; i++) { await p.mouse.move(320, 300); await p.mouse.down(); await p.mouse.move(320, 200); await p.mouse.up() } // iteration 1: 40 in-canvas drags of 100 px (moves outside the window are not delivered)
     s = await state(); lims.push(['drag up', (s.el * 180) / Math.PI, inLimits(s)])
-    await p.mouse.move(320, 60); await p.mouse.down(); for (let i = 1; i <= 40; i++) await p.mouse.move(320, 60 + i * 100); await p.mouse.up()
+    for (let i = 0; i < 40; i++) { await p.mouse.move(320, 60); await p.mouse.down(); await p.mouse.move(320, 160); await p.mouse.up() }
     s = await state(); lims.push(['drag down', (s.el * 180) / Math.PI, inLimits(s)])
     await p.keyboard.down('Shift'); await p.mouse.move(320, 180); await p.mouse.down(); for (let i = 1; i <= 100; i++) await p.mouse.move(320 + i * 200, 180); await p.mouse.up(); await p.keyboard.up('Shift')
     s = await state(); lims.push(['pan 20000 px', Math.hypot(...s.target), inLimits(s)])

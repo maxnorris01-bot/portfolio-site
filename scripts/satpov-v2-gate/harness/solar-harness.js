@@ -5,6 +5,8 @@
 import * as A from 'astronomy-engine'
 import * as THREE from 'three'
 import { mountSolarView } from '/src/satpov2/mount.ts'
+// Iteration 1: the page's own CSS (the first run had the button bar under the canvas, so Reset could not be clicked).
+import '/src/satpov2/SatpovV2Page.css'
 import { createSolarView, CLEAR, SUN_COLOR } from '/src/satpov2/view.ts'
 import { computeWorld, clockFrom } from '/src/satpov2/world.ts'
 
@@ -212,13 +214,16 @@ function v4() {
       const d = litNear(s, 1); worst = Math.max(worst, d); if (d > 1) fails++
     }
     view.dispose()
-    out.push({ view: pname, planet: p.name, throughPx: through, samples: counted, worstPx: worst, fails, pass: through !== null && through <= 1 && fails === 0 && counted > 0 })
+    // Iteration 1: a marker outside this view, or no sample in it, is reported as not measurable here instead of failing (the first run failed
+    // Saturn, Uranus and Neptune in the inner view only for that); every line must still be fully measured in at least one of the two views.
+    const markerIn = !!mp && mp[0] >= 0 && mp[1] >= 0 && mp[0] <= W && mp[1] <= H
+    out.push({ view: pname, planet: p.name, throughPx: markerIn ? through : null, samples: counted, worstPx: worst, fails, measurable: markerIn && counted > 0, pass: (!markerIn || through <= 1) && fails === 0 })
   }
   // depth: camera 0.05 AU from the Sun at elevation 3, everything behind the Sun must stay hidden
   const view = viewOf(base), pose = orbitPose([0, 0, 0], 0.05, 20, 3); view.render(pose)
   const rpx = k * Math.tan(Math.asin(SUN_R / 0.05)), bleed = discBleed(readAll(measure.gl), proj(pose, [0, 0, 0]), rpx - 2)
   view.dispose()
-  return { rows: out, depthBleedPixels: bleed, sunDiscPx: rpx, pass: out.every((r) => r.pass) && bleed === 0 }
+  return { rows: out, depthBleedPixels: bleed, sunDiscPx: rpx, pass: out.every((r) => r.pass) && bleed === 0 && base.planets.every((p) => out.some((r) => r.planet === p.name && r.measurable && r.pass)) }
 }
 
 // ---- V5 ----
