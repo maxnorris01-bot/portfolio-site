@@ -2,9 +2,8 @@
 // first time Earth is chosen, in its own box over the v2 canvas; it stays hidden and paused until the hand-off. At the hand-off it is given
 // v2's camera (through the fixed axes rotation), resumed, and shown inside its first render (so no frame shows neither canvas); its catalog
 // dots ramp in through setColors. On the way back its camera is read, it is paused again and hidden, and v2 continues from that pose.
-// The engine is imported lazily (its code stays out of the main bundle). Two private fields are READ (no writes) by cast: the camera (for
-// the return pose) and the texture-ready state; the engine has no public getter for them and its diff is limited to setCameraPose,
-// pause and resume.
+// The engine is imported lazily (its code stays out of the main bundle). Round 2: the return pose and texture readiness come from the
+// engine's read-only getters (getCameraPose, texturesLoaded); no private field is read. On leaving, releaseContext() follows dispose().
 import type { GlobeEngine } from '../globe/engine'
 import type { CatalogObject } from '../globe/types'
 import { axesAt } from './earthaxes'
@@ -13,12 +12,6 @@ import type { Vec3 } from './world'
 export const HANDOFF_IN = 25
 export const HANDOFF_OUT = 27
 const RAMP_FRAMES = 8
-
-type EngineInternals = {
-  camera: { position: { x: number; y: number; z: number }; up: { x: number; y: number; z: number }; fov: number }
-  earthUniforms: { dayMap: { value: { image?: { complete?: boolean } } | null } }
-  nightTextureReady?: boolean
-}
 
 export type EarthHandoff = ReturnType<typeof createEarthHandoff>
 
@@ -34,8 +27,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
   let onFirstFrame: (() => void) | null = null
   const log: { kind: string; at: number }[] = []
 
-  const internals = () => engine as unknown as EngineInternals
-  const texturesReady = () => !!internals().earthUniforms.dayMap.value?.image?.complete && !!internals().nightTextureReady
+  const texturesReady = () => !!engine && engine.texturesLoaded()
   const setAlpha = (a: number) => { if (engine && objects.length) { const c = new Float32Array(objects.length * 4); for (let i = 0; i < objects.length; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = a } engine.setColors(c) } }
 
   const onTick = () => {
@@ -91,8 +83,8 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     /** Hand back: the engine's camera (relative to Earth, radii) and up in v2 axes. Back clears the selected satellite. */
     handOut(clear: boolean): { rel: Vec3; up: Vec3 } | null {
       if (!engine || !shown) return null
-      const c = internals().camera
-      const rel = axes.engineToV2([c.position.x, c.position.y, c.position.z]), up = axes.engineToV2([c.up.x, c.up.y, c.up.z])
+      const c = engine.getCameraPose()
+      const rel = axes.engineToV2(c.position), up = axes.engineToV2(c.up)
       if (clear) engine.clearSelection(false)
       hooks.onPickName(null)
       engine.pause()
@@ -107,6 +99,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     dispose() {
       disposed = true
       engine?.dispose()
+      engine?.releaseContext()
       engine = null
       box.remove()
     },
