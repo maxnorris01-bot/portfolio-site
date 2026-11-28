@@ -152,9 +152,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const back = () => {
     if (earth?.shown) leaveEngine(true)
     if (!focus && !flight) return
-    const from = currentPose(), whole = wholeSystem(aspect())
+    const from = currentPose(), whole = wholeSystem(aspect()), body = focus?.body ?? flight?.body
     focus = null
-    flight = { from, to: poseOf(whole), kind: 'out', t0: now(), end: () => { state = whole } }
+    // PR 4 iteration 1: the way back keeps its body, so leaving Earth starts at the engine's 40 degrees and eases out (first run: 60).
+    flight = { from, to: poseOf(whole), kind: 'out', t0: now(), end: () => { state = whole }, body }
     syncUi()
     request()
   }
