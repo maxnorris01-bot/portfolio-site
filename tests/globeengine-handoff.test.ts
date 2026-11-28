@@ -62,6 +62,6 @@ test('the engine diff is the two additions: dispose() still does not force the c
   const dispose = src.slice(src.indexOf('  dispose() {'), src.indexOf('  dispose() {') + 2000)
   assert.doesNotMatch(dispose.slice(0, dispose.indexOf('\n  }\n')), /forceContextLoss/)
   assert.match(src, /setCameraPose\(position: readonly \[number, number, number\]/)
-  assert.match(src, /\n  pause\(\) \{\n/)
-  assert.match(src, /\n  resume\(\) \{\n/)
+  assert.match(src, /\n {2}pause\(\) \{\n/)
+  assert.match(src, /\n {2}resume\(\) \{\n/)
 })
