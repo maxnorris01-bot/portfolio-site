@@ -102,7 +102,8 @@ function cells() {
     { id: 'P6 Mars 0.2 AU', pose: orbitPose(P('Mars'), 0.2, 20, 35), want: 'Mars' },
     { id: 'P7 0.3 AU from Sun, at Venus', pose: { pos: c7, target: P('Venus') }, want: 'Venus' },
     { id: 'P8 0.05 AU from Sun, at Mercury', pose: { pos: mul(U, 0.05), target: P('Mercury') }, want: 'Mercury' },
-    ...['Uranus', 'Neptune'].map((n) => ({ id: `C ${n} 1.1 radii`, close: true, pose: { pos: add(P(n), mul(U, (1.1 * RADIUS[n]) / AU_KM)), target: P(n) }, want: n })),
+    // Close cells (amendment 2, docs/satpov-v2-pr2-rules-amendment-2.md): 0.5 radii; amendment 1's 1.1 radii reached only 0.62 and 0.88 px under the sabotage.
+    ...['Uranus', 'Neptune'].map((n) => ({ id: `C ${n} 0.5 radii`, close: true, pose: { pos: add(P(n), mul(U, (0.5 * RADIUS[n]) / AU_KM)), target: P(n) }, want: n })),
   ]
 }
 function v2(sabotage) {

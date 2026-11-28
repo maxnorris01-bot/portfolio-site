@@ -41,3 +41,15 @@ PR 1's own v2 files, which exist at the BASE:
   - The page still creates the one `new THREE.WebGLRenderer(` and calls `renderer.dispose()` and then `renderer.forceContextLoss()` on unmount. PR 1's test `tests/satpov2flag.test.ts` requires this (it reads the page's source), so the page owns the WebGL context and passes it to the mount.
 
 New files: `src/satpov2/world.ts`, `camera.ts`, `view.ts`, `mount.ts`, `scripts/satpov-v2-gate/solar.mjs`, `scripts/satpov-v2-gate/harness/solar.html` and `solar-harness.js`.
+
+## After amendment 2 (Max, after this checkpoint): close cells at 0.5 radii, the control FAILS as required
+
+`docs/satpov-v2-pr2-rules-amendment-2.md` (5ce4a27). The same `--control` run with the close cells at 0.5 radii:
+
+| Cell | Drift (px) | True-projection error (px) |
+|---|---|---|
+| P1 to P8 (product) | 0.00 | 0.00 to 0.04 (unchanged) |
+| **C Uranus, 0.5 radii** | 0.00 | **1.42: FAIL** (predicted 1.36) |
+| **C Neptune, 0.5 radii** | 0.00 | **1.85: FAIL** (predicted 1.94) |
+
+The control fails V2 at both close cells, so step 2 goes ahead. The 8 product cells barely react to float32 rounding; the close cells are where the control has teeth.
