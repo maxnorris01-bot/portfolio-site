@@ -1,6 +1,6 @@
 // SatPOV v2 world data in doubles: the solar frame in AU (origin the Sun), ecliptic J2000 mapped to three's axes as (x, z, -y), so +Y
 // is the ecliptic north pole. Positions come from astronomy-engine, imported only by the v2 chunk.
-import { Body, HelioVector, PlanetOrbitalPeriod, RotateVector, Rotation_EQJ_ECL } from 'astronomy-engine'
+import { Body, GeoMoon, HelioVector, MakeTime, PlanetOrbitalPeriod, RotateVector, RotationAxis, Rotation_EQJ_ECL, Vector } from 'astronomy-engine'
 
 export type Vec3 = [number, number, number]
 
@@ -34,8 +34,51 @@ export function helio(name: PlanetName, date: Date): Vec3 {
   return [e.x, e.z, -e.y]
 }
 
-export type Planet = { name: PlanetName; pos: Vec3; color: number; radiusKm: number; orbit: Vec3[] }
-export type World = { time: Date; planets: Planet[] }
+export type Planet = { name: PlanetName; pos: Vec3; color: number; radiusKm: number; orbit: Vec3[]; orient?: Orientation; track?: Vec3[] }
+export type World = { time: Date; planets: Planet[]; moon?: MoonBody }
+
+// ---- PR 3: bodies, orientation, the Moon, and each planet's orbit track around its own position ----
+
+export const MOON_RADIUS_KM = 1737.4
+export const MOON_COLOR = 0xc8c8c8
+export const BODY_NAMES = [...PLANET_NAMES, 'Moon'] as const
+export type BodyName = (typeof BODY_NAMES)[number]
+/** Pole (local +Y), prime meridian (local +X) and the basis [x, pole, x × pole], all in world axes; spin in degrees (astronomy-engine's). */
+export type Orientation = { pole: Vec3; node: Vec3; spin: number; basis: [Vec3, Vec3, Vec3] }
+export type MoonBody = { name: 'Moon'; pos: Vec3; color: number; radiusKm: number; orient: Orientation }
+
+const mapV = (v: { x: number; y: number; z: number }, date: Date): Vec3 => {
+  const e = RotateVector(ROT, new Vector(v.x, v.y, v.z, MakeTime(date)))
+  return [e.x, e.z, -e.y]
+}
+/** IAU orientation from astronomy-engine's RotationAxis: pole, node Q = (-sin ra, cos ra, 0) in EQJ, and spin about the pole. */
+export function orientationOf(name: BodyName, date: Date): Orientation {
+  const a = RotationAxis(Body[name], date), ra = (a.ra * 15 * Math.PI) / 180
+  const pole = norm(mapV(a.north, date)), node = norm(mapV({ x: -Math.sin(ra), y: Math.cos(ra), z: 0 }, date))
+  const spin = ((a.spin % 360) + 360) % 360, w = (spin * Math.PI) / 180
+  const x = add(mul(node, Math.cos(w)), mul(cross(pole, node), Math.sin(w)))
+  return { pole, node, spin, basis: [x, pole, cross(x, pole)] }
+}
+/** The Moon's heliocentric position: Earth's plus the geocentric Moon. */
+export function moonPos(date: Date): Vec3 {
+  const g = GeoMoon(date), m = mapV(g, date)
+  return add(helio('Earth', date), m)
+}
+/** A planet's orbit as one closed loop of offsets (AU) from its position at the clock time: dense near the planet, coarse far away. */
+function trackOf(name: PlanetName, time: Date, pos: Vec3): Vec3[] {
+  const periodMs = PlanetOrbitalPeriod(Body[name]) * 86400000
+  const us = new Set<number>([0])
+  for (let k = 0; k <= 48; k++) { const g = 1e-9 * Math.pow(2.5e6, k / 48); us.add(g); us.add(-g) } // 1e-9 to 2.5e-3 of a period
+  for (let k = -180; k < 180; k++) if (Math.abs(k / 360) > 2.5e-3) us.add(k / 360)
+  return [...us].sort((a, b) => a - b).map((u) => (u === 0 ? [0, 0, 0] : sub(helio(name, new Date(time.getTime() + u * periodMs)), pos)))
+}
+/** computeWorld plus what the focus view needs: orientation and orbit tracks for the planets, and the Moon. */
+export function computeFocusWorld(time: Date): World {
+  const w = computeWorld(time)
+  for (const p of w.planets) { p.orient = orientationOf(p.name, time); p.track = trackOf(p.name, time, p.pos) }
+  w.moon = { name: 'Moon', pos: moonPos(time), color: MOON_COLOR, radiusKm: MOON_RADIUS_KM, orient: orientationOf('Moon', time) }
+  return w
+}
 
 /** The world at one instant: every planet's position and its orbit over one period starting at that instant. */
 export function computeWorld(time: Date): World {

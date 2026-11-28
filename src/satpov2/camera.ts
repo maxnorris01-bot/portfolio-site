@@ -46,3 +46,39 @@ export function project(pose: Pose, p: Vec3, w: number, h: number): [number, num
   const k = h / 2 / Math.tan((VFOV_DEG * D2R) / 2)
   return [w / 2 + ((d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z) * k, h / 2 - ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z) * k]
 }
+
+// ---- PR 3: focus on a body, and flights ----
+
+/** In focus the camera orbits the body: distance in the body's radii. */
+export type FocusState = { body: string; dist: number; az: number; el: number }
+export const FOCUS_LIMITS = { minDist: 1.05, maxDist: 2500, landDist: 1.1 }
+export const FLIGHT_MS = 4000
+
+export const clampFocus = (s: FocusState): FocusState => ({ ...s, dist: Math.min(FOCUS_LIMITS.maxDist, Math.max(FOCUS_LIMITS.minDist, s.dist)), el: Math.max(-LIMITS.maxEl, Math.min(LIMITS.maxEl, s.el)) })
+/** The pose of a focus state, given the body's centre (AU) and radius (AU). */
+export const focusPose = (s: FocusState, centre: Vec3, rAU: number): Pose => ({ pos: add(centre, mul(dirOf(s.az, s.el), s.dist * rAU)), target: centre })
+
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+function slerpDir(a: Vec3, b: Vec3, t: number): Vec3 {
+  const d = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(d)
+  if (w < 1e-9) return a
+  const s = Math.sin(w), ka = Math.sin((1 - t) * w) / s, kb = Math.sin(t * w) / s
+  return norm([a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb])
+}
+/**
+ * A flight from pose A to pose B at progress s in [0, 1]. The camera looks at an anchor that moves from A's target to B's target, at a
+ * distance interpolated in log space (with a hump when both ends are close to different targets, so the flight passes through the
+ * solar view), in a direction that turns from A's to B's. `kind` shapes it: 'in' (towards a body: the anchor arrives early, so the body
+ * stays on screen), 'out' (the mirror image), 'across' (body to body).
+ */
+export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'across'): Pose {
+  if (kind === 'out') { const p = flightPose(B, A, 1 - s, 'in'); return p }
+  const dA = len(sub(A.pos, A.target)), dB = len(sub(B.pos, B.target))
+  const w = kind === 'in' ? smooth(0, 0.35, s) : smooth(0.3, 0.7, s)
+  const e = kind === 'in' ? smooth(0.1, 1, s) : smooth(0, 1, s)
+  let lnd = (1 - e) * Math.log(dA) + e * Math.log(dB)
+  if (kind === 'across') { const hump = Math.log(1.5 * len(sub(B.target, A.target))) - 0.5 * (Math.log(dA) + Math.log(dB)); if (hump > 0) lnd += hump * 4 * e * (1 - e) }
+  const anchor = add(mul(A.target, 1 - w), mul(B.target, w))
+  const dir = slerpDir(norm(sub(A.pos, A.target)), norm(sub(B.pos, B.target)), e)
+  return { pos: add(anchor, mul(dir, Math.exp(lnd))), target: anchor }
+}

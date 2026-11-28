@@ -1,0 +1,195 @@
+// SatPOV v2 body passes (PR 3). One scene per body in that body's radii, origin its centre, drawn after the solar pass with the depth
+// buffer cleared: a placeholder globe (plain lit sphere, a faint latitude/longitude graticule and a tint, so orientation and spin are
+// visible), Saturn's rings, the planet's own orbit line (clipped against the near plane in doubles) and the body's marker. Everything that
+// must hide something else shares the one pass. Earth's scene also holds the Moon while the Moon frame is not active; the Moon's own scene
+// is drawn last when it is. Objects are placed camera-relative from doubles every frame.
+import * as THREE from 'three'
+import type { Frames, FrameId } from './frames'
+import { AU_KM, len, mul, norm, sub, type BodyName, type Orientation, type Vec3, type World } from './world'
+
+export const BODY_TINT: Record<BodyName, number> = {
+  Mercury: 0x9a9088, Venus: 0xd9b46a, Earth: 0x4f7fb8, Mars: 0xb8603c, Jupiter: 0xc9a27a, Saturn: 0xd6c48a, Uranus: 0x8fd0d4, Neptune: 0x4f6fd0, Moon: 0xa8a8a8,
+}
+export const RING_COLOR = 0x8c7c68
+const RING_IN = 1.24, RING_OUT = 2.27
+
+/** A constant-size soft point (as the solar markers). */
+export function pointMarker(color: number, px: number) {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
+  const c = new THREE.Color(color)
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: 'uniform float uSize; void main(){ gl_PointSize=uSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: 'uniform float uSize; uniform vec3 uColor; void main(){ float R=uSize*0.5; float d=length(gl_PointCoord-0.5)*uSize; float a=1.0-smoothstep(R-1.5,R,d); if(a<=0.0) discard; gl_FragColor=vec4(uColor,a); }',
+  })
+  const p = new THREE.Points(g, m)
+  p.frustumCulled = false
+  p.renderOrder = 2
+  return p
+}
+
+const basisQuat = (o: Orientation) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(...(o.basis.map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3])))
+
+function graticule() {
+  const s: number[] = [], N = 96, r = 1.003
+  const pt = (la: number, lo: number) => [r * Math.cos(la) * Math.cos(lo), r * Math.sin(la), -r * Math.cos(la) * Math.sin(lo)]
+  for (let la = -60; la <= 60; la += 30) for (let i = 0; i < N; i++) s.push(...pt((la * Math.PI) / 180, (i / N) * 2 * Math.PI), ...pt((la * Math.PI) / 180, ((i + 1) / N) * 2 * Math.PI))
+  for (let lo = 30; lo < 360; lo += 30) for (let i = 0; i < N / 2; i++) s.push(...pt(-Math.PI / 2 + (i / (N / 2)) * Math.PI, (lo * Math.PI) / 180), ...pt(-Math.PI / 2 + ((i + 1) / (N / 2)) * Math.PI, (lo * Math.PI) / 180))
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(s, 3))
+  const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 }))
+  // The prime meridian (local +X), brighter, so the spin is visible.
+  const pm: number[] = []
+  for (let i = 0; i < N / 2; i++) pm.push(...pt(-Math.PI / 2 + (i / (N / 2)) * Math.PI, 0), ...pt(-Math.PI / 2 + ((i + 1) / (N / 2)) * Math.PI, 0))
+  const pg = new THREE.BufferGeometry()
+  pg.setAttribute('position', new THREE.Float32BufferAttribute(pm, 3))
+  const prime = new THREE.LineSegments(pg, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }))
+  lines.frustumCulled = prime.frustumCulled = false
+  return [lines, prime]
+}
+
+function globe(name: BodyName, o: Orientation) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), new THREE.MeshLambertMaterial({ color: BODY_TINT[name] }))
+  m.quaternion.copy(basisQuat(o))
+  m.add(...graticule())
+  m.frustumCulled = false
+  return m
+}
+
+/** An open-or-closed line set of points (frame units, doubles), clipped against the near plane and written camera-relative per frame. */
+function clippedLoop(pts: Vec3[], color: number) {
+  const n = pts.length, src = new Float64Array(n * 6)
+  for (let i = 0; i < n; i++) { src.set(pts[i], i * 6); src.set(pts[(i + 1) % n], i * 6 + 3) }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3))
+  const obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }))
+  obj.frustumCulled = false
+  obj.renderOrder = 1
+  let extent = 0
+  for (const p of pts) extent = Math.max(extent, len(p))
+  return {
+    obj, extent,
+    write(cam: Vec3, f: Vec3, m: number) {
+      const attr = g.attributes.position as THREE.BufferAttribute, out = attr.array as Float32Array
+      let k = 0
+      for (let i = 0; i < src.length; i += 6) {
+        const ax = src[i] - cam[0], ay = src[i + 1] - cam[1], az = src[i + 2] - cam[2], bx = src[i + 3] - cam[0], by = src[i + 4] - cam[1], bz = src[i + 5] - cam[2]
+        const da = ax * f[0] + ay * f[1] + az * f[2] - m, db = bx * f[0] + by * f[1] + bz * f[2] - m
+        if (da < 0 && db < 0) continue
+        const t = da / (da - db)
+        if (da < 0) { out[k] = ax + (bx - ax) * t; out[k + 1] = ay + (by - ay) * t; out[k + 2] = az + (bz - az) * t } else { out[k] = ax; out[k + 1] = ay; out[k + 2] = az }
+        if (db < 0) { out[k + 3] = ax + (bx - ax) * t; out[k + 4] = ay + (by - ay) * t; out[k + 5] = az + (bz - az) * t } else { out[k + 3] = bx; out[k + 4] = by; out[k + 5] = bz }
+        k += 6
+      }
+      g.setDrawRange(0, k / 3)
+      attr.needsUpdate = true
+    },
+  }
+}
+
+type Attachment = { body: BodyName; offset: Vec3; copies: Map<FrameId, THREE.Points> }
+
+export function createBodyPasses(world: World, frames: Frames, solarScene: THREE.Scene, markerPx: number, dim: (c: number) => number) {
+  const moon = world.moon!
+  const bodies = [...world.planets.map((p) => ({ name: p.name as BodyName, color: p.color, rKm: p.radiusKm, orient: p.orient!, track: p.track })), { name: 'Moon' as BodyName, color: moon.color, rKm: moon.radiusKm, orient: moon.orient, track: undefined as Vec3[] | undefined }]
+  const passes = new Map<BodyName, { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof clippedLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh }>()
+  for (const b of bodies) {
+    const scene = new THREE.Scene()
+    const g = globe(b.name, b.orient)
+    const light = new THREE.DirectionalLight(0xffffff, 2.6)
+    scene.add(g, light, light.target, new THREE.AmbientLight(0xffffff, 0.35))
+    const entry: { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof clippedLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh } = { scene, globe: g, light }
+    if (b.track) { entry.line = clippedLoop(b.track.map((v) => mul(v, AU_KM / b.rKm)), dim(b.color)); scene.add(entry.line.obj) }
+    if (b.name === 'Saturn') {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(RING_IN, RING_OUT, 160, 1), new THREE.MeshBasicMaterial({ color: RING_COLOR, side: THREE.DoubleSide }))
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...b.orient.pole))
+      ring.frustumCulled = false
+      scene.add(ring)
+      entry.ring = ring
+    }
+    if (b.name === 'Earth') { const mc = globe('Moon', moon.orient); mc.scale.setScalar(moon.radiusKm / b.rKm); scene.add(mc); entry.moonCopy = mc }
+    passes.set(b.name, entry)
+  }
+  const rKm = (n: BodyName) => bodies.find((b) => b.name === n)!.rKm
+  const posOf = (n: BodyName) => (n === 'Moon' ? moon.pos : world.planets.find((p) => p.name === n)!.pos)
+  const sceneOf = (id: FrameId) => (id === 'solar' ? solarScene : passes.get(id)!.scene)
+  /** The frames a body's objects can be drawn in, deepest first. */
+  const chain = (n: BodyName): FrameId[] => (n === 'Moon' ? ['Moon', 'Earth', 'solar'] : [n, 'solar'])
+
+  const attachments: Attachment[] = []
+  /** Anchor a constant-size point to a body at an offset in its radii (the planet markers use this; later PRs' craft will too). */
+  function attach(body: BodyName, color: number, px: number, offset: Vec3 = [0, 0, 0]) {
+    const a: Attachment = { body, offset, copies: new Map() }
+    for (const id of chain(body)) { const p = pointMarker(color, px); a.copies.set(id, p); sceneOf(id).add(p) }
+    attachments.push(a)
+    return { detach() { const i = attachments.indexOf(a); if (i >= 0) attachments.splice(i, 1); for (const [id, p] of a.copies) { sceneOf(id).remove(p); p.geometry.dispose(); (p.material as THREE.Material).dispose() } }, copies: a.copies }
+  }
+  for (const b of bodies) attach(b.name, b.color, markerPx)
+
+  const active = (id: FrameId) => id === 'solar' || (id === 'Moon' ? frames.moon : frames.planet === id)
+  /** Where a body's object is drawn now. */
+  const frameFor = (n: BodyName): FrameId => chain(n).find(active)!
+
+  return {
+    passes, attachments, attach, frameFor,
+    setMarkerSize(px: number) { for (const a of attachments) for (const p of a.copies.values()) (p.material as THREE.ShaderMaterial).uniforms.uSize.value = px },
+    /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
+    placeAttachments(cam: Vec3, visible: boolean) {
+      for (const a of attachments) {
+        const at = frameFor(a.body), rB = rKm(a.body)
+        for (const [id, p] of a.copies) {
+          p.visible = visible && id === at
+          if (id !== at) continue
+          if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
+          else {
+            const camF = frames.toFrame(id, cam), rF = rKm(id as BodyName)
+            const inF = id === a.body ? a.offset : mul(sub(frames.toFrame(id, posOf(a.body)), [0, 0, 0]), 1).map((v, i) => v + (a.offset[i] * rB) / rF) as Vec3
+            p.position.set(inF[0] - camF[0], inF[1] - camF[1], inF[2] - camF[2])
+          }
+        }
+      }
+    },
+    /** Draw the active body passes after the solar pass. Returns the draw calls. */
+    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean }) {
+      const ids: BodyName[] = []
+      if (frames.planet) ids.push(frames.planet)
+      if (frames.moon) ids.push('Moon')
+      for (const id of ids) {
+        const e = passes.get(id)!, cam = frames.toFrame(id, pose.pos), tgt = frames.toFrame(id, pose.target), f = norm(sub(tgt, cam))
+        const rel = (p: Vec3) => [p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]] as const
+        e.globe.position.set(...rel([0, 0, 0]))
+        e.globe.visible = layers.bodies
+        if (e.ring) { e.ring.position.copy(e.globe.position); e.ring.visible = layers.bodies }
+        // Sun direction for the light, in this frame.
+        const sunDir = norm(mul(frames.origin(id), -1))
+        e.light.position.set(e.globe.position.x + sunDir[0], e.globe.position.y + sunDir[1], e.globe.position.z + sunDir[2])
+        e.light.target.position.copy(e.globe.position)
+        let dNear = Math.max(1e-4, len(cam) - 1)
+        if (e.moonCopy) {
+          const mo = frames.toFrame('Earth', moon.pos), rr = moon.radiusKm / rKm('Earth')
+          e.moonCopy.position.set(...rel(mo))
+          e.moonCopy.visible = layers.bodies && !frames.moon
+          if (!frames.moon) dNear = Math.min(dNear, Math.max(1e-4 * rr, len(sub(mo, cam)) - rr))
+        }
+        for (const a of attachments) { const p = a.copies.get(id); if (p && p.visible) dNear = Math.min(dNear, Math.max(1e-6, p.position.length())) }
+        camera.near = 0.2 * dNear
+        camera.far = len(cam) + Math.max(RING_OUT, e.line ? e.line.extent : 0, e.moonCopy ? len(frames.toFrame('Earth', moon.pos)) + 1 : 0) + 1
+        camera.updateProjectionMatrix()
+        camera.position.set(0, 0, 0)
+        camera.up.set(0, 1, 0)
+        camera.lookAt(f[0], f[1], f[2])
+        camera.updateMatrixWorld()
+        if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) e.line.write(cam, f, camera.near * 1.01) }
+        renderer.clearDepth()
+        renderer.render(e.scene, camera)
+      }
+    },
+    /** The globe's local +X (prime meridian) and +Y (pole) in world axes. */
+    orientation(n: BodyName) { const q = passes.get(n)!.globe.quaternion; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return { x: [x.x, x.y, x.z] as Vec3, y: [y.x, y.y, y.z] as Vec3 } },
+    dispose() { for (const e of passes.values()) e.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.() }) },
+  }
+}
+export type BodyPasses = ReturnType<typeof createBodyPasses>

@@ -4,7 +4,9 @@
 // Sun, lines and markers share the one pass, so the depth test sorts them.
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
-import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type Vec3, type World } from './world'
+import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
+import { createBodyPasses } from './bodies'
+import { createFrames, type HandOff } from './frames'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
@@ -13,7 +15,9 @@ export const MARKER_PX = 9
 export const SUN_MARKER_PX = 12
 const RING_SEGMENTS = 256
 
-export type Layers = { grid: boolean; orbits: boolean; markers: boolean; sun: boolean }
+export type Layers = { grid: boolean; orbits: boolean; markers: boolean; sun: boolean; bodies?: boolean }
+/** PR 3: `bodies` adds the per-body frames and passes (globes, rings, the planet's own orbit line, the Moon). */
+export type ViewOptions = { bodies?: boolean }
 
 /** A constant-size, soft-edged round point (size in CSS px, times the pixel ratio). */
 function marker(color: number, px: number) {
@@ -67,7 +71,7 @@ function clipInto(set: ReturnType<typeof lineSet>, cam: Vec3, f: Vec3, m: number
 const ringLoop = (r: number): Vec3[] => Array.from({ length: RING_SEGMENTS }, (_, i) => { const a = (i / RING_SEGMENTS) * 2 * Math.PI; return [r * Math.cos(a), 0, r * Math.sin(a)] as Vec3 })
 
 /** The view draws with a renderer its owner creates and releases (the page owns the one WebGL context). */
-export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pixelRatio = 1) {
+export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pixelRatio = 1, opts: ViewOptions = {}) {
   renderer.setPixelRatio(pixelRatio)
   renderer.setClearColor(CLEAR, 1)
   const scene = new THREE.Scene()
@@ -85,11 +89,17 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
   const lineVerts = [grid, ...orbits]
 
-  const layers: Layers = { grid: true, orbits: true, markers: true, sun: true }
+  const layers: Layers = { grid: true, orbits: true, markers: true, sun: true, bodies: true }
+  // PR 3: frames and body passes, only when asked for (the PR 2 view is unchanged without them).
+  const frames = opts.bodies && world.moon ? createFrames(world) : null
+  const bodies = frames ? createBodyPasses(world, frames, scene, MARKER_PX * pixelRatio, dim) : null
+  if (bodies) for (const m of markers) m.visible = false
+  let events: HandOff[] = []
   let ratio = pixelRatio
   const setMarkerSize = () => {
     for (const m of markers) (m.material as THREE.ShaderMaterial).uniforms.uSize.value = MARKER_PX * ratio
     ;(sunMarker.material as THREE.ShaderMaterial).uniforms.uSize.value = SUN_MARKER_PX * ratio
+    bodies?.setMarkerSize(MARKER_PX * ratio)
   }
   setMarkerSize()
 
@@ -108,12 +118,17 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     /** Draw the world from a pose (heliocentric AU doubles). */
     render(pose: Pose) {
       const cam = pose.pos, f = norm(sub(pose.target, cam))
+      events = frames ? frames.update(cam) : []
+      // With frames, the active planet (and the Moon with it) are drawn in their own passes: they do not set the solar pass's near plane.
+      const own = (n: BodyName) => !!frames && (frames.planet === n || (n === 'Moon' && frames.planet === 'Earth'))
       let dBody = len(cam) - SUN_RADIUS_AU
-      for (const p of world.planets) dBody = Math.min(dBody, len(sub(p.pos, cam)))
+      for (const p of world.planets) if (!own(p.name)) dBody = Math.min(dBody, len(sub(p.pos, cam)))
+      if (world.moon && frames && !own('Moon')) dBody = Math.min(dBody, len(sub(world.moon.pos, cam)))
       dBody = Math.max(dBody, 1e-9)
       let dLine = Infinity
       for (const s of lineVerts) {
         if ((s === grid && !layers.grid) || (s !== grid && !layers.orbits)) continue
+        if (s !== grid && frames && frames.planet === world.planets[orbits.indexOf(s)].name) continue
         const a = s.pts
         for (let i = 0; i < a.length; i += 6) dLine = Math.min(dLine, Math.hypot(a[i] - cam[0], a[i + 1] - cam[1], a[i + 2] - cam[2]))
       }
@@ -134,19 +149,32 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       grid.obj.visible = layers.grid
       if (layers.grid) clipInto(grid, cam, f, near * 1.01)
       world.planets.forEach((p, i) => {
-        orbits[i].obj.visible = layers.orbits
-        if (layers.orbits) clipInto(orbits[i], cam, f, near * 1.01)
+        // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
+        orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
+        if (orbits[i].obj.visible) clipInto(orbits[i], cam, f, near * 1.01)
         markers[i].position.set(...rel(p.pos))
-        markers[i].visible = layers.markers
+        markers[i].visible = layers.markers && !bodies
       })
+      if (!bodies) { renderer.render(scene, camera); return }
+      bodies.placeAttachments(cam, layers.markers)
+      renderer.autoClear = false
+      renderer.clear()
       renderer.render(scene, camera)
+      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false })
+      renderer.autoClear = true
     },
+    /** PR 3: the hand-offs of the last render, the frames and the body passes (null without `bodies`). */
+    get events() { return events },
+    frames,
+    bodies,
+    attach: (body: BodyName, color: number, px: number, offset?: Vec3) => bodies!.attach(body, color, px * ratio, offset),
     /** The grid's normal in world axes (its local +Y). */
     gridNormal(): Vec3 {
       const v = new THREE.Vector3(0, 1, 0).applyQuaternion(grid.obj.quaternion)
       return [v.x, v.y, v.z]
     },
     dispose() {
+      bodies?.dispose()
       scene.traverse((o) => {
         const m = o as THREE.Mesh
         m.geometry?.dispose()
