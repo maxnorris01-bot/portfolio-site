@@ -174,31 +174,33 @@ function satOnScreen() {
   return null
 }
 const engineState = () => { const e = M.earth.engine; return { mode: e.viewMode, simMs: e.debugState().simMs, inspected: e.debugState().inspected, fromCentre: e.debugState().cameraFromCentre, pos: e.camera.position.toArray(), draws: e.renderer.domElement.__draws || 0 } }
-/** Round 2 diagnostic: Back, with what each side has just before and just after. */
+/** Round 2 diagnostic: Back, with what each side has just before and just after. The hand-back now waits for the dots to ramp out, so
+ *  the engine's LAST frame (captured on every engine render) is compared with v2's first frame. */
 async function backDiag() {
-  const e = M.earth.engine, g = await nextEngineFrame((en, gl) => engineSide(en, gl))
+  const e = M.earth.engine
   const before = { pose: e.getCameraPose(), fov: e.camera.fov, fromCentre: e.debugState().cameraFromCentre, viewOffset: e.camera.view ? { ...e.camera.view } : null, zoom: e.camera.zoom, aspect: e.camera.aspect, inspected: e.debugState().inspected }
-  let read = null
-  const ho = M.earth.handOut
-  M.earth.handOut = (...a) => { read = ho.apply(M.earth, a); return read }
-  M.back(); M.draw()
-  M.earth.handOut = ho
-  const v = v2Side(), r = e3(v, g), pose = M.pose()
-  const out = { e3: r, engine: before, v2: { dist: v.dist, fov: v.fov, target: pose.target, aspect: M.size.w / M.size.h }, readRel: read && Math.hypot(...read.rel) }
+  captureAll(true)
+  M.back()
+  let n = 0; while (M.earth.shown && n++ < 300) await raf()
+  captureAll(false)
+  M.draw()
+  const g = window.__lastEng, v = v2Side(), r = g ? e3(v, g) : { pass: false, reason: 'no engine frame' }, pose = M.pose()
+  const out = { e3: r, framesToSwap: n, engine: before, engineAfter: e.getCameraPose(), v2: { dist: v.dist, fov: v.fov, target: pose.target, aspect: M.size.w / M.size.h } }
   while (M.flying) { window.__T += 1000 / 60; M.draw() }
   delete out.e3.pngV2; delete out.e3.pngEngine
   return out
 }
-/** Round 2: after the zoom-out hand-back, an engine frame at the same camera with the dots hidden (public setColors), then paused again. */
+/** Round 2: after the zoom-out hand-back. v2's first frame against (a) the engine's last frame (now drawn with the dots ramped out) and,
+ *  at that same camera, (b) an engine frame with the dots hidden and (c) one with the dots shown (public setColors; resume one frame, pause). */
 async function zoomDiag() {
-  const e = M.earth.engine, withDots = window.__lastEng
+  const e = M.earth.engine, last = window.__lastEng
   M.draw(); const v = v2Side()
-  const n = M.earth.objects.length; e.setColors(new Float32Array(n * 4))
-  e.resume(); const noDots = await nextEngineFrame((en, gl) => engineSide(en, gl)); e.pause()
-  const c = new Float32Array(n * 4).fill(1); e.setColors(c)
-  const a = e3(v, withDots), b = e3(v, noDots)
-  for (const x of [a, b]) { delete x.pngV2; delete x.pngEngine }
-  return { withDots: a, dotsHidden: b, v2dist: v.dist, engineFromCentre: e.debugState().cameraFromCentre }
+  const n = M.earth.objects.length, frame = async (alpha) => { const c = new Float32Array(n * 4); for (let i = 0; i < n; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = alpha } e.setColors(c); e.resume(); const f = await nextEngineFrame((en, gl) => engineSide(en, gl)); e.pause(); return f }
+  const hidden = await frame(0), shownDots = await frame(1)
+  e.setColors(new Float32Array(n * 4))
+  const res = { last: last ? e3(v, last) : null, dotsHidden: e3(v, hidden), dotsShown: e3(v, shownDots), v2dist: v.dist, engineFromCentre: e.debugState().cameraFromCentre }
+  for (const x of [res.last, res.dotsHidden, res.dotsShown]) if (x) { delete x.pngV2; delete x.pngEngine }
+  return res
 }
 window.HM = { premount, handIn, backDiag, zoomDiag, spin, backOut, captureAll, afterZoomOut, satOnScreen, engineState, hookEngine, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf, nextEngineFrame, analyse, readGL }
 // Spy on handIn (harness wrapper; shipped code unchanged).

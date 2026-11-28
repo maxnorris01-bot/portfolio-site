@@ -87,7 +87,7 @@ try {
     // Back, no pick
     const b1 = await page.evaluate(() => window.HM.backDiag())
     report.backNoPick = b1
-    console.log('DIAG  Back, no pick: ' + JSON.stringify({ engine: b1.engine, v2: b1.v2, readRel: b1.readRel }))
+    console.log('DIAG  Back, no pick: ' + JSON.stringify({ engine: b1.engine, engineAfter: b1.engineAfter, v2: b1.v2, framesToSwap: b1.framesToSwap }))
     check(`E3/E7 out by Back, no pick: ${e3line(b1.e3)}`, b1.e3.pass)
     const d0 = await page.evaluate(() => window.HM.engineState().draws); await page.evaluate(() => new Promise((r) => setTimeout(r, 1000))); const d1 = await page.evaluate(() => window.HM.engineState().draws)
     // Back after a pick
@@ -96,7 +96,7 @@ try {
     if (sat) { await page.mouse.click(sat.x, sat.y); await page.waitForFunction((nm) => document.querySelector('.sp2-satlabel')?.textContent === nm, sat.name, { timeout: 3000 }).catch(() => {}); for (let i = 0; i < 100; i++) await page.evaluate(() => window.HM.raf()) }
     const b2 = await page.evaluate(() => window.HM.backDiag())
     report.backPick = b2
-    console.log('DIAG  Back after a pick: ' + JSON.stringify({ engine: b2.engine, v2: b2.v2, readRel: b2.readRel, picked: sat?.name }))
+    console.log('DIAG  Back after a pick: ' + JSON.stringify({ engine: b2.engine, engineAfter: b2.engineAfter, v2: b2.v2, framesToSwap: b2.framesToSwap, picked: sat?.name }))
     const label = await page.evaluate(() => document.querySelector('.sp2-satlabel').hidden)
     check(`E3/E7 out by Back after picking "${sat?.name}": ${e3line(b2.e3)}; label hidden after Back ${label}; engine draws in 1 s after the first Back ${d1 - d0}`, b2.e3.pass && label && d1 - d0 === 0)
     // zoom-out
@@ -107,7 +107,8 @@ try {
     await page.evaluate(() => window.HM.captureAll(false))
     const z = await page.evaluate(() => window.HM.zoomDiag())
     report.zoom = z
-    check(`E3/E7 out by zoom: with dots ${e3line(z.withDots)} | dots hidden (same camera): ${e3line(z.dotsHidden)}`, z.withDots.pass)
+    console.log(`DIAG  zoom-out, same camera: dots hidden ${e3line(z.dotsHidden)} | dots shown ${e3line(z.dotsShown)}`)
+    check(`E3/E7 out by zoom (engine's last frame, dots ramped out): ${e3line(z.last)}`, !!z.last && z.last.pass)
     await ctx.close()
     // E6
     const d = await open(`t=${T}`, { delay: 3000 })
