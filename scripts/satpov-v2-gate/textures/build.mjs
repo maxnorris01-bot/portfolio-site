@@ -16,7 +16,9 @@ if (!proc || !out) { console.error('usage: build.mjs <proc dir> <out dir>'); pro
 mkdirSync(out, { recursive: true })
 const require = createRequire(import.meta.url)
 const { chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))
-const url = (f) => `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,` + readFileSync(join(proc, f)).toString('base64')
+const url = (f) => `data:image/${f.endsWith('.png') ? 'png' : f.endsWith('.bmp') ? 'bmp' : 'jpeg'};base64,` + readFileSync(join(proc, f)).toString('base64')
+// PR 5b: `--only name[,name]` builds just those textures (the Moon from moon.py's BMP; the stopped bodies keep their PR 5 files)
+const onlyArg = process.argv.indexOf('--only'), only = onlyArg > 0 ? process.argv[onlyArg + 1].split(',') : null
 const jobs = [
   { name: 'mars', parts: ['mars.jpg'] },
   { name: 'mercury', parts: ['mercury.jpg'] },
@@ -25,7 +27,8 @@ const jobs = [
   { name: 'saturn', parts: ['saturn_opal_2026a.png'], fill: true, darkRows: true },
   { name: 'uranus', parts: ['uranus_opal_2026a.png'], fill: true },
   { name: 'neptune', parts: ['neptune_opal_2026a.png'], fill: true },
-]
+  { name: 'moon', parts: ['moon_area_4096.bmp'] },
+].filter((j) => !only || only.includes(j.name))
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage()
 for (const j of jobs) {
