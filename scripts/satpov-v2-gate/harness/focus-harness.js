@@ -236,7 +236,17 @@ function f5() {
 // ---- F6 orientation, F7 frames ----
 function f6() {
   const view = viewOf(), rows = []
+  // PR 4 gate maintenance (E5): Earth is compared with the globe engine's convention (earthRotationY(gstime) about the equator-of-date
+  // pole, mapped to v2 axes, computed here independently); the other eight bodies stay with astronomy-engine.
+  const toV2 = A.InverseRotation(A.CombineRotation(A.Rotation_ECL_EQJ(), A.Rotation_EQJ_EQD(T)))
+  const eng2v2 = (v) => { const e = A.RotateVector(toV2, new A.Vector(v[0], -v[2], v[1], T)); return [e.x, e.z, -e.y] }
+  const gmst = (() => { const jd = time.getTime() / 86400000 + 2440587.5, tu = (jd - 2451545.0) / 36525; let g = -6.2e-6 * tu ** 3 + 0.093104 * tu ** 2 + (876600 * 3600 + 8640184.812866) * tu + 67310.54841; g = ((g * (Math.PI / 180)) / 240) % (2 * Math.PI); return g < 0 ? g + 2 * Math.PI : g })()
   for (const n of NAMES) {
+    if (n === 'Earth') {
+      const o = view.bodies.orientation(n), pole = eng2v2([0, 1, 0]), pm = eng2v2([Math.cos(gmst), 0, -Math.sin(gmst)])
+      rows.push({ body: n, convention: 'engine', poleErr: Math.acos(Math.min(1, dot(norm(o.y), pole))) / D2R, spinErr: Math.acos(Math.min(1, dot(norm(o.x), pm))) / D2R })
+      continue
+    }
     const a = A.RotationAxis(A.Body[n], time), pole = norm(map(a.north)), al = (a.ra * 15 * Math.PI) / 180, Q = norm(map({ x: -Math.sin(al), y: Math.cos(al), z: 0 }))
     const o = view.bodies.orientation(n), poleErr = Math.acos(Math.min(1, dot(norm(o.y), pole))) / D2R
     const sp = Math.atan2(dot(cross(Q, o.x), pole), dot(Q, o.x)) / D2R, want = ((a.spin % 360) + 360) % 360
