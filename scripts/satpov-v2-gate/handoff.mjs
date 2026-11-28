@@ -228,7 +228,8 @@ if (old) {
       await page.waitForFunction(() => [...document.querySelectorAll('canvas')].some((c) => c.getBoundingClientRect().width > 300), null, { timeout: 30000 })
       await page.evaluate(() => new Promise((r) => setTimeout(r, 2000)))
       const idx = await page.evaluate(() => { const cs = [...document.querySelectorAll('canvas')]; let b = 0; cs.forEach((c, i) => { if (c.getBoundingClientRect().width * c.getBoundingClientRect().height > cs[b].getBoundingClientRect().width * cs[b].getBoundingClientRect().height) b = i }); return b })
-      const cv = page.locator('canvas').nth(idx), box = await cv.boundingBox(), png = await cv.screenshot()
+      const box = await page.evaluate((i) => { const r = document.querySelectorAll('canvas')[i].getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height } }, idx)
+      const png = await page.screenshot({ clip: box })
       const found = await page.evaluate(async ({ b64, w, h }) => {
         const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
         const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0)
