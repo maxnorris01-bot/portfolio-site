@@ -95,6 +95,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const bodies = frames ? createBodyPasses(world, frames, scene, MARKER_PX * pixelRatio, dim) : null
   if (bodies) for (const m of markers) m.visible = false
   let events: HandOff[] = []
+  // PR 4: the vertical field of view can change (v2 meets the globe engine's 40 degrees at the Earth hand-off).
+  let fov: number = VFOV_DEG
   let ratio = pixelRatio
   const setMarkerSize = () => {
     for (const m of markers) (m.material as THREE.ShaderMaterial).uniforms.uSize.value = MARKER_PX * ratio
@@ -133,6 +135,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
         for (let i = 0; i < a.length; i += 6) dLine = Math.min(dLine, Math.hypot(a[i] - cam[0], a[i + 1] - cam[1], a[i + 2] - cam[2]))
       }
       const near = 0.4 * Math.min(dBody, Math.max(dLine, 0.05 * dBody))
+      camera.fov = fov
       camera.near = near
       camera.far = len(cam) + 60
       camera.updateProjectionMatrix()
@@ -165,6 +168,9 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     },
     /** PR 3: the hand-offs of the last render, the frames and the body passes (null without `bodies`). */
     get events() { return events },
+    /** PR 4: the vertical field of view, degrees. */
+    get fov() { return fov },
+    setFov(deg: number) { fov = deg },
     frames,
     bodies,
     attach: (body: BodyName, color: number, px: number, offset?: Vec3) => bodies!.attach(body, color, px * ratio, offset),
