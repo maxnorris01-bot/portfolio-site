@@ -3,6 +3,8 @@ import { Link, NavLink } from 'react-router-dom'
 import ContactModal from './ContactModal.tsx'
 import { CONTACT_LABEL } from './contact.ts'
 import { withUiEditor, type Tab } from './navtabs.ts'
+import { withSatpovV2 } from './navtabs.ts'
+import { SATPOV_V2_ON } from '../satpov2/flag.ts'
 import './NavBar.css'
 
 /** Pages, next to the name. */
@@ -12,10 +14,10 @@ const pages: Tab[] = [
 ]
 
 /** The tools, at the right, as buttons (the UI Editor is the third). */
-const tools: Tab[] = withUiEditor([
+const tools: Tab[] = withSatpovV2(withUiEditor([
   { to: '/satellite-conjunction-screening', label: 'SatPOV' },
   { to: '/shop', label: 'ShopAI' },
-])
+]), SATPOV_V2_ON)
 
 function Tabs({ tabs, className, linkClass, after }: { tabs: Tab[]; className: string; linkClass: string; after?: ReactNode }) {
   return (
