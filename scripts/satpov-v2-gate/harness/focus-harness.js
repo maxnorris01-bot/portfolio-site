@@ -273,7 +273,7 @@ if (mode === 'measure') {
   if (mode === 'fps') document.body.classList.add('fps')
   window.__T = 0
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: mode === 'mount' })
-  const M = mountSolarView(document.getElementById('host'), r, time, mode === 'fps' ? window.devicePixelRatio || 1 : 1, mode === 'mount' ? { now: () => window.__T } : {})
+  const M = mountSolarView(document.getElementById('host'), r, time, mode === 'fps' ? window.devicePixelRatio || 1 : 1, mode === 'mount' ? { now: () => window.__T, earthHandoff: false } : { earthHandoff: false }) // PR 4 E12: PR 3's checks keep v2's own Earth (harness-only option)
   window.M = M
   window.HM = {
     proj: (p) => { const pose = M.pose(); return proj(pose, p, M.size.w, M.size.h) },
