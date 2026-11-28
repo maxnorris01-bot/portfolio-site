@@ -5,6 +5,7 @@ import type { WebGLRenderer } from 'three'
 import { createSolarView } from './view'
 import { AU_KM, BODY_NAMES, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
 import { HANDOFF_IN, createEarthHandoff } from './earthhandoff'
+import { PLANET_TEXTURES, loadPlanetTexture } from './textures'
 import { loadObjects } from '../globe/data'
 
 const PICK_PX = 12
@@ -13,7 +14,8 @@ const TAP_PX = 6
 /** Mount into `host` with a renderer the caller owns (the caller disposes it after `dispose()`). */
 /** `now` is the flight clock (the gate's harness passes its own; the page uses the real one). */
 /** `earthHandoff` (default true): Earth's close view is the existing globe engine (PR 4); the gate turns it off to keep PR 3's checks. */
-export type MountOptions = { now?: () => number; earthHandoff?: boolean }
+/** `textures` (default true): real planet textures, loaded lazily on focus (PR 5); the gate turns them off for PR 3's placeholder checks. */
+export type MountOptions = { now?: () => number; earthHandoff?: boolean; textures?: boolean }
 export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time: Date, pixelRatio = Math.min(window.devicePixelRatio || 1, 2), opts: MountOptions = {}) {
   const world = computeFocusWorld(time)
   const now = opts.now ?? (() => performance.now())
@@ -70,6 +72,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   satLabel.className = 'sp2-satlabel'
   satLabel.hidden = true
   host.append(satLabel)
+  // PR 5: the texture credit line, shown while a textured body is focused.
+  const credit = document.createElement('p')
+  credit.className = 'sp2-credit'
+  credit.hidden = true
+  host.append(credit)
+  const textured = new Set<string>()
   const earth = opts.earthHandoff === false ? null : createEarthHandoff(host, time, {
     onShown: (shown) => { canvas.style.visibility = shown ? 'hidden' : 'visible'; if (shown) label.hidden = true },
     onZoomOut: () => leaveEngine(false, () => request()),
@@ -103,6 +111,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const syncUi = () => {
     backBtn.hidden = !(focus || (flight && flight.kind !== 'out'))
     focusSel.value = focus ? focus.body : ''
+    const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
+    credit.hidden = !c
+    credit.textContent = c ? c.credit : ''
   }
 
   let frame = 0
@@ -148,6 +159,15 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const from = currentPose(), d = norm(sub(from.pos, centre(name)))
     const el = Math.asin(Math.max(-1, Math.min(1, d[1]))), az = Math.atan2(d[2], d[0])
     if (name === 'Earth' && earth) void earth.ensure(() => loadObjects('current'))
+    if (opts.textures !== false && PLANET_TEXTURES[name as keyof typeof PLANET_TEXTURES]) {
+      void loadPlanetTexture(name as keyof typeof PLANET_TEXTURES).then((tex) => {
+        if (!tex || textured.has(name)) return
+        view.bodies?.setTexture(name as keyof typeof PLANET_TEXTURES, tex)
+        textured.add(name)
+        syncUi()
+        request()
+      })
+    }
     // PR 4d: every body but Earth lands with its disc filling half the view height (never wider than 80% of the view); Earth keeps its distances.
     const to = clampFocus({ body: name, dist: name === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h), az, el })
     const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'

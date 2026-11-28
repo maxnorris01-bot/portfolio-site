@@ -1,0 +1,50 @@
+// SatPOV v2 PR 5: real planet textures (static files in public/textures/planets/, built from agency sources: docs/imagery-credits.md).
+// Loaded lazily the first time a body is focused; until a texture arrives (or if it fails) the placeholder globe stays. Earth is the
+// globe engine's and the Moon has no texture (its source was refused; see the credits doc).
+import * as THREE from 'three'
+import type { BodyName } from './world'
+
+/** Where a source map's left edge sits (east longitude) and which way east runs across it (+1 to the right, -1 to the left). */
+export type LonConvention = { leftEastLon: number; dir: 1 | -1 }
+export type PlanetTexture = { file: string; convention: LonConvention; credit: string }
+
+export const PLANET_TEXTURES: Partial<Record<BodyName, PlanetTexture>> = {
+  Mercury: { file: '/textures/planets/mercury.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: MESSENGER MDIS global colour mosaic (Arizona State University, USGS), 2011–2015.' },
+  Venus: { file: '/textures/planets/venus.jpg', convention: { leftEastLon: 240, dir: 1 }, credit: 'Texture: Magellan radar mosaic (NASA/JPL), 1990–1992. A radar map, not a photograph; colours are simulated.' },
+  Mars: { file: '/textures/planets/mars.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: Viking Orbiter colour mosaic (USGS, NASA PDS), 1976–1980.' },
+  Jupiter: { file: '/textures/planets/jupiter.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 11 Dec 2025, not the planet’s present appearance; polar caps filled in.' },
+  Saturn: { file: '/textures/planets/saturn.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 14 Sep 2026, not the planet’s present appearance; north polar cap and the ring band filled in.' },
+  Uranus: { file: '/textures/planets/uranus.jpg', convention: { leftEastLon: 360, dir: -1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 19 Oct 2026, not the planet’s present appearance; the unobserved southern hemisphere is filled in.' },
+  Neptune: { file: '/textures/planets/neptune.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 31 Aug 2026, not the planet’s present appearance; north polar region filled in.' },
+}
+
+/**
+ * Place an equirectangular map on the globe mesh. The mesh's local +X is the prime meridian (astronomy-engine), +Y the pole; on three's
+ * SphereGeometry u = 0.5 at +X and u grows towards east (local -Z), so the geometry's u = 0.5 + lonE/360. A map whose left edge is at
+ * `leftEastLon` with east running `dir` needs repeat.x = dir and offset.x = -dir * (0.5 + leftEastLon/360).
+ */
+export function mapTexture(tex: THREE.Texture, c: LonConvention): THREE.Texture {
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.ClampToEdgeWrapping
+  tex.repeat.set(c.dir, 1)
+  tex.offset.set(-c.dir * (0.5 + c.leftEastLon / 360), 0)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+const cache = new Map<BodyName, Promise<THREE.Texture | null>>()
+/** The body's texture, loaded once on first request; null when it has none or the request fails (the placeholder stays). */
+export function loadPlanetTexture(name: BodyName): Promise<THREE.Texture | null> {
+  const t = PLANET_TEXTURES[name]
+  if (!t) return Promise.resolve(null)
+  let p = cache.get(name)
+  if (!p) {
+    p = new Promise((resolve) => {
+      new THREE.TextureLoader().load(t.file, (tex) => resolve(mapTexture(tex, t.convention)), undefined, () => { cache.delete(name); resolve(null) })
+    })
+    cache.set(name, p)
+  }
+  return p
+}
