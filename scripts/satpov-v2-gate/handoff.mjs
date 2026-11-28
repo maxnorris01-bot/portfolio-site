@@ -101,10 +101,6 @@ try {
     check(`E3/E7 out by Back after picking "${sat?.name}": ${e3line(b2.e3)}; label hidden after Back ${label}; engine draws in 1 s after the first Back ${d1 - d0}`, b2.e3.pass && label && d1 - d0 === 0)
     // zoom-out
     await page.evaluate(() => window.HM.handIn())
-    const box = await page.locator('.sp2-engine canvas').boundingBox()
-    await page.evaluate(() => window.HM.captureAll(true)); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 150)
-    for (let i = 0; i < 120 && (await page.evaluate(() => window.M.earth.shown)); i++) { await page.mouse.wheel(0, 400); await page.evaluate(() => window.HM.raf()) }
-    await page.evaluate(() => window.HM.captureAll(false))
     const z = await page.evaluate(() => window.HM.zoomDiag())
     report.zoom = z
     console.log(`DIAG  zoom-out, same camera: dots hidden ${e3line(z.dotsHidden)} | dots shown ${e3line(z.dotsShown)}`)

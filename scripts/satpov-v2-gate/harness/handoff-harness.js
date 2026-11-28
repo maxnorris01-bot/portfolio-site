@@ -176,15 +176,24 @@ function satOnScreen() {
 const engineState = () => { const e = M.earth.engine; return { mode: e.viewMode, simMs: e.debugState().simMs, inspected: e.debugState().inspected, fromCentre: e.debugState().cameraFromCentre, pos: e.camera.position.toArray(), draws: e.renderer.domElement.__draws || 0 } }
 /** Round 2 diagnostic: Back, with what each side has just before and just after. The hand-back now waits for the dots to ramp out, so
  *  the engine's LAST frame (captured on every engine render) is compared with v2's first frame. */
+/** Round 2 fix: the engine's frames until the hand-back swap; returns the last one (the swap follows it). */
+async function lastFrameUntilSwap(each) {
+  let last = null, n = 0
+  while (M.earth.shown && n++ < 400) {
+    each?.()
+    const f = await Promise.race([nextEngineFrame((e, gl) => engineSide(e, gl)), raf().then(raf).then(() => null)])
+    if (f) last = f
+  }
+  engArm = null
+  return { last, n }
+}
 async function backDiag() {
   const e = M.earth.engine
   const before = { pose: e.getCameraPose(), fov: e.camera.fov, fromCentre: e.debugState().cameraFromCentre, viewOffset: e.camera.view ? { ...e.camera.view } : null, zoom: e.camera.zoom, aspect: e.camera.aspect, inspected: e.debugState().inspected }
-  captureAll(true)
   M.back()
-  let n = 0; while (M.earth.shown && n++ < 300) await raf()
-  captureAll(false)
+  const { last: g, n } = await lastFrameUntilSwap()
   M.draw()
-  const g = window.__lastEng, v = v2Side(), r = g ? e3(v, g) : { pass: false, reason: 'no engine frame' }, pose = M.pose()
+  const v = v2Side(), r = g ? e3(v, g) : { pass: false, reason: 'no engine frame' }, pose = M.pose()
   const out = { e3: r, framesToSwap: n, engine: before, engineAfter: e.getCameraPose(), v2: { dist: v.dist, fov: v.fov, target: pose.target, aspect: M.size.w / M.size.h } }
   while (M.flying) { window.__T += 1000 / 60; M.draw() }
   delete out.e3.pngV2; delete out.e3.pngEngine
@@ -193,7 +202,9 @@ async function backDiag() {
 /** Round 2: after the zoom-out hand-back. v2's first frame against (a) the engine's last frame (now drawn with the dots ramped out) and,
  *  at that same camera, (b) an engine frame with the dots hidden and (c) one with the dots shown (public setColors; resume one frame, pause). */
 async function zoomDiag() {
-  const e = M.earth.engine, last = window.__lastEng
+  // wheel on the engine canvas every frame (synthetic events, as the seam's wheel probe) until the hand-back
+  const e = M.earth.engine, cv = e.renderer.domElement
+  const { last } = await lastFrameUntilSwap(() => cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, bubbles: true, cancelable: true })))
   M.draw(); const v = v2Side()
   const n = M.earth.objects.length, frame = async (alpha) => { const c = new Float32Array(n * 4); for (let i = 0; i < n; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = alpha } e.setColors(c); e.resume(); const f = await nextEngineFrame((en, gl) => engineSide(en, gl)); e.pause(); return f }
   const hidden = await frame(0), shownDots = await frame(1)
