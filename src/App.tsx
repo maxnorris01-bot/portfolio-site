@@ -6,12 +6,16 @@ import { uiEditor } from './data/uiEditor'
 import Home from './pages/Home'
 import Resume from './pages/Resume'
 import SatelliteTool from './pages/SatelliteTool'
+import { SATPOV_V2_ON, satpovV2 } from './satpov2/flag'
 
 // Unlisted for now: not in the nav yet.
 const Shop = lazy(() => import('./pages/Shop'))
 
 // The UI Editor's page is a lazy chunk: it is requested only when /ui-editor is opened.
 const UiEditor = lazy(() => import('./pages/UiEditor'))
+
+// SatPOV v2 is behind a build-time flag (src/satpov2/flag.ts): with it off there is no route (the NotFound page shows) and the page's chunk is never requested.
+const SatpovV2 = SATPOV_V2_ON ? lazy(() => import('./satpov2/SatpovV2Page')) : null
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -60,6 +64,16 @@ export default function App() {
             </Suspense>
           }
         />
+        {SatpovV2 && (
+          <Route
+            path={satpovV2.route}
+            element={
+              <Suspense fallback={null}>
+                <SatpovV2 />
+              </Suspense>
+            }
+          />
+        )}
         <Route path="*" element={<NotFound />} />
       </Routes>
       <footer className="site-footer page-container">
