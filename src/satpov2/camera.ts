@@ -82,3 +82,12 @@ export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'ac
   const dir = slerpDir(norm(sub(A.pos, A.target)), norm(sub(B.pos, B.target)), e)
   return { pos: add(anchor, mul(dir, Math.exp(lnd))), target: anchor }
 }
+
+// ---- PR 4d: focus distance from the view (all bodies except Earth) ----
+
+/** The distance (radii) at which a centred sphere fills `fill` of the view height, for a vertical FOV in degrees. */
+export const distanceForFill = (fill: number, fovDeg: number) => Math.sqrt(1 + 1 / (fill * Math.tan(((fovDeg * Math.PI) / 180) / 2)) ** 2)
+/** Landing: the disc fills 50% of the view height, but never more than 80% of its width. */
+export const landingDistance = (w: number, h: number, fovDeg: number = VFOV_DEG) => distanceForFill(Math.min(0.5, (0.8 * w) / h), fovDeg)
+/** Zoom-in limit: the disc fills at most 100% of the view height and at most 80% of its width. */
+export const zoomInLimit = (w: number, h: number, fovDeg: number = VFOV_DEG) => distanceForFill(Math.min(1, (0.8 * w) / h), fovDeg)
