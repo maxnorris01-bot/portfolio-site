@@ -145,7 +145,7 @@ try {
     await m.ctx.close()
     const n = await open('mode=mount'), tn = await n.page.evaluate(() => ({ t: window.M.view.world.time.getTime(), load: window.__loadNow })); await n.ctx.close()
     const bad = await open('mode=mount&t=not-a-time'), tb = await bad.page.evaluate(() => ({ t: window.M.view.world.time.getTime(), load: window.__loadNow })); await bad.ctx.close()
-    const clockDiff = spawnSync('git', ['diff', '--quiet', 'feat/satpov-v2-skeleton', '--', 'src/globe/clock.ts'], { cwd: root }).status
+    const clockDiff = spawnSync('git', ['diff', '--quiet', 'main', '--', 'src/globe/clock.ts'], { cwd: root }).status // maintenance: the PR 1 branch it named was deleted after the merge
     check(`V7 clock: ?t= gives ${t1.iso} ("${t1.caption}"); no t: ${Math.abs(tn.t - tn.load)} ms from now; invalid t: ${Math.abs(tb.t - tb.load)} ms from now; src/globe/clock.ts ${clockDiff === 0 ? 'unchanged' : 'CHANGED'}`, t1.iso === '2026-01-01T00:00:00.000Z' && t1.caption.includes('2026-01-01 00:00 UTC') && Math.abs(tn.t - tn.load) <= 5000 && Math.abs(tb.t - tb.load) <= 5000 && clockDiff === 0)
     // V8 headless (relative only)
     const fp = await open('mode=fps', { width: 1280, height: 720 })
@@ -166,21 +166,26 @@ if (dist && !args.includes('--control')) {
     await ctx.addInitScript(() => { window.__ctx = 0; const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { const c = o.call(this, t, ...r); if (c && /webgl/.test(t) && !this.__counted) { this.__counted = true; window.__ctx++ } return c } })
     await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' })
     await page.waitForSelector('.sp2-canvas'); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
-    const cv = page.locator('.sp2-canvas'), shot = async () => (await cv.screenshot()).toString('base64')
+    // Maintenance: every canvas comparison is made at a fixed scroll position (top) after scrolling has stopped (scrollY unchanged over
+    // 300 ms) and two frames; the first version compared screenshots while the header wheel's scroll was still moving the page.
+    const cv = page.locator('.sp2-canvas')
+    const settle = () => page.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
+    const twoFrames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    const shot = async () => { await page.evaluate(() => window.scrollTo(0, 0)); await settle(); await twoFrames(); return (await cv.screenshot()).toString('base64') }
     const a = await shot(), box = await cv.boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2
-    await page.mouse.move(640, 30); await page.mouse.wheel(0, 300); await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)))
+    await page.mouse.move(640, 30); await page.mouse.wheel(0, 300); await settle()
     const afterHeaderWheel = await shot()
-    await page.evaluate(() => window.scrollTo(0, 0))
     const y0 = await page.evaluate(() => scrollY)
-    await page.mouse.move(cx, cy); await page.mouse.wheel(0, -300); await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)))
+    await page.mouse.move(cx, cy); await page.mouse.wheel(0, -300); await settle()
     const y1 = await page.evaluate(() => scrollY), afterCanvasWheel = await shot()
     await page.mouse.move(cx - 100, cy); await page.mouse.down(); await page.mouse.move(cx + 100, cy + 40, { steps: 6 }); await page.mouse.up()
     const sel = await page.evaluate(() => String(window.getSelection()))
     const cdp = await ctx.newCDPSession(page), ty0 = await page.evaluate(() => scrollY)
     for (const [type, pts] of [['touchStart', [[cx, cy]]], ['touchMove', [[cx, cy - 60]]], ['touchMove', [[cx, cy - 120]]], ['touchEnd', []]]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
+    await settle()
     const ty1 = await page.evaluate(() => scrollY)
     const canvases = await page.locator('canvas').count(), contexts = await page.evaluate(() => window.__ctx)
-    await page.click('.sp2-reset'); await page.mouse.move(640, 30); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.click('.sp2-reset'); await page.mouse.move(640, 30)
     const afterReset = await shot()
     check(`V6 ownership (shipped page): canvas wheel changes the view ${afterCanvasWheel !== a} and scrollY ${y0}->${y1}; header wheel leaves the view ${afterHeaderWheel === a}; drag selection "${sel}"; touch drag scrollY ${ty0}->${ty1}; ${canvases} canvas, ${contexts} WebGL context; reset gives the first frame ${afterReset === a}`, afterCanvasWheel !== a && y0 === y1 && afterHeaderWheel === a && sel === '' && ty0 === ty1 && canvases === 1 && contexts === 1 && afterReset === a)
     await ctx.close()

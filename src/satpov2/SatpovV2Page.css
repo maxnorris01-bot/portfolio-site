@@ -55,3 +55,26 @@
   font-size: 14px;
   pointer-events: none;
 }
+
+/* PR 3: the bar holds the focus list and the Back button too; it wraps inside the view on narrow windows. */
+.sp2-bar {
+  left: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.sp2-bar > * {
+  pointer-events: auto;
+}
+
+.sp2-focus {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
