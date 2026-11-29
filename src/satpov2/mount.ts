@@ -66,7 +66,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const rAU = (n: string) => (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
   let focus: FocusState | null = null
-  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string } | null = null
+  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string; fromBody?: string } | null = null
   // PR 4: the Earth hand-off (the engine mounts once, the first time Earth is chosen).
   const satLabel = document.createElement('div')
   satLabel.className = 'sp2-satlabel'
@@ -182,8 +182,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     // PR 4d: every body but Earth lands with its disc filling half the view height (never wider than 80% of the view); Earth keeps its distances.
     const to = clampFocus({ body: name, dist: name === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h), az, el })
     const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'
+    const fromBody = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined) // PR 5e: a flight from Earth is not grabbed
     focus = null
-    flight = { from, to: focusPose(to, centre(name), rAU(name)), kind, t0: now(), end: () => { focus = to }, body: name }
+    flight = { from, to: focusPose(to, centre(name), rAU(name)), kind, t0: now(), end: () => { focus = to }, body: name, fromBody }
     syncUi()
     request()
   }
@@ -240,6 +241,15 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (pointers.size === 1 && down) {
       const dx = x - p.x, dy = y - p.y
       down.moved += Math.hypot(dx, dy)
+      // PR 5e: a drag (beyond the tap limit) during a flight toward a body grabs the camera: the flight stops where the camera is and the
+      // focus becomes that pose, so the drag orbits from there. Flights back out and flights to or from Earth (the hand-off) still ignore it.
+      if (flight && down.moved >= TAP_PX && flight.kind !== 'out' && flight.body && flight.body !== 'Earth' && flight.fromBody !== 'Earth') {
+        const pose = currentPose(), body = flight.body, d = sub(pose.pos, centre(body)), r = len(d)
+        flight = null
+        focus = clampFocus({ body, dist: r / rAU(body), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1] / r))) })
+        syncUi(); request()
+        p.x = x; p.y = y; return // the view turns only by travel after the grab
+      }
       if (flight) { p.x = x; p.y = y; return }
       if (focus) { focus = clampFocus({ ...focus, az: focus.az + dx * 0.005, el: focus.el + dy * 0.005 }); request() }
       else set(down.pan ? panBy(state, dx, dy, h, aspect()) : orbitBy(state, dx, dy, aspect()))
