@@ -1,21 +1,21 @@
-"""SatPOV v2 PR 5d: Uranus's south from Voyager 2 (docs/satpov-v2-pr5d-rules.md, E3 to E5).
+"""SatPOV v2 PR 5d: Uranus's south from Voyager 2 (docs/satpov-v2-pr5d-rules.md; amendment 2 replaces E4 and sets the frames and the tone).
 
-    python3 -I scripts/satpov-v2-gate/textures/uranus.py <uranus_opal_2026a.bmp> <uranus_summary.tab> <frames dir> <out dir> <sources dir> [--twist-offset 30]
+    python3 -I scripts/satpov-v2-gate/textures/uranus.py <uranus_opal_2026a.bmp> <uranus_summary.tab> <frames dir> <out dir> <sources dir>
 
-Frames: VGISS_7206 GEOMED (1000 x 1000, 16-bit LSB, first record a 2000-byte header): orange C2681207, green C2681155, blue C2681219
-(23 Jan 1986). Per frame: the Rings node's SPICE-derived sub-observer and sub-solar points (summary), a limb fit for the disc centre and
-radius (residual reported), and the twist from the bright side against the projected sub-solar direction. Orthographic mapping into the
-721 x 361 texture (left edge 360 E, east decreasing to the right, 0.5 deg per pixel). OPAL is kept where real (luma >= 10); the filled
-south takes Voyager where all three channels see it at emission < 80 deg; the rest stays 0 for the build's PR 5 fill (the Voyager-edge fill).
---twist-offset 30: the E4 control (twist + 30 deg and sub-observer longitude + 30 deg); writes nothing but the pole check.
+Frames: VGISS GEOMED (1000 x 1000, 16-bit LSB, first record a 2000-byte header), green and blue pairs from three sub-spacecraft longitudes
+(no usable orange frame, so Voyager gives brightness only). Per frame: the Rings node's SPICE-derived sub-observer and sub-solar points, a
+limb fit (residual reported, at most 1 px), and the rotation from the bright side (not independently verifiable; the frames of a set must
+agree within 3 deg). Orthographic mapping into the 721 x 361 texture (left edge 360 E, east decreasing to the right, 0.5 deg per pixel).
+OPAL is kept where real (luma >= 10); the filled south takes Voyager brightness (each frame scaled to OPAL's luma over their overlap,
+cosine-of-emission weighted mean) tinted with OPAL's mean colour of the 3 deg band north of the join (a documented tonal match, not true
+colour); the rest stays 0 for the build's PR 5 fill (the Voyager-edge fill).
 """
 import csv, json, math, struct, sys
 
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
-opal_fn, summ_fn, fdir, out, srcdir = args[:5]
-TOFF = float(sys.argv[sys.argv.index('--twist-offset') + 1]) if '--twist-offset' in sys.argv else 0.0
+opal_fn, summ_fn, fdir, out, srcdir = sys.argv[1:6]
+TOFF = 0.0
 D = math.pi / 180
-FRAMES = {'R': 'C2681207', 'G': 'C2681155', 'B': 'C2681219'}  # orange, green, blue
+SETS = [('C2681155', 'C2681219'), ('C2654725', 'C2654707'), ('C2651855', 'C2651837')]  # (green, blue) at about 251, 139 and 23 E
 
 summ = {}
 for r in csv.reader(open(summ_fn)):
@@ -120,28 +120,20 @@ def bil(f, x, y):
     return (g(x0, y0) * (1 - fx) + g(x0 + 1, y0) * fx) * (1 - fy) + (g(x0, y0 + 1) * (1 - fx) + g(x0 + 1, y0 + 1) * fx) * fy
 
 
-nav = {c: navigate(p) for c, p in FRAMES.items()}
+nav = {p: navigate(p) for st in SETS for p in st}
+sets_report = []
+for g, b in SETS:
+    tg, tb = nav[g]['tw'] / D % 360, nav[b]['tw'] / D % 360
+    spread = abs((tg - tb + 180) % 360 - 180)
+    colat = 90 + nav[g]['olat']
+    sets_report.append({'green': g, 'blue': b, 'sub_observer_lon': round(nav[g]['olon'], 1), 'twist_deg': [round(tg, 2), round(tb, 2)], 'spread_deg': round(spread, 2),
+                        'pole_shift_deg': round(math.sin(colat * D) * spread, 2), 'limb_rms_px': [round(nav[g]['rms'], 3), round(nav[b]['rms'], 3)],
+                        'disc_inside': all(5 <= nav[p]['cx'] - nav[p]['R'] and nav[p]['cx'] + nav[p]['R'] <= 994 and 5 <= nav[p]['cy'] - nav[p]['R'] and nav[p]['cy'] + nav[p]['R'] <= 994 for p in (g, b)),
+                        'ok': spread <= 3 and nav[g]['rms'] <= 1 and nav[b]['rms'] <= 1})
+used = [p for st, r in zip(SETS, sets_report) if r['ok'] and r['disc_inside'] for p in st]
+print(json.dumps({'sets': sets_report}))
 
-# ---- E4 pole check on the orange frame: the centre of rotational symmetry, mapped to latitude
-f = nav['R']
-pole = to_image(f, (0.0, 0.0, -1.0))
-best = None
-for dy in range(-int(0.25 * f['R']), int(0.25 * f['R']) + 1, 3):
-    for dx in range(-int(0.25 * f['R']), int(0.25 * f['R']) + 1, 3):
-        X, Y = pole[0] + dx, pole[1] + dy; tot = 0.0; n = 0
-        for rr in range(5, 61, 5):
-            vals = [bil(f, X + rr * math.cos(k * 5 * D), Y + rr * math.sin(k * 5 * D)) for k in range(72)]
-            m = sum(vals) / 72; tot += sum((v - m) ** 2 for v in vals) / 72 / max(1.0, m * m); n += 1
-        if best is None or tot / n < best[0]: best = (tot / n, X, Y)
-obs_lat = to_latlon(f, best[1], best[2])
-polecheck = {'predicted_pole_px': [round(pole[0], 1), round(pole[1], 1)], 'observed_symmetry_centre_px': [round(best[1], 1), round(best[2], 1)],
-             'offset_px': round(math.hypot(best[1] - pole[0], best[2] - pole[1]), 1), 'observed_centre_latitude': round(obs_lat, 3), 'pass': obs_lat <= -89.0,
-             'twist_offset_deg': TOFF}
-print(json.dumps({'pole_check': polecheck}))
-if TOFF:
-    sys.exit(0)
-
-# ---- mosaic
+# ---- mosaic (brightness)
 ob = open(opal_fn, 'rb').read(); off = struct.unpack_from('<I', ob, 10)[0]; W, H = struct.unpack_from('<ii', ob, 18); bp = struct.unpack_from('<H', ob, 28)[0] // 8
 up = H > 0; H = abs(H); rb = ((W * bp) + 3) // 4 * 4
 assert (W, H) == (721, 361), (W, H)
@@ -149,21 +141,37 @@ opal = lambda x, j: (lambda o: (ob[o + 2], ob[o + 1], ob[o]))(off + ((H - 1 - j)
 luma = lambda c: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 lat_of = lambda j: 90 - j * 0.5
 lon_of = lambda x: 360 - x * 0.5
-voy = {}
+samples = {}
 for j in range(H):
+    if lat_of(j) > 30: continue
     for x in range(W):
-        P = vec(lat_of(j), lon_of(x)); val = []
-        for c in 'RGB':
-            q = to_image(nav[c], P)
-            if not q or not (1 <= q[0] < 998 and 1 <= q[1] < 998): val = None; break
-            val.append(bil(nav[c], q[0], q[1]))
-        if val: voy[(x, j)] = val
+        P = vec(lat_of(j), lon_of(x))
+        for p in used:
+            q = to_image(nav[p], P)
+            if q and 1 <= q[0] < 998 and 1 <= q[1] < 998: samples.setdefault((x, j), []).append((p, bil(nav[p], q[0], q[1]), q[2]))
+gain = {}
+for p in used:
+    so = sv = 0.0; n = 0
+    for (x, j), lst in samples.items():
+        o = opal(x, j)
+        if luma(o) < 10 or lat_of(j) >= 0: continue
+        for pp, v, w in lst:
+            if pp == p: so += luma(o); sv += v; n += 1
+    assert n > 200, f'{p}: only {n} overlap pixels with OPAL'
+    gain[p] = so / sv
+bright = {k: sum(gain[p] * v * w for p, v, w in lst) / sum(w for _, _, w in lst) for k, lst in samples.items()}
 filled = [(x, j) for j in range(H) for x in range(W) if lat_of(j) < 0 and luma(opal(x, j)) < 10]
-covered = [p for p in filled if p in voy]
-# per-channel gains: over the overlap where OPAL is real and Voyager sees it, south of 30 S to the join; else the 3 deg bands
-ovl = [(x, j) for (x, j) in voy if luma(opal(x, j)) >= 10 and lat_of(j) < 0]
-gain = [sum(opal(x, j)[c] for x, j in ovl) / max(1e-9, sum(voy[(x, j)][c] for x, j in ovl)) for c in range(3)] if len(ovl) > 200 else None
-assert gain, 'no overlap for the colour match'
+covered = [p for p in filled if p in bright]
+# tint: OPAL's mean colour over the 3 deg band north of the join (OPAL's lowest real row per column)
+tr = [0.0, 0.0, 0.0]; tl = 0.0; jn = {}
+for x in range(W):
+    js = [j for j in range(H) if lat_of(j) < 0 and luma(opal(x, j)) >= 10]
+    if not js: continue
+    jn[x] = max(js)
+    for k in range(6):
+        o = opal(x, jn[x] - k); tl += luma(o)
+        for c in range(3): tr[c] += o[c]
+tint = [tr[c] / tl for c in range(3)]
 rbo = W * 3; buf = bytearray(rbo * H); src = {'OPAL 2026a': 0, 'Voyager 2 (1986)': 0, 'edge (left for the PR 5 fill)': 0}
 comp = {}
 for j in range(H):
@@ -171,32 +179,29 @@ for j in range(H):
         o = opal(x, j)
         if luma(o) >= 10 or lat_of(j) >= 0:
             c = o; src['OPAL 2026a'] += 1
-        elif (x, j) in voy:
-            c = tuple(max(1, min(255, int(round(voy[(x, j)][k] * gain[k])))) for k in range(3)); src['Voyager 2 (1986)'] += 1
+        elif (x, j) in bright:
+            c = tuple(max(1, min(255, int(round(bright[(x, j)] * tint[k])))) for k in range(3)); src['Voyager 2 (1986)'] += 1
         else:
             c = (0, 0, 0); src['edge (left for the PR 5 fill)'] += 1
         comp[(x, j)] = c
         base = (H - 1 - j) * rbo + 3 * x
         buf[base:base + 3] = bytes((c[2], c[1], c[0]))
 open(f'{out}/uranus_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
-# ---- E5: one join, at OPAL's lowest real latitude per column, mean colour over 3 deg (6 rows) on each side
+# ---- E5: one join, 3 deg (6 rows) each side, where the Voyager side is Voyager for all 6 rows
 north, south = [0, 0, 0], [0, 0, 0]; n = 0
-for x in range(W):
-    js = [j for j in range(H) if lat_of(j) < 0 and luma(opal(x, j)) >= 10]
-    if not js: continue
-    jj = max(js)  # lowest real OPAL row in this column
-    if all((x, jj + k) in voy and luma(opal(x, jj + k)) < 10 for k in range(1, 7)):
+for x, jj in jn.items():
+    if all((x, jj + k) in bright and luma(opal(x, jj + k)) < 10 for k in range(1, 7)):
         for k in range(6):
             a, b = comp[(x, jj - k)], comp[(x, jj + 1 + k)]
             for c in range(3): north[c] += a[c]; south[c] += b[c]
         n += 1
-mn = [v / (6 * n) for v in north]; ms = [v / (6 * n) for v in south]
+mn = [v / (6 * max(1, n)) for v in north]; ms = [v / (6 * max(1, n)) for v in south]
 join = {'columns': n, 'opal_side_rgb': [round(v, 1) for v in mn], 'voyager_side_rgb': [round(v, 1) for v in ms],
         'abs_diff_rgb': [round(abs(mn[c] - ms[c]), 1) for c in range(3)], 'luma_diff': round(abs(luma(mn) - luma(ms)), 1)}
-info = {'body': 'Uranus', 'frames': FRAMES, 'gains_rgb': [round(g, 4) for g in gain], 'overlap_pixels': len(ovl),
-        'navigation': {c: {k: (round(v, 3) if isinstance(v, float) else v) for k, v in nav[c].items() if k not in ('img', 'O', 'ue', 'vn')} for c in 'RGB'},
+info = {'body': 'Uranus', 'sets': sets_report, 'frames_used': used, 'gains': {p: round(g, 6) for p, g in gain.items()}, 'tint_rgb_per_luma': [round(t, 4) for t in tint],
+        'navigation': {p: {k: (round(v, 3) if isinstance(v, float) else v) for k, v in nav[p].items() if k not in ('img', 'O', 'ue', 'vn')} for p in nav},
         'filled_south_pixels': len(filled), 'voyager_covered': len(covered), 'coverage_pct': round(100 * len(covered) / max(1, len(filled)), 2),
-        'pixels': src, 'pole_check': polecheck, 'join': join}
+        'pixels': src, 'join': join,
+        'note': 'placement from the Rings node SPICE-derived values plus a limb fit; the image rotation comes from the faint low-phase bright side and could not be verified independently; uncertainty about 3 degrees (pole about 1 degree); Uranus is nearly featureless in these filters. Colour: Voyager brightness tinted with OPAL mean colour of the 3 deg band north of the join (a documented tonal match, not true colour).'}
 json.dump(info, open(f'{srcdir}/uranus.json', 'w'), indent=2)
-print(json.dumps({k: info[k] for k in ('coverage_pct', 'filled_south_pixels', 'voyager_covered', 'gains_rgb', 'overlap_pixels', 'pixels', 'join')}))
-for c in 'RGB': print(c, json.dumps(info['navigation'][c]))
+print(json.dumps({k: info[k] for k in ('frames_used', 'coverage_pct', 'filled_south_pixels', 'voyager_covered', 'tint_rgb_per_luma', 'pixels', 'join')}))

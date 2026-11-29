@@ -27,7 +27,8 @@ const jobs = [
   { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   { name: 'saturn', parts: ['saturn_comp.bmp'], fill: true, darkRows: true },
-  { name: 'uranus', parts: ['uranus_opal_2026a.png'], fill: true },
+  // PR 5d (amendment 2): Uranus's south from Voyager 2 brightness (uranus.py); the fill now only covers the thin Voyager edge
+  { name: 'uranus', parts: ['uranus_comp.bmp'], fill: true },
   { name: 'neptune', parts: ['neptune_opal_2026a.png'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
 ].filter((j) => !only || only.includes(j.name))
