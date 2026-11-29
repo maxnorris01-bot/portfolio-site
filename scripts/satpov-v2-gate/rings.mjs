@@ -17,12 +17,14 @@ const PORT = 4463, T = '2026-01-01T00:00:00Z', TOL = 621
 const AG = { 'C inner': 74658, 'B outer': 117507, 'Cassini Division (A inner)': 122340, 'Encke gap': 133410, 'A outer': 136780 }
 
 /** The rules' landmark detectors on a profile sampled at r0 + i*step km (null = no sample). */
-function detect(vals, r0, step) {
+function detect(vals, r0, step, win = 3000) {
   const sm = vals.map((_, i) => { let s = 0, n = 0; for (let k = -3; k <= 3; k++) { const v = vals[i + k]; if (v != null) { s += v; n++ } } return n ? s / n : 0 })
   const at = (r) => Math.round((r - r0) / step), rOf = (i) => r0 + i * step, h = Math.max(1, Math.round(60 / step))
   const g = (i) => (sm[Math.min(sm.length - 1, i + h)] ?? 0) - (sm[Math.max(0, i - h)] ?? 0)
   const arg = (a, b, f) => { let bi = at(a), bv = -Infinity; for (let i = at(a); i <= at(b); i++) { const v = f(i); if (v > bv) { bv = v; bi = i } } return rOf(bi) }
-  const cIn = arg(71658, 77658, g), bOut = arg(114507, 120507, (i) => -g(i)), aIn = arg(119340, 125340, g), aOut = arg(133780, 139780, (i) => -g(i))
+  // amendment 1: the control's windows are +/-6,000 km (win), the real run's the locked +/-3,000
+  const w = (r) => [r - win, r + win]
+  const cIn = arg(...w(74658), g), bOut = arg(...w(117507), (i) => -g(i)), aIn = arg(...w(122340), g), aOut = arg(...w(136780), (i) => -g(i))
   const encke = arg(aIn + 500, aOut - 500, (i) => -sm[i])
   return { 'C inner': cIn, 'B outer': bOut, 'Cassini Division (A inner)': aIn, 'Encke gap': encke, 'A outer': aOut }
 }
@@ -46,7 +48,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto(`http://127.0.0.1:${PORT}/scripts/satpov-v2-gate/harness/rings.html?t=${T}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.I, null, { timeout: 60000 })
   out.setup = await page.evaluate((s) => window.I.setup({ scale: s }), control ? 1.03 : 1)
-  out.r2b = judge(detect(await page.evaluate(() => window.I.faceOn()), 72800, 20))
+  out.r2b = judge(detect(await page.evaluate(() => window.I.faceOn()), 72800, 20, control ? 6000 : 3000))
   if (control) {
     await page.evaluate(() => window.I.setup({ scale: 1, nearest: true }))
     out.shimmerNearestLow = await page.evaluate(() => window.I.look(4))
@@ -66,7 +68,8 @@ out.r2a = r2a; out.errors = errors
 const show = (t, rows) => { console.log(t); for (const r of rows) console.log(`  ${r.landmark.padEnd(28)} agency ${r.agency}  found ${r.found}  error ${r.err >= 0 ? '+' : ''}${r.err} km (limit ${TOL})  ${r.pass ? 'pass' : 'FAIL'}`) }
 console.log(`setup: ${JSON.stringify(out.setup)}`)
 if (r2a) { show('R2 (a) shipped PNG, colour:', r2a.colour); show('R2 (a) shipped PNG, alpha:', r2a.alpha) }
-show(`R2 (b) face-on render${control ? ', CONTROL (texture scaled 3% in radius)' : ''}:`, out.r2b)
+show(`R2 (b) face-on render${control ? ', CONTROL (texture scaled 3% in radius, windows +/-6,000 km, amendment 1)' : ''}:`, out.r2b)
+if (control) for (const r of out.r2b) console.log(`  ${r.landmark.padEnd(28)} measured shift ${r.err >= 0 ? '+' : ''}${r.err} km, expected +${Math.round(0.03 * r.agency)} km`)
 if (control) console.log(`R4 shimmer control (nearest, no mipmaps), low tilt: ${JSON.stringify(out.shimmerNearestLow)}`)
 else {
   console.log(`R3 transmission: Cassini Division ${out.r3.tCassini}, B ring ${out.r3.tB}, ratio ${out.r3.ratio} (need >= 3)  ${out.r3.pass ? 'pass' : 'FAIL'}`)
