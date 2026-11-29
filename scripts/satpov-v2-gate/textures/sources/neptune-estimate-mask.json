@@ -5,20 +5,21 @@
   "convention": "row 0 = 90 N, 0.5 deg per row; whole rows",
   "estimated_rows": [
     0,
-    65
+    84
   ],
   "estimated_lat": [
     90.0,
-    57.5
+    48.0
   ],
   "flat_rows": [
     0,
-    59
+    78
   ],
   "blend_rows": [
-    60,
-    65
+    79,
+    84
   ],
-  "pixels": 47586,
-  "label": "estimated, not imaged"
+  "pixels": 61285,
+  "label": "estimated, not imaged",
+  "start_lat": 47.5
 }

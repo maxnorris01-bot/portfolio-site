@@ -17,7 +17,7 @@ export const PLANET_TEXTURES: Partial<Record<BodyName, PlanetTexture>> = {
   Uranus: { file: '/textures/planets/uranus.jpg', convention: { leftEastLon: 360, dir: -1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 19 Oct 2026, not the planet’s present appearance; the unobserved southern hemisphere is filled in.' },
   // PR 5b: the Moon, greyscale (one 643 nm band), public domain (USGS; cite Arizona State University).
   Moon: { file: '/textures/planets/moon.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: LROC WAC global mosaic (Arizona State University, USGS), 2009–2011; greyscale, brightness adjusted.' },
-  Neptune: { file: '/textures/planets/neptune.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 31 Aug 2026, not the planet’s present appearance. North of 57° N: estimated, not imaged.' },
+  Neptune: { file: '/textures/planets/neptune.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 31 Aug 2026, not the planet’s present appearance. North of 47.5° N: estimated, not imaged.' },
 }
 
 /**

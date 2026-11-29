@@ -1,17 +1,28 @@
 {
   "body": "Neptune",
+  "start_row": 85,
+  "start_lat": 47.5,
   "source_band_lat": [
-    52,
-    57
+    47.5,
+    45.0
   ],
-  "band_pixels": 7623,
   "mean_rgb": [
-    54.4,
-    185.99,
-    164.49
+    91.83,
+    213.7,
+    170.91
   ],
-  "row57_dark_pixels": 58,
-  "dark_pixels_south_of_57N_in_OPAL": 349,
-  "estimated_pixels": 47586,
-  "estimated_pct": 18.28
+  "dark_source_pixels_south_of_start": 0,
+  "estimated_pixels": 61285,
+  "estimated_pct": 23.55,
+  "e5": {
+    "join_max_channel_diff": 0.297,
+    "note": "0 by construction: the flat colour is the mean of the band below the start",
+    "largest_blend_row_step": 32,
+    "reference_max_channel_diff": 6.66,
+    "reference_lat": [
+      47.5,
+      -30
+    ],
+    "pass": true
+  }
 }
