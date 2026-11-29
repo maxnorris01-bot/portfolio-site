@@ -1,0 +1,189 @@
+{
+  "body": "Uranus",
+  "sets": [
+    {
+      "green": "C2681155",
+      "blue": "C2681219",
+      "sub_observer_lon": 248.3,
+      "twist_deg": [
+        272.54,
+        269.43
+      ],
+      "spread_deg": 3.12,
+      "pole_shift_deg": 1.1,
+      "limb_rms_px": [
+        0.844,
+        0.755
+      ],
+      "disc_inside": true,
+      "ok": false
+    },
+    {
+      "green": "C2654725",
+      "blue": "C2654707",
+      "sub_observer_lon": 141.5,
+      "twist_deg": [
+        330.82,
+        327.43
+      ],
+      "spread_deg": 3.39,
+      "pole_shift_deg": 1.02,
+      "limb_rms_px": [
+        0.754,
+        0.733
+      ],
+      "disc_inside": true,
+      "ok": false
+    },
+    {
+      "green": "C2651855",
+      "blue": "C2651837",
+      "sub_observer_lon": 25.3,
+      "twist_deg": [
+        333.51,
+        329.59
+      ],
+      "spread_deg": 3.92,
+      "pole_shift_deg": 1.18,
+      "limb_rms_px": [
+        0.792,
+        0.795
+      ],
+      "disc_inside": true,
+      "ok": false
+    }
+  ],
+  "frames_used": [],
+  "gains": {},
+  "tint_rgb_per_luma": [
+    0.5275,
+    1.1163,
+    1.2398
+  ],
+  "navigation": {
+    "C2681155": {
+      "pid": "C2681155",
+      "cx": 517.993,
+      "cy": 390.208,
+      "R": 270.501,
+      "rms": 0.844,
+      "points": 155,
+      "tw": 4.757,
+      "olat": -69.311,
+      "olon": 248.265,
+      "slat": -82.108,
+      "slon": 190.62,
+      "measured_deg": 160.126,
+      "predicted_deg": -112.415,
+      "centroid_offset_px": 15.454
+    },
+    "C2681219": {
+      "pid": "C2681219",
+      "cx": 618.781,
+      "cy": 340.715,
+      "R": 273.165,
+      "rms": 0.755,
+      "points": 129,
+      "tw": 4.702,
+      "olat": -69.269,
+      "olon": 255.034,
+      "slat": -82.108,
+      "slon": 197.306,
+      "measured_deg": 157.053,
+      "predicted_deg": -112.372,
+      "centroid_offset_px": 14.548
+    },
+    "C2654725": {
+      "pid": "C2654725",
+      "cx": 495.851,
+      "cy": 454.399,
+      "R": 251.196,
+      "rms": 0.754,
+      "points": 228,
+      "tw": -0.509,
+      "olat": -72.506,
+      "olon": 141.512,
+      "slat": -82.126,
+      "slon": 91.075,
+      "measured_deg": -145.387,
+      "predicted_deg": -116.209,
+      "centroid_offset_px": 15.236
+    },
+    "C2654707": {
+      "pid": "C2654707",
+      "cx": 453.941,
+      "cy": 420.812,
+      "R": 250.467,
+      "rms": 0.733,
+      "points": 207,
+      "tw": -0.568,
+      "olat": -72.507,
+      "olon": 136.51,
+      "slat": -82.126,
+      "slon": 86.073,
+      "measured_deg": -148.78,
+      "predicted_deg": -116.21,
+      "centroid_offset_px": 13.816
+    },
+    "C2651855": {
+      "pid": "C2651855",
+      "cx": 366.254,
+      "cy": 484.212,
+      "R": 230.024,
+      "rms": 0.792,
+      "points": 229,
+      "tw": -0.462,
+      "olat": -72.543,
+      "olon": 25.262,
+      "slat": -82.128,
+      "slon": 334.857,
+      "measured_deg": -142.751,
+      "predicted_deg": -116.263,
+      "centroid_offset_px": 13.612
+    },
+    "C2651837": {
+      "pid": "C2651837",
+      "cx": 545.25,
+      "cy": 417.017,
+      "R": 229.589,
+      "rms": 0.795,
+      "points": 229,
+      "tw": -0.531,
+      "olat": -72.544,
+      "olon": 20.266,
+      "slat": -82.128,
+      "slon": 329.861,
+      "measured_deg": -146.676,
+      "predicted_deg": -116.264,
+      "centroid_offset_px": 11.829
+    }
+  },
+  "filled_south_pixels": 110066,
+  "voyager_covered": 0,
+  "coverage_pct": 0.0,
+  "pixels": {
+    "OPAL 2026a": 150215,
+    "Voyager 2 (1986)": 0,
+    "edge (left for the PR 5 fill)": 110066
+  },
+  "join": {
+    "columns": 0,
+    "opal_side_rgb": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "voyager_side_rgb": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "abs_diff_rgb": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "luma_diff": 0.0
+  },
+  "note": "placement from the Rings node SPICE-derived values plus a limb fit; the image rotation comes from the faint low-phase bright side and could not be verified independently; uncertainty about 3 degrees (pole about 1 degree); Uranus is nearly featureless in these filters. Colour: Voyager brightness tinted with OPAL mean colour of the 3 deg band north of the join (a documented tonal match, not true colour)."
+}
