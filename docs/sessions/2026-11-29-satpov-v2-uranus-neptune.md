@@ -124,3 +124,34 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 **Uranus:** unchanged; still PR 5's labelled fill, open for a follow-up with NAIF pointing kernels (77.6, 54.5 and 33.9 against 6.94).
 
 **Verdict now:** Neptune E5 to E10 pass. Uranus not shipped (E5). Max's Safari run and look remain.
+
+## Amendment 6 (E13 no stripes or blotches), 13:47:37 to 13:49:12: STOPPED, Neptune fails E13 narrowly
+
+**Controls (must FAIL), passed as required:**
+- **`main`'s Uranus (PR 5 fill, rows 198 to 360):** row-to-row change **127** against the reference **27** (FAIL); median difference 140 against 146.
+- **Amendment 5's Neptune (rows 0 to 84):** row-to-row **54** against **11**, median difference **191** against **34** (FAIL).
+
+**Uranus, step A (smooth labelled fill):**
+- **Start:** below 8.5 S; the first southern OPAL row with a dark pixel is 9.0 S.
+- **Fill:** the mean of the clean band 6.0 to 8.5 S, RGB (61.3, 121.6, 130.4), with a 3° blend.
+- **Area:** 117,523 px, 45.15%.
+- **E13 PASS:** row-to-row 26 against 27; median difference 137 against 146.
+- **E7:** 0 pixels under luma 10.
+- **E5:** 0 by construction.
+- **Label:** "South of 8.5° S: filled in, not imaged (Voyager 2 data not yet applied)".
+- **Size:** uranus.jpg 17,133 B.
+- **Caveat:** Uranus's (b) reference is inflated (146 to 168), because its |lat| ≤ 30 band includes OPAL's dim limb pixels.
+
+**Neptune (colour outliers now included):**
+- **Start:** the outliers reach 30.5 N, so the start moves to **30.0 N**. That is not south of 30 N, so the start moved rather than replacing pixel by pixel.
+- **Fill:** the mean of 30.0 to 27.5 N, RGB (95.1, 199.2, 160.8).
+- **Area:** 86,520 px, **33.24%** (was 23.55%).
+- **E7:** 0. **E13 (a):** 6 against 11, pass.
+- **E13 (b): 32 against 30, FAIL.** All 20 pixels over 30 are **real OPAL pixels in the join rows** (30.0 to 27.5 N; for example columns 216 to 218 at 30.0 N, and 426 to 427 at 27.5 to 28.0 N). The estimate itself is flat.
+- **Why they slipped through:** they pass the estimate's own source-based reference (33) but not E13's shipped-JPEG reference with the region excluded (30).
+- **Caveat:** some outliers between 30 and 47.5 N that moved the start may be real bright clouds, not artefacts (not verified).
+- **Label:** "North of 30° N: estimated, not imaged". **Size:** neptune.jpg 14,893 B.
+
+**Not done (stopped as amendment 6 says):** Uranus step B (anchored Voyager), the texture-dependent re-runs (E8 to E10), the main-chunk comparison, the regression gates, and the screenshots.
+
+**Committed so the branch stays consistent:** both textures, with credit lines matching their masks.

@@ -1,25 +1,18 @@
 {
-  "body": "Neptune",
+  "body": "neptune",
+  "side": "N",
   "width": 721,
   "height": 361,
   "convention": "row 0 = 90 N, 0.5 deg per row; whole rows",
   "estimated_rows": [
     0,
-    84
-  ],
-  "estimated_lat": [
-    90.0,
-    48.0
-  ],
-  "flat_rows": [
-    0,
-    78
+    119
   ],
   "blend_rows": [
-    79,
-    84
+    114,
+    119
   ],
-  "pixels": 61285,
-  "label": "estimated, not imaged",
-  "start_lat": 47.5
+  "pixels": 86520,
+  "start_lat": 30.0,
+  "label": "estimated, not imaged"
 }

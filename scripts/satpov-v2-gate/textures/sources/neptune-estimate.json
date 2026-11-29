@@ -1,0 +1,17 @@
+{
+  "body": "neptune",
+  "side": "N",
+  "e13_b_reference": 33,
+  "start_lat": 30.0,
+  "clean_band_lat": [
+    30.0,
+    27.5
+  ],
+  "mean_rgb": [
+    95.14,
+    199.15,
+    160.77
+  ],
+  "estimated_pixels": 86520,
+  "estimated_pct": 33.24
+}
