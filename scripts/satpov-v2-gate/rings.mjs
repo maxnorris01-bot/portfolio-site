@@ -1,6 +1,6 @@
 // SatPOV v2 PR 5c gate (docs/satpov-v2-pr5c-rules.md): R2 landmark radii (shipped PNG colour and alpha, and the face-on render), R3 transparency
 // ratio, R4 bands, shimmer and edge-on, R5 unlit side, on the rings harness.
-//   PLAYWRIGHT_DIR=<folder whose node_modules has playwright> node scripts/satpov-v2-gate/rings.mjs [--control] [--json file]
+//   PLAYWRIGHT_DIR=<folder whose node_modules has playwright> node scripts/satpov-v2-gate/rings.mjs [--control] [--json file] [--shots dir]
 // --control runs only R2's render read-back with the texture scaled 3% in radius (harness only) and R4's nearest-filter shimmer view;
 // it exits 0 when the scaled texture FAILS R2, as required (the shimmer control is reported against the real run's numbers in step 2).
 import { createRequire } from 'node:module'
@@ -57,7 +57,10 @@ try {
     const Tm = (a, b) => { const v = []; for (let i = 0; i < black.length; i++) { const r = 72800 + 20 * i; if (r >= a && r <= b && black[i] != null) v.push((white[i] - black[i]) / 255) } v.sort((x, y) => x - y); return v[v.length >> 1] }
     out.r3 = { tCassini: +Tm(118500, 121500).toFixed(3), tB: +Tm(100000, 110000).toFixed(3) }
     out.r3.ratio = +(out.r3.tCassini / Math.max(1e-3, out.r3.tB)).toFixed(2); out.r3.pass = out.r3.ratio >= 3
-    out.r4 = { low: await page.evaluate(() => window.I.look(4)), high: await page.evaluate(() => window.I.look(50)), edge: await page.evaluate(() => window.I.edgeOn()) }
+    const shot = async (name) => { if (opt('--shots')) await page.locator('canvas').screenshot({ path: join(opt('--shots'), name) }) }
+    out.r4 = { low: await page.evaluate(() => window.I.look(4)) }; await shot('rings-low-tilt-4deg.png')
+    out.r4.high = await page.evaluate(() => window.I.look(50)); await shot('rings-high-tilt-50deg.png')
+    out.r4.edge = await page.evaluate(() => window.I.edgeOn()); await shot('rings-edge-on-0.2deg.png')
     const unlit = await page.evaluate(() => window.I.faceOn({ side: -window.I.lit })), med = (a, b, arr) => { const v = []; for (let i = 0; i < arr.length; i++) { const r = 72800 + 20 * i; if (r >= a && r <= b && arr[i] != null) v.push(arr[i]) } v.sort((x, y) => x - y); return v[v.length >> 1] }
     out.r5 = { litB: med(100000, 110000, black), unlitA: med(124000, 132000, unlit), unlitB: med(100000, 110000, unlit), unlitC: med(80000, 90000, unlit) }
     out.r5.pass = out.r5.unlitB < out.r5.unlitA && out.r5.unlitB < out.r5.unlitC && out.r5.unlitB < out.r5.litB
