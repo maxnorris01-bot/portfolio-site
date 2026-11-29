@@ -51,6 +51,11 @@ def area(x0, y0, x1, y1, ow, oh):
 
 
 rows, zeros = area(0, 0, W, H, 4096, 2048)
+# Amendment 3: brightness stretch, one monotonic curve for every pixel: levels 0..209, then gamma 1.4 (the Tycho template stays unstretched)
+WHITE, GAMMA = 209, 1.4
+curve = [int(round(255 * min(1.0, v / WHITE) ** (1 / GAMMA))) for v in range(256)]
+med_before = sorted(v for r in rows for v in r[::4])[len(rows) * 1024 // 2]
+rows = [[curve[v] for v in r] for r in rows]
 write_bmp(f'{out}/moon_area_4096.bmp', 4096, 2048, rows)
 # Tycho: 43.31 S, -11.32 E; a 16 x 16 degree patch
 lon, lat = -11.32, -43.31
@@ -60,5 +65,6 @@ trows, _ = area(int(cx - half), int(cy - half), int(cx + half), int(cy + half), 
 write_bmp(f'{out}/lm_tycho.bmp', 64, 64, trows)
 flat_rows = sum(1 for r in rows if max(r) == min(r))
 json.dump({'body': 'Moon', 'width': 4096, 'height': 2048, 'sources': {'LROC WAC global morphology mosaic 100 m (USGS)': 4096 * 2048}, 'filled': 0,
-           'exactly_zero_source_pixels_sampled': zeros, 'constant_rows': flat_rows}, open(f'{srcdir}/moon.json', 'w'), indent=2)
+           'exactly_zero_source_pixels_sampled': zeros, 'constant_rows': flat_rows,
+           'stretch': {'curve': 'out = round(255 * min(1, in / 209) ** (1 / 1.4))', 'white': WHITE, 'gamma': GAMMA, 'median_before_sampled': med_before}}, open(f'{srcdir}/moon.json', 'w'), indent=2)
 print('moon: 4096x2048 written; exactly-zero source pixels in sampled rows', zeros, '; constant output rows', flat_rows)
