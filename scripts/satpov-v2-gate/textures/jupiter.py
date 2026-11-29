@@ -147,7 +147,7 @@ for ms in maps.values():
     for m in ms: counts[m.name + ' (largest weight)'] = 0
 rb = W * 3
 buf = bytearray(rb * H)
-mism, tested, cells = 0, 0, set()
+mism, tested, cells, where = 0, 0, set(), {}
 for j in range(H):
     g = row_lat(j)
     base = (H - 1 - j) * rb
@@ -193,9 +193,13 @@ for j in range(H):
             if 0.03 < lon_frac < 0.97 and 0.1 < lat_frac < 0.9:
                 tested += 1
                 exp = code(phic, l3)
-                if any(abs(exp[c] - (R, G, B)[c]) > 3 for c in range(3)): mism += 1
+                if any(abs(exp[c] - (R, G, B)[c]) > 3 for c in range(3)):
+                    mism += 1
+                    k = (('N' if north else 'S'), int(abs(phic)))
+                    where[k] = where.get(k, 0) + 1
                 cells.add((north, exp[0], exp[1]))
 if GRID:
+    print('wrong by hemisphere and planetocentric latitude:', dict(sorted(where.items())))
     print(f'cap grid: {tested} pixels tested at 67 deg or more, {len(cells)} cells, {mism} wrong  {"pass" if tested and not mism else "FAIL"}')
     sys.exit(0 if tested and not mism else 1)
 open(f'{out}/jupiter_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
