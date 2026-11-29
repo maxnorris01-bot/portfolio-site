@@ -15,7 +15,7 @@ import csv, json, math, struct, sys
 opal_fn, summ_fn, fdir, out, srcdir = sys.argv[1:6]
 TOFF = 0.0
 # --max-spread N: a DIAGNOSTIC only (the rule is 3 deg); a run with another value is labelled as such and does not ship
-MAXS = float(sys.argv[sys.argv.index('--max-spread') + 1]) if '--max-spread' in sys.argv else 3.0
+MAXS = float(sys.argv[sys.argv.index('--max-spread') + 1]) if '--max-spread' in sys.argv else 4.0  # amendment 3: 4 deg between a pair's frames
 D = math.pi / 180
 SETS = [('C2681155', 'C2681219'), ('C2654725', 'C2654707'), ('C2651855', 'C2651837')]  # (green, blue) at about 251, 139 and 23 E
 
@@ -128,7 +128,9 @@ for g, b in SETS:
     tg, tb = nav[g]['tw'] / D % 360, nav[b]['tw'] / D % 360
     spread = abs((tg - tb + 180) % 360 - 180)
     colat = 90 + nav[g]['olat']
-    sets_report.append({'green': g, 'blue': b, 'sub_observer_lon': round(nav[g]['olon'], 1), 'twist_deg': [round(tg, 2), round(tb, 2)], 'spread_deg': round(spread, 2),
+    mean = (tb + ((tg - tb + 180) % 360 - 180) / 2) % 360  # amendment 3: both frames of a pair share the pair's mean rotation
+    nav[g]['tw'] = nav[b]['tw'] = mean * D
+    sets_report.append({'green': g, 'blue': b, 'sub_observer_lon': round(nav[g]['olon'], 1), 'twist_deg': [round(tg, 2), round(tb, 2)], 'spread_deg': round(spread, 2), 'mean_twist_deg': round(mean, 2),
                         'pole_shift_deg': round(math.sin(colat * D) * spread, 2), 'limb_rms_px': [round(nav[g]['rms'], 3), round(nav[b]['rms'], 3)],
                         'disc_inside': all(5 <= nav[p]['cx'] - nav[p]['R'] and nav[p]['cx'] + nav[p]['R'] <= 994 and 5 <= nav[p]['cy'] - nav[p]['R'] and nav[p]['cy'] + nav[p]['R'] <= 994 for p in (g, b)),
                         'ok': spread <= MAXS and nav[g]['rms'] <= 1 and nav[b]['rms'] <= 1})
@@ -151,12 +153,18 @@ for j in range(H):
         for p in used:
             q = to_image(nav[p], P)
             if q and 1 <= q[0] < 998 and 1 <= q[1] < 998: samples.setdefault((x, j), []).append((p, bil(nav[p], q[0], q[1]), q[2]))
+jn = {}
+for x in range(W):
+    js = [j for j in range(H) if lat_of(j) < 0 and luma(opal(x, j)) >= 10]
+    if js: jn[x] = max(js)
+TRIM, BLEND = 12, 8  # amendment 3: trim 6 deg (12 rows) of OPAL's limb-darkened edge, blend over 4 deg (8 rows)
+untouched = lambda x, j: x in jn and j <= jn[x] - TRIM - BLEND
 gain = {}
 for p in used:
     so = sv = 0.0; n = 0
     for (x, j), lst in samples.items():
         o = opal(x, j)
-        if luma(o) < 10 or lat_of(j) >= 0: continue
+        if luma(o) < 10 or not untouched(x, j): continue
         for pp, v, w in lst:
             if pp == p: so += luma(o); sv += v; n += 1
     assert n > 200, f'{p}: only {n} overlap pixels with OPAL'
@@ -164,47 +172,55 @@ for p in used:
 bright = {k: sum(gain[p] * v * w for p, v, w in lst) / sum(w for _, _, w in lst) for k, lst in samples.items()}
 filled = [(x, j) for j in range(H) for x in range(W) if lat_of(j) < 0 and luma(opal(x, j)) < 10]
 covered = [p for p in filled if p in bright]
-# tint: OPAL's mean colour over the 3 deg band north of the join (OPAL's lowest real row per column)
-tr = [0.0, 0.0, 0.0]; tl = 0.0; jn = {}
-for x in range(W):
-    js = [j for j in range(H) if lat_of(j) < 0 and luma(opal(x, j)) >= 10]
-    if not js: continue
-    jn[x] = max(js)
-    for k in range(6):
-        o = opal(x, jn[x] - k); tl += luma(o)
+# tint: OPAL's mean colour over the 3 deg (6 rows) just north of the blend
+tr = [0.0, 0.0, 0.0]; tl = 0.0
+for x, je in jn.items():
+    for k in range(TRIM + BLEND, TRIM + BLEND + 6):
+        o = opal(x, je - k); tl += luma(o)
         for c in range(3): tr[c] += o[c]
 tint = [tr[c] / tl for c in range(3)]
-rbo = W * 3; buf = bytearray(rbo * H); src = {'OPAL 2026a': 0, 'Voyager 2 (1986)': 0, 'edge (left for the PR 5 fill)': 0}
+rbo = W * 3; buf = bytearray(rbo * H); src = {'OPAL 2026a': 0, 'Voyager 2 (1986)': 0, 'blend OPAL/Voyager': 0, 'edge (left for the PR 5 fill)': 0}
 comp = {}
+vcol = lambda x, j: tuple(max(1, min(255, int(round(bright[(x, j)] * tint[k])))) for k in range(3))
 for j in range(H):
     for x in range(W):
-        o = opal(x, j)
-        if luma(o) >= 10 or lat_of(j) >= 0:
-            c = o; src['OPAL 2026a'] += 1
-        elif (x, j) in bright:
-            c = tuple(max(1, min(255, int(round(bright[(x, j)] * tint[k])))) for k in range(3)); src['Voyager 2 (1986)'] += 1
+        o = opal(x, j); je = jn.get(x)
+        if je is None or j <= je - TRIM - BLEND:
+            if je is None and lat_of(j) < 0 and luma(o) < 10:
+                c = vcol(x, j) if (x, j) in bright else (0, 0, 0); src['Voyager 2 (1986)' if (x, j) in bright else 'edge (left for the PR 5 fill)'] += 1
+            else:
+                c = o; src['OPAL 2026a'] += 1
+        elif j <= je - TRIM:
+            if (x, j) in bright:
+                w = (j - (je - TRIM - BLEND)) / BLEND; v = vcol(x, j)
+                c = tuple(int(round((1 - w) * o[k] + w * v[k])) for k in range(3)); src['blend OPAL/Voyager'] += 1
+            else:
+                c = o; src['OPAL 2026a'] += 1
         else:
-            c = (0, 0, 0); src['edge (left for the PR 5 fill)'] += 1
+            if (x, j) in bright: c = vcol(x, j); src['Voyager 2 (1986)'] += 1
+            else: c = (0, 0, 0); src['edge (left for the PR 5 fill)'] += 1
         comp[(x, j)] = c
         base = (H - 1 - j) * rbo + 3 * x
         buf[base:base + 3] = bytes((c[2], c[1], c[0]))
 open(f'{out}/uranus_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
-# ---- E5: one join, 3 deg (6 rows) each side, where the Voyager side is Voyager for all 6 rows
-north, south = [0, 0, 0], [0, 0, 0]; n = 0
-for x, jj in jn.items():
-    if all((x, jj + k) in bright and luma(opal(x, jj + k)) < 10 for k in range(1, 7)):
-        for k in range(6):
-            a, b = comp[(x, jj - k)], comp[(x, jj + 1 + k)]
-            for c in range(3): north[c] += a[c]; south[c] += b[c]
-        n += 1
-mn = [v / (6 * max(1, n)) for v in north]; ms = [v / (6 * max(1, n)) for v in south]
-join = {'columns': n, 'opal_side_rgb': [round(v, 1) for v in mn], 'voyager_side_rgb': [round(v, 1) for v in ms],
-        'abs_diff_rgb': [round(abs(mn[c] - ms[c]), 1) for c in range(3)], 'luma_diff': round(abs(luma(mn) - luma(ms)), 1)}
+# ---- E5 (amendment 3): 8-row bands just north and just south of the blend, against the natural band-to-band variation of untouched OPAL
+band = lambda rows: [sum(comp[(x, j)][c] for x, j in rows) / max(1, len(rows)) for c in range(3)]
+nrows = [(x, je - TRIM - BLEND - 1 - k) for x, je in jn.items() for k in range(BLEND)]
+srows = [(x, je - TRIM + 1 + k) for x, je in jn.items() for k in range(BLEND) if (x, je - TRIM + 1 + k) in bright]
+mn, ms = band(nrows), band(srows)
+jd = max(abs(mn[c] - ms[c]) for c in range(3))
+lim_j = max(j for j in range(H) if lat_of(j) >= -90 and sum(1 for x in range(W) if untouched(x, j)) >= 0.9 * W)
+rowmean = {j: [sum(opal(x, j)[c] for x in range(W)) / W for c in range(3)] for j in range(int((90 - 30) / 0.5), lim_j + 1)}
+js = sorted(rowmean); bands = [[sum(rowmean[j][c] for j in js[i:i + BLEND]) / BLEND for c in range(3)] for i in range(0, len(js) - BLEND + 1, BLEND)]
+ref = max(max(abs(bands[i][c] - bands[i + 1][c]) for c in range(3)) for i in range(len(bands) - 1))
+join = {'trim_deg': TRIM / 2, 'blend_deg': BLEND / 2, 'opal_side_rgb': [round(v, 1) for v in mn], 'voyager_side_rgb': [round(v, 1) for v in ms],
+        'max_channel_diff': round(jd, 2), 'luma_diff': round(abs(luma(mn) - luma(ms)), 2), 'reference_max_channel_diff': round(ref, 2),
+        'reference_rows_lat': [lat_of(js[0]), lat_of(js[-1])], 'pass': jd <= ref}
 info = {'body': 'Uranus', 'sets': sets_report, 'frames_used': used, 'gains': {p: round(g, 6) for p, g in gain.items()}, 'tint_rgb_per_luma': [round(t, 4) for t in tint],
         'navigation': {p: {k: (round(v, 3) if isinstance(v, float) else v) for k, v in nav[p].items() if k not in ('img', 'O', 'ue', 'vn')} for p in nav},
         'filled_south_pixels': len(filled), 'voyager_covered': len(covered), 'coverage_pct': round(100 * len(covered) / max(1, len(filled)), 2),
         'pixels': src, 'join': join,
-        'note': 'placement from the Rings node SPICE-derived values plus a limb fit; the image rotation comes from the faint low-phase bright side and could not be verified independently; uncertainty about 3 degrees (pole about 1 degree); Uranus is nearly featureless in these filters. Colour: Voyager brightness tinted with OPAL mean colour of the 3 deg band north of the join (a documented tonal match, not true colour).'}
+        'note': 'placement from the Rings node SPICE-derived values plus a limb fit; rotation from the faint low-phase bright side, a filter-dependent bias of 3 to 4 degrees between green and blue (one mean rotation per pair), unverified independently, uncertainty about 4 degrees (pole about 1.2 degrees); Uranus is nearly featureless in these filters. Colour: Voyager brightness tinted with OPAL mean colour of the 3 deg band north of the join (a documented tonal match, not true colour).'}
 info['max_spread_deg'] = MAXS
-json.dump(info, open(f'{srcdir}/uranus.json' if MAXS == 3.0 else f'{out}/uranus-diagnostic-spread{MAXS:g}.json', 'w'), indent=2)
+json.dump(info, open(f'{srcdir}/uranus.json' if MAXS == 4.0 else f'{out}/uranus-diagnostic-spread{MAXS:g}.json', 'w'), indent=2)
 print(json.dumps({k: info[k] for k in ('frames_used', 'coverage_pct', 'filled_south_pixels', 'voyager_covered', 'tint_rgb_per_luma', 'pixels', 'join')}))
