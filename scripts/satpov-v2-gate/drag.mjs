@@ -141,6 +141,23 @@ try {
     for (let i = 1; i <= 10; i++) await D.touch('touchMove', [{ x: c.x - 50 - 5 * i, y: c.y, id: 1 }, { x: c.x + 50 + 5 * i, y: c.y, id: 2 }])
     await D.touch('touchEnd', []); const mid = (await D.snap()).flying; await D.land(); const f = (await D.snap()).focus; await D.close()
     out.d5.pinchDuringFlight = { flyingAfter: mid, landedOnPlan: !!f && Math.abs(f.dist - ref.dist) < 1e-9 && Math.abs(f.az - ref.az) < 1e-9 } }
+  // ---- amendment 3 (D12): a mouse drag with no pointerdown (Safari's select popup), hand-made PointerEvents on the canvas ----
+  const synth = (D, type, x, y, buttons) => D.page.evaluate(([t, X, Y, b]) => { document.querySelector('#host canvas').dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: 'mouse', isPrimary: true, buttons: b, button: t === 'pointermove' ? -1 : 0, clientX: X, clientY: Y, bubbles: true, cancelable: true })) }, [type, x, y, buttons])
+  const adopt = async (D, c, moves, buttons = 1) => { await synth(D, 'pointermove', c.x, c.y, buttons); for (let i = 1; i <= moves; i++) await synth(D, 'pointermove', c.x + 10 * i, c.y, buttons); if (buttons) await synth(D, 'pointerup', c.x + 10 * moves, c.y, 0) }
+  { let D = await fresh(); const c = await D.centre(); let s0 = (await D.snap()).state; await adopt(D, c, 10); let s1 = (await D.snap()).state; await D.close()
+    out.d12 = { solar: { dAz: +(s1.az - s0.az).toFixed(5), pass: Math.abs(s1.az - s0.az - 0.5) <= 0.005 } }
+    D = await fresh(); await D.page.evaluate(() => window.DM.focusAt('Mars')); const f0 = (await D.snap()).focus; await adopt(D, c, 10); const f1 = (await D.snap()).focus; await D.close()
+    out.d12.focus = { dAz: +(f1.az - f0.az).toFixed(5), pass: Math.abs(f1.az - f0.az - 0.5) <= 0.005 }
+    D = await fresh(); await tapMars(D, 'mouse'); await D.clock(1500)
+    await synth(D, 'pointermove', c.x, c.y, 1); await synth(D, 'pointermove', c.x + 10, c.y, 1); const g = await D.snap()
+    for (let i = 2; i <= 11; i++) await synth(D, 'pointermove', c.x + 10 * i, c.y, 1)
+    const g1 = await D.snap(); await synth(D, 'pointerup', c.x + 110, c.y, 0); await D.close()
+    out.d12.flight = { grabbed: !g.flying && !!g.focus, dAzAfterGrab: g.focus && g1.focus ? +(g1.focus.az - g.focus.az).toFixed(5) : null }
+    out.d12.flight.pass = out.d12.flight.grabbed && Math.abs(out.d12.flight.dAzAfterGrab - 0.5) <= 0.005
+    D = await fresh(); s0 = (await D.snap()).state; await adopt(D, c, 10, 0); s1 = (await D.snap()).state
+    await D.page.evaluate(() => window.DM.focusAt('Mars')); const h0 = (await D.snap()).focus; await adopt(D, c, 10, 0); const h1 = (await D.snap()).focus; await D.close()
+    out.d12.hover = { solarDAz: s1.az - s0.az, focusDAz: h1.az - h0.az, pass: s1.az === s0.az && h1.az === h0.az }
+    out.d12.pass = out.d12.solar.pass && out.d12.focus.pass && out.d12.flight.pass && out.d12.hover.pass }
   // ---- D5 checks ----
   { const D = await fresh(), c = await D.centre(), s0 = (await D.snap()).state
     await D.mDown(c.x, c.y, { shift: true }); await D.mMove(c.x + 100, c.y); await D.mUp({ shift: true }); const s1 = (await D.snap()).state
@@ -164,6 +181,6 @@ out.errors = errors
 console.log(`code: ${code}`)
 for (const [k, v] of Object.entries(out.cases)) console.log(`  ${k.padEnd(10)} ${JSON.stringify(v)}`)
 for (const [k, v] of Object.entries(out.d5)) console.log(`  D5 ${k.padEnd(18)} ${JSON.stringify(v)}`)
-for (const k of ['d9', 'd10', 'd11']) if (out[k]) console.log(`  ${k.toUpperCase().padEnd(21)} ${JSON.stringify(out[k])}`)
+for (const k of ['d9', 'd10', 'd11', 'd12']) if (out[k]) console.log(`  ${k.toUpperCase().padEnd(21)} ${JSON.stringify(out[k])}`)
 console.log(`errors ${errors.length}${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)
 if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify(out, null, 2))
