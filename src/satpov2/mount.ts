@@ -5,7 +5,7 @@ import type { WebGLRenderer } from 'three'
 import { createSolarView } from './view'
 import { AU_KM, BODY_NAMES, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
 import { HANDOFF_IN, createEarthHandoff } from './earthhandoff'
-import { PLANET_TEXTURES, loadPlanetTexture } from './textures'
+import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from './textures'
 import { loadObjects } from '../globe/data'
 
 const PICK_PX = 12
@@ -78,6 +78,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   credit.hidden = true
   host.append(credit)
   const textured = new Set<string>()
+  let ringTextured = false // PR 5c
   const earth = opts.earthHandoff === false ? null : createEarthHandoff(host, time, {
     onShown: (shown) => { canvas.style.visibility = shown ? 'hidden' : 'visible'; if (shown) label.hidden = true },
     onZoomOut: () => leaveEngine(false, () => request()),
@@ -113,7 +114,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     focusSel.value = focus ? focus.body : ''
     const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
     credit.hidden = !c
-    credit.textContent = c ? c.credit : ''
+    credit.textContent = c ? c.credit + (focus!.body === 'Saturn' && ringTextured ? ' ' + RING_TEXTURE.credit : '') : ''
   }
 
   let frame = 0
@@ -164,6 +165,16 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
         if (!tex || textured.has(name)) return
         view.bodies?.setTexture(name as keyof typeof PLANET_TEXTURES, tex)
         textured.add(name)
+        syncUi()
+        request()
+      })
+    }
+    // PR 5c: Saturn's real rings, lazily with Saturn; a failed load keeps the flat ring.
+    if (opts.textures !== false && name === 'Saturn' && !ringTextured) {
+      void loadRingTexture().then((tex) => {
+        if (!tex || ringTextured) return
+        view.bodies?.setRingTexture(tex, RING_TEXTURE.r0Km, RING_TEXTURE.r1Km)
+        ringTextured = true
         syncUi()
         request()
       })

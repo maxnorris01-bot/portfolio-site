@@ -1,0 +1,60 @@
+{
+  "file": "saturn-rings.png",
+  "samples": 4096,
+  "r0_km": 72800.0,
+  "r1_km": 141000.0,
+  "bytes": 11201,
+  "pia11142_rows": [
+    740,
+    860
+  ],
+  "pia11142_data_x": [
+    1133,
+    11668
+  ],
+  "projective_map": {
+    "p": 5.506749001881842,
+    "q": 67802.47071355417,
+    "s": -5.3323106885747605e-06
+  },
+  "landmarks": {
+    "C inner": {
+      "px": 1161,
+      "mapped_km": 74658,
+      "agency_km": 74658,
+      "error_km": 0,
+      "role": "calibration"
+    },
+    "B outer": {
+      "px": 8104,
+      "mapped_km": 117507,
+      "agency_km": 117507,
+      "error_km": 0,
+      "role": "calibration"
+    },
+    "A inner (Cassini Division)": {
+      "px": 8839,
+      "mapped_km": 122238,
+      "agency_km": 122340,
+      "error_km": -102,
+      "role": "check"
+    },
+    "Encke gap": {
+      "px": 10573,
+      "mapped_km": 133555,
+      "agency_km": 133410,
+      "error_km": 145,
+      "role": "check"
+    },
+    "A outer": {
+      "px": 11061,
+      "mapped_km": 136780,
+      "agency_km": 136780,
+      "error_km": 0,
+      "role": "calibration"
+    }
+  },
+  "tolerance_km": 621,
+  "optical_depth": "CORSS_8001 Rev007E X43 TAU 01KM, radius = col1+col2+col3, tau clamped to col9",
+  "alpha_n": "alpha_n = 1 - mean(exp(-tau)) per bin"
+}
