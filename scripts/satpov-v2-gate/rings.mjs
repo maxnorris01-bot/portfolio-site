@@ -24,7 +24,13 @@ function detect(vals, r0, step, win = 3000) {
   const arg = (a, b, f) => { let bi = at(a), bv = -Infinity; for (let i = at(a); i <= at(b); i++) { const v = f(i); if (v > bv) { bv = v; bi = i } } return rOf(bi) }
   // amendment 1: the control's windows are +/-6,000 km (win), the real run's the locked +/-3,000
   const w = (r) => [r - win, r + win]
-  const cIn = arg(...w(74658), g), bOut = arg(...w(117507), (i) => -g(i)), aIn = arg(...w(122340), g), aOut = arg(...w(136780), (i) => -g(i))
+  const medR = (a, b) => { const v = []; for (let i = Math.max(0, at(a)); i <= Math.min(sm.length - 1, at(b)); i++) v.push(sm[i]); v.sort((x, y) => x - y); return v[v.length >> 1] ?? 0 }
+  // amendment 2 (iteration 1): C inner = first radius where the profile exceeds 50% of the C ring's median; A inner = the last upward
+  // crossing of the midpoint between the Division's and the inner A ring's medians
+  const cHalf = 0.5 * medR(76000, 90000), mid = (medR(118500, 120500) + medR(123500, 125500)) / 2
+  let cIn = w(74658)[1]; for (let i = Math.max(0, at(w(74658)[0])); i <= at(w(74658)[1]); i++) if (sm[i] > cHalf) { cIn = rOf(i); break }
+  let aIn = w(122340)[0]; for (let i = Math.max(1, at(w(122340)[0])); i <= Math.min(sm.length - 1, at(w(122340)[1])); i++) if (sm[i - 1] < mid && sm[i] >= mid) aIn = rOf(i)
+  const bOut = arg(...w(117507), (i) => -g(i)), aOut = arg(...w(136780), (i) => -g(i))
   const encke = arg(aIn + 500, aOut - 500, (i) => -sm[i])
   return { 'C inner': cIn, 'B outer': bOut, 'Cassini Division (A inner)': aIn, 'Encke gap': encke, 'A outer': aOut }
 }
