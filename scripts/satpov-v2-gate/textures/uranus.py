@@ -10,7 +10,9 @@ OPAL is kept where real (luma >= 10); the filled south takes Voyager brightness 
 cosine-of-emission weighted mean) tinted with OPAL's mean colour of the 3 deg band north of the join (a documented tonal match, not true
 colour); the rest stays 0 for the build's PR 5 fill (the Voyager-edge fill).
 """
-import csv, json, math, struct, sys
+import csv, importlib.util, json, math, os, struct, sys
+_spec = importlib.util.spec_from_file_location('bmpio', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bmpio.py'))
+bmpio = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(bmpio)
 
 opal_fn, summ_fn, fdir, out, srcdir = sys.argv[1:6]
 TOFF = 0.0
@@ -145,6 +147,8 @@ opal = lambda x, j: (lambda o: (ob[o + 2], ob[o + 1], ob[o]))(off + ((H - 1 - j)
 luma = lambda c: 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 lat_of = lambda j: 90 - j * 0.5
 lon_of = lambda x: 360 - x * 0.5
+SUN = {p: vec(nav[p]['slat'], nav[p]['slon']) for p in used}
+KMIN = {p: (0.80 if p == g else 0.85) for g, b in SETS for p in (g, b)}
 samples = {}
 for j in range(H):
     if lat_of(j) > 30: continue
@@ -152,7 +156,11 @@ for j in range(H):
         P = vec(lat_of(j), lon_of(x))
         for p in used:
             q = to_image(nav[p], P)
-            if q and 1 <= q[0] < 998 and 1 <= q[1] < 998: samples.setdefault((x, j), []).append((p, bil(nav[p], q[0], q[1]), q[2]))
+            if not (q and 1 <= q[0] < 998 and 1 <= q[1] < 998): continue
+            mu, mu0 = q[2], dot(P, SUN[p])
+            if mu0 <= math.cos(80 * D): continue
+            # amendment 4: the Minnaert law OPAL's README states it applied, with OPAL's k for the nearest filter (green 0.80, blue 0.85)
+            samples.setdefault((x, j), []).append((p, bil(nav[p], q[0], q[1]) / (mu0 ** KMIN[p] * mu ** (KMIN[p] - 1)), q[2]))
 jn = {}
 for x in range(W):
     js = [j for j in range(H) if lat_of(j) < 0 and luma(opal(x, j)) >= 10]
@@ -179,7 +187,7 @@ for x, je in jn.items():
         o = opal(x, je - k); tl += luma(o)
         for c in range(3): tr[c] += o[c]
 tint = [tr[c] / tl for c in range(3)]
-rbo = W * 3; buf = bytearray(rbo * H); src = {'OPAL 2026a': 0, 'Voyager 2 (1986)': 0, 'blend OPAL/Voyager': 0, 'edge (left for the PR 5 fill)': 0}
+src = {'OPAL 2026a': 0, 'Voyager 2 (1986)': 0, 'blend OPAL/Voyager': 0, 'edge (left for the PR 5 fill)': 0}
 comp = {}
 vcol = lambda x, j: tuple(max(1, min(255, int(round(bright[(x, j)] * tint[k])))) for k in range(3))
 for j in range(H):
@@ -200,9 +208,9 @@ for j in range(H):
             if (x, j) in bright: c = vcol(x, j); src['Voyager 2 (1986)'] += 1
             else: c = (0, 0, 0); src['edge (left for the PR 5 fill)'] += 1
         comp[(x, j)] = c
-        base = (H - 1 - j) * rbo + 3 * x
-        buf[base:base + 3] = bytes((c[2], c[1], c[0]))
-open(f'{out}/uranus_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
+bmpio.write_bmp(f'{out}/uranus_comp.bmp', W, H, lambda x, j: comp[(x, j)])  # amendment 4: rows padded to 4 bytes
+vy = [comp[(x, j)] for (x, j) in bright if (x, j) in comp and (x not in jn or j > jn[x] - TRIM)]
+clip = {'p99_rgb': [sorted(c[k] for c in vy)[int(0.99 * len(vy))] for k in range(3)], 'count_255': sum(1 for c in vy if 255 in c), 'voyager_pixels': len(vy)}
 # ---- E5 (amendment 3): 8-row bands just north and just south of the blend, against the natural band-to-band variation of untouched OPAL
 band = lambda rows: [sum(comp[(x, j)][c] for x, j in rows) / max(1, len(rows)) for c in range(3)]
 nrows = [(x, je - TRIM - BLEND - 1 - k) for x, je in jn.items() for k in range(BLEND)]
@@ -219,8 +227,8 @@ join = {'trim_deg': TRIM / 2, 'blend_deg': BLEND / 2, 'opal_side_rgb': [round(v,
 info = {'body': 'Uranus', 'sets': sets_report, 'frames_used': used, 'gains': {p: round(g, 6) for p, g in gain.items()}, 'tint_rgb_per_luma': [round(t, 4) for t in tint],
         'navigation': {p: {k: (round(v, 3) if isinstance(v, float) else v) for k, v in nav[p].items() if k not in ('img', 'O', 'ue', 'vn')} for p in nav},
         'filled_south_pixels': len(filled), 'voyager_covered': len(covered), 'coverage_pct': round(100 * len(covered) / max(1, len(filled)), 2),
-        'pixels': src, 'join': join,
+        'pixels': src, 'join': join, 'clipping': clip, 'minnaert_k': {'green': 0.80, 'blue': 0.85, 'source': 'OPAL cycle 34 Uranus README'},
         'note': 'placement from the Rings node SPICE-derived values plus a limb fit; rotation from the faint low-phase bright side, a filter-dependent bias of 3 to 4 degrees between green and blue (one mean rotation per pair), unverified independently, uncertainty about 4 degrees (pole about 1.2 degrees); Uranus is nearly featureless in these filters. Colour: Voyager brightness tinted with OPAL mean colour of the 3 deg band north of the join (a documented tonal match, not true colour).'}
 info['max_spread_deg'] = MAXS
 json.dump(info, open(f'{srcdir}/uranus.json' if MAXS == 4.0 else f'{out}/uranus-diagnostic-spread{MAXS:g}.json', 'w'), indent=2)
-print(json.dumps({k: info[k] for k in ('frames_used', 'coverage_pct', 'filled_south_pixels', 'voyager_covered', 'tint_rgb_per_luma', 'pixels', 'join')}))
+print(json.dumps({k: info[k] for k in ('frames_used', 'coverage_pct', 'filled_south_pixels', 'voyager_covered', 'tint_rgb_per_luma', 'pixels', 'join', 'clipping')}))
