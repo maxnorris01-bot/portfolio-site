@@ -29,7 +29,7 @@ const jobs = [
   { name: 'saturn', parts: ['saturn_comp.bmp'], fill: true, darkRows: true },
   // PR 5d (amendment 10): Uranus as real Hubble north of 4 N and a flat labelled fill south of it (uranus_fill.py); the Voyager builds are follow-up 5d-2
   { name: 'uranus', parts: ['uranus_fill.bmp'], fill: true },
-  // PR 5d (E6, amendment 5): Neptune's north from the first clean OPAL latitude as a labelled estimate (neptune.py); no fill left to do
+  // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
   { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
 ].filter((j) => !only || only.includes(j.name))
