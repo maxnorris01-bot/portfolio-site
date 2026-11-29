@@ -16,7 +16,7 @@ window.LK = {
   ready: () => !M.flying && !!M.focus && !document.querySelector('.sp2-credit').hidden,
   view(kind) {
     const o = M.view.bodies.orientation('Saturn'), p = norm(o.y), x = norm(o.x)
-    let d = p
+    let d = kind === 'southpole' ? p.map((v) => -v) : p // amendment 1: the south pole view too
     if (kind === 'threequarter') { const e = norm(x.map((v, i) => v - (x[0] * p[0] + x[1] * p[1] + x[2] * p[2]) * p[i])); const a = (20 * Math.PI) / 180; d = norm(p.map((v, i) => Math.cos(a) * v + Math.sin(a) * e[i])) }
     M.focus.az = Math.atan2(d[2], d[0]); M.focus.el = Math.asin(Math.max(-1, Math.min(1, d[1])))
     M.draw(); return { az: M.focus.az, el: M.focus.el }

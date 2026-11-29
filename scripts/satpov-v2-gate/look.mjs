@@ -10,6 +10,8 @@ import { createServer } from 'vite'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
 const tex = readFileSync(opt('--tex')), name = opt('--name'), out = opt('--out'), PORT = 4463
+// amendment 1: --t <ISO time> for the lighting date (default 2018-06-06, north sunlit) and --kinds pole,threequarter,southpole
+const T = opt('--t') ?? '2018-06-06T00:00:00Z', KINDS = (opt('--kinds') ?? 'pole,threequarter').split(',')
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const dev = await createServer({ root, server: { port: PORT, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
@@ -20,11 +22,11 @@ try {
   page.on('pageerror', (e) => errors.push(String(e)))
   await ctx.route('**/textures/planets/saturn.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: tex }))
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 404, body: '' }))
-  await page.goto(`http://127.0.0.1:${PORT}/scripts/satpov-v2-gate/harness/look.html?t=2018-06-06T00:00:00Z`, { waitUntil: 'load' })
+  await page.goto(`http://127.0.0.1:${PORT}/scripts/satpov-v2-gate/harness/look.html?t=${T}`, { waitUntil: 'load' })
   await page.waitForFunction(() => window.LK, null, { timeout: 60000 })
   await page.evaluate(() => window.LK.focus())
   await page.waitForFunction(() => window.LK.ready(), null, { timeout: 60000 })
-  for (const kind of ['pole', 'threequarter']) {
+  for (const kind of KINDS) {
     const v = await page.evaluate((k) => window.LK.view(k), kind)
     await page.locator('#host canvas').first().screenshot({ path: join(out, `${name}-${kind}-1280.png`) })
     console.log(`${name} ${kind}: az ${v.az.toFixed(3)} el ${v.el.toFixed(3)}`)
