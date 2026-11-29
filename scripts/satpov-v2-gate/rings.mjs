@@ -75,7 +75,7 @@ try {
     if (opt('--unlit-after')) { await page.evaluate(() => window.I.unlitView()); await page.locator('canvas').screenshot({ path: opt('--unlit-after') }) }
     const unlit = await page.evaluate(() => window.I.faceOn({ side: -window.I.lit })), med = (a, b, arr) => { const v = []; for (let i = 0; i < arr.length; i++) { const r = 72800 + 20 * i; if (r >= a && r <= b && arr[i] != null) v.push(arr[i]) } v.sort((x, y) => x - y); return v[v.length >> 1] }
     out.r5 = { litB: med(100000, 110000, black), unlitA: med(124000, 132000, unlit), unlitB: med(100000, 110000, unlit), unlitC: med(80000, 90000, unlit) }
-    out.r5.pass = out.r5.unlitB < out.r5.unlitA && out.r5.unlitB < out.r5.unlitC && out.r5.unlitB < out.r5.litB
+    out.r5.pass = out.r5.unlitB < out.r5.unlitA && out.r5.unlitB < out.r5.unlitC && out.r5.unlitB < out.r5.litB && out.r5.unlitB >= 0.4 * out.r5.unlitA // amendment 4: B at least 40% of A
   }
   await page.context().close()
 } finally { await browser.close(); await dev.close() }
@@ -92,7 +92,7 @@ else {
   const nr = out.r4.nearestLow, ratio = nr.shimmer / Math.max(1e-3, out.r4.low.shimmer)
   console.log(`R4 shimmer control (nearest, no mipmaps, 4 deg): ${nr.shimmer} over ${nr.ringPixels} px = ${ratio.toFixed(2)} x the real low-tilt ${out.r4.low.shimmer} (need >= 2)  ${ratio >= 2 ? 'control sees aliasing' : 'CONTROL TOO WEAK'}`)
   const e = out.r4.edge; console.log(`R4 edge-on: ring beyond limbs ${e.ringBeyondLimbs.join(', ')} (>= 8 above black), globe 0.3 R above centre ${e.globeWithRing} with ring vs ${e.globeNoRing} without  ${e.ringBeyondLimbs.every((v) => v != null && v >= 8) && Math.abs(e.globeWithRing - e.globeNoRing) <= 2 ? 'pass' : 'FAIL'}`)
-  console.log(`R5 unlit face: A ${out.r5.unlitA}, B ${out.r5.unlitB}, C ${out.r5.unlitC}; lit B ${out.r5.litB}  ${out.r5.pass ? 'pass' : 'FAIL'}`)
+  console.log(`R5 unlit face: A ${out.r5.unlitA}, B ${out.r5.unlitB} (${(100 * out.r5.unlitB / out.r5.unlitA).toFixed(1)}% of A, need >= 40), C ${out.r5.unlitC}; lit B ${out.r5.litB}  ${out.r5.pass ? 'pass' : 'FAIL'}`)
 }
 console.log(`errors ${errors.length}${errors.length ? ': ' + errors.slice(0, 2).join(' | ') : ''}`)
 if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify(out, null, 2))
