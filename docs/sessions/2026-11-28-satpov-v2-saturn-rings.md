@@ -47,3 +47,6 @@
   - **Credit:** "Credits: NASA/JPL", so the credit is clear.
   - **Content:** simulated images "constructed from the measured optical depth profiles", where "Color is used to represent information about ring particle sizes". PIA07873 also has "saturated broad white band" in the B ring.
   - **Problem:** the image values are not optical depth and the mapping is not published. Alpha from them would be a guess, which R3 forbids.
+- Step A continued after Max's decision: 22:00:20 to 22:03 (CORSS_8001 Rev 7 TAU file downloaded; PIA11142 arcs and foreshortening measured)
+- Step 0 (rules): to 22:03:37
+- Step 1 (ring build, product code, gate, control, checkpoint): 22:03:37 to 22:07:04. The control FAILS R2 as required, so step 2 follows.
