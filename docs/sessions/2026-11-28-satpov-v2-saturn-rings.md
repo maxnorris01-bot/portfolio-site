@@ -112,16 +112,16 @@ About 22 minutes in all (cap 60); each step under 20.
 
 ## Max's commands
 
-R7 (Safari). **The fps harness has no Saturn button,** and adding one was outside this PR's gate, so Saturn is read with Safari's own tools:
+R7 (Safari):
 
 ```
 cd ~/Desktop/Projects/portfolio-site && node scripts/satpov-v2-gate/imagery.mjs --serve
 ```
 
 1. Open `http://127.0.0.1:4463/scripts/satpov-v2-gate/harness/imagery.html?mode=fps` in Safari.
-2. In the Web Inspector console, run `M.focusOn('Saturn')` and wait for the landing.
-3. Open **Timelines**, record **Rendering Frames** for about 10 s while running `setInterval(() => M.turn(0.0035), 16)` in the console. That turns about 0.2° per frame, as the existing buttons do.
-4. Read the median and 5th-percentile frame rate. Pass: a median of at least 50 fps and a 5th percentile of at least 30.
+2. Press **Saturn (landing, rings) 10 s** (added in iteration 2). It flies to Saturn, waits for the ring texture, then measures for 10 s while turning.
+3. Read the line at the bottom: the median and 5th-percentile fps. Pass: a median of at least 50 and a 5th percentile of at least 30.
+4. Optionally press **Solar view 10 s** for the solar reading.
 5. Stop the server with Ctrl+C.
 
 By-hand look:
@@ -140,3 +140,49 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 - **Real GPU, Safari and phone:** all checks were headless SwiftShader.
 - **PR 4d's Saturn reading at 390:** whether the new ring causes it.
 - **The unlit look against PIA08389:** not compared.
+
+## Iteration 2 (amendment 3, approved by Max, 2026-11-29)
+
+**Time:** 09:44:21 to about 09:50.
+
+**R5, new unlit rule:** composite luminance 0.25 × max(f, 0.02), in linear light, where:
+- f = 2e · τ_s · exp(−2 τ_s), the light scattered through the layer;
+- τ_s = τ_n / μ, the slant optical depth;
+- the colour keeps the lit hue at a fixed luminance.
+
+**R5 results:**
+
+| | Unlit A | Unlit B | Unlit C | Lit B | Result |
+|---|---|---|---|---|---|
+| Before | 30.9 | 15.5 | 6.2 | 193.3 | FAIL |
+| **After** | **91.9** | **15.5** | **42.0** | **193.3** (lit face unchanged) | **PASS** |
+
+R3 is unchanged (0.855 / 0.02).
+
+**R4 shimmer** (now ring-opening steps of 0.02°, ring pixels over the background only):
+- **Low tilt:** **6.7, FAIL** (limit 3).
+- **High tilt:** 1.31, pass.
+- **Nearest control:** 8.92, only **1.33 ×** the real low-tilt value. **Control still too weak.**
+- **Why:** stepping the opening changes the ring's foreshortening (about 0.5% per frame at 4°), so sharp gap edges move a pixel even with perfect filtering. The metric sees real motion as well as aliasing, in both runs.
+- **What I would change:** compare each frame with a supersampled reference of the same pose (for example 4 × 4 samples per pixel, averaged). Aliasing is then |frame − reference|, which real motion cannot inflate; the nearest-filter control should then read far above the mipmapped one.
+- **Not changed, as decided.**
+
+**R2:** identical to iteration 1 (accepted by Max as measurement limits).
+
+**R6 and R7:** preview gate 6 of 6 (contrast 17.33 / 16.47 / 15.94).
+
+**Safari harness:** the "Saturn (landing, rings) 10 s" button was added (instructions above).
+
+**Gate maintenance:** PR 5's imagery-preview lazy check now counts only planet textures (`*.jpg`). Result: **13 of 13**, with requests 1/2/3/4/5/6/7/8. No loading code changed.
+
+**PR 4d landing:** 15 of 16 (its ≥ 14 line passes). Saturn at 390 px reads **35.6%** (36.5% in step 2) and fails. Saturn at 1280 reads 50.3%. As before, this is probably the ring crossing the silhouette rays, not verified.
+
+**Runs:**
+- one flag-on build, one typecheck, one lint (all pass);
+- the rings gate once (with its nearest control inside), plus one screenshot-only run of the harness for the "before" unlit shot;
+- the preview gate, PR 4d landing and PR 5 imagery-preview, once each;
+- no test suite.
+
+**Screenshots:** `rings-unlit-before.png` and `rings-unlit-after.png` (unlit face, 30° opening), 7 in total in the folder.
+- **Background:** the "before" shot has the view's navy clear colour, while the "after" shot came after the face-on reads had set the clear colour to black.
+- **Cap:** the brief's cap of 6 per PR is now exceeded by one, through Max's 2 extra.
