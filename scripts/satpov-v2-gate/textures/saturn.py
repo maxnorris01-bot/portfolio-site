@@ -34,12 +34,13 @@ ppd = H / 180
 lat_row = lambda lat: int(round((90 - lat) * ppd))
 band = [j for j in range(lat_row(20), lat_row(0)) if any(max(p) == 0 for p in A[j])]
 j0, j1 = min(band) - 2, max(band) + 2          # inclusive
-assert all(max(p) > 0 for j in range(j0 - int(6 * ppd), j1 + int(6 * ppd) + 1) for p in B[j]), '2024a not real over the band'
 fade = int(round(ppd))                          # 1 degree
+assert all(max(p) > 0 for j in range(j0 - fade, j1 + fade + 1) for p in B[j]), '2024a not real over the band and its fades'
 ctx = [j for j in list(range(j0 - int(5 * ppd), j0)) + list(range(j1 + 1, j1 + 1 + int(5 * ppd)))]
 gain = []
+both = [(j, x) for j in ctx for x in range(W) if max(A[j][x]) > 0 and max(B[j][x]) > 0]   # 2024a has its own gap from 1.2 S
 for c in range(3):
-    sa = sum(A[j][x][c] for j in ctx for x in range(W)); sb = sum(B[j][x][c] for j in ctx for x in range(W))
+    sa = sum(A[j][x][c] for j, x in both); sb = sum(B[j][x][c] for j, x in both)
     gain.append(sa / sb)
 src = {'2026a': 0, '2024a': 0, 'blend': 0}
 outrows = []
@@ -69,7 +70,7 @@ for j, r in enumerate(outrows):
 open(f'{out}/saturn_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
 lat = lambda j: round(90 - j / ppd, 2)
 info = {'body': 'Saturn', 'width': W, 'height': H, 'base': 'OPAL 2026a (14 Sep 2026)', 'band_from': 'OPAL 2024a (22 Aug 2024)',
-        'band_rows': [j0, j1], 'band_lat': [lat(j0), lat(j1 + 1)], 'fade_rows_each_side': fade, 'gains_rgb': [round(g, 4) for g in gain],
+        'band_rows': [j0, j1], 'band_lat': [lat(j0), lat(j1 + 1)], 'fade_rows_each_side': fade, 'gains_rgb': [round(g, 4) for g in gain], 'gain_pixels': len(both),
         'pixels': src, 'joins_lat': [lat(j0 - fade / 2), lat(j1 + 1 + fade / 2)],
         'note': 'north cap (no data in 2026a north of 73.2 N) left to the build fill, as decided (amendment 1)'}
 json.dump(info, open(f'{srcdir}/saturn.json', 'w'), indent=2)
