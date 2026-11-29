@@ -110,6 +110,8 @@ try {
   }
   // D9, D10, D11 (amendment 2), from a 1500 ms mouse grab
   const grabFar = async () => { const D = await fresh(), c = await D.centre(); await tapMars(D, 'mouse'); await D.clock(1500); await D.mDown(c.x, c.y); await D.mMove(c.x + 20, c.y); await D.mUp(); return { D, c } }
+  // on the control (main) there is no grab, so the far-view checks report that instead of measuring
+  if (!(await (async () => { const { D } = await grabFar(); const f = (await D.snap()).focus; await D.close(); return f })())) { out.d9 = out.d10 = out.d11 = { grabbed: false, pass: false } } else
   { let { D, c } = await grabFar(); const f0 = (await D.snap()).focus; await D.page.mouse.move(c.x, c.y); await D.page.mouse.wheel(0, -100); await D.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())))
     const f1 = (await D.snap()).focus; await D.page.mouse.wheel(0, 100); await D.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r()))); const f2 = (await D.snap()).focus; await D.close()
     ;({ D, c } = await grabFar()); const g0 = (await D.snap()).focus
@@ -118,10 +120,10 @@ try {
     await D.touch('touchEnd', []); const g1 = (await D.snap()).focus; await D.close()
     out.d9 = { startRadii: +f0.dist.toFixed(1), wheelInRatio: +(f1.dist / f0.dist).toFixed(4), wheelOutRatio: +(f2.dist / f1.dist).toFixed(4), pinchStartRadii: +g0.dist.toFixed(1), pinchRatio: +(g1.dist / g0.dist).toFixed(4) }
     out.d9.pass = f0.dist > 2500 && Math.abs(out.d9.wheelInRatio - Math.exp(-0.1)) <= 0.01 * Math.exp(-0.1) && out.d9.wheelOutRatio === 1 && Math.abs(out.d9.pinchRatio - 0.5) <= 0.025 && g1.dist > 2500 }
-  { let { D } = await grabFar(); await D.page.evaluate(() => window.DM.back()); const fl = (await D.snap()).flying; await D.page.evaluate(() => { window.__T = 1500 + 4100; window.DM.draw() }); const b = await D.snap(); await D.close()
+  if (out.d10?.grabbed !== false) { let { D } = await grabFar(); await D.page.evaluate(() => window.DM.back()); const fl = (await D.snap()).flying; await D.page.evaluate(() => { window.__T = 1500 + 4100; window.DM.draw() }); const b = await D.snap(); await D.close()
     ;({ D } = await grabFar()); await D.page.evaluate(() => window.DM.reset()); const r = await D.snap(); await D.close()
     out.d10 = { backFlew: fl, backLanded: !b.flying && !b.focus, resetSolar: !r.flying && !r.focus, pass: fl && !b.flying && !b.focus && !r.flying && !r.focus } }
-  { const { D, c } = await grabFar(); const v0 = await D.page.evaluate(() => window.DM.visibleAt('Mars'))
+  if (out.d11?.grabbed !== false) { const { D, c } = await grabFar(); const v0 = await D.page.evaluate(() => window.DM.visibleAt('Mars'))
     if (opt('--shot')) await D.page.locator('canvas').first().screenshot({ path: opt('--shot') })
     await D.mDown(c.x, c.y); await D.mMove(c.x + 100, c.y); await D.mUp(); const v1 = await D.page.evaluate(() => window.DM.visibleAt('Mars')); await D.close()
     out.d11 = { marker: { best: +v0.best.toFixed(1), bg: +v0.bg.toFixed(1) }, centreOffsetAfterOrbitPx: +Math.hypot(v1.x - v1.w / 2, v1.y - v1.h / 2).toFixed(2), centreOffsetBeforePx: +Math.hypot(v0.x - v0.w / 2, v0.y - v0.h / 2).toFixed(2) }
