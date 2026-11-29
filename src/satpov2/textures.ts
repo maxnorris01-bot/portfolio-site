@@ -16,7 +16,7 @@ export const PLANET_TEXTURES: Partial<Record<BodyName, PlanetTexture>> = {
   Saturn: { file: '/textures/planets/saturn.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)), composite of 14 Sep 2026 and 22 Aug 2024 (the band near the rings). Cloud tops as of those dates, not the planet’s present appearance; north polar cap filled in.' },
   Uranus: { file: '/textures/planets/uranus.jpg', convention: { leftEastLon: 360, dir: -1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 19 Oct 2026, not the planet’s present appearance; the unobserved southern hemisphere is filled in.' },
   // PR 5b: the Moon, greyscale (one 643 nm band), public domain (USGS; cite Arizona State University).
-  Moon: { file: '/textures/planets/moon.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: LROC WAC global mosaic (Arizona State University, USGS), 2009–2011; greyscale.' },
+  Moon: { file: '/textures/planets/moon.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: LROC WAC global mosaic (Arizona State University, USGS), 2009–2011; greyscale, brightness adjusted.' },
   Neptune: { file: '/textures/planets/neptune.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 31 Aug 2026, not the planet’s present appearance; north polar region filled in.' },
 }
 

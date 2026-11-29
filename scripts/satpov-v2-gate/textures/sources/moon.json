@@ -7,5 +7,11 @@
   },
   "filled": 0,
   "exactly_zero_source_pixels_sampled": 0,
-  "constant_rows": 0
+  "constant_rows": 0,
+  "stretch": {
+    "curve": "out = round(255 * min(1, in / 209) ** (1 / 1.4))",
+    "white": 209,
+    "gamma": 1.4,
+    "median_before_sampled": 64
+  }
 }
