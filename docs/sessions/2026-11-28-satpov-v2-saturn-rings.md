@@ -186,3 +186,28 @@ R3 is unchanged (0.855 / 0.02).
 **Screenshots:** `rings-unlit-before.png` and `rings-unlit-after.png` (unlit face, 30° opening), 7 in total in the folder.
 - **Background:** the "before" shot has the view's navy clear colour, while the "after" shot came after the face-on reads had set the clear colour to black.
 - **Cap:** the brief's cap of 6 per PR is now exceeded by one, through Max's 2 extra.
+
+## Iteration 3 (amendment 4, approved by Max, 2026-11-29)
+
+**Time:** 09:57:51 to about 09:59.
+
+**Change:** the unlit-face floor rises from 0.02 to **0.08**: unlit composite luminance = 0.25 × max(f, 0.08). On the dense B ring the floor sets the brightness. 0.08 lies between the 0.073 needed for B to reach 40% of A and the 0.093 at which B would pass the C ring.
+
+**R5** (A, B, C on the unlit face; lit B):
+
+| Iteration | A | B | C | Lit B | Result |
+|---|---|---|---|---|---|
+| 2 | 91.9 | 15.5 | 42.0 | 193.3 | B 16.9% of A |
+| **3** | **91.9** | **38.05 (41.4% of A)** | **42.0** | **193.3** (lit face unchanged) | **PASS** (C > B < A, B ≥ 40% of A) |
+
+The margin against the C ring is 4 levels.
+
+**Unchanged:**
+- R2 identical;
+- R3 0.855 / 0.02;
+- R4 as in iteration 2 (low-tilt shimmer 6.7 FAIL; control 1.33 ×);
+- the Safari harness.
+
+**Runs:** one flag-on build, one typecheck and one lint (all pass), and the rings gate once.
+
+**Screenshot:** `rings-unlit-iteration3.png` (8 in the folder).
