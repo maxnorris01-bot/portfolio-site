@@ -1,17 +1,21 @@
 {
   "body": "neptune",
-  "side": "N",
-  "e13_b_reference": 33,
+  "T": 34,
+  "flagged_30_to_47_5N": 2508,
+  "artefact": 2231,
+  "cloud_coloured": 277,
+  "rule": "artefact majority: start stays at 30 N",
   "start_lat": 30.0,
   "clean_band_lat": [
     30.0,
     27.5
   ],
   "mean_rgb": [
-    95.14,
-    199.15,
-    160.77
+    95.52,
+    198.91,
+    160.79
   ],
   "estimated_pixels": 86520,
-  "estimated_pct": 33.24
+  "estimated_pct": 33.24,
+  "data": "decoded as-shipped OPAL texture (build.mjs JPEG, sips decode), 721 x 361"
 }
