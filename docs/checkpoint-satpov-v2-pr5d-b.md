@@ -58,7 +58,7 @@ About 10 to 12 minutes (cap 15): the 52 to 57 N mean colour, the blend 57 to 60 
 
 # Iteration 1 (amendment 1, "option 1 revised"), 13:13:46 to about 13:16: the crescent rotation cannot be carried to the mapping frames; STOPPED, option 3 offered
 
-**Script:** `scripts/satpov-v2-gate/textures/uranus_rotation.py`, committed in `f0e4a4b` before the run. It measured each frame's rotation (twist) against Uranus's north from the Rings node's sub-solar and sub-spacecraft values. It then carried that rotation as a **sky roll**: the image "up" against celestial north, through Uranus's IAU pole and rotation model. That roll must agree across frames, as amendment 1 requires.
+**Script:** `scripts/satpov-v2-gate/textures/uranus_rotation.py`, committed in `d9461e8` before the run. It measured each frame's rotation (twist) against Uranus's north from the Rings node's sub-solar and sub-spacecraft values. It then carried that rotation as a **sky roll**: the image "up" against celestial north, through Uranus's IAU pole and rotation model. That roll must agree across frames, as amendment 1 requires.
 
 | Frame | Filter, time (1986) | Phase | Disc radius | Limb RMS | Twist (vs Uranus N) | Pole angle | **Sky roll** |
 |---|---|---|---|---|---|---|---|
