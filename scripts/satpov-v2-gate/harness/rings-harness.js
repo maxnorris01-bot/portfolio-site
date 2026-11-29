@@ -55,7 +55,7 @@ function faceOn({ side = LIT, bg = 0x000000 } = {}) {
   return out
 }
 /** A view at the PR 4d landing distance, ring opening `tilt` deg on the lit side, azimuth `az` deg about the pole. */
-const tiltPose = (tilt, az = 0) => { const h = add(mul(E1, Math.cos(az * D2R)), mul(E2, Math.sin(az * D2R))), d = landingDistance(W, H) * R; return { pos: add(C, mul(add(mul(h, Math.cos(tilt * D2R)), mul(N, LIT * Math.sin(tilt * D2R))), d)), target: C } }
+const tiltPose = (tilt, az = 0, side = LIT) => { const h = add(mul(E1, Math.cos(az * D2R)), mul(E2, Math.sin(az * D2R))), d = landingDistance(W, H) * R; return { pos: add(C, mul(add(mul(h, Math.cos(tilt * D2R)), mul(N, side * Math.sin(tilt * D2R))), d)), target: C } }
 /** R4: bands along a radial line (perpendicular to the view's horizontal direction) and shimmer over 10 frames, 0.02 deg apart. */
 function look(tilt) {
   globeVisible(true); ringVisible(true)
@@ -67,10 +67,12 @@ function look(tilt) {
   for (let i = 1, last = line[0], dir = 0; i < line.length; i++) { const d = line[i] - last; if (Math.abs(d) >= 4) { const nd = Math.sign(d); if (nd !== dir && dir !== 0) ext++; dir = nd; last = line[i] } }
   ringVisible(false); view.render(tiltPose(tilt, az0)); const bgpx = readAll(); ringVisible(true)
   const frames = []
-  for (let k = 0; k < 10; k++) { view.render(tiltPose(tilt, az0 + 0.02 * k)); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); frames.push(b) }
+  // amendment 3: the ring opening steps 0.02 deg per frame (an azimuth step leaves a radius-only ring's image unchanged)
+  for (let k = 0; k < 10; k++) { view.render(tiltPose(tilt + 0.02 * k, az0)); const b = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, b); frames.push(b) }
   let s = 0, n = 0
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
     const o = ((H - 1 - y) * W + x) * 4, f0 = frames[0], g = bgpx(x + 0.5, y + 0.5)
+    if (L(g) > 12) continue // amendment 3: ring pixels only over the clear background (not over the globe)
     if (Math.abs(f0[o] - g[0]) + Math.abs(f0[o + 1] - g[1]) + Math.abs(f0[o + 2] - g[2]) <= 8) continue
     let a = 0; for (let k = 1; k < 10; k++) { const p = frames[k - 1], q = frames[k]; a += Math.abs(L([q[o], q[o + 1], q[o + 2]]) - L([p[o], p[o + 1], p[o + 2]])) }
     s += a / 9; n++
@@ -87,4 +89,6 @@ function edgeOn() {
   ringVisible(false); view.render(pose); const px2 = readAll(); const noRing = L(px2(sg[0], sg[1])); ringVisible(true)
   return { ringBeyondLimbs: limb.map((v) => +v.toFixed(1)), globeWithRing: +withRing.toFixed(1), globeNoRing: +noRing.toFixed(1) }
 }
-window.I = { setup, faceOn, look, edgeOn, lit: LIT }
+/** Amendment 3: the unlit face at a 30 deg opening, landing distance, globe shown (for the before/after screenshots). */
+function unlitView() { globeVisible(true); ringVisible(true); view.render(tiltPose(30, 0, -LIT)); return true }
+window.I = { setup, faceOn, look, edgeOn, unlitView, lit: LIT }

@@ -13,6 +13,8 @@ import { createServer } from 'vite'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
 const control = args.includes('--control')
+// amendment 3: --unlit-shot <png> only renders the unlit face (30 deg opening) and saves a screenshot, for the before/after pair
+const unlitShot = opt('--unlit-shot')
 const PORT = 4463, T = '2026-01-01T00:00:00Z', TOL = 621
 const AG = { 'C inner': 74658, 'B outer': 117507, 'Cassini Division (A inner)': 122340, 'Encke gap': 133410, 'A outer': 136780 }
 
@@ -54,6 +56,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
   await page.goto(`http://127.0.0.1:${PORT}/scripts/satpov-v2-gate/harness/rings.html?t=${T}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.I, null, { timeout: 60000 })
   out.setup = await page.evaluate((s) => window.I.setup({ scale: s }), control ? 1.03 : 1)
+  if (unlitShot) { await page.evaluate(() => window.I.unlitView()); await page.locator('canvas').screenshot({ path: unlitShot }); console.log(`unlit screenshot ${unlitShot}; errors ${errors.length}`); await browser.close(); await dev.close(); process.exit(errors.length ? 1 : 0) }
   out.r2b = judge(detect(await page.evaluate(() => window.I.faceOn()), 72800, 20, control ? 6000 : 3000))
   if (control) {
     await page.evaluate(() => window.I.setup({ scale: 1, nearest: true }))
@@ -67,6 +70,9 @@ try {
     out.r4 = { low: await page.evaluate(() => window.I.look(4)) }; await shot('rings-low-tilt-4deg.png')
     out.r4.high = await page.evaluate(() => window.I.look(50)); await shot('rings-high-tilt-50deg.png')
     out.r4.edge = await page.evaluate(() => window.I.edgeOn()); await shot('rings-edge-on-0.2deg.png')
+    // amendment 3: the nearest-filter shimmer control in the same run, then the mipmapped texture back
+    await page.evaluate(() => window.I.setup({ scale: 1, nearest: true })); out.r4.nearestLow = await page.evaluate(() => window.I.look(4)); await page.evaluate(() => window.I.setup({ scale: 1 }))
+    if (opt('--unlit-after')) { await page.evaluate(() => window.I.unlitView()); await page.locator('canvas').screenshot({ path: opt('--unlit-after') }) }
     const unlit = await page.evaluate(() => window.I.faceOn({ side: -window.I.lit })), med = (a, b, arr) => { const v = []; for (let i = 0; i < arr.length; i++) { const r = 72800 + 20 * i; if (r >= a && r <= b && arr[i] != null) v.push(arr[i]) } v.sort((x, y) => x - y); return v[v.length >> 1] }
     out.r5 = { litB: med(100000, 110000, black), unlitA: med(124000, 132000, unlit), unlitB: med(100000, 110000, unlit), unlitC: med(80000, 90000, unlit) }
     out.r5.pass = out.r5.unlitB < out.r5.unlitA && out.r5.unlitB < out.r5.unlitC && out.r5.unlitB < out.r5.litB
@@ -83,6 +89,8 @@ if (control) console.log(`R4 shimmer control (nearest, no mipmaps), low tilt: ${
 else {
   console.log(`R3 transmission: Cassini Division ${out.r3.tCassini}, B ring ${out.r3.tB}, ratio ${out.r3.ratio} (need >= 3)  ${out.r3.pass ? 'pass' : 'FAIL'}`)
   for (const k of ['low', 'high']) { const v = out.r4[k]; console.log(`R4 ${k} tilt ${v.tilt} deg: extrema ${v.extrema} (>= 20), sd ${v.sd} (>= 10), shimmer ${v.shimmer} (<= 3) over ${v.ringPixels} px  ${v.extrema >= 20 && v.sd >= 10 && v.shimmer <= 3 ? 'pass' : 'FAIL'}`) }
+  const nr = out.r4.nearestLow, ratio = nr.shimmer / Math.max(1e-3, out.r4.low.shimmer)
+  console.log(`R4 shimmer control (nearest, no mipmaps, 4 deg): ${nr.shimmer} over ${nr.ringPixels} px = ${ratio.toFixed(2)} x the real low-tilt ${out.r4.low.shimmer} (need >= 2)  ${ratio >= 2 ? 'control sees aliasing' : 'CONTROL TOO WEAK'}`)
   const e = out.r4.edge; console.log(`R4 edge-on: ring beyond limbs ${e.ringBeyondLimbs.join(', ')} (>= 8 above black), globe 0.3 R above centre ${e.globeWithRing} with ring vs ${e.globeNoRing} without  ${e.ringBeyondLimbs.every((v) => v != null && v >= 8) && Math.abs(e.globeWithRing - e.globeNoRing) <= 2 ? 'pass' : 'FAIL'}`)
   console.log(`R5 unlit face: A ${out.r5.unlitA}, B ${out.r5.unlitB}, C ${out.r5.unlitC}; lit B ${out.r5.litB}  ${out.r5.pass ? 'pass' : 'FAIL'}`)
 }
