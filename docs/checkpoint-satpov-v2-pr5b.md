@@ -55,3 +55,11 @@ The locked rules state the J5 seam limit "3 luma levels, which PR 5's Venus 60°
 - Step A: 15:40:47 to 15:46.
 - Step 0: to 15:46:21.
 - Step 1: 15:46:21 to about 15:49.
+
+## Iteration 3 (amendment 3, approved by Max): the Moon's brightness
+
+- **Stretch:** out = round(255 × min(1, in / 209)^(1/1.4)) on every pixel.
+- **Median luma:** 64 before, 109 after (shipped JPEG).
+- **Clipping:** 0.39% of pixels map to 255 before the JPEG; 0.00% are exactly 255 in the shipped file. `moon.jpg` is 1.48 MB.
+- **Imagery gate, real run:** PASS, all 8 bodies 0 of 160 wrong; Tycho 0° with NCC 0.674 (was 0.662).
+- **Control:** FAILS on all 8 as required; Tycho 4.0° with NCC 0.086.

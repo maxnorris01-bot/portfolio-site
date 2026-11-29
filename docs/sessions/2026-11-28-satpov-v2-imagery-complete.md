@@ -77,3 +77,24 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 
 - **The JunoCam north maps' longitude direction:** this stays unverified, but Jupiter did not ship.
 - **`check:layout` against `main`:** it crashed (see J8).
+
+## Iteration 3: the Moon's brightness (amendment 3, approved by Max)
+
+**Results:**
+- **Stretch:** levels 0 to 209 (99.6th percentile + 1), then gamma 1.4: out = round(255 × min(1, in / 209)^(1/1.4)).
+- **Median luma:** 64 → 109.
+- **Clipping:** 0.39% of pixels at 255 before the JPEG; 0.00% exactly 255 in the shipped file. `moon.jpg` is 1.48 MB, 4096 × 2048.
+- **Credit line:** "greyscale, brightness adjusted".
+- **J3:** still 0% fill.
+- **Imagery gate, real run:** PASS. Tycho 0° with NCC 0.674.
+- **Control:** FAILS as required. Tycho 4.0° with NCC 0.086; grid 160 of 160 wrong on all 8.
+- **Typecheck and lint:** pass, one run each. No other gates and no test suite, as scoped.
+
+**Screenshots:** `moon-1280-before-stretch.png` (the step 2 one, renamed) and `moon-1280-stretched.png`. That makes 9 of 10.
+- The new shot was taken by `moon-shot.mjs` on the step 2 flag-on build, with the new `moon.jpg` copied in.
+- Its credit line is therefore the **old** wording ("greyscale."). The new wording is in the source and passes the typecheck, but no screenshot renders it.
+- It flies straight to the Moon, while the old shot came from Neptune, so the visible face differs.
+
+**Caps:**
+- This is the third iteration, approved by Max.
+- One extra screenshot script (`moon-shot.mjs`) was added.
