@@ -103,7 +103,7 @@ class PolarMap:
 
 
 def code(phic, l3):
-    return (int(l3 // 30) * 20 + 15, int((90 - abs(phic)) // 5) * 40 + 15, 220 if phic > 0 else 120)
+    return (int(l3 // 30) * 20 + 15, min(5, int((90 - abs(phic)) // 5)) * 40 + 15, 220 if phic > 0 else 120)
 
 
 opal = Img(opal_fn)
