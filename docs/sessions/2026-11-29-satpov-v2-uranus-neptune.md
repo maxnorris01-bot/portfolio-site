@@ -223,3 +223,32 @@ Nothing outside `src/satpov2/`, the textures, the gate and docs. No noindex.
 - **(c)** accept the stripes as OPAL data.
 
 **Not done:** E3, E5 and E8 to E10 re-checks; the main-chunk comparison; the screenshot (no new texture).
+
+## Amendment 9 (three zones for Uranus), 14:10:34 to 14:11:56: STOPPED, E13 and E5 (join 2) fail
+
+**Zones built** (`uranus_zones.py`, committed in `50371f6`):
+- **Hubble:** north of **4.0 N** (S = row 172).
+- **Flat labelled fill:** **4.0 N to 8.5 S**, colour = mean of OPAL 8.0 to 4.5 N (rows 164 to 171), RGB (139.1, 224.4, 224.4), with 0 outliers in that band.
+- **Voyager shading:** from **9.0 S** (V = row 198, the first row where Voyager's lit samples cover at least 95% of the columns; not 2.1 S as estimated, since below 9 S coverage stays under 95% across longitudes). Anchored to the fill colour in rows 198 to 203.
+- **Shares of the map:** the fill 7.2%, Voyager 45.15%.
+
+**Results:**
+
+| Check | Result |
+|---|---|
+| E3 | Voyager coverage south of the fill **99.95%**; the previously filled south is 100% covered by fill or Voyager |
+| **E13** | **FAIL:** (a) **17** against **7**; (b) **26** against T **8**. 2,974 outlier pixels from row 199 (9.5 S) south, in the Voyager zone: Voyager's relative shading varies more than the very uniform clean Hubble band 30 to 5 N |
+| E5 join 1 (Hubble to fill) | PASS, 0.85 against 5.19 |
+| **E5 join 2 (fill to Voyager)** | **FAIL**, 7.37 against 5.19 |
+| E7 | 0 pixels under luma 10 |
+| Clipping | p99 (143, 231, 231); **9 pixels at 255** |
+| Control | the shipped step B still FAILS (52 against 7; 137 against 9) |
+
+**Action:** the three-zone texture is not shipped. `uranus.jpg` and the Uranus build line are restored to step B (as committed in `d6d40b7`), so the texture, build job and credit line match. The run's summary and masks are kept as evidence (`sources/uranus-zones*.json`).
+
+**State of Uranus as shipped:** step B, which **fails E13 against the clean reference** (OPAL's stripe band from 4 N). **The stripes remain visible.**
+
+**Options for Max:**
+- **(a)** flat labelled fill from 4 N to the south pole (no Voyager). It would pass E13 and E5 by construction, at the cost of the Voyager data;
+- **(b)** accept Voyager's own variation by measuring its E13 reference on Voyager data rather than on Hubble's band;
+- **(c)** leave Uranus as is.

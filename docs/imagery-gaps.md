@@ -110,3 +110,9 @@
 - **The shipped Uranus (step B) fails E13** against that clean reference: 52 against 7 row to row, and 137 against 9 from the median.
 - **Voyager cannot cover the gap:** its lit data end at about 2.1 S (Sun at 82.1 S in 1986).
 - **Between 4 N and 2 S there is neither clean Hubble data nor Voyager data.** A decision is needed: a flat labelled fill there, or accept the stripes.
+
+### Amendment 9 (2026-11-29): Uranus three zones not shipped
+
+- **The build:** Hubble north of 4 N, a labelled fill to 8.5 S, and Voyager shading from 9.0 S.
+- **Result:** it failed E13 (Voyager zone: 17 against 7, 26 against 8) and E5 at the fill-to-Voyager join (7.37 against 5.19).
+- **Shipped Uranus:** still step B, whose OPAL stripe band from 4 N to 9 S remains visible. **Open for Max** (options in the session note).

@@ -1,0 +1,41 @@
+{
+  "body": "uranus",
+  "T_clean_band": 9,
+  "S_row": 172,
+  "S_lat": 4.0,
+  "V_row": 198,
+  "V_lat": -9.0,
+  "fill_rows": [
+    164,
+    171
+  ],
+  "fill_band_outliers": 0,
+  "fill_rgb": [
+    139.12,
+    224.36,
+    224.41
+  ],
+  "voyager_coverage_pct_south_of_fill": 99.95,
+  "fill_pct_of_map": 7.2,
+  "voyager_pct_of_map": 45.15,
+  "previously_filled_pixels": 110066,
+  "previously_filled_covered_by_fill_or_voyager_pct": 100.0,
+  "clipping": {
+    "p99_rgb": [
+      143,
+      231,
+      231
+    ],
+    "count_255": 9,
+    "clipped_to_limits": 0
+  },
+  "frame_means_first_band": {
+    "C2681155": 7726.41,
+    "C2681219": 9343.57,
+    "C2654725": 7296.49,
+    "C2654707": 8840.63,
+    "C2651855": 7188.65,
+    "C2651837": 8728.77
+  },
+  "rotation_note": "pairs and mean rotations as in amendments 2 to 4 (unverified independently, about 4 deg, pole about 1.2 deg)"
+}
