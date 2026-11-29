@@ -240,6 +240,14 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const [x, y] = local(e)
     const p = pointers.get(e.pointerId)
     if (!p) {
+      // PR 5e amendment 3: Safari can give a press to the native select popup, so the first drag after picking from the focus list arrives
+      // as mouse moves with the primary button held but no pointerdown. Adopt it as a drag starting here (this move only sets the origin).
+      if (e.pointerType === 'mouse' && e.buttons & 1 && !pointers.size) {
+        try { canvas.setPointerCapture(e.pointerId) } catch { /* a synthetic or inactive pointer cannot be captured */ }
+        pointers.set(e.pointerId, { x, y, type: e.pointerType })
+        down = { x, y, moved: 0, pan: e.shiftKey }
+        return
+      }
       if (e.pointerType === 'mouse') { const t = pick(x, y); if (t?.name !== labelFor?.name) { labelFor = t; request() } }
       return
     }
