@@ -110,8 +110,8 @@ try {
   }
   // D9, D10, D11 (amendment 2), from a 1500 ms mouse grab
   const grabFar = async () => { const D = await fresh(), c = await D.centre(); await tapMars(D, 'mouse'); await D.clock(1500); await D.mDown(c.x, c.y); await D.mMove(c.x + 20, c.y); await D.mUp(); return { D, c } }
-  { let { D, c } = await grabFar(); const f0 = (await D.snap()).focus; await D.page.mouse.move(c.x, c.y); await D.page.mouse.wheel(0, -100); await D.page.waitForTimeout(100)
-    const f1 = (await D.snap()).focus; await D.page.mouse.wheel(0, 100); await D.page.waitForTimeout(100); const f2 = (await D.snap()).focus; await D.close()
+  { let { D, c } = await grabFar(); const f0 = (await D.snap()).focus; await D.page.mouse.move(c.x, c.y); await D.page.mouse.wheel(0, -100); await D.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())))
+    const f1 = (await D.snap()).focus; await D.page.mouse.wheel(0, 100); await D.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r()))); const f2 = (await D.snap()).focus; await D.close()
     ;({ D, c } = await grabFar()); const g0 = (await D.snap()).focus
     await D.touch('touchStart', [{ x: c.x - 50, y: c.y, id: 1 }, { x: c.x + 50, y: c.y, id: 2 }])
     for (let i = 1; i <= 10; i++) await D.touch('touchMove', [{ x: c.x - 50 - 5 * i, y: c.y, id: 1 }, { x: c.x + 50 + 5 * i, y: c.y, id: 2 }])
