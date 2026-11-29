@@ -21,4 +21,4 @@ function markerAt(name) {
   const p = world.planets.find((b) => b.name === name), r = canvas.getBoundingClientRect(), s = project(poseOf(M.state), p.pos, M.size.w, M.size.h)
   return s ? { x: r.left + s[0], y: r.top + s[1] } : null
 }
-window.DM = { code, snap, markerAt, draw: () => M.draw(), focusAt: (n) => M.focusAt(n, landingDistance(M.size.w, M.size.h)), centre: () => { const r = canvas.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } } }
+window.DM = { code, snap, markerAt, pose: () => M.pose(), bodyAt: (n) => world.planets.find((b) => b.name === n).pos, back: () => document.querySelector('.sp2-back').click(), draw: () => M.draw(), focusAt: (n) => M.focusAt(n, landingDistance(M.size.w, M.size.h)), centre: () => { const r = canvas.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } } }
