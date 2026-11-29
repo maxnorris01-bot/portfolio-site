@@ -5,27 +5,30 @@
   "base": "OPAL 2026a (14 Sep 2026)",
   "band_from": "OPAL 2024a (22 Aug 2024)",
   "band_rows": [
-    374,
+    360,
     439
   ],
   "band_lat": [
-    15.2,
+    18.0,
     2.0
   ],
   "fade_rows_each_side": 5,
-  "gains_rgb": [
-    1.0197,
-    1.0966,
-    1.1182
+  "gains_rgb_north_then_south": [
+    0.9873,
+    1.045,
+    1.0816,
+    1.1602,
+    1.2221,
+    1.2175
   ],
-  "gain_pixels": 75061,
+  "gain_pixels": 66061,
   "pixels": {
-    "2026a": 1486800,
-    "2024a": 118800,
+    "2026a": 1461600,
+    "2024a": 144000,
     "blend": 14400
   },
   "joins_lat": [
-    15.7,
+    18.5,
     1.5
   ],
   "note": "north cap (no data in 2026a north of 73.2 N) left to the build fill, as decided (amendment 1)"
