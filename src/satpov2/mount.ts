@@ -66,7 +66,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const rAU = (n: string) => (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
   let focus: FocusState | null = null
-  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string } | null = null
+  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string; fromBody?: string } | null = null
   // PR 4: the Earth hand-off (the engine mounts once, the first time Earth is chosen).
   const satLabel = document.createElement('div')
   satLabel.className = 'sp2-satlabel'
@@ -87,6 +87,11 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const EARTH_LAND = 4
   /** PR 4d: wheel and pinch stop where the disc fills the view height (or 80% of its width), for every body but Earth. */
   const zoomClamp = (s: FocusState): FocusState => { const c = clampFocus(s); return c.body === 'Earth' ? c : { ...c, dist: Math.max(c.dist, zoomInLimit(w, h)) } }
+  // PR 5e amendment 2: a grabbed view may sit beyond the focus limit. There an orbit keeps the distance, zooming out stops, and zooming in
+  // moves by the step's own proportion until the distance is inside the limit, where the normal clamp applies again (no snap).
+  const far = (s: FocusState) => s.dist > FOCUS_LIMITS.maxDist
+  const orbitClamp = (s: FocusState): FocusState => (far(s) ? { ...clampFocus(s), dist: s.dist } : clampFocus(s))
+  const zoomFocus = (s: FocusState, k: number): FocusState => (!far(s) ? zoomClamp({ ...s, dist: s.dist * k }) : k >= 1 ? s : s.dist * k > FOCUS_LIMITS.maxDist ? { ...s, dist: s.dist * k } : zoomClamp({ ...s, dist: s.dist * k }))
   let gridOn = true, linesOff = false
   /**
    * Leave the engine view: the dots ramp out, then v2 takes over at the engine's pose, focused on Earth (Back also clears the selected
@@ -182,8 +187,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     // PR 4d: every body but Earth lands with its disc filling half the view height (never wider than 80% of the view); Earth keeps its distances.
     const to = clampFocus({ body: name, dist: name === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h), az, el })
     const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'
+    const fromBody = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined) // PR 5e: a flight from Earth is not grabbed
     focus = null
-    flight = { from, to: focusPose(to, centre(name), rAU(name)), kind, t0: now(), end: () => { focus = to }, body: name }
+    flight = { from, to: focusPose(to, centre(name), rAU(name)), kind, t0: now(), end: () => { focus = to }, body: name, fromBody }
     syncUi()
     request()
   }
@@ -234,14 +240,31 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const [x, y] = local(e)
     const p = pointers.get(e.pointerId)
     if (!p) {
+      // PR 5e amendment 3: Safari can give a press to the native select popup, so the first drag after picking from the focus list arrives
+      // as mouse moves with the primary button held but no pointerdown. Adopt it as a drag starting here (this move only sets the origin).
+      if (e.pointerType === 'mouse' && e.buttons & 1 && !pointers.size) {
+        try { canvas.setPointerCapture(e.pointerId) } catch { /* a synthetic or inactive pointer cannot be captured */ }
+        pointers.set(e.pointerId, { x, y, type: e.pointerType })
+        down = { x, y, moved: 0, pan: e.shiftKey }
+        return
+      }
       if (e.pointerType === 'mouse') { const t = pick(x, y); if (t?.name !== labelFor?.name) { labelFor = t; request() } }
       return
     }
     if (pointers.size === 1 && down) {
       const dx = x - p.x, dy = y - p.y
       down.moved += Math.hypot(dx, dy)
+      // PR 5e: a drag (beyond the tap limit) during a flight toward a body grabs the camera: the flight stops where the camera is and the
+      // focus becomes that pose, so the drag orbits from there. Flights back out and flights to or from Earth (the hand-off) still ignore it.
+      if (flight && down.moved >= TAP_PX && flight.kind !== 'out' && flight.body && flight.body !== 'Earth' && flight.fromBody !== 'Earth') {
+        const pose = currentPose(), body = flight.body, d = sub(pose.pos, centre(body)), r = len(d)
+        flight = null
+        focus = { body, dist: r / rAU(body), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1] / r))) } // amendment 2: no clamp
+        syncUi(); request()
+        p.x = x; p.y = y; return // the view turns only by travel after the grab
+      }
       if (flight) { p.x = x; p.y = y; return }
-      if (focus) { focus = clampFocus({ ...focus, az: focus.az + dx * 0.005, el: focus.el + dy * 0.005 }); request() }
+      if (focus) { focus = orbitClamp({ ...focus, az: focus.az + dx * 0.005, el: focus.el + dy * 0.005 }); request() }
       else set(down.pan ? panBy(state, dx, dy, h, aspect()) : orbitBy(state, dx, dy, aspect()))
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]
@@ -249,7 +272,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       p.x = x; p.y = y
       const after = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) }
       if (flight) return
-      if (focus) { if (before.span > 0 && after.span > 0) focus = zoomClamp({ ...focus, dist: focus.dist * (before.span / after.span) }); request(); return }
+      if (focus) { if (before.span > 0 && after.span > 0) focus = zoomFocus(focus, before.span / after.span); request(); return }
       let s = state
       if (before.span > 0 && after.span > 0) s = zoomBy(s, before.span / after.span, aspect())
       set(panBy(s, after.mx - before.mx, after.my - before.my, h, aspect()))
@@ -274,7 +297,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     e.preventDefault()
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * h : e.deltaY
     if (flight) return
-    if (focus) { focus = zoomClamp({ ...focus, dist: focus.dist * Math.exp(dy * 0.001) }); request(); return }
+    if (focus) { focus = zoomFocus(focus, Math.exp(dy * 0.001)); request(); return }
     set(zoomBy(state, Math.exp(dy * 0.001), aspect()))
   }
   const noMenu = (e: Event) => e.preventDefault()

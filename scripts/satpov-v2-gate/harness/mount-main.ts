@@ -1,0 +1,334 @@
+// PR 5e control: a copy of main's src/satpov2/mount.ts (git show main:src/satpov2/mount.ts), only its ./ imports rewritten. Never built.
+// Mounts the v2 solar view into a host element: the canvas, the controller (mouse and touch through pointer events), the name label,
+// the Reset and Grid buttons and the time caption. Framework-free so the page and the gate's harness mount exactly the same thing.
+import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, clampFocus, flightPose, landingDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from '/src/satpov2/camera.ts'
+import type { WebGLRenderer } from 'three'
+import { createSolarView } from '/src/satpov2/view.ts'
+import { AU_KM, BODY_NAMES, computeFocusWorld, len, mul, norm, sub, type Vec3 } from '/src/satpov2/world.ts'
+import { HANDOFF_IN, createEarthHandoff } from '/src/satpov2/earthhandoff.ts'
+import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from '/src/satpov2/textures.ts'
+import { loadObjects } from '/src/globe/data.ts'
+
+const PICK_PX = 12
+const TAP_PX = 6
+
+/** Mount into `host` with a renderer the caller owns (the caller disposes it after `dispose()`). */
+/** `now` is the flight clock (the gate's harness passes its own; the page uses the real one). */
+/** `earthHandoff` (default true): Earth's close view is the existing globe engine (PR 4); the gate turns it off to keep PR 3's checks. */
+/** `textures` (default true): real planet textures, loaded lazily on focus (PR 5); the gate turns them off for PR 3's placeholder checks. */
+export type MountOptions = { now?: () => number; earthHandoff?: boolean; textures?: boolean }
+export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time: Date, pixelRatio = Math.min(window.devicePixelRatio || 1, 2), opts: MountOptions = {}) {
+  const world = computeFocusWorld(time)
+  const now = opts.now ?? (() => performance.now())
+  const canvas = renderer.domElement
+  canvas.className = 'sp2-canvas'
+  const label = document.createElement('div')
+  label.className = 'sp2-label'
+  label.hidden = true
+  const bar = document.createElement('div')
+  bar.className = 'sp2-bar'
+  const reset = document.createElement('button')
+  reset.type = 'button'
+  reset.className = 'btn btn-secondary sp2-reset'
+  reset.textContent = 'Reset view'
+  const gridBtn = document.createElement('button')
+  gridBtn.type = 'button'
+  gridBtn.className = 'btn btn-secondary sp2-grid'
+  gridBtn.textContent = 'Grid'
+  gridBtn.setAttribute('aria-pressed', 'true')
+  // PR 3: the focus list (9 bodies) and the Back button.
+  const focusSel = document.createElement('select')
+  focusSel.className = 'sp2-focus'
+  focusSel.setAttribute('aria-label', 'Focus on a body')
+  const ph = document.createElement('option')
+  ph.value = ''
+  ph.textContent = 'Focus on…'
+  ph.disabled = true
+  ph.selected = true
+  focusSel.append(ph, ...BODY_NAMES.map((n) => { const o = document.createElement('option'); o.value = n; o.textContent = n; return o }))
+  const backBtn = document.createElement('button')
+  backBtn.type = 'button'
+  backBtn.className = 'btn btn-secondary sp2-back'
+  backBtn.textContent = 'Back to solar system'
+  backBtn.hidden = true
+  bar.append(focusSel, backBtn, reset, gridBtn)
+  const caption = document.createElement('p')
+  caption.className = 'sp2-time'
+  caption.textContent = `Positions at ${time.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+  host.append(canvas, label, bar, caption)
+
+  const view = createSolarView(renderer, world, pixelRatio, { bodies: true })
+  let w = 1, h = 1
+  const aspect = () => w / h
+  let state: CameraState = wholeSystem(1)
+  let labelFor: { name: string; pos: Vec3 } | null = null
+  const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), { name: 'Moon', pos: world.moon!.pos }]
+  const centre = (n: string): Vec3 => (n === 'Moon' ? world.moon!.pos : world.planets.find((p) => p.name === n)!.pos)
+  const rAU = (n: string) => (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM
+  // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
+  let focus: FocusState | null = null
+  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string } | null = null
+  // PR 4: the Earth hand-off (the engine mounts once, the first time Earth is chosen).
+  const satLabel = document.createElement('div')
+  satLabel.className = 'sp2-satlabel'
+  satLabel.hidden = true
+  host.append(satLabel)
+  // PR 5: the texture credit line, shown while a textured body is focused.
+  const credit = document.createElement('p')
+  credit.className = 'sp2-credit'
+  credit.hidden = true
+  host.append(credit)
+  const textured = new Set<string>()
+  let ringTextured = false // PR 5c
+  const earth = opts.earthHandoff === false ? null : createEarthHandoff(host, time, {
+    onShown: (shown) => { canvas.style.visibility = shown ? 'hidden' : 'visible'; if (shown) label.hidden = true },
+    onZoomOut: () => leaveEngine(false, () => request()),
+    onPickName: (name) => { satLabel.hidden = !name; satLabel.textContent = name ?? '' },
+  })
+  const EARTH_LAND = 4
+  /** PR 4d: wheel and pinch stop where the disc fills the view height (or 80% of its width), for every body but Earth. */
+  const zoomClamp = (s: FocusState): FocusState => { const c = clampFocus(s); return c.body === 'Earth' ? c : { ...c, dist: Math.max(c.dist, zoomInLimit(w, h)) } }
+  let gridOn = true, linesOff = false
+  /**
+   * Leave the engine view: the dots ramp out, then v2 takes over at the engine's pose, focused on Earth (Back also clears the selected
+   * satellite); `then` runs after the swap (round 2: the hand-back waits for the ramp, so it is asynchronous).
+   */
+  const leaveEngine = (clear: boolean, then: () => void) => {
+    earth!.requestOut(clear, (r) => {
+      if (r) {
+        const d = len(r.rel), n = norm(r.rel)
+        flight = null
+        focus = clampFocus({ body: 'Earth', dist: d, az: Math.atan2(n[2], n[0]), el: Math.asin(Math.max(-1, Math.min(1, n[1]))) })
+      }
+      then()
+    })
+  }
+  const earthBound = () => !!earth && (focus?.body === 'Earth' || (!!flight && flight.body === 'Earth'))
+  const handoffs: { frame: number; events: { frame: string; to: string }[] }[] = []
+  let frameNo = 0
+  const currentPose = (): Pose => {
+    if (flight) return flightPose(flight.from, flight.to, Math.min(1, (now() - flight.t0) / FLIGHT_MS), flight.kind)
+    return focus ? focusPose(focus, centre(focus.body), rAU(focus.body)) : poseOf(state)
+  }
+  const syncUi = () => {
+    backBtn.hidden = !(focus || (flight && flight.kind !== 'out'))
+    focusSel.value = focus ? focus.body : ''
+    const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
+    credit.hidden = !c
+    credit.textContent = c ? c.credit + (focus!.body === 'Saturn' && ringTextured ? ' ' + RING_TEXTURE.credit : '') : ''
+  }
+
+  let frame = 0
+  const draw = () => {
+    if (frame) cancelAnimationFrame(frame)
+    frame = 0
+    let more = false
+    if (flight && now() - flight.t0 >= FLIGHT_MS) { const f = flight; flight = null; f.end(); syncUi() } else if (flight) more = true
+    const pose = currentPose()
+    // PR 4: near Earth (when it is the focus or the destination) v2 eases to the engine's 40 degree view and drops its lines.
+    const rE = rAU('Earth'), dE = len(sub(pose.pos, centre('Earth'))) / rE, near = earthBound()
+    const k = near ? Math.min(1, Math.max(0, (Math.log(100) - Math.log(dE)) / (Math.log(100) - Math.log(30)))) : 0
+    view.setFov(60 - 20 * k * k * (3 - 2 * k))
+    if (near && dE < 100) { if (!linesOff) { view.setLayers({ orbits: false, grid: false }); linesOff = true } } else if (linesOff) { view.setLayers({ orbits: true, grid: gridOn }); linesOff = false }
+    if (earth?.shown) {
+      // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
+      if (flight) earth.follow(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
+      frameNo++
+      if (more) request()
+      return
+    }
+    view.render(pose)
+    if (near && earth && dE <= HANDOFF_IN && !(flight && flight.kind === 'out')) {
+      if (earth.ready()) earth.handIn(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
+      else more = true // keep v2's placeholder Earth until the engine is ready
+    }
+    frameNo++
+    if (view.events.length) handoffs.push({ frame: frameNo, events: view.events.map((e) => ({ ...e })) })
+    if (more) request()
+    const at = labelFor && project(pose, labelFor.pos, w, h, view.fov)
+    if (labelFor && at && at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h) {
+      label.hidden = false
+      label.textContent = labelFor.name
+      label.style.transform = `translate(${Math.round(at[0] + 10)}px, ${Math.round(at[1] - 10)}px)`
+    } else label.hidden = true
+  }
+  const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
+  const set = (s: CameraState) => { state = s; request() }
+  /** Fly to a body and stay focused on it, 1.1 radii from its centre (0.1 radii above the surface), on the side the camera comes from. */
+  const focusOn = (name: string) => {
+    if (!(BODY_NAMES as readonly string[]).includes(name) || (focus && focus.body === name && !flight)) return
+    if (earth?.shown) return leaveEngine(true, () => focusOn(name))
+    const from = currentPose(), d = norm(sub(from.pos, centre(name)))
+    const el = Math.asin(Math.max(-1, Math.min(1, d[1]))), az = Math.atan2(d[2], d[0])
+    if (name === 'Earth' && earth) void earth.ensure(() => loadObjects('current'))
+    if (opts.textures !== false && PLANET_TEXTURES[name as keyof typeof PLANET_TEXTURES]) {
+      void loadPlanetTexture(name as keyof typeof PLANET_TEXTURES).then((tex) => {
+        if (!tex || textured.has(name)) return
+        view.bodies?.setTexture(name as keyof typeof PLANET_TEXTURES, tex)
+        textured.add(name)
+        syncUi()
+        request()
+      })
+    }
+    // PR 5c: Saturn's real rings, lazily with Saturn; a failed load keeps the flat ring.
+    if (opts.textures !== false && name === 'Saturn' && !ringTextured) {
+      void loadRingTexture().then((tex) => {
+        if (!tex || ringTextured) return
+        view.bodies?.setRingTexture(tex, RING_TEXTURE.r0Km, RING_TEXTURE.r1Km)
+        ringTextured = true
+        syncUi()
+        request()
+      })
+    }
+    // PR 4d: every body but Earth lands with its disc filling half the view height (never wider than 80% of the view); Earth keeps its distances.
+    const to = clampFocus({ body: name, dist: name === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h), az, el })
+    const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'
+    focus = null
+    flight = { from, to: focusPose(to, centre(name), rAU(name)), kind, t0: now(), end: () => { focus = to }, body: name }
+    syncUi()
+    request()
+  }
+  /** Fly back to the whole-system view. */
+  const back = (): void => {
+    if (earth?.shown) return leaveEngine(true, back)
+    if (!focus && !flight) return
+    const from = currentPose(), whole = wholeSystem(aspect()), body = focus?.body ?? flight?.body
+    focus = null
+    // PR 4 iteration 1: the way back keeps its body, so leaving Earth starts at the engine's 40 degrees and eases out (first run: 60).
+    flight = { from, to: poseOf(whole), kind: 'out', t0: now(), end: () => { state = whole }, body }
+    syncUi()
+    request()
+  }
+
+  const resize = () => {
+    const r = host.getBoundingClientRect()
+    const nw = Math.max(1, Math.round(r.width)), nh = Math.max(1, Math.round(r.height))
+    const first = w === 1 && h === 1
+    w = nw; h = nh
+    view.setSize(w, h)
+    if (first) state = wholeSystem(aspect())
+    request()
+  }
+  const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
+  ro?.observe(host)
+  resize()
+
+  const pick = (x: number, y: number) => {
+    const pose = poseOf(state)
+    let best: (typeof targets)[number] | null = null, bd = PICK_PX
+    for (const t of targets) { const p = project(pose, t.pos, w, h); if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t } } }
+    return best
+  }
+  const local = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const }
+
+  // Pointers: one drags (turn, or pan with shift or the right button), two pinch (zoom) and move together (pan).
+  const pointers = new Map<number, { x: number; y: number; type: string }>()
+  let down: { x: number; y: number; moved: number; pan: boolean } | null = null
+  const onDown = (e: PointerEvent) => {
+    canvas.setPointerCapture(e.pointerId)
+    const [x, y] = local(e)
+    pointers.set(e.pointerId, { x, y, type: e.pointerType })
+    down = pointers.size === 1 ? { x, y, moved: 0, pan: e.shiftKey || e.button === 2 } : null
+    e.preventDefault()
+  }
+  const onMove = (e: PointerEvent) => {
+    const [x, y] = local(e)
+    const p = pointers.get(e.pointerId)
+    if (!p) {
+      if (e.pointerType === 'mouse') { const t = pick(x, y); if (t?.name !== labelFor?.name) { labelFor = t; request() } }
+      return
+    }
+    if (pointers.size === 1 && down) {
+      const dx = x - p.x, dy = y - p.y
+      down.moved += Math.hypot(dx, dy)
+      if (flight) { p.x = x; p.y = y; return }
+      if (focus) { focus = clampFocus({ ...focus, az: focus.az + dx * 0.005, el: focus.el + dy * 0.005 }); request() }
+      else set(down.pan ? panBy(state, dx, dy, h, aspect()) : orbitBy(state, dx, dy, aspect()))
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      const before = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) }
+      p.x = x; p.y = y
+      const after = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) }
+      if (flight) return
+      if (focus) { if (before.span > 0 && after.span > 0) focus = zoomClamp({ ...focus, dist: focus.dist * (before.span / after.span) }); request(); return }
+      let s = state
+      if (before.span > 0 && after.span > 0) s = zoomBy(s, before.span / after.span, aspect())
+      set(panBy(s, after.mx - before.mx, after.my - before.my, h, aspect()))
+      return
+    }
+    p.x = x; p.y = y
+  }
+  const onUp = (e: PointerEvent) => {
+    const p = pointers.get(e.pointerId)
+    pointers.delete(e.pointerId)
+    if (p && down && down.moved < TAP_PX) {
+      // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
+      const t = pick(p.x, p.y)
+      if (p.type !== 'mouse') labelFor = t
+      if (t && t.name !== 'Sun') focusOn(t.name)
+      request()
+    }
+    if (!pointers.size) down = null
+  }
+  const onLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !pointers.size && labelFor) { labelFor = null; request() } }
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault()
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * h : e.deltaY
+    if (flight) return
+    if (focus) { focus = zoomClamp({ ...focus, dist: focus.dist * Math.exp(dy * 0.001) }); request(); return }
+    set(zoomBy(state, Math.exp(dy * 0.001), aspect()))
+  }
+  const noMenu = (e: Event) => e.preventDefault()
+  canvas.addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointermove', onMove)
+  canvas.addEventListener('pointerup', onUp)
+  canvas.addEventListener('pointercancel', onUp)
+  canvas.addEventListener('pointerleave', onLeave)
+  canvas.addEventListener('wheel', onWheel, { passive: false })
+  canvas.addEventListener('contextmenu', noMenu)
+  const onReset = (): void => { if (earth?.shown) return leaveEngine(true, onReset); focus = null; flight = null; syncUi(); set(wholeSystem(aspect())) }
+  const onFocus = () => { if (focusSel.value) focusOn(focusSel.value) }
+  const onGrid = () => {
+    gridOn = !gridOn
+    if (!linesOff) view.setLayers({ grid: gridOn })
+    gridBtn.setAttribute('aria-pressed', String(gridOn))
+    request()
+  }
+  reset.addEventListener('click', onReset)
+  gridBtn.addEventListener('click', onGrid)
+  focusSel.addEventListener('change', onFocus)
+  backBtn.addEventListener('click', back)
+
+  return {
+    view,
+    get state() { return state },
+    /** PR 3: the focus (null in the solar view), whether a flight is running, the hand-off log, and the focus and back actions. */
+    get focus() { return focus },
+    get flying() { return !!flight },
+    handoffs,
+    focusOn,
+    back,
+    pose: currentPose,
+    /** PR 4: the Earth hand-off (null when turned off). */
+    earth,
+    /** Focus on a body at a distance (radii) at once, without a flight. */
+    focusAt(name: string, dist: number) { const t = currentPose(), d = norm(sub(t.pos, centre(name))); flight = null; focus = clampFocus({ body: name, dist, az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))) }); syncUi(); request() },
+    /** Turn the focus view about the body (radians). */
+    turn(dAz: number) { if (focus) { focus = { ...focus, az: focus.az + dAz }; request() } },
+    get size() { return { w, h } },
+    /** Draw now (the harness's frame loop); the page draws on demand. */
+    draw,
+    setState: set,
+    dispose() {
+      if (frame) cancelAnimationFrame(frame)
+      earth?.dispose()
+      ro?.disconnect()
+      reset.removeEventListener('click', onReset)
+      gridBtn.removeEventListener('click', onGrid)
+      focusSel.removeEventListener('change', onFocus)
+      backBtn.removeEventListener('click', back)
+      view.dispose()
+      host.replaceChildren()
+    },
+  }
+}
