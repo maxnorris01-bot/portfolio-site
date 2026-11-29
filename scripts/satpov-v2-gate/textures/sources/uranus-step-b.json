@@ -1,0 +1,32 @@
+{
+  "body": "uranus",
+  "step": "B",
+  "coverage_pct_of_estimate_rows": 99.95,
+  "anchor_rgb": [
+    61.29,
+    121.58,
+    130.44
+  ],
+  "anchor_rows": [
+    192,
+    197
+  ],
+  "frame_anchor_means": {
+    "C2681155": 8132.088,
+    "C2681219": 9838.454,
+    "C2654725": 7589.771,
+    "C2654707": 9222.511,
+    "C2651855": 7497.088,
+    "C2651837": 9136.992
+  },
+  "clipping": {
+    "p99_rgb": [
+      60,
+      121,
+      130
+    ],
+    "count_255": 0,
+    "clipped_to_0_7_or_1_3": 0
+  },
+  "rotation_note": "pairs and mean rotations as in amendments 2 to 4 (unverified, about 4 deg, pole about 1.2 deg)"
+}
