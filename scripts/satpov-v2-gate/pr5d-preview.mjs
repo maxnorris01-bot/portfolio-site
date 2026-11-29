@@ -85,6 +85,12 @@ try {
     await a.page.mouse.move(cx, cy); await a.page.mouse.down(); await a.page.mouse.move(cx, cy + 400, { steps: 20 }); await a.page.mouse.up(); await after(a.page, 500)
     await a.page.locator('.sp2-canvas').screenshot({ path: join(shots, 'neptune-north-1280.png'), scale: 'css' })
   }
+  if (shots) { // amendment 6: Uranus's south from the pole view (drag up to the elevation limit), after the final build
+    const u = await openPage(1280, 800); await u.page.selectOption('.sp2-focus', 'Uranus'); await after(u.page, 4800); await textured(u.page, 10000)
+    const bx = await u.page.locator('.sp2-canvas').boundingBox(), ux = bx.x + bx.width / 2, uy = bx.y + bx.height / 2
+    await u.page.mouse.move(ux, uy); await u.page.mouse.down(); await u.page.mouse.move(ux, uy - 400, { steps: 20 }); await u.page.mouse.up(); await after(u.page, 500)
+    await u.page.locator('.sp2-canvas').screenshot({ path: join(shots, 'uranus-south-1280.png'), scale: 'css' }); await u.ctx.close()
+  }
   const sizes = [[1280, 800, a]]
   for (const [vw, vh] of [[1011, 800], [390, 844]]) { const p = await openPage(vw, vh); sizes.push([vw, vh, p]) }
   for (const [vw, vh, p] of sizes) {
@@ -93,7 +99,7 @@ try {
       const box = await p.page.evaluate(() => { const r = document.querySelector('.sp2-credit').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } })
       const inside = box.l >= 0 && box.t >= 0 && box.r <= vw && box.b <= vh, c = await creditCheck(p.page, vw)
       report[`e9_${body}_${vw}`] = { box, ...c }
-      const words = body === 'Neptune' ? LABEL.test(c?.text || '') : /Hubble OPAL/.test(c?.text || '')
+      const words = body === 'Neptune' ? LABEL.test(c?.text || '') : /Voyager 2 shading, 1986 \(Showalter, Gordon and Olson 2013, NASA PDS\)/.test(c?.text || '')
       check(`E9 ${body} ${vw}x${vh}: box ${Math.round(box.l)},${Math.round(box.t)} to ${Math.round(box.r)},${Math.round(box.b)} inside ${inside}; contrast ${c?.contrast}; overlaps ${c?.overlaps}; wording ${words}; errors ${p.errors.length}`, inside && !!c && c.contrast >= 4.5 && c.overlaps === 0 && words && p.errors.length === 0, p.errors.slice(0, 2).join(' | '))
     }
     await p.ctx.close()
