@@ -14,7 +14,7 @@ const dist = opt('--dist'), shots = opt('--shots')
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
 const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon'] // PR 5b: the Moon
-const WORDS = { Venus: /radar map, not a photograph/i, Jupiter: /cloud tops as of .*not the planet.s present appearance.*polar caps filled in/i, Saturn: /cloud tops as of .*not the planet.s present appearance/i, Uranus: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Neptune: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Mercury: /MESSENGER/, Mars: /Viking/, Moon: /LROC WAC.*greyscale/ }
+const WORDS = { Venus: /radar map, not a photograph/i, Jupiter: /cloud tops as of .*not the planet.s present appearance.*polar caps filled in/i, Saturn: /composite of 14 Sep 2026 and 22 Aug 2024.*cloud tops as of .*not the planet.s present appearance/i /* PR 5b amendment 1 */, Uranus: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Neptune: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Mercury: /MESSENGER/, Mars: /Viking/, Moon: /LROC WAC.*greyscale/ }
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const fx = readFileSync(join(root, 'tests/fixtures/objects-stations-2026-10-10.json'), 'utf8')
