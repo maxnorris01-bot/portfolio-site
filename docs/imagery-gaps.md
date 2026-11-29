@@ -78,3 +78,63 @@
   - **(d)** keep PR 5's Jupiter.
 
 **Uranus and Neptune:** unchanged, open and labelled (amendment 1).
+
+## PR 5d (2026-11-29): Uranus still open; Neptune's north now a labelled estimate
+
+**Uranus's south:** still PR 5's labelled fill, **open for a follow-up with NAIF pointing kernels**.
+- **What was tried:** a Voyager 2 mosaic (VGISS_7201-7207, approved by Max with the Showalter, Gordon and Olson 2013 citation). It reached 100% coverage, with limb fits under 1 px and pole shift at most 1.2°.
+- **Why it did not ship:** its join to OPAL failed E5 in every attempt (last: 33.9 against the OPAL reference 6.94).
+- **Rotation:** its image rotation could only come from the faint low-phase bright side, with a 3 to 4° filter bias. Crescent frames could not be carried over (sky roll 154° apart).
+
+**Neptune's north:** north of 57° N is now an estimate, one flat colour from the real 52 to 57° N band with a 3° blend, labelled on screen "estimated, not imaged", with a mask file. OPAL's own dark limb artifacts at about 50 to 57° N remain (349 px patched by the PR 5 fill, 1 px below luma 10), which E7 reports.
+
+### Amendment 5 (2026-11-29)
+
+**Uranus's south:** still a labelled fill, open for a follow-up with NAIF pointing kernels. The rotation could be taken from the bright side within about 4°, but the brightness match to the Hubble map never passed: 77.6, 54.5 and 33.9 against the reference 6.94.
+
+**Neptune's estimate:** now starts at **47.5 N**, where OPAL is clean.
+- **Estimated area:** 23.55% (was 18.3% from 57 N).
+- **Blank pixels:** none (minimum luma 27.6).
+- **Join:** 0.30 against the reference 6.66 (0 by construction).
+- **Still to look at:** two small blue patches at the cap's edge remain in the screenshot. They pass the luma rule and may be residual OPAL artefacts (not verified).
+
+### Amendments 6 and 7 (2026-11-29)
+
+**Uranus:** the south now ships as Voyager 2 relative shading anchored to the Hubble band (step B). Its rotation remains unverified (about 4°; a follow-up with NAIF pointing kernels would verify it). **Still visible in the final screenshot:** a band of coloured stripes in OPAL's own data between the equator and about 6 S. E13 does not catch it, because the same artefacts sit inside Uranus's |lat| ≤ 30 reference band and inflate its threshold. **Open for Max.**
+
+**Neptune:** the estimate starts at 30 N (artefact-coloured outliers reach 30.5 N). It is labelled. No blotches are visible in the final screenshot.
+
+### Amendment 8 (2026-11-29): Uranus still open
+
+- **The real OPAL band from 4.0 N southward is striped** (difference from the row median up to 142, against 4 to 9 in the clean 30 to 5 N band).
+- **The shipped Uranus (step B) fails E13** against that clean reference: 52 against 7 row to row, and 137 against 9 from the median.
+- **Voyager cannot cover the gap:** its lit data end at about 2.1 S (Sun at 82.1 S in 1986).
+- **Between 4 N and 2 S there is neither clean Hubble data nor Voyager data.** A decision is needed: a flat labelled fill there, or accept the stripes.
+
+### Amendment 9 (2026-11-29): Uranus three zones not shipped
+
+- **The build:** Hubble north of 4 N, a labelled fill to 8.5 S, and Voyager shading from 9.0 S.
+- **Result:** it failed E13 (Voyager zone: 17 against 7, 26 against 8) and E5 at the fill-to-Voyager join (7.37 against 5.19).
+- **Shipped Uranus:** still step B, whose OPAL stripe band from 4 N to 9 S remains visible. **Open for Max** (options in the session note).
+
+## PR 5d final (amendment 10, 2026-11-29)
+
+**Uranus south is still NOT real imagery.** From 4.0 N to the south pole it is a flat labelled fill ("South of 4° N: filled in, not imaged"). **The full-imagery swap gate remains open for Uranus.**
+
+### Why the Voyager mosaic did not pass
+
+**Obtained and examined:** VGISS_7201-7207 frames; no Voyager pixel ships.
+
+- **Rotation:** it could only come from the faint low-phase bright side, with a 3 to 4° filter bias between green and blue, and it is unverified independently. The crescent frames' sky roll differed by about 154° and could not be carried over.
+- **Brightness match:** it failed at the join to the Hubble map in every attempt (77.6, 54.5, 33.9 against the reference 6.94).
+- **Anchored three-zone build:** it failed E13 (17 against 7, 26 against 8) and the fill-to-Voyager join (7.37 against 5.19). Voyager's shading varies more than the clean Hubble band, and probably has seams between the three frame pairs.
+- **Coverage:** Voyager covers at least 95% of a row only from 9 S, because the Sun was at 82 S in 1986.
+
+### What follow-up 5d-2 needs
+
+- NAIF pointing kernels, for an independent rotation;
+- a limb-darkening correction on both sides;
+- seam blending between frame pairs;
+- an E13 reference for the Voyager zone that is not circular.
+
+**Neptune:** north of 30 N is a labelled estimate ("estimated, not imaged"); the rest is real Hubble.

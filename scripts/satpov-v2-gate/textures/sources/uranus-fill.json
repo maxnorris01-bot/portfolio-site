@@ -1,0 +1,18 @@
+{
+  "body": "uranus",
+  "T_clean_band": 9,
+  "S_row": 172,
+  "S_lat": 4.0,
+  "fill_rows": [
+    164,
+    171
+  ],
+  "fill_band_outliers": 0,
+  "fill_rgb": [
+    139.12,
+    224.36,
+    224.41
+  ],
+  "fill_pct_of_map": 52.35,
+  "voyager_pixels": 0
+}

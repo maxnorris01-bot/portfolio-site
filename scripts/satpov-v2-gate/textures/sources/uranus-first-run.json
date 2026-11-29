@@ -1,0 +1,105 @@
+{
+  "body": "Uranus",
+  "frames": {
+    "R": "C2681207",
+    "G": "C2681155",
+    "B": "C2681219"
+  },
+  "gains_rgb": [
+    0.027,
+    0.0459,
+    0.0434
+  ],
+  "overlap_pixels": 8632,
+  "navigation": {
+    "R": {
+      "pid": "C2681207",
+      "cx": 272.785,
+      "cy": 311.02,
+      "R": 271.067,
+      "rms": 0.796,
+      "points": 50,
+      "tw": 4.333,
+      "olat": -69.29,
+      "olon": 251.631,
+      "slat": -82.108,
+      "slon": 193.945,
+      "measured_deg": 135.856,
+      "predicted_deg": -112.393,
+      "centroid_offset_px": 73.252
+    },
+    "G": {
+      "pid": "C2681155",
+      "cx": 517.993,
+      "cy": 390.208,
+      "R": 270.501,
+      "rms": 0.844,
+      "points": 155,
+      "tw": 4.757,
+      "olat": -69.311,
+      "olon": 248.265,
+      "slat": -82.108,
+      "slon": 190.62,
+      "measured_deg": 160.126,
+      "predicted_deg": -112.415,
+      "centroid_offset_px": 15.454
+    },
+    "B": {
+      "pid": "C2681219",
+      "cx": 618.781,
+      "cy": 340.715,
+      "R": 273.165,
+      "rms": 0.755,
+      "points": 129,
+      "tw": 4.702,
+      "olat": -69.269,
+      "olon": 255.034,
+      "slat": -82.108,
+      "slon": 197.306,
+      "measured_deg": 157.053,
+      "predicted_deg": -112.372,
+      "centroid_offset_px": 14.548
+    }
+  },
+  "filled_south_pixels": 110066,
+  "voyager_covered": 102211,
+  "coverage_pct": 92.86,
+  "pixels": {
+    "OPAL 2026a": 150215,
+    "Voyager 2 (1986)": 102211,
+    "edge (left for the PR 5 fill)": 7855
+  },
+  "pole_check": {
+    "predicted_pole_px": [
+      183.7,
+      275.5
+    ],
+    "observed_symmetry_centre_px": [
+      245.7,
+      334.5
+    ],
+    "offset_px": 85.6,
+    "observed_centre_latitude": -71.549,
+    "pass": false,
+    "twist_offset_deg": 0.0
+  },
+  "join": {
+    "columns": 385,
+    "opal_side_rgb": [
+      32.9,
+      68.1,
+      71.8
+    ],
+    "voyager_side_rgb": [
+      79.6,
+      154.0,
+      159.2
+    ],
+    "abs_diff_rgb": [
+      46.7,
+      85.8,
+      87.4
+    ],
+    "luma_diff": 77.6
+  }
+}

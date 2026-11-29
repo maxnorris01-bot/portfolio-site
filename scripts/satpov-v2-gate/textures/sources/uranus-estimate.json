@@ -1,0 +1,17 @@
+{
+  "body": "uranus",
+  "side": "S",
+  "e13_b_reference": 168,
+  "start_lat": -8.5,
+  "clean_band_lat": [
+    -6.0,
+    -8.5
+  ],
+  "mean_rgb": [
+    61.29,
+    121.58,
+    130.44
+  ],
+  "estimated_pixels": 117523,
+  "estimated_pct": 45.15
+}

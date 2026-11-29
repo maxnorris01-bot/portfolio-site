@@ -1,0 +1,18 @@
+{
+  "body": "uranus",
+  "side": "S",
+  "width": 721,
+  "height": 361,
+  "convention": "row 0 = 90 N, 0.5 deg per row; whole rows",
+  "estimated_rows": [
+    198,
+    360
+  ],
+  "blend_rows": [
+    198,
+    203
+  ],
+  "pixels": 117523,
+  "start_lat": -8.5,
+  "label": "filled in, not imaged"
+}

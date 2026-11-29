@@ -14,10 +14,10 @@ export const PLANET_TEXTURES: Partial<Record<BodyName, PlanetTexture>> = {
   Mars: { file: '/textures/planets/mars.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: Viking Orbiter colour mosaic (USGS, NASA PDS), 1976–1980.' },
   Jupiter: { file: '/textures/planets/jupiter.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 11 Dec 2025, not the planet’s present appearance; polar caps filled in.' },
   Saturn: { file: '/textures/planets/saturn.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)), composite of 14 Sep 2026 and 22 Aug 2024 (the band near the rings). Cloud tops as of those dates, not the planet’s present appearance; north polar cap filled in.' },
-  Uranus: { file: '/textures/planets/uranus.jpg', convention: { leftEastLon: 360, dir: -1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 19 Oct 2026, not the planet’s present appearance; the unobserved southern hemisphere is filled in.' },
+  Uranus: { file: '/textures/planets/uranus.jpg', convention: { leftEastLon: 360, dir: -1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 19 Oct 2026, not the planet’s present appearance. South of 4° N: filled in, not imaged.' },
   // PR 5b: the Moon, greyscale (one 643 nm band), public domain (USGS; cite Arizona State University).
   Moon: { file: '/textures/planets/moon.jpg', convention: { leftEastLon: -180, dir: 1 }, credit: 'Texture: LROC WAC global mosaic (Arizona State University, USGS), 2009–2011; greyscale, brightness adjusted.' },
-  Neptune: { file: '/textures/planets/neptune.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 31 Aug 2026, not the planet’s present appearance; north polar region filled in.' },
+  Neptune: { file: '/textures/planets/neptune.jpg', convention: { leftEastLon: 0, dir: 1 }, credit: 'Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)). Cloud tops as of 31 Aug 2026, not the planet’s present appearance. North of 30° N: estimated, not imaged.' },
 }
 
 /**

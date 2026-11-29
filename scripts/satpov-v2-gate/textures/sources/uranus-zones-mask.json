@@ -1,0 +1,50 @@
+{
+  "body": "uranus",
+  "width": 721,
+  "height": 361,
+  "convention": "row 0 = 90 N, 0.5 deg per row; whole rows",
+  "zones": [
+    {
+      "class": "real Hubble",
+      "rows": [
+        0,
+        171
+      ]
+    },
+    {
+      "class": "fill (filled in, not imaged)",
+      "rows": [
+        172,
+        197
+      ],
+      "blend_rows": [
+        172,
+        177
+      ]
+    },
+    {
+      "class": "Voyager 2 shading",
+      "rows": [
+        198,
+        360
+      ],
+      "blend_rows": [
+        198,
+        203
+      ]
+    }
+  ],
+  "estimated_rows": [
+    172,
+    360
+  ],
+  "blend_rows": [
+    172,
+    177
+  ],
+  "fill_lat": [
+    4.0,
+    -8.5
+  ],
+  "voyager_from_lat": -9.0
+}
