@@ -1,0 +1,209 @@
+"""SatPOV v2 PR 5b (amendments 1 and 2): Jupiter's polar caps from JunoCam, joined to Hubble OPAL 2025a.
+
+    python3 -I scripts/satpov-v2-gate/textures/jupiter.py <opal.bmp> <pj24.bmp> <pj34.bmp> <pj21.bmp> <pj17.bmp> <out dir> <sources dir> [--grid]
+
+The OPAL map (3600 x 1800, left edge 360 W decreasing to the right, planetographic rows) keeps 62 S to 62 N. Above 66 the caps are
+JunoCam (polar azimuthal equidistant, planetocentric); 62 to 66 cross-fade (smoothstep), both real. North maps: L3 = 0 to the right,
+west longitude increasing clockwise on the image; south maps: L3 = 0 to the left, increasing counter-clockwise (true views from above
+each pole). A JunoCam pixel is real when 80% of its 7 x 7 neighbourhood has luma > 25 (drops the grid lines and labels in the black
+areas); real pixels weigh luma^2. Each map's channels are scaled to OPAL's mean over 60 to 64 deg where both are real.
+--grid: synthetic grids drawn in each map's own projection replace the maps (and OPAL), gains 1 and equal weights; every output pixel at
+67 deg or more is checked against its own cell (amendment 1's grid on the caps' own cells). Writes jupiter_comp.bmp (or the grid result).
+"""
+import json, math, struct, sys
+from array import array
+
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+GRID = '--grid' in sys.argv
+opal_fn, n24, n34, s21, s17, out, srcdir = args
+F = 0.06487
+D = math.pi / 180
+
+
+class Img:
+    def __init__(self, fn):
+        b = open(fn, 'rb').read()
+        off = struct.unpack_from('<I', b, 10)[0]
+        self.W, H = struct.unpack_from('<ii', b, 18)
+        self.bp = struct.unpack_from('<H', b, 28)[0] // 8
+        self.up = H > 0
+        self.H = abs(H)
+        self.rb = ((self.W * self.bp) + 3) // 4 * 4
+        self.b, self.off = b, off
+
+    def px(self, x, y):
+        o = self.off + ((self.H - 1 - y) if self.up else y) * self.rb + x * self.bp
+        return self.b[o + 2], self.b[o + 1], self.b[o]
+
+    def rowbytes(self, y):  # BGR bytes of row y (top-down), 24-bit only
+        o = self.off + ((self.H - 1 - y) if self.up else y) * self.rb
+        return self.b[o:o + self.W * 3]
+
+
+def luma(p):
+    return 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
+
+
+class PolarMap:
+    def __init__(self, fn, north, cx, cy, ppd, name):
+        self.north, self.cx, self.cy, self.ppd, self.name = north, cx, cy, ppd, name
+        if GRID:
+            self.W = self.H = int(2 * cx)
+            return
+        self.im = Img(fn)
+        W, H = self.im.W, self.im.H
+        self.W, self.H = W, H
+        lit = [array('B', [1 if luma(self.im.px(x, y)) > 25 else 0 for x in range(W)]) for y in range(H)]
+        # 7 x 7 box sums by separable running sums
+        hs = []
+        for y in range(H):
+            r, s, acc = lit[y], array('H', [0] * W), sum(lit[y][0:4])
+            for x in range(W):
+                s[x] = acc
+                if x + 4 < W: acc += r[x + 4]
+                if x - 3 >= 0: acc -= r[x - 3]
+            hs.append(s)
+        self.real = []
+        acc = array('H', [0] * W)
+        for y in range(4):
+            for x in range(W): acc[x] += hs[y][x]
+        for y in range(H):
+            self.real.append(array('B', [1 if acc[x] >= 40 and lit[y][x] else 0 for x in range(W)]))  # 40 of 49 = 80%
+            if y + 4 < H:
+                for x in range(W): acc[x] += hs[y + 4][x]
+            if y - 3 >= 0:
+                for x in range(W): acc[x] -= hs[y - 3][x]
+
+    def where(self, phic, l3):
+        r = (90 - abs(phic)) * self.ppd
+        t = l3 * D
+        if self.north:
+            return self.cx + r * math.cos(t), self.cy + r * math.sin(t)
+        return self.cx - r * math.cos(t), self.cy + r * math.sin(t)
+
+    def inverse(self, x, y):  # image pixel -> (planetocentric latitude, L3), for the synthetic grid
+        dx, dy = x + 0.5 - self.cx, y + 0.5 - self.cy
+        r = math.hypot(dx, dy) / self.ppd
+        if self.north:
+            l3 = math.atan2(dy, dx) / D
+            return 90 - r, l3 % 360
+        l3 = math.atan2(dy, -dx) / D
+        return -(90 - r), l3 % 360
+
+    def sample(self, phic, l3):
+        x, y = self.where(phic, l3)
+        xi, yi = int(x), int(y)
+        if not (0 <= xi < self.W and 0 <= yi < self.H):
+            return None
+        if GRID:
+            return code(*self.inverse(xi, yi))
+        if not self.real[yi][xi]:
+            return None
+        return self.im.px(xi, yi)
+
+
+def code(phic, l3):
+    return (int(l3 // 30) * 20 + 15, min(5, int((90 - abs(phic)) // 5)) * 40 + 15, 220 if phic > 0 else 120)
+
+
+opal = Img(opal_fn)
+W, H = opal.W, opal.H
+assert (W, H) == (3600, 1800) and opal.bp == 3
+maps = {True: [PolarMap(n24, True, 900, 900, 10, 'PJ24 (26 Dec 2019)'), PolarMap(n34, True, 600, 600, 10, 'PJ34 (8 Jun 2021)')],
+        False: [PolarMap(s21, False, 900, 900, 30, 'PJ21 (21 Jul 2019)'), PolarMap(s17, False, 900, 900, 30, 'PJ17 (21 Dec 2018)')]}
+row_lat = lambda j: 90 - (j + 0.5) * 180 / H
+col_l3 = lambda x: (360 - 360 * (x + 0.5) / W) % 360
+to_c = lambda g: math.atan((1 - F) ** 2 * math.tan(g * D)) / D
+
+
+def opal_px(j, x):
+    if GRID:
+        return code(to_c(row_lat(j)), col_l3(x))
+    return opal.px(x, j)
+
+
+# colour gains per map over 60 to 64 deg (planetographic) where both are real
+gains = {}
+for north, ms in maps.items():
+    for m in ms:
+        if GRID:
+            gains[m.name] = (1, 1, 1); continue
+        so, sm, n = [0, 0, 0], [0, 0, 0], 0
+        for j in range(H):
+            g = row_lat(j)
+            if not (60 <= abs(g) < 64) or (g > 0) != north: continue
+            for x in range(0, W, 3):
+                o = opal.px(x, j)
+                if luma(o) <= 10: continue
+                p = m.sample(to_c(g), col_l3(x))
+                if p is None: continue
+                n += 1
+                for c in range(3): so[c] += o[c]; sm[c] += p[c]
+        assert n >= 1000, f'{m.name}: only {n} overlap pixels with OPAL'
+        gains[m.name] = tuple(so[c] / sm[c] for c in range(3))
+smooth = lambda t: t * t * (3 - 2 * t)
+counts = {'OPAL 2025a': 0, 'blend OPAL/JunoCam': 0, 'unfilled': 0}
+for ms in maps.values():
+    for m in ms: counts[m.name + ' (largest weight)'] = 0
+rb = W * 3
+buf = bytearray(rb * H)
+mism, tested, cells, where = 0, 0, set(), {}
+for j in range(H):
+    g = row_lat(j)
+    base = (H - 1 - j) * rb
+    if abs(g) < 62 and not GRID:
+        rowb = opal.rowbytes(j)
+        buf[base:base + rb] = rowb
+        bad = sum(1 for x in range(W) if luma((rowb[3 * x + 2], rowb[3 * x + 1], rowb[3 * x])) <= 10)
+        counts['unfilled'] += bad; counts['OPAL 2025a'] += W - bad
+        continue
+    north = g > 0
+    phic = to_c(g)
+    t = 1.0 if abs(g) >= 66 else (0.0 if abs(g) < 62 else smooth((abs(g) - 62) / 4))
+    for x in range(W):
+        l3 = col_l3(x)
+        o = opal_px(j, x)
+        o_ok = GRID or luma(o) > 10
+        acc, wsum, best = [0.0, 0.0, 0.0], 0.0, None
+        if t > 0:
+            for m in maps[north]:
+                p = m.sample(phic, l3)
+                if p is None: continue
+                gn = gains[m.name]
+                q = [min(255.0, p[c] * gn[c]) for c in range(3)]
+                w = 1.0 if GRID else luma(q) ** 2 + 1
+                for c in range(3): acc[c] += w * q[c]
+                if best is None or w > best[0]: best = (w, m.name)
+                wsum += w
+        cap = [acc[c] / wsum for c in range(3)] if wsum > 0 else None
+        if cap is None and (t == 1.0 or not o_ok):
+            col = (0, 0, 0); counts['unfilled'] += 1
+        elif cap is None or (t < 1.0 and not o_ok and False):
+            col = o; counts['OPAL 2025a'] += 1
+        elif not o_ok or t == 1.0:
+            col = cap; counts[best[1] + ' (largest weight)'] += 1
+        elif t == 0.0:
+            col = o; counts['OPAL 2025a'] += 1
+        else:
+            col = [t * cap[c] + (1 - t) * o[c] for c in range(3)]; counts['blend OPAL/JunoCam'] += 1
+        R, G, B = (int(round(v)) for v in col)
+        buf[base + 3 * x:base + 3 * x + 3] = bytes((B, G, R))
+        if GRID and abs(g) >= 67 and x % 7 == 0:
+            lon_frac, lat_frac = (l3 / 30) % 1, ((90 - abs(phic)) / 5) % 1
+            if 0.03 < lon_frac < 0.97 and 0.1 < lat_frac < 0.9:
+                tested += 1
+                exp = code(phic, l3)
+                if any(abs(exp[c] - (R, G, B)[c]) > 3 for c in range(3)):
+                    mism += 1
+                    k = (('N' if north else 'S'), int(abs(phic)))
+                    where[k] = where.get(k, 0) + 1
+                cells.add((north, exp[0], exp[1]))
+if GRID:
+    print('wrong by hemisphere and planetocentric latitude:', dict(sorted(where.items())))
+    print(f'cap grid: {tested} pixels tested at 67 deg or more, {len(cells)} cells, {mism} wrong  {"pass" if tested and not mism else "FAIL"}')
+    sys.exit(0 if tested and not mism else 1)
+open(f'{out}/jupiter_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
+info = {'body': 'Jupiter', 'width': W, 'height': H, 'pixels': counts, 'filled': counts['unfilled'],
+        'gains_rgb': {k: [round(v, 4) for v in g] for k, g in gains.items()}, 'joins_lat': [64, -64], 'fade': '62 to 66 deg planetographic'}
+json.dump(info, open(f'{srcdir}/jupiter.json', 'w'), indent=2)
+print(json.dumps(info))

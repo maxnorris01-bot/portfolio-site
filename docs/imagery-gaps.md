@@ -1,0 +1,80 @@
+# SatPOV v2 PR 5b: imagery gaps (J3), bodies stopped (2026-11-28)
+
+**J3:** no surface may come from a synthetic or neutral fill. Where real data under a clear licence, on an allowed host, could not be found for a region, work on that body stopped. These bodies keep their PR 5 textures, with the PR 5 fills and labels, until Max decides. Pages and files were read with curl; licence text is quoted from each page.
+
+## Jupiter: stopped (south polar cap, about 84 to 90 degrees S)
+
+| Region | What exists | Licence or host | Notes |
+|---|---|---|---|
+| North cap above 80°N | **Real:** Cassini cylindrical map PIA07782 (Dec 2000), 3601×1801, planetocentric, "extend to 180 degrees of latitude and 360 degrees of longitude" (west longitude 180→0→180 left to right, read from the gridded figure). Also PIA07783 (north polar stereographic). | "Credits: NASA/JPL/Space Science Institute" (NASA Photojournal) | Measured texture near the pole in PIA07783: luminance spread 2.8 to 3.6 in every ring 78 to 90°N, so real, hazy data. Usable. |
+| South cap 81 to 84°S | **Real:** PIA07782 and PIA07784 (Cassini, Dec 2000) | as above | spread 3.6 at 81 to 84°S |
+| **South cap 84 to 90°S** | **No real data in Cassini:** PIA07784 is constant there (spread 0.00 at 87 to 90°S, 0.22 at 84 to 87°S), and PIA07782 shows a flat band below about 82°S | — | Cassini filled its own map. |
+| (all of it) | **JunoCam** maps archive (https://missionjuno.swri.edu/junocam/think-tank/maps-archive), excellent polar coverage per perijove | The page: "The maps are provided under a CC-BY license", credit "NASA / JPL / SwRI / MSSS / Gerald Eichstädt / John Rogers"; "we ask that anyone wishing to use them for research or commercial purposes would contact us" | **Host is SwRI** (not on the brief's list) and the maps are by individuals, so I did not use them. |
+
+**Options for Max:**
+- **(a)** allow JunoCam (SwRI host, CC-BY; decide whether to contact the team, given their request);
+- **(b)** ship Cassini's north cap and Cassini to 84°S now, and leave 84 to 90°S open (not allowed by J3 as written);
+- **(c)** keep PR 5's Jupiter until another source is found.
+
+## Saturn: stopped (north cap, south cap, ring band)
+
+| Region | What exists | Licence or host | Notes |
+|---|---|---|---|
+| Whole globe | **Cassini ISS Global Maps of Jupiter and Saturn**, PDS bundle (Li, West, Jiang, Knowles 2023, DOI 10.17189/rkkb-6y30; https://atmos.nmsu.edu/PDS/data/PDS4/co_iss_global-maps/): Saturn RED, GRN, BL1 and MT2 maps, 11 Aug 2011, planetocentric, longitude positive west, central meridian 180° | **The bundle and label state no licence** (authors and year only) | Its browse image shows **no data** beyond about 80°N, beyond about 80°S, and in the equatorial ring-shadow band (about 5 to 15°S). It cannot close any of the gaps, and it lacks the south cap. |
+| North cap, south cap | Saturn polar imagery on the Photojournal is infrared views of the poles (e.g. PIA11216, 200 km per pixel), not maps. No Saturn polar or global map found on Photojournal or NASA search (searched 2026-11-28). | — | Real data exists in raw Cassini images, but not as a map product on an allowed page with a licence statement. |
+| Ring band | Other OPAL cycles (2018 to 2025, CC BY 4.0) see the band at different latitudes as the ring tilt changes | CC BY 4.0 (MAST) | A **multi-epoch OPAL composite** could replace the band with real data. **Not tried:** it needs a decision on mixing several years for one band, and the south cap would still be missing (no OPAL cycle sees Saturn's south pole). |
+
+**Options for Max:**
+- **(a)** accept a multi-date OPAL composite for the ring band, and decide the poles separately;
+- **(b)** ask for a raw-image mosaic project (Cassini ISS images on PDS imaging, licence to be checked);
+- **(c)** keep PR 5's Saturn.
+
+## Uranus: stopped (southern hemisphere, south of about 10°N)
+
+| Region | What exists | Licence or host | Notes |
+|---|---|---|---|
+| South hemisphere | **Voyager 2** (Jan 1986, southern summer) saw the south, but only as **images**, not a global map. The Photojournal Uranus gallery has full-disk images and one false-colour image with a grid. | NASA Photojournal credit statements | No map product to use; building one from raw Voyager frames is a separate project. |
+| South hemisphere | **Webb** (2023 to 2025) and **Hubble OPAL** see the north, which faces Earth this decade | — | The south is in winter darkness now; no current data can exist. |
+
+**Options for Max:**
+- **(a)** a Voyager 2 mosaic project from raw PDS frames (one date, 1986, low resolution);
+- **(b)** keep PR 5's Uranus with its labelled fill;
+- **(c)** show Uranus's unobserved half as unobserved (an explicit "not imaged" style, not a fill).
+
+## Neptune: stopped (north of about 57°N)
+
+| Region | What exists | Licence or host | Notes |
+|---|---|---|---|
+| North polar region | **Voyager 2** (Aug 1989) saw mostly the south; the far north was in winter darkness. Images only, no global map product (Photojournal Neptune gallery: full-disk images; the only global map listed is Triton's). | NASA Photojournal | Real imagery of the far north may not exist at all. |
+| North polar region | **Webb** and **Hubble OPAL** see the south and mid-north from Earth | CC BY 4.0 (OPAL) | Same gap in every OPAL cycle. |
+
+**Options for Max:** as for Uranus, (b) or (c).
+
+## What continues in this PR
+
+- **Moon:** USGS LROC WAC Global Morphology Mosaic 100 m (public domain, cite authors: Arizona State University), greyscale.
+- Mercury, Venus and Mars are unchanged from PR 5 (no fills).
+
+## After Max's decisions (amendments 1 and 2, 2026-11-28)
+
+**Saturn: ring band closed; caps still open.**
+- **Band:** 2.0 to 15.2°N now comes from Hubble OPAL 2024a (22 Aug 2024), so the ring band is 0% fill.
+- **North cap:** north of about 71°N it is still PR 5's labelled fill (8.3% of the map), as decided.
+- **South cap:** 2026a has data to the south pole, so there is no south fill.
+- **Status:** open and labelled.
+
+**Jupiter: stopped again (J3), keeps PR 5's texture.**
+- **What was tried:** a composite with JunoCam caps (north PJ24 + PJ34, south PJ21 + PJ17) joined at 64°.
+- **South:** closed completely.
+- **North:** 20,984 pixels had no real data after the data mask (73 to 89°N, 1.21% of the 66 to 90° caps, mostly 84 to 89°N). Evidence: `scripts/satpov-v2-gate/textures/sources/jupiter-not-shipped.json`.
+- **Adding a third north map:**
+  - **PJ35** (21 Jul 2021; its grid verifies: centre (600, 600), 10 px per degree) covers all but **168** of those pixels.
+  - **PJ36 or PJ39** would close the rest, but their drawn grids do not fit circles, so their centres and scales cannot be verified.
+  - The labelled iteration was not spent: with verifiable maps it could not reach 0.
+- **Options for Max:**
+  - **(a)** accept PJ36 with its centre found by registering it to PJ35;
+  - **(b)** accept a 168-pixel (0.01%) gap near 88°N, labelled;
+  - **(c)** relax the data mask (80% of 7 × 7 lit) near the pole;
+  - **(d)** keep PR 5's Jupiter.
+
+**Uranus and Neptune:** unchanged, open and labelled (amendment 1).

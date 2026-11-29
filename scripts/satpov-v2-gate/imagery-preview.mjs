@@ -13,8 +13,8 @@ const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.i
 const dist = opt('--dist'), shots = opt('--shots')
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
-const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
-const WORDS = { Venus: /radar map, not a photograph/i, Jupiter: /cloud tops as of .*not the planet.s present appearance.*polar caps filled in/i, Saturn: /cloud tops as of .*not the planet.s present appearance/i, Uranus: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Neptune: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Mercury: /MESSENGER/, Mars: /Viking/ }
+const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon'] // PR 5b: the Moon
+const WORDS = { Venus: /radar map, not a photograph/i, Jupiter: /cloud tops as of .*not the planet.s present appearance.*polar caps filled in/i, Saturn: /composite of 14 Sep 2026 and 22 Aug 2024.*cloud tops as of .*not the planet.s present appearance/i /* PR 5b amendment 1 */, Uranus: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Neptune: /cloud tops as of .*not the planet.s present appearance.*filled in/i, Mercury: /MESSENGER/, Mars: /Viking/, Moon: /LROC WAC.*greyscale/ }
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const fx = readFileSync(join(root, 'tests/fixtures/objects-stations-2026-10-10.json'), 'utf8')
@@ -78,7 +78,7 @@ try {
   }
   const files = [...new Set(a.tex.map((t) => t.file))]
   report.lazy = { onLoad, files, credits }
-  check(`I4 lazy: ${onLoad} texture requests on page load; after visiting ${visited.length} bodies one by one, requested ${files.join(', ')}; requests grew one body at a time ${credits.map((c) => c.req).join('/')}`, onLoad === 0 && files.length === 7 && credits.every((c, i) => c.req === i + 1))
+  check(`I4 lazy: ${onLoad} texture requests on page load; after visiting ${visited.length} bodies one by one, requested ${files.join(', ')}; requests grew one body at a time ${credits.map((c) => c.req).join('/')}`, onLoad === 0 && files.length === BODIES.length && credits.every((c, i) => c.req === i + 1))
   for (const c of credits) check(`I2 ${c.body} 1280: credit "${(c.text || '').slice(0, 70)}…" wording ${c.words}, contrast ${c.contrast}, overlaps ${c.overlaps}`, c.words && c.contrast >= 4.5 && c.overlaps === 0)
   check(`I4/I2 errors on the 1280 page: ${a.errors.length}`, a.errors.length === 0, a.errors.slice(0, 2).join(' | '))
   await a.ctx.close()
@@ -104,7 +104,7 @@ try {
   const fs = await f.page.evaluate(() => ({ credit: !document.querySelector('.sp2-credit').hidden, back: !document.querySelector('.sp2-back').hidden, focus: document.querySelector('.sp2-focus').value }))
   const pageErrors = f.errors.filter((e) => !/Failed to load resource/.test(e)), netLog = f.errors.length - pageErrors.length
   report.failed = { ...fs, errors: f.errors }
-  check(`I4 failed (404): placeholder kept (no credit) ${!fs.credit}; flight completed, focused on ${fs.focus}; script errors ${pageErrors.length}; browser network-log lines for the 404 ${netLog}`, !fs.credit && fs.focus === 'Neptune' && f.errors.length === 0, f.errors.slice(0, 2).join(' | '))
+  check(`I4 failed (404): placeholder kept (no credit) ${!fs.credit}; flight completed, focused on ${fs.focus}; script errors ${pageErrors.length}; browser network-log lines for the 404 ${netLog}`, !fs.credit && fs.focus === 'Neptune' && pageErrors.length === 0 /* PR 5b J6 clarification: the browser's own resource-failure lines excluded */, f.errors.slice(0, 2).join(' | '))
   await f.ctx.close()
 } finally { await browser.close(); srv.kill() }
 const bad = results.filter((r) => !r.ok)

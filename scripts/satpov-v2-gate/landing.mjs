@@ -11,6 +11,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2)
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
 const dist = opt('--dist'), tag = opt('--tag') ?? 'run', shots = opt('--shots')
+// PR 4d amendment 1: the disc by its silhouette (default); --centre-line runs the original method (the control)
+const centreLine = args.includes('--centre-line')
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
 const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon']
@@ -26,14 +28,26 @@ async function disc(page) {
   await page.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   const png = (await page.locator('.sp2-canvas').screenshot()).toString('base64')
-  return page.evaluate(async (b64) => {
+  return page.evaluate(async ([b64, centreLine]) => {
     const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0)
     const d = g.getImageData(0, 0, c.width, c.height).data, x = Math.floor(c.width / 2), lit = (y) => { const o = (y * c.width + x) * 4; return Math.abs(d[o] - 5) > 8 || Math.abs(d[o + 1] - 7) > 8 || Math.abs(d[o + 2] - 13) > 8 }
-    const cy = Math.floor(c.height / 2); if (!lit(cy)) return { run: 0, w: c.width, h: c.height }
-    let a = cy, b = cy; while (a > 0 && lit(a - 1)) a--; while (b < c.height - 1 && lit(b + 1)) b++
-    return { run: b - a + 1, w: c.width, h: c.height }
-  }, png)
+    const cy = Math.floor(c.height / 2)
+    if (centreLine) { if (!lit(cy)) return { run: 0, w: c.width, h: c.height }; let a = cy, b = cy; while (a > 0 && lit(a - 1)) a--; while (b < c.height - 1 && lit(b + 1)) b++; return { run: b - a + 1, w: c.width, h: c.height } }
+    // PR 4d amendment 1 (silhouette): 61 rays within 30 degrees of straight up and down from the centre, each ending at 3 background
+    // pixels in a row; the end points fitted with a circle (Kasa, up to 5 rejections of points more than 1.5 px off).
+    const litAt = (x, y) => { const xi = Math.round(x), yi = Math.round(y); if (xi < 0 || yi < 0 || xi >= c.width || yi >= c.height) return false; const o = (yi * c.width + xi) * 4; return Math.abs(d[o] - 5) > 8 || Math.abs(d[o + 1] - 7) > 8 || Math.abs(d[o + 2] - 13) > 8 }
+    const cx0 = c.width / 2, cy0 = c.height / 2, pts = []
+    for (const sgn of [-1, 1]) for (let k = -30; k <= 30; k++) {
+      const a = (k * Math.PI) / 180, dx = Math.sin(a), dy = sgn * Math.cos(a); let r = 0, gap = 0, last = 0
+      while (r < Math.hypot(c.width, c.height)) { r += 0.5; if (litAt(cx0 + dx * r, cy0 + dy * r)) { gap = 0; last = r } else if (++gap >= 6) break }
+      if (last > 0) pts.push([cx0 + dx * last, cy0 + dy * last])
+    }
+    const kasa = (P) => { const n = P.length; if (n < 10) return null; let Sx = 0, Sy = 0, Sxx = 0, Syy = 0, Sxy = 0, Sxz = 0, Syz = 0, Sz = 0; for (const [x, y] of P) { const z = x * x + y * y; Sx += x; Sy += y; Sxx += x * x; Syy += y * y; Sxy += x * y; Sxz += x * z; Syz += y * z; Sz += z } const M = [[Sxx, Sxy, Sx, Sxz], [Sxy, Syy, Sy, Syz], [Sx, Sy, n, Sz]]; for (let i = 0; i < 3; i++) { let p = i; for (let r = i + 1; r < 3; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; for (let r = 0; r < 3; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let k = i; k < 4; k++) M[r][k] -= f * M[i][k] } } const A = M[0][3] / M[0][0], B = M[1][3] / M[1][1], C = M[2][3] / M[2][2], X = A / 2, Y = B / 2; return { X, Y, R: Math.sqrt(C + X * X + Y * Y) } }
+    let keep = pts, fit = null
+    for (let it = 0; it < 6; it++) { fit = kasa(keep); if (!fit) break; const nx = keep.filter(([x, y]) => Math.abs(Math.hypot(x - fit.X, y - fit.Y) - fit.R) <= 1.5); if (nx.length === keep.length || nx.length < 10) break; keep = nx }
+    return { run: fit ? Math.round(2 * fit.R) : 0, w: c.width, h: c.height, points: keep.length }
+  }, [png, centreLine])
 }
 const settled = (page) => page.evaluate(() => performance.now()).then((t0) => page.waitForFunction((t) => performance.now() > t + 4800, t0, { timeout: 15000 }))
 try {

@@ -11,8 +11,8 @@ import { landingDistance } from '/src/satpov2/camera.ts'
 
 const W = 640, H = 360, VFOV = 60, D2R = Math.PI / 180
 const time = clockFrom(location.search), T = A.MakeTime(time), ROT = A.Rotation_EQJ_ECL()
-const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
-const RKM = { Mercury: 2439.7, Venus: 6051.8, Mars: 3396.2, Jupiter: 71492, Saturn: 60268, Uranus: 25559, Neptune: 24764 }
+const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon'] // PR 5b: the Moon
+const RKM = { Moon: 1737.4, Mercury: 2439.7, Venus: 6051.8, Mars: 3396.2, Jupiter: 71492, Saturn: 60268, Uranus: 25559, Neptune: 24764 }
 const add = (a, b) => a.map((x, i) => x + b[i]), sub = (a, b) => a.map((x, i) => x - b[i]), mul = (a, k) => a.map((x) => x * k)
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const norm = (a) => mul(a, 1 / Math.hypot(...a))
@@ -74,7 +74,7 @@ function gridCheck(n, shiftDeg = 0) {
 }
 
 /** I3 landmark: NCC of the agency template against the render resampled to latitude/longitude, offsets +/-6 degrees. */
-const LANDMARKS = { Mars: { name: 'Olympus Mons', lon: -133.8, lat: 18.65, file: 'lm_olympus.png' }, Mercury: { name: 'Caloris Planitia', lon: 162.74, lat: 31.37, file: 'lm_caloris.png' }, Venus: { name: 'Maxwell Montes', lon: 3.3, lat: 65.2, file: 'lm_maxwell.png' } }
+const LANDMARKS = { Mars: { name: 'Olympus Mons', lon: -133.8, lat: 18.65, file: 'lm_olympus.png' }, Mercury: { name: 'Caloris Planitia', lon: 162.74, lat: 31.37, file: 'lm_caloris.png' }, Venus: { name: 'Maxwell Montes', lon: 3.3, lat: 65.2, file: 'lm_maxwell.png' }, Moon: { name: 'Tycho', lon: -11.32, lat: -43.31, file: 'lm_tycho.png' } }
 async function landmarkCheck(n, shiftDeg = 0) {
   const lm = LANDMARKS[n], f = frame(n)
   const tex = await new THREE.TextureLoader().loadAsync(PLANET_TEXTURES[n].file); mapTexture(tex, PLANET_TEXTURES[n].convention); apply(n, tex, shiftDeg)
@@ -93,7 +93,7 @@ async function landmarkCheck(n, shiftDeg = 0) {
     const ncc = num / (ts * Math.sqrt(rs) || 1); if (ncc > best.ncc) best = { ncc, dlon, dlat }
   }
   const offDeg = Math.hypot(best.dlon * Math.cos(lm.lat * D2R), best.dlat), edge = Math.abs(best.dlon) === 6 || Math.abs(best.dlat) === 6
-  return { body: n, landmark: lm.name, ncc: +best.ncc.toFixed(3), dlon: best.dlon, dlat: best.dlat, offsetDeg: +offDeg.toFixed(2), edge, pass: offDeg <= 2 && !edge }
+  return { body: n, landmark: lm.name, ncc: +best.ncc.toFixed(3), dlon: best.dlon, dlat: best.dlat, offsetDeg: +offDeg.toFixed(2), edge, pass: offDeg <= 2 && !edge && (lm.name !== 'Tycho' || best.ncc >= 0.3) /* PR 5b amendment 1: Tycho needs NCC >= 0.30 */ }
 }
 window.I = { gridCheck, landmarkCheck, BODIES, landmarkBodies: Object.keys(LANDMARKS) }
 
