@@ -82,3 +82,66 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 - Safari.
 - Phone touch (including the touch-slop explanation of 0.45 and 0.475).
 - The hand-off from Earth with a drag.
+
+## Iteration 1 (amendment 2: a grabbed view keeps its real distance), 10:30:23 to 10:40:21
+
+**Verdict after iteration 1: PASS headless for D2, D3 (mouse), D4, D5, D6, D9, D10 and D11.**
+- **Open:** touch reads 0.923 of the expected turn. This is a measurement lag, not verified. The 0.3 s grab shifts the view direction by 1.22°, which is reported, not gated.
+- **Remaining:** Max's look.
+
+**What changed** in `src/satpov2/mount.ts` (now +20 / −5 against main). Every existing line touched:
+1. **The flight type** gains `fromBody?: string` (amendment 1).
+2. **`focusOn`'s flight creation** records `fromBody` (amendment 1), with one added line computing it.
+3. **The orbit line in `onMove`:** `clampFocus` became `orbitClamp`, which keeps a distance beyond 2,500.
+4. **The pinch line in `onMove`:** `zoomClamp(... dist × k)` became `zoomFocus(focus, k)`.
+5. **The wheel line in `onWheel`:** `zoomClamp(... dist × k)` became `zoomFocus(focus, k)`.
+
+**Added lines:**
+- the grab block in `onMove` (8 lines, amendment 1; amendment 2 removed its clamp);
+- the helpers `far`, `orbitClamp` and `zoomFocus` after `zoomClamp` (5 lines).
+
+For a focus inside the limit, `orbitClamp` is `clampFocus` and `zoomFocus` is the old `zoomClamp(dist × k)`, so normal behaviour is unchanged. The D5 numbers are identical.
+
+## Rules table, after iteration 1 (first run, amendment 1, kept above)
+
+| Rule | Control (main's mount.ts) | First run (amendment 1) | Iteration 1 (amendment 2) |
+|---|---|---|---|
+| D2 grab | FAILS as required: no grab in all 6 cases; case (a) lands on plan | grabbed, distance clamped | **PASS**: grabbed in all 6 cases (mouse and touch at 0.3, 1.5 and 3.5 s) |
+| D3 no jump | — | **FAIL**: distance −97.9% (1.5 s) and −99.9% (0.3 s) | **PASS (mouse)**:<ul><li>**Distance:** 0.000% at all times; grabbed at 2.34 million, 119,255 and 7.3 radii.</li><li>**Direction from Mars:** 0.000°.</li><li>**Turn:** 1.0000 × 0.005 rad/px.</li></ul>**View direction:** 1.219° at 0.3 s, 0 at 1.5 and 3.5 s. **Touch:** 0.9231 (see notes). |
+| D4 first drag | case (a) ignored | — | landed planet 0.500; solar view turns; mid-flight grabs. Mouse and touch. |
+| D5 | — | same as main | **same numbers as main** (pans 8.61, pinch 0.5547, wheel and pinch during a flight ignored, tap starts a flight, tap during a flight starts a new one (Jupiter); back-out and Earth flights not grabbed) |
+| D6 | — | known items only | **known items only**:<ul><li>PR 1 27/27, PR 2 17/17, PR 3 16/18.</li><li>PR 4: its two accepted artefacts.</li><li>PR 4d 15/16 (Saturn at 390, 35.6%).</li><li>PR 5 I3 PASS; imagery-preview 13/13.</li><li>PR 5c: R2 and R4 known, R5 passes; rings-preview 6/6.</li><li>Tests 936 pass, 0 fail; typecheck and lint pass.</li><li>`check:layout` not run.</li><li>No noindex; nothing outside `src/satpov2/`, the gate and docs.</li></ul> |
+| D9 zoom beyond the limit | no grab | — | **PASS**:<ul><li>From 119,255 radii: wheel in × 0.9048 (expected e^−0.1 = 0.9048); wheel out × 1 (stopped).</li><li>Pinch × 0.5000, no snap to 2,500.</li></ul> |
+| D10 Back and Reset | no grab | — | **PASS**: Back flies and lands in the solar view; Reset returns to the solar view; 0 errors |
+| D11 render and orbit | no grab | — | **PASS**:<ul><li>**Mars marker:** luma 105 against background 7, at the view centre (0 px off).</li><li>**After a 100 px orbit:** still at the centre (0 px off).</li><li>**Screenshot:** `docs/shots-satpov-v2-pr5e/grabbed-mars-1500ms.png`.</li></ul> |
+
+## Notes (iteration 1)
+
+- **Touch 0.9231 (not verified):** the turn read 120 of the 130 px moved after the grab. One 10 px touch move was not yet applied when read, the same one-event touch lag as the 0.475 and 0.45 earlier. Chrome delivers touch pointer moves with the next frame. Phone touch is not verified.
+- **The 0.3 s grab's view direction moves 1.22°:** the focus looks at the body's centre while the early flight's target is elsewhere.
+- **Elevation:** an orbit after a grab still limits the elevation as before. A grab above the elevation limit would move the view at the first orbit move. No grab case hit that.
+
+## Caps (whole PR)
+
+- **Time: about 30 minutes, over the 30-minute cap by a few minutes** (10:11:10 to after 10:40). Amendment 2's D6 rerun of every gate took 7 minutes.
+- **Iterations:** 1 (amendment 2).
+- **Screenshots:** 1 of 2.
+
+**Bent:**
+- **Gates ran twice:** amendment 1, then iteration 1.
+- **Tests three times:** baseline, after amendment 1, after iteration 1 (the brief says twice).
+- **Builds:** two flag-check build pairs.
+- **The drag gate ran six times:** reproduction, first run, control, iteration 1, control crash, control rerun. **The control crashed once**: no grab on main left the far-view checks with no focus. They were guarded and the control rerun.
+- **eslint pre-checks.**
+
+## Max's commands
+
+```
+cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
+```
+
+1. Open `http://localhost:5173/satpov-v2`.
+2. Click a planet and drag at once (mouse, then trackpad). The flight stops where the camera is, and the view orbits the planet from there, at that distance.
+3. Scroll in to come closer smoothly. Scrolling out does nothing while you are beyond the normal limit.
+4. Click a planet, wait for it to land, and drag: as before.
+5. Stop with Ctrl+C.
