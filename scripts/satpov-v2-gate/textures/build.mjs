@@ -27,8 +27,8 @@ const jobs = [
   { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   { name: 'saturn', parts: ['saturn_comp.bmp'], fill: true, darkRows: true },
-  // PR 5d (amendment 6, step B): Uranus's south as Voyager 2 shading anchored to the OPAL join band (uranus_b.py writes uranus_b.bmp)
-  { name: 'uranus', parts: ['uranus_b.bmp'], fill: true },
+  // PR 5d (amendment 9): Uranus in three zones, Hubble, a labelled fill and anchored Voyager 2 shading (uranus_zones.py)
+  { name: 'uranus', parts: ['uranus_zones.bmp'], fill: true },
   // PR 5d (E6, amendment 5): Neptune's north from the first clean OPAL latitude as a labelled estimate (neptune.py); no fill left to do
   { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },

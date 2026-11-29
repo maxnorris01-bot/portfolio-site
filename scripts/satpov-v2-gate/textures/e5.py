@@ -15,7 +15,8 @@ band = lambda rows: [sum(R[j][x][k] for j in rows for x in range(W)) / (len(rows
 if r0 == 0: real, est = range(r1 + 1, r1 + 7), range(b0 - 6, b0)
 else: real, est = range(r0 - 6, r0), range(b1 + 1, b1 + 7)
 a, b = band(real), band(est); jd = max(abs(a[k] - b[k]) for k in range(3))
-rows = [j for j in range(H) if abs(L.LAT(j)) <= 30 and not (r0 <= j <= r1)]
+RR = range(int(sys.argv[sys.argv.index('--ref-rows') + 1]), int(sys.argv[sys.argv.index('--ref-rows') + 2]) + 1) if '--ref-rows' in sys.argv else None  # amendment 9
+rows = list(RR) if RR is not None else [j for j in range(H) if abs(L.LAT(j)) <= 30 and not (r0 <= j <= r1)]
 bands = [band(rows[i:i + 6]) for i in range(0, len(rows) - 5, 6)]
 ref = max(max(abs(bands[i][k] - bands[i + 1][k]) for k in range(3)) for i in range(len(bands) - 1))
 res = {'texture': os.path.basename(tex), 'real_band_rgb': [round(v, 1) for v in a], 'estimate_band_rgb': [round(v, 1) for v in b], 'join_diff': round(jd, 2), 'reference': round(ref, 2), 'pass': jd <= ref}
