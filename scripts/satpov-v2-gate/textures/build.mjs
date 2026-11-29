@@ -24,7 +24,8 @@ const jobs = [
   { name: 'mercury', parts: ['mercury.jpg'] },
   { name: 'venus', parts: ['venus_w.png', 'venus_e.png'], join: true },
   { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
-  { name: 'saturn', parts: ['saturn_opal_2026a.png'], fill: true, darkRows: true },
+  // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
+  { name: 'saturn', parts: ['saturn_comp.bmp'], fill: true, darkRows: true },
   { name: 'uranus', parts: ['uranus_opal_2026a.png'], fill: true },
   { name: 'neptune', parts: ['neptune_opal_2026a.png'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
