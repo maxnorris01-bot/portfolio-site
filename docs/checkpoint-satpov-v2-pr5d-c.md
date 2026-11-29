@@ -66,3 +66,40 @@
 - **Step 1 so far:** about 5 + 3 + 3 = 11 of 40 minutes.
 - **Neptune estimate:** about 10 to 12 minutes.
 - **A join fix plus a rerun:** about 10 minutes.
+
+---
+
+# After amendment 3 (13:22:44 to about 13:25): E3 and E4 pass, E5 and E7 FAIL; STOPPED as amendment 3 says; nothing shipped
+
+**Script:** `uranus.py`, committed in `c152962` before the run. **Output:** `sources/uranus-amendment3.json`. **Texture:** it was built, and **restored to PR 5's file from `main`**. The Uranus job line in `build.mjs` is reverted.
+
+| Rule | Result |
+|---|---|
+| **E3 coverage** | **PASS: 100%** (110,066 of 110,066 filled south pixels; edge fill 0). |
+| **E4 (amended)** | **PASS.** Edge-fit RMS 0.84 / 0.76, 0.75 / 0.73 and 0.79 / 0.80 px (limit 1). Spreads 3.12, 3.39 and 3.92° (limit 4). Mean rotation per pair 270.98, 329.13 and 331.55°. Pole shift 1.10, 1.02 and 1.18°. |
+| **E5 join** | **FAIL.** Trim 6°, blend 4°. North band RGB (117.7, 211.2, 215.5), south band (172.2, **254.7, 254.9**). Max-channel difference **54.5** against the reference **6.94** (the largest neighbouring 4° band difference in untouched OPAL, 30 N to 1 S). Luma difference 45.5. |
+| **E7 blank scan** | **FAIL: 721 pixels (row 0, 90 N) below luma 10**, caused by my BMP writer (below). |
+| E8 | not run (nothing shipped) |
+| Texture size | 0.03 MB (before restore) |
+
+## Why E5 fails: Voyager saturates
+
+- **What happens:** each frame's brightness factor is fitted where untouched OPAL and the frame overlap. In the Voyager frames that overlap lies near Voyager's own limb, darkened by limb darkening at high emission. So the factor comes out too large, and Voyager's bright low-emission south saturates. The south-pole row is 255 in all three channels, which makes the south flat white.
+- **What a fix would take:** remove limb darkening from both datasets (a Minnaert correction from the geometry), or fit the factor at matched emission angles.
+- **That is a further method change, so it is left for Max.**
+
+## Why E7 fails: my BMP writer (a bug, fixable)
+
+- **The bug:** the composite BMP's rows are written without padding to 4 bytes. At 721 px a row is 2163 bytes, not a multiple of 4. The browser's decoder in the build expects padding, so it reads the image sheared; the top row came out dark, and the texture looked streaky.
+- **Why it never showed before:** the earlier BMPs (widths 4096, 1800 and 3600) needed no padding.
+- **The composite itself is correct:** its row 0 is about 250. The E5 numbers were measured on the composite, so they are not affected.
+
+## For Max
+
+1. **E5 (the real blocker).** Options:
+   - **(a)** a Minnaert limb-darkening correction on both sides before matching (one more method step);
+   - **(b)** fit the brightness factor only on pixels where both datasets see the planet at similar emission;
+   - **(c)** keep PR 5's labelled Uranus fill, and ship only Neptune's estimate in this PR.
+2. **E7:** fix the BMP row padding (a one-line build fix); it would pass once E5 is solved.
+
+**Time:** step 1 about 14 of 40 minutes, this build about 3 of 15. Neptune not started: about 10 to 12 minutes. 90-minute PR cap: about 30 used.
