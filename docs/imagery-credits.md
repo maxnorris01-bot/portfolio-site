@@ -65,3 +65,9 @@ Texture: `public/textures/planets/saturn-rings.png`, a 4096 × 1 RGBA strip from
 | **Voyager 2 Uranus volumes (VGISS_7201-7207)** | **Examined, not shipped** (follow-up 5d-2) | — (no Voyager pixel ships, so the Showalter, Gordon and Olson 2013 citation is not required on screen in this PR) | See "Why the Voyager mosaic did not pass" in `docs/imagery-gaps.md`. The builds (`uranus.py`, `uranus_rotation.py`, `uranus_b.py`, `uranus_zones.py`) and their evidence outputs stay committed. |
 
 The earlier Uranus rows in this file (step B, Voyager shading) describe builds that are **superseded and not shipped**.
+
+### PR 5f (2026-11-29): Saturn's north cap
+
+| Source | Page | File | Statement on the page | Credit line shown | Notes |
+|---|---|---|---|---|---|
+| Hubble OPAL 2018a (Saturn, cycle 25), north of 70.6 N | https://archive.stsci.edu/hlsp/opal/opal-saturn-cycle-25 (licence on the collection page https://archive.stsci.edu/hlsp/opal) | https://archive.stsci.edu/hlsps/opal/cycle25/saturn/hlsp_opal_hst_wfc3-uvis_saturn-2018a_f395n-f502n-f631n_v1_globalmap.tif (retrieved 2026-11-28) | "These HLSP data products are licensed for use under CC BY 4.0" | "Texture: Hubble OPAL (NASA, ESA, A. Simon (GSFC), M. H. Wong (UC Berkeley)), composite of 14 Sep 2026, 22 Aug 2024 (the band near the rings) and 6 Jun 2018 (north of 70.6° N). Cloud tops as of those dates, not the planet's present appearance." | **Date:** "June 6, 2018 04:30 … UT", Rotation 1, from the cycle 25 README. **Processing:** scaled per channel to 2026a over 3° (gains 0.703, 0.780, 0.851), 3° blend. **Saturn is now 0% fill.** Mask: `sources/saturn-mask.json`. **E13 is a labelled exception** (PR 5f amendment 1). Not used: the Cassini PDS global map (no licence stated). |

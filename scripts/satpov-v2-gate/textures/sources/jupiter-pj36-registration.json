@@ -1,0 +1,24 @@
+{
+  "points_lit_in_pj35": 2949,
+  "best": {
+    "ncc": 0.209,
+    "cx": 563.5,
+    "cy": 606.5,
+    "px_per_deg": 10.05,
+    "points": 504
+  },
+  "half_0_180": {
+    "ncc": -0.176,
+    "cx": 606.0,
+    "cy": 579.0,
+    "px_per_deg": 9.85
+  },
+  "half_180_360": {
+    "ncc": 0.068,
+    "cx": 572,
+    "cy": 560,
+    "px_per_deg": 9.8
+  },
+  "verified": false,
+  "rule": "NCC >= 0.6 and halves within 2 px and 0.5% scale"
+}

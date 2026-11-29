@@ -1,0 +1,28 @@
+{
+  "body": "saturn",
+  "cap_rows": [
+    0,
+    97
+  ],
+  "cap_lat": [
+    90.0,
+    70.6
+  ],
+  "anchor_band_rows": [
+    98,
+    112
+  ],
+  "gains_rgb": [
+    0.7031,
+    0.7795,
+    0.8505
+  ],
+  "cap_p99_rgb": [
+    129,
+    129,
+    105
+  ],
+  "cap_at_255": 0,
+  "cap_pixels": 176400,
+  "source": "OPAL 2018a (6 Jun 2018, rotation 1)"
+}
