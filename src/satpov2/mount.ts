@@ -87,6 +87,11 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const EARTH_LAND = 4
   /** PR 4d: wheel and pinch stop where the disc fills the view height (or 80% of its width), for every body but Earth. */
   const zoomClamp = (s: FocusState): FocusState => { const c = clampFocus(s); return c.body === 'Earth' ? c : { ...c, dist: Math.max(c.dist, zoomInLimit(w, h)) } }
+  // PR 5e amendment 2: a grabbed view may sit beyond the focus limit. There an orbit keeps the distance, zooming out stops, and zooming in
+  // moves by the step's own proportion until the distance is inside the limit, where the normal clamp applies again (no snap).
+  const far = (s: FocusState) => s.dist > FOCUS_LIMITS.maxDist
+  const orbitClamp = (s: FocusState): FocusState => (far(s) ? { ...clampFocus(s), dist: s.dist } : clampFocus(s))
+  const zoomFocus = (s: FocusState, k: number): FocusState => (!far(s) ? zoomClamp({ ...s, dist: s.dist * k }) : k >= 1 ? s : s.dist * k > FOCUS_LIMITS.maxDist ? { ...s, dist: s.dist * k } : zoomClamp({ ...s, dist: s.dist * k }))
   let gridOn = true, linesOff = false
   /**
    * Leave the engine view: the dots ramp out, then v2 takes over at the engine's pose, focused on Earth (Back also clears the selected
@@ -246,12 +251,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       if (flight && down.moved >= TAP_PX && flight.kind !== 'out' && flight.body && flight.body !== 'Earth' && flight.fromBody !== 'Earth') {
         const pose = currentPose(), body = flight.body, d = sub(pose.pos, centre(body)), r = len(d)
         flight = null
-        focus = clampFocus({ body, dist: r / rAU(body), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1] / r))) })
+        focus = { body, dist: r / rAU(body), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1] / r))) } // amendment 2: no clamp
         syncUi(); request()
         p.x = x; p.y = y; return // the view turns only by travel after the grab
       }
       if (flight) { p.x = x; p.y = y; return }
-      if (focus) { focus = clampFocus({ ...focus, az: focus.az + dx * 0.005, el: focus.el + dy * 0.005 }); request() }
+      if (focus) { focus = orbitClamp({ ...focus, az: focus.az + dx * 0.005, el: focus.el + dy * 0.005 }); request() }
       else set(down.pan ? panBy(state, dx, dy, h, aspect()) : orbitBy(state, dx, dy, aspect()))
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]
@@ -259,7 +264,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       p.x = x; p.y = y
       const after = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, span: Math.hypot(a.x - b.x, a.y - b.y) }
       if (flight) return
-      if (focus) { if (before.span > 0 && after.span > 0) focus = zoomClamp({ ...focus, dist: focus.dist * (before.span / after.span) }); request(); return }
+      if (focus) { if (before.span > 0 && after.span > 0) focus = zoomFocus(focus, before.span / after.span); request(); return }
       let s = state
       if (before.span > 0 && after.span > 0) s = zoomBy(s, before.span / after.span, aspect())
       set(panBy(s, after.mx - before.mx, after.my - before.my, h, aspect()))
@@ -284,7 +289,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     e.preventDefault()
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * h : e.deltaY
     if (flight) return
-    if (focus) { focus = zoomClamp({ ...focus, dist: focus.dist * Math.exp(dy * 0.001) }); request(); return }
+    if (focus) { focus = zoomFocus(focus, Math.exp(dy * 0.001)); request(); return }
     set(zoomBy(state, Math.exp(dy * 0.001), aspect()))
   }
   const noMenu = (e: Event) => e.preventDefault()
