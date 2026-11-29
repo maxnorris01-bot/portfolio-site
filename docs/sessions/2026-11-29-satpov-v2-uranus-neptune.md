@@ -98,3 +98,29 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 - Licence wording, read from the pages only.
 - A real GPU, Safari, a phone.
 - The main chunk against a fresh build of `main`.
+
+## Amendment 5 (Neptune only), 13:40:11 to 13:42:46
+
+**Start:** the estimate now begins at **47.5 N**, the first row below which OPAL has no pixel under luma 10 (its dark limb artefacts reach 48.0 N).
+- **Flat region:** north of 50.5 N, mean of the clean band 47.5 to 45.0 N, RGB (91.8, 213.7, 170.9).
+- **Blend:** 3°, 47.5 to 50.5 N.
+- **Area:** 61,285 px, **23.55%** (was 18.3%).
+
+| Rule | Result |
+|---|---|
+| **E7** | **PASS:** 0 pixels under luma 10 in the shipped texture (minimum 27.6); the build's PR 5 fill patched 0 pixels. |
+| **E5 (Neptune join)** | **PASS:** max-channel 0.30 against the reference **6.66** (neighbouring 3° bands of untouched OPAL, 47.5 N to 30 S). The join value is about 0 by construction (the flat colour is the band's mean). The largest single row step inside the blend is 32 levels in one channel at one column. |
+| E6 | **PASS:** flat region row spread 0.0; the label reads "North of 47.5° N: estimated, not imaged"; the rule's control (label hidden) catches the violation. |
+| E8 | **PASS:** Uranus and Neptune grids 0 of 160 wrong. |
+| E9 | **PASS:** Uranus and Neptune at 1280, 1011 and 390: inside, contrast 17.33, 0 overlaps. |
+| E10 | **PASS:** neptune.jpg 17,672 B (was 28,580 on main); lazy, delayed and 404 as before. **Main chunk against a fresh build of main: 244,772 bytes both, gzip 76,367 (main) vs 76,365 (branch), +0.** |
+
+**Screenshot:** `docs/shots-satpov-v2-pr5d/neptune-north-1280-amendment5.png` (2 of 4 used). The ragged dark ring is gone. **Two small blue patches** at the cap's edge (left and right) remain. They pass the luma rule and may be residual OPAL artefacts (coloured, not dark); not verified, so Max's look decides.
+
+**Regression gates:** not re-run. The change touched only the Neptune texture, its script, `build.mjs`'s comment and the credit line in `src/satpov2/textures.ts` (1 line).
+
+**Builds:** main flag-off (in a worktree, removed without force), branch flag-off and flag-on.
+
+**Uranus:** unchanged; still PR 5's labelled fill, open for a follow-up with NAIF pointing kernels (77.6, 54.5 and 33.9 against 6.94).
+
+**Verdict now:** Neptune E5 to E10 pass. Uranus not shipped (E5). Max's Safari run and look remain.

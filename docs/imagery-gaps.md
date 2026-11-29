@@ -87,3 +87,13 @@
 - **Rotation:** its image rotation could only come from the faint low-phase bright side, with a 3 to 4° filter bias. Crescent frames could not be carried over (sky roll 154° apart).
 
 **Neptune's north:** north of 57° N is now an estimate, one flat colour from the real 52 to 57° N band with a 3° blend, labelled on screen "estimated, not imaged", with a mask file. OPAL's own dark limb artifacts at about 50 to 57° N remain (349 px patched by the PR 5 fill, 1 px below luma 10), which E7 reports.
+
+### Amendment 5 (2026-11-29)
+
+**Uranus's south:** still a labelled fill, open for a follow-up with NAIF pointing kernels. The rotation could be taken from the bright side within about 4°, but the brightness match to the Hubble map never passed: 77.6, 54.5 and 33.9 against the reference 6.94.
+
+**Neptune's estimate:** now starts at **47.5 N**, where OPAL is clean.
+- **Estimated area:** 23.55% (was 18.3% from 57 N).
+- **Blank pixels:** none (minimum luma 27.6).
+- **Join:** 0.30 against the reference 6.66 (0 by construction).
+- **Still to look at:** two small blue patches at the cap's edge remain in the screenshot. They pass the luma rule and may be residual OPAL artefacts (not verified).
