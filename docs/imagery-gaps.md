@@ -97,3 +97,9 @@
 - **Blank pixels:** none (minimum luma 27.6).
 - **Join:** 0.30 against the reference 6.66 (0 by construction).
 - **Still to look at:** two small blue patches at the cap's edge remain in the screenshot. They pass the luma rule and may be residual OPAL artefacts (not verified).
+
+### Amendments 6 and 7 (2026-11-29)
+
+**Uranus:** the south now ships as Voyager 2 relative shading anchored to the Hubble band (step B). Its rotation remains unverified (about 4°; a follow-up with NAIF pointing kernels would verify it). **Still visible in the final screenshot:** a band of coloured stripes in OPAL's own data between the equator and about 6 S. E13 does not catch it, because the same artefacts sit inside Uranus's |lat| ≤ 30 reference band and inflate its threshold. **Open for Max.**
+
+**Neptune:** the estimate starts at 30 N (artefact-coloured outliers reach 30.5 N). It is labelled. No blotches are visible in the final screenshot.

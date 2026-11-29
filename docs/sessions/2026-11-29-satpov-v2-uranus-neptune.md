@@ -155,3 +155,45 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 **Not done (stopped as amendment 6 says):** Uranus step B (anchored Voyager), the texture-dependent re-runs (E8 to E10), the main-chunk comparison, the regression gates, and the screenshots.
 
 **Committed so the branch stays consistent:** both textures, with credit lines matching their masks.
+
+## Amendment 7 and the final run, 13:51:13 to 14:02:52
+
+**One definition:** `e13lib.py` (the outlier function and the threshold T) is used by both the Neptune estimate and E13, on the decoded as-shipped texture (721 × 361, not 4096 wide as the amendment's note says). Neptune's join rows lie inside its reference band, so they cannot exceed T (stated in amendment 7).
+
+**Neptune, artefact or cloud:**
+- **Flagged between 30 and 47.5 N:** 2,508; **2,231 artefact-coloured**, 277 cloud-coloured.
+- **Start:** stays at 30.0 N. **Area:** 33.24%.
+
+**Final numbers:**
+
+| Rule | Uranus (step B shipped) | Neptune |
+|---|---|---|
+| E3 coverage | **99.95%** of the fill rows | — |
+| E4 (amended) | pairs and mean rotations as in amendments 2 to 4; limb RMS ≤ 0.84 px; spreads 3.12, 3.39 and 3.92°; pole ≤ 1.18° | — |
+| E5 join (reference rule) | **9.88** against **52.37** | **1.37** against **4.54** |
+| E7 | 0 pixels under luma 10 | 0 |
+| E13 controls (must FAIL) | `main`'s fill: (a) 127 vs 27 → FAIL | amendment 5 build: (a) 54 vs 11, (b) 191 vs 34 → FAIL |
+| **E13** | **PASS:** (a) 52 vs 62, (b) 137 vs T 146. **But the final screenshot still shows coloured stripes in OPAL's real band** (about 0 to 6 S); the reference is inflated by those same artefacts. | **PASS:** (a) 7 vs 11, (b) 33 vs T 33. No blotches visible in the screenshot. |
+| Step A (superseded by B) | E13 (a) 26 vs 57, (b) 137 vs 146; E5 0.61 | — |
+| E8 | PASS | PASS |
+| E9 | PASS at 1280, 1011 and 390 (contrast 17.33, 0 overlaps, Voyager citation present) | PASS (label present) |
+| E10 | uranus.jpg about 17 KB; loads as before | neptune.jpg 14,942 B; lazy, delayed and 404 PASS |
+
+**Main chunk against a fresh build of `main`:** 244,772 bytes both, gzip 76,367 (main) vs 76,369 (branch): +0 bytes. The 2-byte gzip difference comes from content-hashed chunk names.
+
+**Regressions (once at the end, known items only):** PR 1 27/27, PR 2 17/17, PR 3 16/18, PR 4 its two accepted artefacts, PR 4d 15/16, PR 5 and 5b imagery 13/13 and I3 PASS, PR 5c R2 and R4 only, rings-preview 6/6, PR 5e drag 0 errors (D12 pass). Tests 936 pass, 0 fail; typecheck and lint pass. `check:layout` not run.
+
+**Screenshots:** `uranus-south-1280-final.png` and `neptune-north-1280-final.png`. Including the earlier two, 4 files are in the folder: the 2 allowed plus Max's 2 extra, reported as over the original cap.
+
+**Lines touched in existing files (against `main`):**
+
+| File | Change |
+|---|---|
+| `src/satpov2/textures.ts` | the Uranus and Neptune credit lines (2 lines) |
+| `public/textures/planets/uranus.jpg`, `neptune.jpg` | replaced |
+| `scripts/satpov-v2-gate/textures/build.mjs` | the Uranus and Neptune job lines, plus comments |
+| `scripts/satpov-v2-gate/imagery-preview.mjs` | the Uranus and Neptune wording regexes (gate maintenance) |
+
+Nothing outside `src/satpov2/`, the textures, the gate and docs. No noindex.
+
+**Verdict:** E1 to E13 headless pass for both planets by the numbers. **Uranus's south view still shows coloured stripes in OPAL's real band**, so Uranus fails Max's look as it stands. Max's Safari run and look remain.
