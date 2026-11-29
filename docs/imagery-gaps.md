@@ -103,3 +103,10 @@
 **Uranus:** the south now ships as Voyager 2 relative shading anchored to the Hubble band (step B). Its rotation remains unverified (about 4°; a follow-up with NAIF pointing kernels would verify it). **Still visible in the final screenshot:** a band of coloured stripes in OPAL's own data between the equator and about 6 S. E13 does not catch it, because the same artefacts sit inside Uranus's |lat| ≤ 30 reference band and inflate its threshold. **Open for Max.**
 
 **Neptune:** the estimate starts at 30 N (artefact-coloured outliers reach 30.5 N). It is labelled. No blotches are visible in the final screenshot.
+
+### Amendment 8 (2026-11-29): Uranus still open
+
+- **The real OPAL band from 4.0 N southward is striped** (difference from the row median up to 142, against 4 to 9 in the clean 30 to 5 N band).
+- **The shipped Uranus (step B) fails E13** against that clean reference: 52 against 7 row to row, and 137 against 9 from the median.
+- **Voyager cannot cover the gap:** its lit data end at about 2.1 S (Sun at 82.1 S in 1986).
+- **Between 4 N and 2 S there is neither clean Hubble data nor Voyager data.** A decision is needed: a flat labelled fill there, or accept the stripes.

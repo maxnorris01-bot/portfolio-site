@@ -197,3 +197,29 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 Nothing outside `src/satpov2/`, the textures, the gate and docs. No noindex.
 
 **Verdict:** E1 to E13 headless pass for both planets by the numbers. **Uranus's south view still shows coloured stripes in OPAL's real band**, so Uranus fails Max's look as it stands. Max's Safari run and look remain.
+
+## Amendment 8 (Uranus clean reference band), 14:04:24 to 14:06:13: STOPPED, the fix cannot be built
+
+**Measurement** (decoded as-shipped OPAL Uranus):
+- **80 to 5 N:** the largest difference from the row median is 4 to 9 per row.
+- **From 2 N south:** 45, 117, 142 and 120. **Reference band: 30.0 to 5.0 N (rows 120 to 170).**
+
+**New reference:** T (b) **9**, (a) **7** (were 146 and 62).
+
+**Control:** the shipped step B (`d6d40b7`) **FAILS** as required: (a) 52 against 7, (b) 137 against 9, with 7,822 outlier pixels starting at row 192 (the stripe band, inside the old join rows).
+
+**Stripe band start:** row **172, 4.0 N** (8 outliers in that row).
+
+**Why the fix cannot be built:**
+- **Voyager has no lit pixels there.** In January 1986 the sub-solar latitude was 82.1 S. With the 80° incidence limit of the Minnaert correction, Voyager's lit coverage ends at about **2.1 S**.
+- **So the anchor band (rows 172 to 177, 4.0 to 1.5 N) has no Voyager samples.** `uranus_b.py` stopped with no frame anchor means.
+- **That leaves about 6° (4 N to 2 S) with neither clean Hubble data nor Voyager data.**
+
+**Nothing shipped in this step.** The shipped Uranus is still step B (amendments 6 and 7), which **fails E13 against the clean reference** because of OPAL's stripe band.
+
+**Options for Max:**
+- **(a)** fill 4 N to the Voyager limit with the flat anchor colour (the step A rule), then hand over to Voyager shading south of about 2 S;
+- **(b)** use step A's flat estimate from 4 N southward;
+- **(c)** accept the stripes as OPAL data.
+
+**Not done:** E3, E5 and E8 to E10 re-checks; the main-chunk comparison; the screenshot (no new texture).
