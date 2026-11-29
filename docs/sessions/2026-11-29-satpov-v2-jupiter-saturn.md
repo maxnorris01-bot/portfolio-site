@@ -59,3 +59,24 @@ No join latitude north of about 23 N has clean data on both sides. Changing E13 
 | **G9** | product files untouched. Tests at baseline 936 pass, 0 fail; no end-of-PR rerun, as no product file changed. |
 
 **Amendments used:** 0 of 3.
+
+## Amendments 1 and 2 (Saturn ships as a labelled E13 exception), 14:56:55 to 15:01:28
+
+| Rule | Result |
+|---|---|
+| **G2** | **PASS:** build fill 0% (dark rows 0, inner 0); mask `sources/saturn-mask.json` |
+| **G3** | **PASS:** I3 grid 0 of 160 wrong for every body (Saturn included); landmarks pass; the 30° control FAILS on every body as required |
+| **G4** | **E5 PASS:** 3.21 against 7.57. **E13 labelled exception** (amendment 1): (a) 13 against 6, (b) 41 against 10, 1,531 outliers: 0 inside the cap (90 to 72.4 N), 493 at 72.4 to 70.6 N, 872 at 70.6 to 69.6 N, 166 at 69.4 N |
+| **G5** | **PASS (by eye):** `docs/shots-satpov-v2-pr5f/saturn-north-pole-1280.png` (lit for 6 Jun 2018) and `saturn-south-southpole-1280.png` (lit for 1 Jan 2004). No pinch, seam line or blank patch; the north shows the hexagon faintly. **Overlay check** (amendment 2, magenta hue): 0 in `saturn.jpg` and both PNGs; the control (the magenta render) FAILS with 450 |
+| **G6** | **PASS:** the Saturn credit drops "north polar cap filled in" and adds "6 Jun 2018 (north of 70.6° N)"; the credits row is added; the gaps doc says Saturn is 0% fill. Credit box at 1280, 1011 and 390: inside, contrast 17.33 / 16.46 / 15.94, 0 overlaps |
+| **G7** | **PASS:** main chunk against a fresh main build is 244,772 B both (gzip 76,369 main against 76,367 branch, a hash-name difference): **+0 B**. Lazy, delayed and failed loads pass (13/13). saturn.jpg is **105,484 B against main's 109,050: −3,566 B** (no bytes added) |
+| G8 | Max (Safari) |
+| **G9** | **PASS:** product changes are only `src/satpov2/textures.ts` (1 line, Saturn's credit) and `public/textures/planets/saturn.jpg`. Tests 936 pass, 0 fail; typecheck and lint pass. PR 1 flags 27/27 |
+
+**Amendments used: 2 of 3.**
+- **Amendment 1:** Saturn's E13 exception (Max).
+- **Amendment 2:** amendment 1's overlay threshold missed lit magenta, so the check is by hue. I caught this because the control failed to fail.
+
+**Not re-run:** PR 2 to 4d, the PR 5c rings and the PR 5e drag gates (no code beyond the Saturn credit and texture changed).
+
+**Bent:** the 2018a cap's join patches are not verified as real features or artefacts. The pole renders use lighting dates (2018 north, 2004 south) so each pole is sunlit; the page uses the real date, when the north is dark in 2026.

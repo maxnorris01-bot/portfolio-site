@@ -138,3 +138,9 @@
 - an E13 reference for the Voyager zone that is not circular.
 
 **Neptune:** north of 30 N is a labelled estimate ("estimated, not imaged"); the rest is real Hubble.
+
+## PR 5f (2026-11-29)
+
+**Saturn: closed, 0% fill.** North of 70.6 N now comes from Hubble OPAL 2018a (6 Jun 2018), anchored to 2026a with a 3° blend. It ships as a **labelled E13 exception**: 1,531 outlier pixels at 72.4 to 69.4 N, at the join, with none inside the cap. Real feature or artefact: not verified. See `docs/satpov-v2-pr5f-rules-amendment-1.md`.
+
+**Jupiter: still open** (PR 5's labelled polar caps). JunoCam PJ36 could not be registered to PJ35 (best NCC 0.209 against the 0.6 required; the two halves disagree), so its geometry is unverified.
