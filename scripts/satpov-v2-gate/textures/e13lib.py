@@ -21,11 +21,11 @@ def row_median(row):
     return tuple(sorted(c[k] for c in row)[n // 2] for k in range(3))
 
 
-def threshold(img, opal, est_rows):
+def threshold(img, opal, est_rows, ref_rows=None):
     """T: the largest colour difference from the row median over |lat| <= 30 rows outside est_rows, pixels real in the OPAL input."""
     W, H, R = img; _, _, O = opal; est = set(est_rows); T = 0
     for j in range(H):
-        if abs(LAT(j)) > 30 or j in est: continue
+        if (j not in ref_rows if ref_rows is not None else abs(LAT(j)) > 30) or j in est: continue  # amendment 8: an explicit clean band
         m = row_median(R[j])
         for x in range(W):
             if luma(O[j][x]) >= 10: T = max(T, cd(R[j][x], m))
