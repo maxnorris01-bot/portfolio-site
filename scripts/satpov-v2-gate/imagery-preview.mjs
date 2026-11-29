@@ -26,7 +26,8 @@ async function openPage(vw, vh, textureRoute) {
   const ctx = await browser.newContext({ viewport: { width: vw, height: vh } }), page = await ctx.newPage()
   const errors = [], tex = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
-  page.on('request', (r) => { if (r.url().includes('/textures/planets/')) tex.push({ file: r.url().split('/').pop(), at: Date.now() }) })
+  // gate maintenance (PR 5c): count only the planet textures (*.jpg); Saturn's ring strip (saturn-rings.png) shares the folder
+  page.on('request', (r) => { if (r.url().includes('/textures/planets/') && r.url().endsWith('.jpg')) tex.push({ file: r.url().split('/').pop(), at: Date.now() }) })
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.request().url().endsWith('/objects/current.json') ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fx }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
   if (textureRoute) await ctx.route('**/textures/planets/**', textureRoute)
   await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
