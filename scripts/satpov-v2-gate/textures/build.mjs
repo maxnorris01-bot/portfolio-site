@@ -23,8 +23,8 @@ const jobs = [
   { name: 'mars', parts: ['mars.jpg'] },
   { name: 'mercury', parts: ['mercury.jpg'] },
   { name: 'venus', parts: ['venus_w.png', 'venus_e.png'], join: true },
-  // PR 5b amendments 1 and 2: JunoCam polar caps joined to OPAL 2025a (jupiter.py); no fill
-  { name: 'jupiter', parts: ['jupiter_comp.bmp'] },
+  // PR 5b: Jupiter stopped under J3 (jupiter.py's JunoCam composite left 20,984 cap pixels without real data); PR 5's job and file stay
+  { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   { name: 'saturn', parts: ['saturn_comp.bmp'], fill: true, darkRows: true },
   { name: 'uranus', parts: ['uranus_opal_2026a.png'], fill: true },
