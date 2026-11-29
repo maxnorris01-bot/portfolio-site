@@ -1,0 +1,38 @@
+{
+  "body": "saturn",
+  "width": 1800,
+  "height": 900,
+  "convention": "row 0 = 90 N, 0.2 deg per row; whole rows",
+  "zones": [
+    {
+      "class": "OPAL 2018a (north cap)",
+      "rows": [
+        0,
+        97
+      ]
+    },
+    {
+      "class": "blend 2018a to 2026a",
+      "rows": [
+        98,
+        112
+      ]
+    },
+    {
+      "class": "OPAL 2026a with the 2024a band (PR 5b)",
+      "rows": [
+        113,
+        899
+      ]
+    }
+  ],
+  "estimated_rows": [
+    0,
+    97
+  ],
+  "blend_rows": [
+    98,
+    112
+  ],
+  "filled_pixels": 0
+}
