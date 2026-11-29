@@ -145,3 +145,45 @@ cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
 3. Scroll in to come closer smoothly. Scrolling out does nothing while you are beyond the normal limit.
 4. Click a planet, wait for it to land, and drag: as before.
 5. Stop with Ctrl+C.
+
+## Iteration 2 (amendment 3: Max's Safari log, the real cause), 10:49:56 to 10:58:29
+
+**The real cause (Max's Safari log, trackpad, planet picked from the focus dropdown):** after the native select popup, the first drag's pointerdown went to the popup. The canvas got only pointermove events (buttons = 1) and a pointerup. `onMove` drags only with a pointer registered by `onDown`, so those moves were treated as hover and nothing turned. **The headless gate could not see this:** headless Chromium cannot reproduce Safari's native select popup. The fix below is tested with hand-made pointer events that have no pointerdown, but **Max's look in Safari is the real test.**
+
+**Fix** (`src/satpov2/mount.ts`, +8 lines in `onMove`'s no-pointer branch, no existing line changed):
+- **When:** a mouse move with the primary button held, an untracked pointerId, and no other tracked pointer.
+- **What it does:** registers the pointer and `down` as `onDown` would (pan only with shift), and tries `setPointerCapture`, which throws for a synthetic or inactive pointer.
+- **That move turns nothing;** the next moves drag normally (including amendment 1's grab of a flight).
+- **Not adopted:** touch and pen. They were not observed in the log, and adopting a touch stream the page did not start could start an unwanted drag.
+
+**Against main:** now +28 / −5. The existing lines touched are the same five as iteration 1 (the flight type, `focusOn`'s flight creation, the orbit, pinch and wheel lines). Added: the grab block (8), the far-view helpers (5), `fromBody` (1), and the adoption (8 including comments).
+
+## Rules table, iteration 2
+
+| Rule | Control (main's copy) | Fixed |
+|---|---|---|
+| **D12 adopted drag** (no pointerdown) | **FAILS as required:** solar 0.000, focus 0.000, flight not grabbed | **PASS:** solar 0.500, landed focus 0.500, flight grabbed then 0.500 |
+| D12 hover (buttons 0) | no turn | **no turn** (0 and 0) |
+| Normal drag (real input, cases c and d) | 0.500 | **0.500** (mouse and touch) |
+| D2, D3 grab (amendments 1 and 2) | no grab | unchanged from iteration 1: distance 0.000%, direction 0.000°; mouse turn 1.0000 × 0.005/px; view direction 1.219° at 0.3 s; touch 0.923 (one-event lag, not verified) |
+| D5 | — | **same numbers:** pans 8.61; pinch 0.5547; pinch and wheel during a flight ignored; tap starts a flight; tap during a flight starts a new one (Jupiter); back-out and Earth flights not grabbed |
+| D9, D10, D11 | no grab | **PASS** (wheel in 0.9048, out 1, pinch 0.5000; Back and Reset to the solar view; Mars marker 105 vs 7, centred, 0 px) |
+| D6 | — | **known items only:**<ul><li>PR 1 27/27, PR 2 17/17, PR 3 16/18.</li><li>PR 4: the two accepted artefacts.</li><li>PR 4d 15/16.</li><li>PR 5 I3 PASS; imagery-preview 13/13.</li><li>PR 5c: R2 and R4 known, R5 passes; rings-preview 6/6.</li><li>Tests 936 pass, 0 fail; typecheck and lint pass.</li><li>`check:layout` not run.</li><li>No noindex; nothing outside `src/satpov2/`, the gate and docs.</li></ul> |
+
+## Caps, iteration 2 (20 extra minutes granted)
+
+- **Time:** about 9 of the 20.
+- **Extra runs:** the drag gate twice (fixed and control); every gate, tests, typecheck and lint once more (a fourth test run in the PR); one more flag-check build pair.
+- **Screenshots:** no new ones.
+
+## Max's look (Safari first, then Chrome)
+
+```
+cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
+```
+
+1. Open `http://localhost:5173/satpov-v2` in Safari.
+2. Pick a planet from the focus dropdown, then at once press and drag on the canvas with the trackpad: the first drag should turn the view (grabbing the flight if it is still flying).
+3. Repeat after it lands, and with a planet clicked on the canvas.
+4. Repeat in Chrome.
+5. Stop with Ctrl+C.
