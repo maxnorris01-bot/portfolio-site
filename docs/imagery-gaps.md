@@ -68,7 +68,7 @@
 - **South:** closed completely.
 - **North:** 20,984 pixels had no real data after the data mask (73 to 89°N, 1.21% of the 66 to 90° caps, mostly 84 to 89°N). Evidence: `scripts/satpov-v2-gate/textures/sources/jupiter-not-shipped.json`.
 - **Adding a third north map:**
-  - **PJ35** (8 Jul 2021 cycle; its grid verifies: centre (600, 600), 10 px per degree) covers all but **168** of those pixels.
+  - **PJ35** (21 Jul 2021; its grid verifies: centre (600, 600), 10 px per degree) covers all but **168** of those pixels.
   - **PJ36 or PJ39** would close the rest, but their drawn grids do not fit circles, so their centres and scales cannot be verified.
   - The labelled iteration was not spent: with verifiable maps it could not reach 0.
 - **Options for Max:**
