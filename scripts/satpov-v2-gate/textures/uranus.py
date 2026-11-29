@@ -14,6 +14,8 @@ import csv, json, math, struct, sys
 
 opal_fn, summ_fn, fdir, out, srcdir = sys.argv[1:6]
 TOFF = 0.0
+# --max-spread N: a DIAGNOSTIC only (the rule is 3 deg); a run with another value is labelled as such and does not ship
+MAXS = float(sys.argv[sys.argv.index('--max-spread') + 1]) if '--max-spread' in sys.argv else 3.0
 D = math.pi / 180
 SETS = [('C2681155', 'C2681219'), ('C2654725', 'C2654707'), ('C2651855', 'C2651837')]  # (green, blue) at about 251, 139 and 23 E
 
@@ -129,7 +131,7 @@ for g, b in SETS:
     sets_report.append({'green': g, 'blue': b, 'sub_observer_lon': round(nav[g]['olon'], 1), 'twist_deg': [round(tg, 2), round(tb, 2)], 'spread_deg': round(spread, 2),
                         'pole_shift_deg': round(math.sin(colat * D) * spread, 2), 'limb_rms_px': [round(nav[g]['rms'], 3), round(nav[b]['rms'], 3)],
                         'disc_inside': all(5 <= nav[p]['cx'] - nav[p]['R'] and nav[p]['cx'] + nav[p]['R'] <= 994 and 5 <= nav[p]['cy'] - nav[p]['R'] and nav[p]['cy'] + nav[p]['R'] <= 994 for p in (g, b)),
-                        'ok': spread <= 3 and nav[g]['rms'] <= 1 and nav[b]['rms'] <= 1})
+                        'ok': spread <= MAXS and nav[g]['rms'] <= 1 and nav[b]['rms'] <= 1})
 used = [p for st, r in zip(SETS, sets_report) if r['ok'] and r['disc_inside'] for p in st]
 print(json.dumps({'sets': sets_report}))
 
@@ -203,5 +205,6 @@ info = {'body': 'Uranus', 'sets': sets_report, 'frames_used': used, 'gains': {p:
         'filled_south_pixels': len(filled), 'voyager_covered': len(covered), 'coverage_pct': round(100 * len(covered) / max(1, len(filled)), 2),
         'pixels': src, 'join': join,
         'note': 'placement from the Rings node SPICE-derived values plus a limb fit; the image rotation comes from the faint low-phase bright side and could not be verified independently; uncertainty about 3 degrees (pole about 1 degree); Uranus is nearly featureless in these filters. Colour: Voyager brightness tinted with OPAL mean colour of the 3 deg band north of the join (a documented tonal match, not true colour).'}
-json.dump(info, open(f'{srcdir}/uranus.json', 'w'), indent=2)
+info['max_spread_deg'] = MAXS
+json.dump(info, open(f'{srcdir}/uranus.json' if MAXS == 3.0 else f'{out}/uranus-diagnostic-spread{MAXS:g}.json', 'w'), indent=2)
 print(json.dumps({k: info[k] for k in ('frames_used', 'coverage_pct', 'filled_south_pixels', 'voyager_covered', 'tint_rgb_per_luma', 'pixels', 'join')}))
