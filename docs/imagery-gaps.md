@@ -54,3 +54,27 @@
 
 - **Moon:** USGS LROC WAC Global Morphology Mosaic 100 m (public domain, cite authors: Arizona State University), greyscale.
 - Mercury, Venus and Mars are unchanged from PR 5 (no fills).
+
+## After Max's decisions (amendments 1 and 2, 2026-11-28)
+
+**Saturn: ring band closed; caps still open.**
+- **Band:** 2.0 to 15.2°N now comes from Hubble OPAL 2024a (22 Aug 2024), so the ring band is 0% fill.
+- **North cap:** north of about 71°N it is still PR 5's labelled fill (8.3% of the map), as decided.
+- **South cap:** 2026a has data to the south pole, so there is no south fill.
+- **Status:** open and labelled.
+
+**Jupiter: stopped again (J3), keeps PR 5's texture.**
+- **What was tried:** a composite with JunoCam caps (north PJ24 + PJ34, south PJ21 + PJ17) joined at 64°.
+- **South:** closed completely.
+- **North:** 20,984 pixels had no real data after the data mask (73 to 89°N, 1.21% of the 66 to 90° caps, mostly 84 to 89°N). Evidence: `scripts/satpov-v2-gate/textures/sources/jupiter-not-shipped.json`.
+- **Adding a third north map:**
+  - **PJ35** (8 Jul 2021 cycle; its grid verifies: centre (600, 600), 10 px per degree) covers all but **168** of those pixels.
+  - **PJ36 or PJ39** would close the rest, but their drawn grids do not fit circles, so their centres and scales cannot be verified.
+  - The labelled iteration was not spent: with verifiable maps it could not reach 0.
+- **Options for Max:**
+  - **(a)** accept PJ36 with its centre found by registering it to PJ35;
+  - **(b)** accept a 168-pixel (0.01%) gap near 88°N, labelled;
+  - **(c)** relax the data mask (80% of 7 × 7 lit) near the pole;
+  - **(d)** keep PR 5's Jupiter.
+
+**Uranus and Neptune:** unchanged, open and labelled (amendment 1).

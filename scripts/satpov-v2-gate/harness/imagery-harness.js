@@ -93,7 +93,7 @@ async function landmarkCheck(n, shiftDeg = 0) {
     const ncc = num / (ts * Math.sqrt(rs) || 1); if (ncc > best.ncc) best = { ncc, dlon, dlat }
   }
   const offDeg = Math.hypot(best.dlon * Math.cos(lm.lat * D2R), best.dlat), edge = Math.abs(best.dlon) === 6 || Math.abs(best.dlat) === 6
-  return { body: n, landmark: lm.name, ncc: +best.ncc.toFixed(3), dlon: best.dlon, dlat: best.dlat, offsetDeg: +offDeg.toFixed(2), edge, pass: offDeg <= 2 && !edge }
+  return { body: n, landmark: lm.name, ncc: +best.ncc.toFixed(3), dlon: best.dlon, dlat: best.dlat, offsetDeg: +offDeg.toFixed(2), edge, pass: offDeg <= 2 && !edge && (lm.name !== 'Tycho' || best.ncc >= 0.3) /* PR 5b amendment 1: Tycho needs NCC >= 0.30 */ }
 }
 window.I = { gridCheck, landmarkCheck, BODIES, landmarkBodies: Object.keys(LANDMARKS) }
 
