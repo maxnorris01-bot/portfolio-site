@@ -116,3 +116,25 @@
 - **The build:** Hubble north of 4 N, a labelled fill to 8.5 S, and Voyager shading from 9.0 S.
 - **Result:** it failed E13 (Voyager zone: 17 against 7, 26 against 8) and E5 at the fill-to-Voyager join (7.37 against 5.19).
 - **Shipped Uranus:** still step B, whose OPAL stripe band from 4 N to 9 S remains visible. **Open for Max** (options in the session note).
+
+## PR 5d final (amendment 10, 2026-11-29)
+
+**Uranus south is still NOT real imagery.** From 4.0 N to the south pole it is a flat labelled fill ("South of 4° N: filled in, not imaged"). **The full-imagery swap gate remains open for Uranus.**
+
+### Why the Voyager mosaic did not pass
+
+**Obtained and examined:** VGISS_7201-7207 frames; no Voyager pixel ships.
+
+- **Rotation:** it could only come from the faint low-phase bright side, with a 3 to 4° filter bias between green and blue, and it is unverified independently. The crescent frames' sky roll differed by about 154° and could not be carried over.
+- **Brightness match:** it failed at the join to the Hubble map in every attempt (77.6, 54.5, 33.9 against the reference 6.94).
+- **Anchored three-zone build:** it failed E13 (17 against 7, 26 against 8) and the fill-to-Voyager join (7.37 against 5.19). Voyager's shading varies more than the clean Hubble band, and probably has seams between the three frame pairs.
+- **Coverage:** Voyager covers at least 95% of a row only from 9 S, because the Sun was at 82 S in 1986.
+
+### What follow-up 5d-2 needs
+
+- NAIF pointing kernels, for an independent rotation;
+- a limb-darkening correction on both sides;
+- seam blending between frame pairs;
+- an E13 reference for the Voyager zone that is not circular.
+
+**Neptune:** north of 30 N is a labelled estimate ("estimated, not imaged"); the rest is real Hubble.

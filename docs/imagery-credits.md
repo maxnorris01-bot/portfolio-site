@@ -56,3 +56,12 @@ Texture: `public/textures/planets/saturn-rings.png`, a 4096 × 1 RGBA strip from
 |---|---|---|---|
 | **Uranus south (step B)** | South of 8.5 S: **Voyager 2 relative shading** (VGISS_7201-7207, the source row above, Max's decision) on a colour **anchored** to the OPAL clean band 6.0 to 8.5 S, RGB (61.3, 121.6, 130.4) | "South of 8.5° S: Voyager 2 shading, 1986 (Showalter, Gordon and Olson 2013, NASA PDS), on a colour matched to the Hubble band, not true colour." | Minnaert-corrected (OPAL's k), each frame divided by its own mean over the anchor band, 3 × 3 smoothed, clipped 0.7 to 1.3 (0 clipped; 0 at 255). Coverage 99.95%; the remaining 0.05% takes the anchor colour. **Rotation:** from the faint low-phase bright side, filter bias 3 to 4° between green and blue, unverified independently, about 4° (pole about 1.2°); Uranus nearly featureless in these filters. **Tone:** a documented adjustment, not true colour. |
 | **Neptune north** | North of 30 N: estimated, not imaged | "North of 30° N: estimated, not imaged." | Flat mean of the clean band 30.0 to 27.5 N, RGB (95.5, 198.9, 160.8), 3° blend; 33.24% of the map. Between 30 and 47.5 N, 2,231 of 2,508 flagged pixels were artefact-coloured (colours absent from the clean band), so the start stayed at 30 N. |
+
+### Amendment 10 (2026-11-29): what PR 5d ships for Uranus
+
+| Body | What ships | Credit line shown | Notes |
+|---|---|---|---|
+| **Uranus** | **Two zones:** real Hubble OPAL 2026a north of 4.0 N (unchanged); a **flat labelled fill** from 4.0 N to the south pole in the mean colour of OPAL's clean band 8.0 to 4.5 N, RGB (139.1, 224.4, 224.4), with a 3° blend (rows 172 to 177). **No Voyager pixel.** | "… South of 4° N: filled in, not imaged." | Fill 52.35% of the map. Mask `sources/uranus-fill-mask.json`. |
+| **Voyager 2 Uranus volumes (VGISS_7201-7207)** | **Examined, not shipped** (follow-up 5d-2) | — (no Voyager pixel ships, so the Showalter, Gordon and Olson 2013 citation is not required on screen in this PR) | See "Why the Voyager mosaic did not pass" in `docs/imagery-gaps.md`. The builds (`uranus.py`, `uranus_rotation.py`, `uranus_b.py`, `uranus_zones.py`) and their evidence outputs stay committed. |
+
+The earlier Uranus rows in this file (step B, Voyager shading) describe builds that are **superseded and not shipped**.

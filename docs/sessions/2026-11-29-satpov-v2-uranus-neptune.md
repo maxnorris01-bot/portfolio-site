@@ -252,3 +252,28 @@ Nothing outside `src/satpov2/`, the textures, the gate and docs. No noindex.
 - **(a)** flat labelled fill from 4 N to the south pole (no Voyager). It would pass E13 and E5 by construction, at the cost of the Voyager data;
 - **(b)** accept Voyager's own variation by measuring its E13 reference on Voyager data rather than on Hubble's band;
 - **(c)** leave Uranus as is.
+
+## Amendment 10 (Uranus two zones) and the final run, 14:13:26 to 14:23:37
+
+**Uranus ships:**
+- **Hubble:** north of 4.0 N.
+- **Flat labelled fill:** 4.0 N to the south pole, colour of OPAL 8.0 to 4.5 N (0 outliers at T = 9), RGB (139.1, 224.4, 224.4).
+- **Blend:** 3° (rows 172 to 177). **Share:** 52.35%. **No Voyager pixel.**
+- **Label:** "South of 4° N: filled in, not imaged".
+
+| Check | Result |
+|---|---|
+| **E13** | **PASS:** (a) **7 against 7**, (b) **8 against T 8**, 0 outliers. Control step B (`d6d40b7`) FAILS: 52 against 7, 137 against 9 |
+| **E5** | **PASS:** 0.85 against 5.19 |
+| **E7** | **PASS:** 0 pixels under luma 10; the build fill patched 0 |
+| E8 | I3 PASS |
+| E9 | Uranus at 1280, 1011 and 390: inside, contrast 17.33, 0 overlaps, wording present. The Uranus label rule passes, and its control (label hidden) reports the violation. |
+| E10 | uranus.jpg 9,392 B. **Main chunk against a fresh main build: 244,772 B and gzip 76,367 both, +0** |
+
+**Regressions (once):** PR 1 27/27, PR 2 17/17, PR 3 16/18, PR 4 its two accepted artefacts, PR 4d 15/16, PR 5 and 5b imagery 13/13 and I3 PASS, PR 5c R2 and R4 only, rings-preview 6/6, PR 5e drag 0 errors, PR 5d preview 12/12. Tests 936 pass, 0 fail; typecheck and lint pass. `check:layout` not run.
+
+**Screenshots:** `uranus-south-1280-a10.png` (pole view) and `uranus-equator-1280-a10.png` (landing view). **No stripes or blotches visible in either.** Screenshots in the folder: 6, over the cap of 4 by Max's allowances.
+
+**Time:** about 77 of 90 minutes.
+
+**Final verdict:** see the final report. Uranus south is a labelled fill, not real imagery; the swap gate stays open (follow-up 5d-2). Neptune north of 30 N is a labelled estimate.
