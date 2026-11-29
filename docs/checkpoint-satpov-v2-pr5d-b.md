@@ -53,3 +53,44 @@ VGISS_7206 GEOMED frames from 23 Jan 1986. Sub-observer point about 69.3 S, 251.
 ## Time estimate for Neptune
 
 About 10 to 12 minutes (cap 15): the 52 to 57 N mean colour, the blend 57 to 60 N, the mask and the label.
+
+---
+
+# Iteration 1 (amendment 1, "option 1 revised"), 13:13:46 to about 13:16: the crescent rotation cannot be carried to the mapping frames; STOPPED, option 3 offered
+
+**Script:** `scripts/satpov-v2-gate/textures/uranus_rotation.py`, committed in `f0e4a4b` before the run. It measured each frame's rotation (twist) against Uranus's north from the Rings node's sub-solar and sub-spacecraft values. It then carried that rotation as a **sky roll**: the image "up" against celestial north, through Uranus's IAU pole and rotation model. That roll must agree across frames, as amendment 1 requires.
+
+| Frame | Filter, time (1986) | Phase | Disc radius | Limb RMS | Twist (vs Uranus N) | Pole angle | **Sky roll** |
+|---|---|---|---|---|---|---|---|
+| C2693922 (crescent) | clear, 27 Jan 19:11 | **146.1°** | 112.6 px | 0.53 px | 265.6° | 89.8° | **355.4°** |
+| C2690537 (crescent) | clear, 26 Jan 16:07 | 147.2° | (fit failed: the disc is larger than the frame) | 57.5 px | — | — | — |
+| C2681155 (mapping) | green, 23 Jan 13:14 | 17.7° | 269.7 px | 0.80 px | 272.0° | −69.0° | **203.0°** |
+| C2681219 (mapping) | blue, 23 Jan 13:33 | 17.8° | 272.3 px | 0.76 px | 269.3° | −69.1° | **200.2°** |
+| C2681207 (mapping) | orange, 23 Jan 13:23 | 17.7° | 102.3 px (fit wrong; the disc touches the frame edge) | 0.62 px | — | — | — |
+
+## Result
+
+- **Agreement:** only one crescent frame could be measured. Its roll (355.4°) differs from the mapping frames' (about 201.6°) by **about 154°**.
+- **Why:** the camera's roll on the sky is not the same between the approach (looking at the lit south pole) and the departure (looking back at the crescent), because the scan platform points very differently.
+- **So the crescent's precise rotation cannot be transferred** to the frames that map the south. As amendment 1 required, the method is reported as failed.
+- **The approach green and blue frames agree with each other within 2.8°** (twist 272.0° vs 269.3°; roll 203.0° vs 200.2°). But their twist comes from the low-phase bright side, which the first run showed is not independently verifiable on this planet.
+
+## E4 pole tolerance
+
+**Measured:** for the rotation spread actually obtained between green and blue (2.7°), the pole moves sin(20.7°) × 2.7° ≈ **0.96°** on the sphere. That alone would support a 3° tolerance.
+
+**But no measurement checks the rotation itself:** the crescent method failed and the symmetry method was withdrawn. **The pole check and its 30° control were therefore not run.** Neither the pole check nor its control would mean anything without an independent rotation.
+
+## Coverage (E3) and join (E5)
+
+Not rerun: the second frame set and the join need a trusted rotation first. The first run stays as reported: **92.86%**, and a luma difference of 77.6 on misregistered pixels.
+
+## Action taken
+
+The Uranus job line in `build.mjs` is reverted to PR 5's input (`500c961`). Uranus stays PR 5's labelled OPAL texture. Nothing in `src/` has changed. No further iteration, as amendment 1 says.
+
+## Offered: option 3
+
+A mosaic of NASA's processed Voyager Uranus images from Photojournal (credited "NASA/JPL"): real 1986 data, placed by their published geometry, not navigated per frame. Max decides.
+
+**Time estimate for Neptune** (unchanged): about 10 to 12 minutes.
