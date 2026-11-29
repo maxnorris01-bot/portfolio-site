@@ -103,7 +103,7 @@ if (new URLSearchParams(location.search).get('mode') === 'fps') {
   document.getElementById('host').style.cssText = 'position:relative;width:100vw;height:100vh'
   canvas.remove()
   const ui = document.createElement('div'); ui.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:5;background:#000a;color:#9fd;font:14px monospace;padding:4px'
-  ui.innerHTML = '<button id="b-solar">Solar view 10 s</button> <button id="b-jup">Jupiter (landing, real texture) 10 s</button> <button id="b-jup8k">Jupiter 8k (harness only) 10 s</button> <span id="out">ready</span>'
+  ui.innerHTML = '<button id="b-solar">Solar view 10 s</button> <button id="b-jup">Jupiter (landing, real texture) 10 s</button> <button id="b-jup8k">Jupiter 8k (harness only) 10 s</button> <button id="b-sat">Saturn (landing, rings) 10 s</button> <span id="out">ready</span>'
   document.body.append(ui)
   const r = new THREE.WebGLRenderer({ antialias: true }), M = mountSolarView(document.getElementById('host'), r, time, window.devicePixelRatio || 1)
   window.M = M
@@ -127,6 +127,13 @@ if (new URLSearchParams(location.search).get('mode') === 'fps') {
   const toJupiter = () => new Promise((done) => { M.focusOn('Jupiter'); const t = () => (!M.flying && M.focus ? done() : requestAnimationFrame(t)); t() })
   document.getElementById('b-solar').onclick = async () => { document.querySelector('.sp2-reset').click(); await run('Solar view', () => M.setState({ ...M.state, az: M.state.az + 0.2 * D2R })) }
   document.getElementById('b-jup').onclick = async () => { if (M.focus?.body !== 'Jupiter') await toJupiter(); await run('Jupiter at landing, real texture', () => M.turn(0.2 * D2R)) }
+  // PR 5c amendment 3: Saturn at landing with the real rings (waits for the ring texture: the credit shows "Rings:")
+  document.getElementById('b-sat').onclick = async () => {
+    if (M.focus?.body !== 'Saturn') await new Promise((done) => { M.focusOn('Saturn'); const t = () => (!M.flying && M.focus ? done() : requestAnimationFrame(t)); t() })
+    out.textContent = 'waiting for the ring texture...'
+    await new Promise((done) => { const t = () => (/Rings:/.test(document.querySelector('.sp2-credit')?.textContent || '') ? done() : requestAnimationFrame(t)); t() })
+    await run('Saturn at landing, real rings', () => M.turn(0.2 * D2R))
+  }
   document.getElementById('b-jup8k').onclick = async () => {
     if (M.focus?.body !== 'Jupiter') await toJupiter()
     out.textContent = 'building the 8k texture (upscaled from the shipped 3600x1800, harness only)...'

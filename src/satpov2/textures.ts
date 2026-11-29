@@ -21,6 +21,28 @@ export const PLANET_TEXTURES: Partial<Record<BodyName, PlanetTexture>> = {
 }
 
 /**
+ * PR 5c: Saturn's rings, a 4096 x 1 radial strip (colour from Cassini ISS PIA11142, alpha from Cassini RSS normal optical depth, PDS
+ * CORSS_8001) spanning r0 to r1 km from Saturn's centre (docs/satpov-v2-pr5c-rules.md). Loaded lazily with Saturn; null on failure.
+ */
+export const RING_TEXTURE = { file: '/textures/planets/saturn-rings.png', r0Km: 72800, r1Km: 141000, credit: 'Rings: Cassini ISS 2008, optical depth: Marouf, NASA PDS (Cassini RSS 2005).' }
+let ringLoad: Promise<THREE.Texture | null> | null = null
+export function loadRingTexture(): Promise<THREE.Texture | null> {
+  if (!ringLoad) {
+    ringLoad = new Promise((resolve) => {
+      new THREE.TextureLoader().load(RING_TEXTURE.file, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace
+        tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping
+        tex.minFilter = THREE.LinearMipmapLinearFilter
+        tex.anisotropy = 8
+        tex.needsUpdate = true
+        resolve(tex)
+      }, undefined, () => { ringLoad = null; resolve(null) })
+    })
+  }
+  return ringLoad
+}
+
+/**
  * Place an equirectangular map on the globe mesh. The mesh's local +X is the prime meridian (astronomy-engine), +Y the pole; on three's
  * SphereGeometry u = 0.5 at +X and u grows towards east (local -Z), so the geometry's u = 0.5 + lonE/360. A map whose left edge is at
  * `leftEastLon` with east running `dir` needs repeat.x = dir and offset.x = -dir * (0.5 + leftEastLon/360).

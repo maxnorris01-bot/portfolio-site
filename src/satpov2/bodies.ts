@@ -14,6 +14,44 @@ export const BODY_TINT: Record<BodyName, number> = {
 }
 export const RING_COLOR = 0x8c7c68
 const RING_IN = 1.24, RING_OUT = 2.27
+// PR 5c: the textured ring's shader (docs/satpov-v2-pr5c-rules.md). Radius comes from the fragment's ring-plane position (u = (r - r0)/(r1 - r0));
+// alpha = 1 - (1 - alpha_n)^(1/mu) (Beer-Lambert along the slant path, mu = |n.v| floored at 0.02 so edge-on stays a line); the unlit face
+// (Sun and camera on opposite sides) is light scattered through the layer (amendment 3): composite luminance 0.25 x max(f, 0.08) with
+// f = 2e tau_s exp(-2 tau_s), tau_s = tau_n / mu, in the lit hue at fixed luminance; so the dense B ring is darker there than the A and C rings.
+const RING_VERTEX = /* glsl */ `
+varying vec3 vLocal;
+varying vec3 vWorld;
+void main() {
+  vLocal = position;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`
+const RING_FRAGMENT = /* glsl */ `
+uniform sampler2D map;
+uniform vec3 uNormal;
+uniform vec3 uSun;
+uniform float uR0;
+uniform float uR1;
+uniform float uScale;
+varying vec3 vLocal;
+varying vec3 vWorld;
+void main() {
+  float u = (length(vLocal.xy) * uScale - uR0) / (uR1 - uR0);
+  vec4 t = texture2D(map, vec2(u, 0.5));
+  if (u < 0.0 || u > 1.0) discard;
+  float nv = dot(uNormal, normalize(cameraPosition - vWorld));
+  float mu = max(0.02, abs(nv));
+  float T = 1.0 - t.a;
+  float a = 1.0 - pow(max(T, 1e-6), 1.0 / mu);
+  bool lit = (dot(uNormal, uSun) >= 0.0) == (nv >= 0.0);
+  float ts = -log(max(T, 1e-6)) / mu;
+  float f = max(0.08, 5.43656 * ts * exp(-2.0 * ts)); // amendment 4: floor 0.08, so the B ring is dim, not near black
+  vec3 hue = t.rgb / max(1e-3, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  vec3 unlit = min(vec3(1.0), 0.25 * f * hue / max(a, 1e-3));
+  gl_FragColor = vec4(lit ? t.rgb : unlit, a);
+  #include <colorspace_fragment>
+}`
 
 /** A constant-size soft point (as the solar markers). */
 export function pointMarker(color: number, px: number) {
@@ -197,6 +235,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         const sunDir = norm(mul(frames.origin(id), -1))
         e.light.position.set(e.globe.position.x + sunDir[0], e.globe.position.y + sunDir[1], e.globe.position.z + sunDir[2])
         e.light.target.position.copy(e.globe.position)
+        if (e.ring && e.ring.material instanceof THREE.ShaderMaterial) e.ring.material.uniforms.uSun.value.set(sunDir[0], sunDir[1], sunDir[2])
         let dNear = Math.max(1e-4, len(cam) - 1)
         if (e.moonCopy) {
           const mo = frames.toFrame('Earth', moon.pos), rr = moon.radiusKm / rKm('Earth')
@@ -230,6 +269,18 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       // PR 5b: the Moon is also drawn as a copy inside Earth's pass while its own frame is not active.
       const copy = n === 'Moon' ? passes.get('Earth')?.moonCopy : undefined
       if (copy) { const cm = copy.material as THREE.MeshLambertMaterial; cm.map = tex; cm.color.set(0xffffff); cm.needsUpdate = true; for (const c of copy.children) c.visible = false }
+    },
+    /** PR 5c: put the real ring strip on Saturn's ring (new geometry r0 to r1 and the ring shader); until then the flat ring stays. */
+    setRingTexture(tex: THREE.Texture, r0Km: number, r1Km: number) {
+      const ring = passes.get('Saturn')?.ring
+      if (!ring) return
+      const rS = rKm('Saturn'), pole = new THREE.Vector3(0, 0, 1).applyQuaternion(ring.quaternion)
+      ring.geometry.dispose(); (ring.material as THREE.Material).dispose()
+      ring.geometry = new THREE.RingGeometry(r0Km / rS, r1Km / rS, 256, 1)
+      ring.material = new THREE.ShaderMaterial({
+        uniforms: { map: { value: tex }, uNormal: { value: pole }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uR0: { value: r0Km / rS }, uR1: { value: r1Km / rS }, uScale: { value: 1 } },
+        vertexShader: RING_VERTEX, fragmentShader: RING_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      })
     },
     /** PR 4: the engine-built Earth (its mesh, shader uniforms and texture readiness). */
     earth: earthLook!,
