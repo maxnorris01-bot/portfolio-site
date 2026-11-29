@@ -4,3 +4,5 @@
 
 - Start 11:06:02. Branch, head `9bab2b6` and a clean tree confirmed. Baseline tests: 936 pass, 0 fail.
 - Step A (sources, Webb): 11:06:02 to 11:08:22. Checkpoint 1: STOPPED for Max (Voyager licence; navigation plan).
+- Step 0 (rules, after Max's checkpoint 1 decisions): 12:51:25 to 12:51:57
+- Step 1 (Uranus mosaic, first run and one diagnostic): 12:51:57 to 12:54:26. Checkpoint 2: STOPPED, the pole check does not verify (limb darkening dominates the symmetry measure).
