@@ -31,3 +31,21 @@ Total added: 4.6 MB (7 files).
 | Ring radii: NASA NSSDCA Saturnian Rings Fact Sheet (last updated 19 April 2022) | https://nssdc.gsfc.nasa.gov/planetary/factsheet/satringfact.html | (page, retrieved 2026-11-28) | "Rings, ringlets and gaps of width less than 1000 km are listed by inner edge radius." | — | Radii (km): C inner edge 74,658; Maxwell gap 87,491; B inner edge 91,975; B outer edge 117,507; A inner edge 122,340; Encke gap 133,410; Keeler gap 136,487; A outer edge 136,780; F ring 139,826; Saturn equator 60,268. |
 
 Texture: `public/textures/planets/saturn-rings.png`, a 4096 × 1 RGBA strip from 72,800 to 141,000 km, 11,201 bytes. Calibration and checks: `scripts/satpov-v2-gate/textures/sources/saturn-rings.json`.
+
+## PR 5d: Uranus's south and Neptune's north (2026-11-29)
+
+| Source | Page | Files | Statement on the page | Credit line shown | Notes |
+|---|---|---|---|---|---|
+| Voyager 2 Uranus frames, VG2 URANUS ISS PROCESSED IMAGES (VGISS_7201-7207), PDS Rings node | https://pds-rings.seti.org/holdings/volumes/VGISS_7xxx/ | e.g. https://pds-rings.seti.org/holdings/volumes/VGISS_7xxx/VGISS_7206/DATA/C26811XX/C2681155_GEOMED.IMG (and C2681219, C2654725, C2654707, C2651855, C2651837, C2690537, C2693922, C2681207, C2682635), retrieved 2026-11-28/29 | **The volume states no licence.** AAREADME citation: "Showalter, M.R., M.K. Gordon, and D. Olson, VG2 URANUS ISS PROCESSED IMAGES V1.0, VGISS_7201-7207, NASA Planetary Data System, 2013." | — (not shipped) | **Max's decision, 2026-11-29:** may ship, credited with that citation, on the same judgment as the Cassini ring profiles (this source only). **Not shipped:** the last attempt (amendment 4) failed E5, with the join colour 33.9 against the OPAL reference 6.94. |
+| Rings node SPICE-derived metadata | https://pds-rings.seti.org/holdings/metadata/VGISS_7xxx/VGISS_7999/ | VGISS_7999_uranus_summary.tab, VGISS_7999_index.tab | README: "all geometric quantities are based on available SPICE kernels" | — | used for navigation only |
+
+**Uranus, not shipped (recorded as Max asked):**
+- **Placement:** from the Rings node SPICE-derived values plus a limb fit.
+- **Rotation:** from the faint low-phase bright side, with a filter-dependent bias of 3 to 4° between green and blue (one mean rotation per pair). It is unverified independently, with an uncertainty of about 4° (pole about 1.2°). Uranus is nearly featureless in these filters.
+- **Tone match (a documented adjustment, not true colour):**
+  - one brightness factor per frame, matched to the OPAL side where they overlap, after the Minnaert correction OPAL documents (k = 0.80 green, 0.85 blue);
+  - frames blended weighted toward the most face-on view;
+  - colour tinted from the OPAL band just north of the join (no usable orange frame).
+- **Status:** **Uranus's south remains PR 5's labelled fill, open for a follow-up with NAIF pointing kernels.**
+
+| Neptune north estimate (E6) | — | built from the OPAL 2026a map above | — | "… North of 57° N: estimated, not imaged." | **North of 60 N:** one flat colour, the mean of OPAL's real pixels 52 to 57 N, RGB (54.4, 186.0, 164.5). **57 to 60 N:** blended from each column's 57 N value. No features. **Mask:** `scripts/satpov-v2-gate/textures/sources/neptune-estimate-mask.json`, 47,586 px (18.3%). `neptune.jpg` is 22,477 bytes (was 28,580). |

@@ -1,0 +1,17 @@
+{
+  "body": "Neptune",
+  "source_band_lat": [
+    52,
+    57
+  ],
+  "band_pixels": 7623,
+  "mean_rgb": [
+    54.4,
+    185.99,
+    164.49
+  ],
+  "row57_dark_pixels": 58,
+  "dark_pixels_south_of_57N_in_OPAL": 349,
+  "estimated_pixels": 47586,
+  "estimated_pct": 18.28
+}
