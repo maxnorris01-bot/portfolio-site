@@ -112,17 +112,17 @@ About 22 minutes in all (cap 60); each step under 20.
 
 ## Max's commands
 
-R7 (Safari):
+R7 (Safari). **The fps harness has no Saturn button,** and adding one was outside this PR's gate, so Saturn is read with Safari's own tools:
 
 ```
 cd ~/Desktop/Projects/portfolio-site && node scripts/satpov-v2-gate/imagery.mjs --serve
 ```
 
-1. Open `http://127.0.0.1:4463/scripts/satpov-v2-gate/harness/imagery.html?mode=fps`.
-2. In the page's console, run `M.focusOn('Saturn')`, wait for the landing, then press **Jupiter (landing, real texture) 10 s**? No: that button flies to Jupiter. Use the console instead: `M.focusOn('Saturn')`.
-3. Then press **Solar view 10 s** only for the solar reading.
-
-For Saturn, read the browser's own frame rate, or use the by-hand look below with Safari's Timelines. **The harness has no Saturn button; adding one was not in this PR's gate.**
+1. Open `http://127.0.0.1:4463/scripts/satpov-v2-gate/harness/imagery.html?mode=fps` in Safari.
+2. In the Web Inspector console, run `M.focusOn('Saturn')` and wait for the landing.
+3. Open **Timelines**, record **Rendering Frames** for about 10 s while running `setInterval(() => M.turn(0.0035), 16)` in the console. That turns about 0.2° per frame, as the existing buttons do.
+4. Read the median and 5th-percentile frame rate. Pass: a median of at least 50 fps and a 5th percentile of at least 30.
+5. Stop the server with Ctrl+C.
 
 By-hand look:
 
