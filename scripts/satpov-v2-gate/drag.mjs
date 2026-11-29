@@ -101,7 +101,7 @@ try {
       flyingBefore: before.s.flying, grabbed: !after.s.flying && !!after.s.focus,
       posDirDeg: +ang(sub3(before.pose.pos, body), sub3(after.pose.pos, body)).toFixed(3), distPct: +((100 * (rA - rB)) / rB).toFixed(3),
       viewDirDeg: +ang(sub3(before.pose.target, before.pose.pos), sub3(after.pose.target, after.pose.pos)).toFixed(3),
-      distBeforeRadii: after.s.focus ? +(rB / (after.s.focus.dist * rA / rA) * 0 + rB).toExponential(4) : null, focusDist: after.s.focus?.dist,
+      focusDistRadii: after.s.focus?.dist,
       dAzAfterGrab: turned && after.s.focus ? +(turned.az - after.s.focus.az).toFixed(5) : null,
       landedOnPlanAfterRelease: !!landed.focus && Math.abs(landed.focus.az - ref.az) < 1e-9,
     }
