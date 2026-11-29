@@ -10,3 +10,91 @@
 - Amendment 2 build (rule run and the 4 degree diagnostic): 13:18:23 to 13:20:18. Checkpoint 3: STOPPED (every pair misses the 3 degree rule by 0.1 to 0.9 deg; join luma 77.1; nothing shipped).
 - Amendment 3 build: 13:22:44 to 13:24:07. STOPPED: E3 100% and E4 pass; E5 fails (54.5 vs reference 6.94, Voyager saturates) and E7 fails (BMP row-padding bug in my writer); nothing shipped.
 - Amendment 4 (last Uranus attempt): 13:26:14 to 13:27:29. E3 100%, E4, E7 0 and the BMP check pass; clipping fixed (p99 103/188/193, 0 at 255); E5 FAILS (33.88 vs 6.94). Uranus restored to PR 5; finishing with Neptune only.
+- Step 2 (Neptune estimate, preview gate): 13:27:30 to 13:29. Final run: 13:29 to 13:38:17.
+
+About 39 minutes of the 90-minute cap: step A 2, step 1 with four Uranus attempts about 17, Neptune about 2, final run about 9.
+
+## Verdict: PARTIAL
+
+- **Neptune ships** its labelled north estimate (E6, E9 and E10 pass), but **E7 fails** on OPAL's own limb artifacts south of 57° N.
+- **Uranus did not ship:** E5 failed in all attempts. Its south stays PR 5's labelled fill, open for a follow-up with NAIF pointing kernels.
+- **Max's Safari run and look remain.**
+
+## What changed
+
+| File | Lines | Change |
+|---|---|---|
+| `src/satpov2/textures.ts` | +1 / −1 | Neptune's credit: "… North of 57° N: estimated, not imaged." |
+| `public/textures/planets/neptune.jpg` | — | the estimate; 22,477 bytes (was 28,580) |
+| `scripts/satpov-v2-gate/textures/build.mjs` | +2 / −1 | the Neptune job reads `neptune_est.bmp`, plus a comment. The Uranus job is unchanged from main after the reverts. |
+| `scripts/satpov-v2-gate/imagery-preview.mjs` | +1 / −1 | gate maintenance: Neptune's wording regex |
+
+**New:**
+- `textures/neptune.py`, `uranus.py`, `uranus_rotation.py`, `bmpio.py` (padded rows) and `bmp_check.py`;
+- `pr5d-preview.mjs`;
+- the sources JSONs (Neptune mask and summary; the Uranus runs as evidence);
+- the rules, amendments 1 to 4, checkpoints a, b and c, the credits rows and the gaps update.
+
+**Nothing outside** `src/satpov2/`, the textures, the gate and docs.
+
+## Rules table
+
+| Rule | Result |
+|---|---|
+| E1 licence | **PASS:** credits rows for VGISS (no licence stated; Max's decision; citation) and the Rings node metadata. Neptune's estimate comes from OPAL (CC BY 4.0, existing row). |
+| E2 sources, Webb | **PASS:** checkpoint 1. No real Neptune far-north imagery (Webb 2022: the pole "just out of view"; Voyager frames reach 61.3° N at most, polar night beyond about 67° N). No Uranus south imagery from Webb or Hubble. |
+| E3 Uranus coverage | not shipped. Achieved **100%** in the amendment 3 and 4 runs (first run 92.86%). |
+| E4 Uranus geometry (amended) | not shipped. Met as amended: limb RMS 0.73 to 0.84 px; pair spreads 3.12, 3.39 and 3.92° (limit 4); pole shift ≤ 1.18°. |
+| **E5 joins** | **Uranus FAIL**, every attempt (first run 77.6 luma on misregistered pixels; amendment 3: 54.5; amendment 4: **33.88** against the reference **6.94**). Neptune's join is the 57 to 60° N blend; its E5 band check was not run. |
+| E6 Neptune estimate | **PASS:** flat north of 60° N (largest row luma spread 0.88, JPEG noise); 57 to 60° N blend; mask 47,586 px (18.3%); the label is on screen; the rule's control (label hidden, texture on) reports the violation. |
+| **E7 nothing blank** | **Neptune FAIL:** 1 pixel below luma 10 (53.5° N), and 349 OPAL pixels south of 57° N patched by the PR 5 fill (OPAL's own dark limb artifacts), which E7's classes do not allow. Uranus unchanged from PR 5. |
+| E8 orientation | **PASS:** Uranus and Neptune grids 0 of 160 wrong. |
+| E9 credit lines | **PASS:** Uranus and Neptune at 1280, 1011 and 390: inside the viewport, contrast 17.33, 0 overlaps, wording present. |
+| E10 size and load | **PASS:** neptune.jpg −6.1 KB; lazy (0 requests on load, 0 after Uranus, 1 after Neptune); delayed (textured at 4.0 s, not blocking); 404 (placeholder, 0 script errors; 1 browser line excluded). Main chunk: the credit is only in the lazy chunk; gzip 76,368 B, **not compared against a fresh build of main**. |
+| E11 regressions | **Known items only:** PR 1 27/27, PR 2 17/17, PR 3 16/18, PR 4 its two accepted artefacts, PR 4d 15/16, PR 5 and 5b imagery 13/13 and I3 PASS, PR 5c R2 and R4 only, rings-preview 6/6, PR 5e drag 0 errors (D12 PASS). Tests 936 pass, 0 fail; typecheck and lint pass. **`check:layout` not run** (needs Playwright on Max's Mac). No noindex. |
+| E12 caps | see below |
+
+## Caps
+
+- **Time:** about 39 of 90 minutes.
+- **Tests:** twice. **Lint:** once (plus eslint pre-checks on new files).
+- **Builds:** one flag-check pair.
+- **Each existing gate:** once at the end.
+- **Screenshots:** 1 of 4 (Neptune north; none of Uranus, since it did not ship).
+
+**Iterations:** the one labelled iteration (E12) plus Max's approved amendments 2 to 4 for Uranus.
+
+**Bent:**
+- **Extra Uranus runs:** the first run, a rotation diagnostic, the amendment 2 rule run and its 4° diagnostic, the amendment 3 run, and the amendment 4 run. Each was committed before running.
+- **The `uranus.jpg` texture was rebuilt and restored to main's file** twice.
+
+## Max's commands
+
+R10 (Safari):
+
+```
+cd ~/Desktop/Projects/portfolio-site && node scripts/satpov-v2-gate/imagery.mjs --serve
+```
+
+1. Open `http://127.0.0.1:4463/scripts/satpov-v2-gate/harness/imagery.html?mode=fps`.
+2. Press **Saturn (landing, rings) 10 s** as a reference.
+3. In the console, run `M.focusOn('Neptune')`, then `M.focusOn('Uranus')`. After each landing, read the browser's frame rate (Web Inspector, Timelines, Rendering Frames, about 10 s while the page idles).
+4. Pass: median at least 50 fps and 5th percentile at least 30.
+5. Stop with Ctrl+C.
+
+By-hand look:
+
+```
+cd ~/Desktop/Projects/portfolio-site && VITE_SHOW_SATPOV_V2=true npm run dev
+```
+
+1. Open `http://localhost:5173/satpov-v2`.
+2. Focus Neptune, and look from the north pole (drag down) and the equator. Check the flat estimated cap, its label, and OPAL's dark edge at about 50 to 57° N.
+3. Focus Uranus: unchanged from PR 5.
+4. Stop with Ctrl+C.
+
+## Could not verify
+
+- Licence wording, read from the pages only.
+- A real GPU, Safari, a phone.
+- The main chunk against a fresh build of `main`.

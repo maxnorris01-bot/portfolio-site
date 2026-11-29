@@ -78,3 +78,12 @@
   - **(d)** keep PR 5's Jupiter.
 
 **Uranus and Neptune:** unchanged, open and labelled (amendment 1).
+
+## PR 5d (2026-11-29): Uranus still open; Neptune's north now a labelled estimate
+
+**Uranus's south:** still PR 5's labelled fill, **open for a follow-up with NAIF pointing kernels**.
+- **What was tried:** a Voyager 2 mosaic (VGISS_7201-7207, approved by Max with the Showalter, Gordon and Olson 2013 citation). It reached 100% coverage, with limb fits under 1 px and pole shift at most 1.2°.
+- **Why it did not ship:** its join to OPAL failed E5 in every attempt (last: 33.9 against the OPAL reference 6.94).
+- **Rotation:** its image rotation could only come from the faint low-phase bright side, with a 3 to 4° filter bias. Crescent frames could not be carried over (sky roll 154° apart).
+
+**Neptune's north:** north of 57° N is now an estimate, one flat colour from the real 52 to 57° N band with a 3° blend, labelled on screen "estimated, not imaged", with a mask file. OPAL's own dark limb artifacts at about 50 to 57° N remain (349 px patched by the PR 5 fill, 1 px below luma 10), which E7 reports.
