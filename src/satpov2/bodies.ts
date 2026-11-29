@@ -16,7 +16,8 @@ export const RING_COLOR = 0x8c7c68
 const RING_IN = 1.24, RING_OUT = 2.27
 // PR 5c: the textured ring's shader (docs/satpov-v2-pr5c-rules.md). Radius comes from the fragment's ring-plane position (u = (r - r0)/(r1 - r0));
 // alpha = 1 - (1 - alpha_n)^(1/mu) (Beer-Lambert along the slant path, mu = |n.v| floored at 0.02 so edge-on stays a line); the unlit face
-// (Sun and camera on opposite sides) is 0.4 x colour x exp(-tau_n), so the dense B ring is darker there than the A and C rings.
+// (Sun and camera on opposite sides) is light scattered through the layer (amendment 3): composite luminance 0.25 x max(f, 0.02) with
+// f = 2e tau_s exp(-2 tau_s), tau_s = tau_n / mu, in the lit hue at fixed luminance; so the dense B ring is darker there than the A and C rings.
 const RING_VERTEX = /* glsl */ `
 varying vec3 vLocal;
 varying vec3 vWorld;
@@ -44,7 +45,11 @@ void main() {
   float T = 1.0 - t.a;
   float a = 1.0 - pow(max(T, 1e-6), 1.0 / mu);
   bool lit = (dot(uNormal, uSun) >= 0.0) == (nv >= 0.0);
-  gl_FragColor = vec4(lit ? t.rgb : 0.4 * t.rgb * T, a);
+  float ts = -log(max(T, 1e-6)) / mu;
+  float f = max(0.02, 5.43656 * ts * exp(-2.0 * ts));
+  vec3 hue = t.rgb / max(1e-3, dot(t.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  vec3 unlit = min(vec3(1.0), 0.25 * f * hue / max(a, 1e-3));
+  gl_FragColor = vec4(lit ? t.rgb : unlit, a);
   #include <colorspace_fragment>
 }`
 
