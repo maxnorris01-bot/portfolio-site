@@ -37,6 +37,8 @@ const jobs = [
   { name: 'uranus-v2', parts: ['uranus_v2.bmp'], fill: true, preview: true },
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
   { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
+  // PR 5g: Neptune's north from Voyager 2 (neptune_v2.py), a preview until it passes (--only neptune-v2 writes neptune-v2.jpg)
+  { name: 'neptune-v2', parts: ['neptune_v2.bmp'], fill: true, preview: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
   // PR 5g: Venus's UV cloud tops (venus_clouds.py), grey, no fill (uncovered polar pixels stay black and are reported, not filled);
   // a preview, not shipped (99.09% coverage, checkpoint 2)
