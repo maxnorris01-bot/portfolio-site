@@ -146,7 +146,8 @@ num = np.zeros((H, W)); den = np.zeros((H, W)); gains = {}
 order = sorted(used, key=lambda f: -f['rec']['year'])  # 2006 first
 opal_luma = base @ LUMA
 for f in order:
-    v, ok, wgt = f['v'], f['ok'], np.where(f['ok'], f['mu'] ** 2, 0)
+    tt = np.clip((f['mu'] - math.cos(75 * D)) / (math.cos(55 * D) - math.cos(75 * D)), 0, 1)  # amendment 1: fade toward the limb
+    v, ok, wgt = f['v'], f['ok'], np.where(f['ok'], f['mu'] ** 2 * tt * tt * (3 - 2 * tt), 0)
     if f['rec']['year'] == 2006:
         band = ok & (np.arange(H)[:, None] >= 152) & (np.arange(H)[:, None] <= 171)
         g = float(opal_luma[band].mean() / v[band].mean()) if band.sum() > 200 else float('nan')
