@@ -13,7 +13,7 @@ Method (docs/checkpoint-satpov-v2-pr5g-2.md):
 - Photometry. Minnaert: radiance = B_f * mu0^k * mu^(k - 1), with one k for all maps and one B_f per map, fitted by least squares on
   pixels with incidence and emission under 80 degrees. Each pixel is normalised to x = radiance / (B_f mu0^k mu^(k-1)).
 - Composite. Each output pixel is the weighted mean of x over the maps that see it with incidence and emission under 85 degrees,
-  weight (mu0 mu)^8 (close to the best-lit, most face-on map, with soft seams).
+  weight (mu0 mu)^8 (close to the best-lit, most face-on map, with soft seams), times a taper near each map's footprint edge.
 - Grey 8-bit: x stretched linearly between its area-weighted 0.5 and 99.5 percentiles over the covered pixels.
 - Output: 2048 x 1024, row 0 at 90 N, column c at cloud longitude (c + 0.5) * 360 / 2048 east (left edge 0 E, east to the right).
   Pixels no map covers are written black and counted; the JSON lists them by latitude.
@@ -77,7 +77,11 @@ for i, fn in enumerate(files):
     ok = (II < 85) & (EE < 85) & np.isfinite(rr) & (rr > 0)
     mu0, mu = np.cos(np.radians(np.where(ok, II, 0))), np.cos(np.radians(np.where(ok, EE, 0)))
     x = np.where(ok, rr / (np.exp(logB[i]) * mu0 ** k * mu ** (k - 1)), 0)
-    w = np.where(ok, (mu0 * mu) ** 8, 0)
+    # footprint-edge taper: the share of seen pixels in a 25 x 25 neighbourhood, to the 4th power (a map's footprint can end inside the
+    # disc, e.g. a close-range map; without the taper that edge is a hard seam)
+    okf = ok.astype(float); c = np.pad(okf, 12, mode='edge').cumsum(0).cumsum(1); c = np.pad(c, ((1, 0), (1, 0)))
+    box = (c[25:, 25:] - c[:-25, 25:] - c[25:, :-25] + c[:-25, :-25]) / 625
+    w = np.where(ok, (mu0 * mu) ** 8 * box ** 4, 0)
     num += w * x; den += w; nmap += ok
     per.append({'file': os.path.basename(fn), 'time_utc': times[i].isoformat(), 'hours_from_epoch': round(dt * 24, 2), 'B': float(np.exp(logB[i])), 'pixels_used': int(ok.sum())})
 
