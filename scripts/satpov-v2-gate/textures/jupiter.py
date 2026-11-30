@@ -5,6 +5,9 @@
 PR 5g (Max's decision after checkpoint 1): --pj35 adds PJ35's north map (PJ35_polN-maps-auto-merged_30N, 1200 x 1200, centre (600, 600),
 10 px per degree, its drawn grid verified in PR 5b) as a third north map, and writes <sources dir>/jupiter-mask.json: every pixel left
 without real data (to be filled by build.mjs and labelled), with the cap, blend and per-pole zones for E5 and E13.
+--twilight (PR 5g Jupiter amendment 1, docs/satpov-v2-pr5g-jupiter-amendment-1.md): in the north maps, pixels within 50 px of the map's
+night side are brightened by plateau / profile(d) (clamped 1 to 2; the map's own median luma against distance d over 75 to 90 N), and
+weigh smoothstep(d / 50) times as much, so a map out of twilight takes over where one exists.
 
 The OPAL map (3600 x 1800, left edge 360 W decreasing to the right, planetographic rows) keeps 62 S to 62 N. Above 66 the caps are
 JunoCam (polar azimuthal equidistant, planetocentric); 62 to 66 cross-fade (smoothstep), both real. North maps: L3 = 0 to the right,
@@ -22,6 +25,7 @@ PJ35 = argv[argv.index('--pj35') + 1] if '--pj35' in argv else None
 if PJ35: i = argv.index('--pj35'); argv = argv[:i] + argv[i + 2:]
 args = [a for a in argv if not a.startswith('--')]
 GRID = '--grid' in sys.argv
+TWILIGHT = '--twilight' in sys.argv  # PR 5g Jupiter amendment 1 (north maps only)
 opal_fn, n24, n34, s21, s17, out, srcdir = args
 F = 0.06487
 D = math.pi / 180
@@ -80,6 +84,49 @@ class PolarMap:
                 for x in range(W): acc[x] += hs[y + 4][x]
             if y - 3 >= 0:
                 for x in range(W): acc[x] -= hs[y - 3][x]
+        self.tw = None
+        if TWILIGHT and north:
+            self.twilight(lit)
+
+    def twilight(self, lit):
+        W, H, BIG = self.W, self.H, 10000
+        d = [array('H', [0] * W) for _ in range(H)]
+        for y in range(H):  # city-block distance to the nearest unlit pixel, two passes (outside the image counts as far)
+            row, up, l, prev = lit[y], d[y - 1] if y else None, d[y], BIG
+            for x in range(W):
+                if row[x]:
+                    v = min(BIG, (up[x] + 1) if up else BIG, prev + 1); l[x] = v; prev = v
+                else:
+                    l[x] = 0; prev = 0
+        for y in range(H - 1, -1, -1):
+            dn, l, nxt = d[y + 1] if y + 1 < H else None, d[y], BIG
+            for x in range(W - 1, -1, -1):
+                v = l[x]
+                if v:
+                    v = min(v, (dn[x] + 1) if dn else BIG, nxt + 1); l[x] = v
+                nxt = v
+        bins, plat = [[] for _ in range(10)], []
+        for y in range(0, H, 2):
+            for x in range(0, W, 2):
+                if not lit[y][x] or math.hypot(x + 0.5 - self.cx, y + 0.5 - self.cy) / self.ppd >= 15: continue
+                v = d[y][x]
+                if v < 50: bins[v // 5].append(luma(self.im.px(x, y)))
+                elif v < 80: plat.append(luma(self.im.px(x, y)))
+        med = lambda a: sorted(a)[len(a) // 2]
+        self.plateau = med(plat)
+        self.profile = [med(b) if len(b) >= 20 else None for b in bins]
+        self.dist = d
+
+    def tw_gain_weight(self, xi, yi):
+        dd = self.dist[yi][xi]
+        if dd >= 50: return 1.0, 1.0
+        t = (dd + 0.5) / 5 - 0.5  # linear between the 5 px bin centres
+        i0 = max(0, min(9, int(math.floor(t)))); i1 = min(9, i0 + 1); f = min(1.0, max(0.0, t - i0))
+        p0, p1 = self.profile[i0], self.profile[i1]
+        prof = (p0 if p1 is None else p1 if p0 is None else p0 + f * (p1 - p0)) or self.plateau
+        g = min(2.0, max(1.0, self.plateau / max(1.0, prof)))
+        s = min(1.0, dd / 50)
+        return g, s * s * (3 - 2 * s)
 
     def where(self, phic, l3):
         r = (90 - abs(phic)) * self.ppd
@@ -106,6 +153,10 @@ class PolarMap:
             return code(*self.inverse(xi, yi))
         if not self.real[yi][xi]:
             return None
+        if self.tw is not None or (TWILIGHT and self.north):
+            g, wf = self.tw_gain_weight(xi, yi)
+            p = self.im.px(xi, yi)
+            return tuple(min(255.0, c * g) for c in p), wf
         return self.im.px(xi, yi)
 
 
@@ -145,6 +196,7 @@ for north, ms in maps.items():
                 if luma(o) <= 10: continue
                 p = m.sample(to_c(g), col_l3(x))
                 if p is None: continue
+                if len(p) == 2: p = p[0]
                 n += 1
                 for c in range(3): so[c] += o[c]; sm[c] += p[c]
         assert n >= 1000, f'{m.name}: only {n} overlap pixels with OPAL'
@@ -179,9 +231,11 @@ for j in range(H):
             for m in maps[north]:
                 p = m.sample(phic, l3)
                 if p is None: continue
+                wf = 1.0
+                if len(p) == 2: p, wf = p
                 gn = gains[m.name]
                 q = [min(255.0, p[c] * gn[c]) for c in range(3)]
-                w = 1.0 if GRID else luma(q) ** 2 + 1
+                w = 1.0 if GRID else (luma(q) ** 2 + 1) * wf
                 for c in range(3): acc[c] += w * q[c]
                 if best is None or w > best[0]: best = (w, m.name)
                 wsum += w
@@ -215,6 +269,8 @@ if GRID:
 open(f'{out}/jupiter_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + len(buf), 0, 0, 54) + struct.pack('<IiiHHIIiiII', 40, W, H, 1, 24, 0, len(buf), 2835, 2835, 0, 0) + buf)
 info = {'body': 'Jupiter', 'width': W, 'height': H, 'pixels': counts, 'filled': counts['unfilled'],
         'gains_rgb': {k: [round(v, 4) for v in g] for k, g in gains.items()}, 'joins_lat': [64, -64], 'fade': '62 to 66 deg planetographic'}
+if TWILIGHT and not GRID:
+    info['twilight'] = {m.name: {'plateau_luma': round(m.plateau, 1), 'profile_luma_by_5px': [None if v is None else round(v, 1) for v in m.profile]} for m in maps[True]}
 json.dump(info, open(f'{srcdir}/jupiter.json', 'w'), indent=2)
 print(json.dumps(info))
 if PJ35:
