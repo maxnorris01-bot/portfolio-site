@@ -82,3 +82,13 @@ Sources used for builds that did not ship, recorded for reference. Nothing here 
 | NAIF kernels (Juno `juno_rec_orbit.bsp`; Voyager `vg200051.tsc`, `vg2_v02.tf`, `vg2_issna_v02.ti`, `vgr2.ura111.bsp`, `vgr2_nep097.bsp`; `de440s.bsp`, `pck00011.tpc`, `naif0012.tls`) | "may be downloaded and used by anyone" (NAIF rules page) | calculation only |
 | Rings node CKs `vg2_ura_version1_type1_iss_sedr.bc` and `vg2_nep_version1_type1_iss_sedr.bc` | no licence stated; Max accepted them for calculation only | calculation only |
 | VGISS_8206 (Neptune), citation: Showalter, M.R., M.K. Gordon, and D. Olson, VG2 NEPTUNE ISS PROCESSED IMAGES V1.0, VGISS_8201-8210, NASA Planetary Data System, 2013 | as the Uranus volumes (Max) | Neptune build; not shipped |
+
+### PR 5h (2026-11-29): Neptune's north extended from real bands (K3 fill)
+
+| Region | Source | Credit line shown | Notes |
+|---|---|---|---|
+| Neptune north of 27° N | **Estimated, not imaged.** Extended from the Hubble OPAL 2026a map's real bands at 17 to 27° N (`smartfill.py`: mirrored band profile, reflected fine texture, no random numbers). It replaces PR 5d's flat estimate and OPAL's artefacted limb rows at 27 to 30° N. | "… North of 27° N: estimated, not imaged (extended from the Hubble bands at 17–27° N; replaces Hubble's artefacted rows at 27–30° N)." | Mask `sources/neptune-fill-mask.json` (90,846 px). A 12-cycle OPAL median (cycles 22 to 33, CC BY 4.0) for 30 to 47.5 N was tried and failed its checks (`sources/neptune-median.json`). |
+
+**Built but not shipped** (on the local branch `wip/satpov-v2-pr5h-preview`, awaiting Max's decision):
+- **Jupiter:** JunoCam caps; north from SwRI maps PJ54, 62, 65, 66 and 67 (7 Sep 2023 to 24 Nov 2024, dates from the NAIF orbit), south PJ17 and PJ21. CC-BY, credit "NASA / JPL / SwRI / MSSS / Gerald Eichstädt / John Rogers".
+- **Uranus south of 4° N:** Hubble archive (MAST, "licensed under CC0"); WFPC2/PC F547M 1997 and 2001 and ACS/HRC F550M 2003 and 2006, 15 frames.
