@@ -28,6 +28,8 @@ const jobs = [
   // Max's look, not shipped (E13 and the north-pole twilight band, checkpoint 2); build it with --only jupiter-junocam (writes jupiter-junocam.jpg)
   { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
   { name: 'jupiter-junocam', parts: ['jupiter_comp.bmp'], fill: true, preview: true },
+  // PR 5h: Jupiter's caps from JunoCam, north from the lit PJ41 to PJ72 maps (jupiter_v3.py); a preview until Max's look
+  { name: 'jupiter-v3', parts: ['jupiter_v3.bmp'], preview: true },
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   // PR 5f amendment 1: the north cap from OPAL 2018a anchored to 2026a (saturn_north.py), shipped as a labelled E13 exception; 0 fill
   { name: 'saturn', parts: ['saturn_north.bmp'], fill: true, darkRows: true },
