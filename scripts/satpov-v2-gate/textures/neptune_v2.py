@@ -87,7 +87,7 @@ def limb(img):
 geo = {}
 for trip in TRIPLETS:
     for pid in trip:
-        et = sp.scs2e(-32, f'3/{pid[1:6]}:{pid[6:8]}:001')
+        et = sp.scs2e(-32, f'4/{pid[1:6]}:{pid[6:8]}:001')  # partition 4 in 1989 (checked against the index times)
         cmat, _ = sp.ckgp(-32100, sp.sce2c(-32, et), sp.sctiks(-32, '0:01:001') - sp.sctiks(-32, '0:00:001'), 'J2000')
         Mcam = np.array(sp.mxm(sp.pxform('VG2_SCAN_PLATFORM', 'VG2_ISSNA', et), cmat))
         t, lt = sp.spkpos('NEPTUNE BARYCENTER', et, 'J2000', 'LT+S', 'VOYAGER 2'); t = np.array(t)
