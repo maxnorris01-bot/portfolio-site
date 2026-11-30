@@ -5,29 +5,29 @@
   "pixels": {
     "OPAL 2025a": 4475672,
     "blend OPAL/JunoCam": 276328,
-    "unfilled": 0,
-    "PJ24 (26 Dec 2019) (largest weight)": 339766,
-    "PJ34 (8 Jun 2021) (largest weight)": 153921,
-    "PJ35 (largest weight)": 370313,
+    "unfilled": 15513,
+    "PJ24 (26 Dec 2019) (largest weight)": 332028,
+    "PJ34 (8 Jun 2021) (largest weight)": 153437,
+    "PJ35 (largest weight)": 363022,
     "PJ21 (21 Jul 2019) (largest weight)": 635962,
     "PJ17 (21 Dec 2018) (largest weight)": 228038
   },
-  "filled": 0,
+  "filled": 15513,
   "gains_rgb": {
     "PJ24 (26 Dec 2019)": [
-      1.1695,
-      0.9903,
-      0.7931
+      1.1645,
+      0.9855,
+      0.79
     ],
     "PJ34 (8 Jun 2021)": [
-      1.1224,
-      0.9166,
-      0.6932
+      1.1162,
+      0.9115,
+      0.6896
     ],
     "PJ35": [
-      0.973,
-      0.8158,
-      0.6816
+      0.9683,
+      0.812,
+      0.6783
     ],
     "PJ21 (21 Jul 2019)": [
       1.3095,
@@ -59,7 +59,8 @@
         82.8,
         86.7,
         89.8
-      ]
+      ],
+      "cut_px": 10
     },
     "PJ34 (8 Jun 2021)": {
       "plateau_luma": 89.7,
@@ -74,7 +75,8 @@
         59.9,
         64.0,
         69.9
-      ]
+      ],
+      "cut_px": 15
     },
     "PJ35": {
       "plateau_luma": 100.2,
@@ -89,7 +91,8 @@
         99.5,
         99.0,
         96.5
-      ]
+      ],
+      "cut_px": 10
     }
   }
 }
