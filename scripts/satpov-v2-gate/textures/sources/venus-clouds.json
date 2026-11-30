@@ -1,0 +1,163 @@
+{
+  "files": [
+    {
+      "file": "uvi_20180421_100058_283_l3b_v21.nc",
+      "time_utc": "2018-04-21T10:00:58",
+      "hours_from_epoch": -56.0,
+      "B": 29714978.77286294,
+      "pixels_used": 360300
+    },
+    {
+      "file": "uvi_20180421_160111_283_l3b_v21.nc",
+      "time_utc": "2018-04-21T16:01:11",
+      "hours_from_epoch": -50.0,
+      "B": 21630059.567081936,
+      "pixels_used": 716261
+    },
+    {
+      "file": "uvi_20180421_220110_283_l3b_v21.nc",
+      "time_utc": "2018-04-21T22:01:10",
+      "hours_from_epoch": -44.0,
+      "B": 18340741.08670793,
+      "pixels_used": 691314
+    },
+    {
+      "file": "uvi_20180422_040110_283_l3b_v21.nc",
+      "time_utc": "2018-04-22T04:01:10",
+      "hours_from_epoch": -38.0,
+      "B": 15832147.968448685,
+      "pixels_used": 672770
+    },
+    {
+      "file": "uvi_20180422_100112_283_l3b_v21.nc",
+      "time_utc": "2018-04-22T10:01:12",
+      "hours_from_epoch": -32.0,
+      "B": 15596028.784158478,
+      "pixels_used": 658293
+    },
+    {
+      "file": "uvi_20180422_160111_283_l3b_v21.nc",
+      "time_utc": "2018-04-22T16:01:11",
+      "hours_from_epoch": -26.0,
+      "B": 14396055.014759187,
+      "pixels_used": 645939
+    },
+    {
+      "file": "uvi_20180423_060110_283_l3b_v21.nc",
+      "time_utc": "2018-04-23T06:01:10",
+      "hours_from_epoch": -12.0,
+      "B": 14350891.51543267,
+      "pixels_used": 623117
+    },
+    {
+      "file": "uvi_20180423_120111_283_l3b_v21.nc",
+      "time_utc": "2018-04-23T12:01:11",
+      "hours_from_epoch": -6.0,
+      "B": 14379679.746482,
+      "pixels_used": 614798
+    },
+    {
+      "file": "uvi_20180423_180112_283_l3b_v21.nc",
+      "time_utc": "2018-04-23T18:01:12",
+      "hours_from_epoch": 0.0,
+      "B": 14855327.819231227,
+      "pixels_used": 607109
+    },
+    {
+      "file": "uvi_20180424_060111_283_l3b_v21.nc",
+      "time_utc": "2018-04-24T06:01:11",
+      "hours_from_epoch": 12.0,
+      "B": 13984696.593976108,
+      "pixels_used": 592689
+    },
+    {
+      "file": "uvi_20180424_120111_283_l3b_v21.nc",
+      "time_utc": "2018-04-24T12:01:11",
+      "hours_from_epoch": 18.0,
+      "B": 14218014.165769428,
+      "pixels_used": 586115
+    },
+    {
+      "file": "uvi_20180424_180110_283_l3b_v21.nc",
+      "time_utc": "2018-04-24T18:01:10",
+      "hours_from_epoch": 24.0,
+      "B": 14046014.410567278,
+      "pixels_used": 579737
+    },
+    {
+      "file": "uvi_20180425_000112_283_l3b_v21.nc",
+      "time_utc": "2018-04-25T00:01:12",
+      "hours_from_epoch": 30.0,
+      "B": 13790885.571146937,
+      "pixels_used": 573479
+    },
+    {
+      "file": "uvi_20180425_120111_283_l3b_v21.nc",
+      "time_utc": "2018-04-25T12:01:11",
+      "hours_from_epoch": 42.0,
+      "B": 12658080.191788554,
+      "pixels_used": 561520
+    },
+    {
+      "file": "uvi_20180425_180112_283_l3b_v21.nc",
+      "time_utc": "2018-04-25T18:01:12",
+      "hours_from_epoch": 48.0,
+      "B": 12210850.076977594,
+      "pixels_used": 555759
+    },
+    {
+      "file": "uvi_20180426_000111_283_l3b_v21.nc",
+      "time_utc": "2018-04-26T00:01:11",
+      "hours_from_epoch": 54.0,
+      "B": 11757931.474434104,
+      "pixels_used": 550004
+    },
+    {
+      "file": "uvi_20180426_110111_283_l3b_v21.nc",
+      "time_utc": "2018-04-26T11:01:11",
+      "hours_from_epoch": 65.0,
+      "B": 11013039.108657425,
+      "pixels_used": 539581
+    }
+  ],
+  "epoch_utc": "2018-04-23T18:01:12",
+  "rate_deg_per_day": 86.0,
+  "minnaert_k": 0.4581,
+  "stretch": {
+    "lo": 0.5851987044931439,
+    "hi": 1.603536709235427
+  },
+  "size": [
+    2048,
+    1024
+  ],
+  "convention": "row 0 at 90 N; left edge 0 E, east to the right (cloud longitude at the epoch)",
+  "coverage_area_fraction": 0.990897,
+  "uncovered_pixels": 178131,
+  "rows_not_fully_covered": {
+    "count": 108,
+    "north_most_lat": 89.91,
+    "south_most_lat": -89.91,
+    "lat_list_head": [
+      89.91,
+      89.74,
+      89.56,
+      89.38,
+      89.21,
+      89.03
+    ],
+    "lat_list_tail": [
+      -89.03,
+      -89.21,
+      -89.38,
+      -89.56,
+      -89.74,
+      -89.91
+    ]
+  },
+  "maps_per_pixel": {
+    "min": 0,
+    "median": 5.0,
+    "max": 10
+  }
+}

@@ -24,8 +24,10 @@ const jobs = [
   { name: 'mercury', parts: ['mercury.jpg'] },
   { name: 'venus', parts: ['venus_w.png', 'venus_e.png'], join: true },
   // PR 5b: Jupiter stopped under J3 (jupiter.py's JunoCam composite left 20,984 cap pixels without real data); PR 5's job and file stay
-  // PR 5g (Max's decision after checkpoint 1): the JunoCam caps (jupiter.py with PJ35 as a third north map), no pixel left without real data
-  { name: 'jupiter', parts: ['jupiter_comp.bmp'], fill: true },
+  // PR 5b: Jupiter stopped under J3; PR 5's job and file stay. PR 5g: the JunoCam caps (jupiter.py --pj35 --twilight) are a preview for
+  // Max's look, not shipped (E13 and the north-pole twilight band, checkpoint 2); build it with --only jupiter-junocam (writes jupiter-junocam.jpg)
+  { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
+  { name: 'jupiter-junocam', parts: ['jupiter_comp.bmp'], fill: true, preview: true },
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   // PR 5f amendment 1: the north cap from OPAL 2018a anchored to 2026a (saturn_north.py), shipped as a labelled E13 exception; 0 fill
   { name: 'saturn', parts: ['saturn_north.bmp'], fill: true, darkRows: true },
@@ -34,9 +36,10 @@ const jobs = [
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
   { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
-  // PR 5g: Venus's UV cloud tops (venus_clouds.py), grey, no fill (uncovered polar pixels stay black and are reported, not filled)
-  { name: 'venus-clouds', parts: ['venus_clouds.bmp'] },
-].filter((j) => !only || only.includes(j.name))
+  // PR 5g: Venus's UV cloud tops (venus_clouds.py), grey, no fill (uncovered polar pixels stay black and are reported, not filled);
+  // a preview, not shipped (99.09% coverage, checkpoint 2)
+  { name: 'venus-clouds', parts: ['venus_clouds.bmp'], preview: true },
+].filter((j) => (only ? only.includes(j.name) : !j.preview)) // PR 5g: preview jobs only when named
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage()
 for (const j of jobs) {
