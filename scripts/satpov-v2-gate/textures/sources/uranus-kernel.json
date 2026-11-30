@@ -1,0 +1,299 @@
+{
+  "kernels": [
+    "de440s.bsp",
+    "naif0012.tls",
+    "pck00011.tpc",
+    "vg200051.tsc",
+    "vg2_issna_v02.ti",
+    "vg2_ura_version1_type1_iss_sedr.bc",
+    "vg2_v02.tf",
+    "vgr2.ura111.bsp"
+  ],
+  "frames": {
+    "C2681155": {
+      "camera": "VG2_ISSWA",
+      "ck_time_offset_s": 0.0,
+      "sub_observer_spice": [
+        -69.311,
+        248.278
+      ],
+      "scale_urad_per_px": 59.501,
+      "kernel_twist_deg": 265.24,
+      "ue_vn_handedness_deg": 0.0,
+      "accuracy_boresight_px": {
+        "kernel_centre": [
+          519.7,
+          398.7
+        ],
+        "limb_fit_centre": [
+          518.0,
+          390.2
+        ],
+        "offset_px": 8.6
+      },
+      "accuracy_vs_5d_bright_side_deg": -7.3,
+      "pole_check": {
+        "zonal_fit_offset_from_kernel_deg": 20.0,
+        "on_search_edge": true,
+        "score_best": 0.001829,
+        "score_kernel": 0.002558,
+        "fitted_pole_lat_under_kernel": -82.97,
+        "pass": false,
+        "control_kernel_plus_30": {
+          "score": 0.001591,
+          "pole_lat": -86.47,
+          "fails": false
+        }
+      }
+    },
+    "C2681219": {
+      "camera": "VG2_ISSWA",
+      "ck_time_offset_s": 0.0,
+      "sub_observer_spice": [
+        -69.269,
+        255.044
+      ],
+      "scale_urad_per_px": 59.566,
+      "kernel_twist_deg": 264.63,
+      "ue_vn_handedness_deg": 0.0,
+      "accuracy_boresight_px": {
+        "kernel_centre": [
+          624.7,
+          351.6
+        ],
+        "limb_fit_centre": [
+          618.8,
+          340.7
+        ],
+        "offset_px": 12.3
+      },
+      "accuracy_vs_5d_bright_side_deg": -4.79,
+      "pole_check": {
+        "zonal_fit_offset_from_kernel_deg": 20.0,
+        "on_search_edge": true,
+        "score_best": 0.001485,
+        "score_kernel": 0.002496,
+        "fitted_pole_lat_under_kernel": -82.95,
+        "pass": false,
+        "control_kernel_plus_30": {
+          "score": 0.001144,
+          "pole_lat": -86.46,
+          "fails": false
+        }
+      }
+    },
+    "C2654725": {
+      "camera": "VG2_ISSNA",
+      "ck_time_offset_s": 0.0,
+      "sub_observer_spice": [
+        -72.506,
+        141.549
+      ],
+      "scale_urad_per_px": 7.911,
+      "kernel_twist_deg": 326.1,
+      "ue_vn_handedness_deg": -0.0,
+      "accuracy_boresight_px": {
+        "kernel_centre": [
+          609.2,
+          486.7
+        ],
+        "limb_fit_centre": [
+          495.9,
+          454.4
+        ],
+        "offset_px": 117.9
+      },
+      "accuracy_vs_5d_bright_side_deg": -4.72,
+      "pole_check": {
+        "zonal_fit_offset_from_kernel_deg": 4.5,
+        "on_search_edge": false,
+        "score_best": 0.000175,
+        "score_kernel": 0.000214,
+        "fitted_pole_lat_under_kernel": -88.65,
+        "pass": false,
+        "control_kernel_plus_30": {
+          "score": 0.001505,
+          "pole_lat": -82.39,
+          "fails": true
+        }
+      }
+    },
+    "C2654707": {
+      "camera": "VG2_ISSNA",
+      "ck_time_offset_s": 0.0,
+      "sub_observer_spice": [
+        -72.506,
+        136.536
+      ],
+      "scale_urad_per_px": 7.927,
+      "kernel_twist_deg": 326.05,
+      "ue_vn_handedness_deg": -0.0,
+      "accuracy_boresight_px": {
+        "kernel_centre": [
+          559.7,
+          441.8
+        ],
+        "limb_fit_centre": [
+          453.9,
+          420.8
+        ],
+        "offset_px": 107.8
+      },
+      "accuracy_vs_5d_bright_side_deg": -1.37,
+      "pole_check": {
+        "zonal_fit_offset_from_kernel_deg": 5.75,
+        "on_search_edge": false,
+        "score_best": 0.000156,
+        "score_kernel": 0.000207,
+        "fitted_pole_lat_under_kernel": -88.27,
+        "pass": false,
+        "control_kernel_plus_30": {
+          "score": 0.001035,
+          "pole_lat": -82.76,
+          "fails": true
+        }
+      }
+    },
+    "C2651855": {
+      "camera": "VG2_ISSNA",
+      "ck_time_offset_s": 0.0,
+      "sub_observer_spice": [
+        -72.543,
+        25.31
+      ],
+      "scale_urad_per_px": 7.896,
+      "kernel_twist_deg": 326.14,
+      "ue_vn_handedness_deg": -0.0,
+      "accuracy_boresight_px": {
+        "kernel_centre": [
+          402.9,
+          487.3
+        ],
+        "limb_fit_centre": [
+          366.3,
+          484.2
+        ],
+        "offset_px": 36.8
+      },
+      "accuracy_vs_5d_bright_side_deg": -7.37,
+      "pole_check": {
+        "zonal_fit_offset_from_kernel_deg": 10.25,
+        "on_search_edge": false,
+        "score_best": 0.000136,
+        "score_kernel": 0.000338,
+        "fitted_pole_lat_under_kernel": -86.93,
+        "pass": false,
+        "control_kernel_plus_30": {
+          "score": 0.000877,
+          "pole_lat": -84.1,
+          "fails": true
+        }
+      }
+    },
+    "C2651837": {
+      "camera": "VG2_ISSNA",
+      "ck_time_offset_s": 0.0,
+      "sub_observer_spice": [
+        -72.543,
+        20.297
+      ],
+      "scale_urad_per_px": 7.904,
+      "kernel_twist_deg": 326.15,
+      "ue_vn_handedness_deg": -0.0,
+      "accuracy_boresight_px": {
+        "kernel_centre": [
+          596.6,
+          422.8
+        ],
+        "limb_fit_centre": [
+          545.2,
+          417.0
+        ],
+        "offset_px": 51.7
+      },
+      "accuracy_vs_5d_bright_side_deg": -3.43,
+      "pole_check": {
+        "zonal_fit_offset_from_kernel_deg": 14.25,
+        "on_search_edge": false,
+        "score_best": 0.000306,
+        "score_kernel": 0.000513,
+        "fitted_pole_lat_under_kernel": -85.74,
+        "pass": false,
+        "control_kernel_plus_30": {
+          "score": 0.000603,
+          "pole_lat": -85.29,
+          "fails": true
+        }
+      }
+    }
+  },
+  "axis_convention": {
+    "used": "u=+x v=-y",
+    "sun_minus_bright_side_deg_by_convention": {
+      "u=+x v=+y": [
+        47.05,
+        50.69,
+        -64.5,
+        -61.07,
+        -67.13,
+        -63.21
+      ],
+      "u=+x v=-y": [
+        -7.3,
+        -4.79,
+        -4.72,
+        -1.37,
+        -7.37,
+        -3.43
+      ],
+      "u=-x v=+y": [
+        172.7,
+        175.21,
+        175.28,
+        178.63,
+        172.63,
+        176.57
+      ],
+      "u=-x v=-y": [
+        -132.95,
+        -129.31,
+        115.5,
+        118.93,
+        112.87,
+        116.79
+      ],
+      "u=+y v=+x": [
+        82.7,
+        85.21,
+        85.28,
+        88.63,
+        82.63,
+        86.57
+      ],
+      "u=+y v=-x": [
+        -42.95,
+        -39.31,
+        -154.5,
+        -151.07,
+        -157.13,
+        -153.21
+      ],
+      "u=-y v=+x": [
+        137.05,
+        140.69,
+        25.5,
+        28.93,
+        22.87,
+        26.79
+      ],
+      "u=-y v=-x": [
+        -97.3,
+        -94.79,
+        -94.72,
+        -91.37,
+        -97.37,
+        -93.43
+      ]
+    }
+  }
+}

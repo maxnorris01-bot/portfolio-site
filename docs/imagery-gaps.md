@@ -144,3 +144,14 @@
 **Saturn: closed, 0% fill.** North of 70.6 N now comes from Hubble OPAL 2018a (6 Jun 2018), anchored to 2026a with a 3° blend. It ships as a **labelled E13 exception**: 1,531 outlier pixels at 72.4 to 69.4 N, at the join, with none inside the cap. Real feature or artefact: not verified. See `docs/satpov-v2-pr5f-rules-amendment-1.md`.
 
 **Jupiter: still open** (PR 5's labelled polar caps). JunoCam PJ36 could not be registered to PJ35 (best NCC 0.209 against the 0.6 required; the two halves disagree), so its geometry is unverified.
+
+## PR 5g (2026-11-29): imagery close-out, all four items recorded as decided
+
+- **Venus cloud tops: dropped by Max.** Cloud tops have no data poleward of about 80°, because Akatsuki never sees the poles; the Akatsuki UVI composite covered 99.09% of the globe. Radar only. The gate scripts and evidence are kept as docs.
+- **Jupiter: keeps PR 5's texture (decided).** The JunoCam caps (PJ35 added, 0 pixels without data) showed a twilight band across the north pole. Amendments 1 (twilight correction) and 2 (cut the dimmest twilight, 15,513 labelled pixels at 81.65 to 88.65 N) weakened it but left it visible. E13 also failed (a: 133 north, 158 south, against 25). PR 5b's cap-grid anomaly is sampling (proved: 178 → 9 → 2 → 0 wrong as the synthetic maps' resolution doubles; the 30° control fails everywhere).
+- **Uranus south: keeps the labelled fill (decided).** Amendment 1 took the rotation from the images; one pair passed the pole check (−89.62; control −81.44). Amendment 2 fixed the brightened edge, but E13 (b) still failed at 19 against 18 (3 pixels), with 53.84% coverage and a 42,523-pixel gap.
+- **Neptune north: keeps the PR 5d estimate north of 30 N (decided).**
+  - **Rotation:** the kernel rotation did not verify (1 of 18 poles at 89 S). The image rotation passed on all 6 triplets.
+  - **E13 (b) failed:** amendment 1, 32 against 19; amendment 2, 31 against 19. Amendment 2 also left the estimate in visible blocks.
+  - **Note:** main's shipped Neptune gives 33 against 19 on the same check; most outliers are OPAL's own bright spots at 26 to 30.5 N.
+  - **Real-data limit:** Voyager's lit and usable data reach 56.5 N at best (whole-disc frames under 70 to 75°: 40 to 45.5 N). Webb 2022: the pole is "just out of view". No Hubble polar map was found.

@@ -1,0 +1,13 @@
+{
+  "body": "jupiter",
+  "pole": "south",
+  "estimated_rows": [
+    1520,
+    1799
+  ],
+  "blend_rows": [
+    1520,
+    1559
+  ],
+  "filled_pixels": 15513
+}

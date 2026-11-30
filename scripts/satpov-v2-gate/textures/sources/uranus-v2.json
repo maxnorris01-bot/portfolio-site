@@ -1,0 +1,69 @@
+{
+  "pairs": [
+    {
+      "green": "C2681155",
+      "blue": "C2681219",
+      "green_fit_from_kernel_deg": 20.0,
+      "within_kernel_accuracy": false,
+      "blue_fit_from_kernel_deg": 20.0,
+      "pole_check_lat": -90.0,
+      "pole_check_pass": true,
+      "control_plus30_lat": -79.49,
+      "control_fails": true,
+      "used": false
+    },
+    {
+      "green": "C2654725",
+      "blue": "C2654707",
+      "green_fit_from_kernel_deg": 4.5,
+      "within_kernel_accuracy": true,
+      "blue_fit_from_kernel_deg": 5.75,
+      "pole_check_lat": -89.62,
+      "pole_check_pass": true,
+      "control_plus30_lat": -81.44,
+      "control_fails": true,
+      "used": true
+    },
+    {
+      "green": "C2651855",
+      "blue": "C2651837",
+      "green_fit_from_kernel_deg": 10.25,
+      "within_kernel_accuracy": true,
+      "blue_fit_from_kernel_deg": 14.25,
+      "pole_check_lat": -88.8,
+      "pole_check_pass": false,
+      "control_plus30_lat": -82.26,
+      "control_fails": true,
+      "used": false
+    }
+  ],
+  "used_frames": [
+    "C2654725",
+    "C2654707"
+  ],
+  "frame_gains": {
+    "C2654725": 1.0,
+    "C2654707": 0.9090982793389534
+  },
+  "anchor_gain": 0.030520740466639242,
+  "tint_rgb_per_luma": [
+    0.6727,
+    1.0883,
+    1.0886
+  ],
+  "opal_band_luma": 206.1,
+  "coverage_pct_area_rows_172_360": 53.84,
+  "gap_pixels": 42523,
+  "northernmost_voyager_lat": -12.5,
+  "e5": {
+    "join_max_channel_diff": 0.0,
+    "reference": 5.49,
+    "pass": true
+  },
+  "e13": {
+    "reference_a": 13.0,
+    "reference_b": 18.0,
+    "note": "references from each used frame alone (the Voyager zone against its own smoothness); measured with --check on the shipped texture"
+  },
+  "amendment": 2
+}
