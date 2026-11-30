@@ -67,7 +67,7 @@ for j in gap_rows:
 # feather: masked pixels within 3 px of a real pixel blend toward the real neighbourhood's synthesis (keeps the join seamless)
 dist = np.where(mask, 99, 0).astype(float)
 for _ in range(3):
-    p = np.pad(dist, 1, mode='edge'); p[:, 0], p[:, -1] = dist[:, -1], dist[:, 0]
+    p = np.pad(dist, 1, mode='edge'); p[1:-1, 0], p[1:-1, -1] = dist[:, -1], dist[:, 0]  # longitude wraps
     dist = np.minimum(dist, np.minimum.reduce([p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]]) + 1)
 alpha = np.clip(dist / 3.0, 0, 1)[..., None]
 outimg = np.where(mask[..., None], alpha * syn + (1 - alpha) * img, img)
