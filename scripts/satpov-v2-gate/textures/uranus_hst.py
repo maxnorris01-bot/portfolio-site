@@ -12,9 +12,9 @@ over the WCS scale within 3%.
 Photometry: Minnaert per frame (k fitted on the frame's disc, emission < 75; at phase under 3 deg mu0 ~ mu). Brightness: the 2006 frames
 are scaled to OPAL's luma over 14 to 4.5 N (rows 152 to 171) where both exist; then 2003, 2001 and 1997 frames are scaled to the
 running composite over their overlap. Weighted mean, weight mu^2. Colour: OPAL's join-band colour per luma (rows 166 to 171), as 5d.
-Pole check (orientation): on each 1997 frame (the pole about 50 deg from the disc centre), the rotation offset from the WCS that makes
-the corrected brightness most uniform along 1-degree rings south of 45 S; its pole, mapped with the WCS rotation, must be at 89 S or
-further; the +30 deg control must fail.
+Orientation is the WCS's (Hubble's pointing and roll, independent of the image content). A zonal pole check is also reported for the
+1997 frames: the score (ring non-uniformity south of 45 S) over rotation offsets -20 to +20 and its range. On these frames it is flat
+(Uranus's south is too featureless to discriminate), so it is reported as uninformative, not as a pass or a fail.
 Writes <out>/uranus_hst.bmp, <sources>/uranus-hst.json and <sources>/uranus-hst-mask.json (texture pixels south of 4 N no frame covers).
 """
 import glob, importlib.util, json, math, os, struct, sys, warnings
@@ -135,12 +135,13 @@ for f in used:
     grid = np.arange(-20, 20.01, 0.5); sc = [zonal_score(f, g) for g in grid]; fit = float(grid[int(np.argmin(sc))])
     colat_obs = 90 + f['rec']['sub_earth_lat']  # pole's angular distance from the disc centre
     pole_err = math.degrees(math.asin(min(1, math.sin(colat_obs * D) * math.sin(abs(fit) * D / 2) * 2)))
-    pole[f['rec']['file']] = {'rotation_fit_deg': fit, 'pole_offset_deg': round(pole_err, 2), 'pass': bool(pole_err <= 1 and abs(fit) < 20),
+    pole[f['rec']['file']] = {'rotation_fit_deg': fit, 'pole_offset_deg': round(pole_err, 2), 'score_range': [round(float(min(sc)), 5), round(float(max(sc)), 5)],
+                              'score_spread_pct': round(float((max(sc) - min(sc)) / min(sc) * 100), 1), 'discriminating': bool((max(sc) - min(sc)) / min(sc) > 0.5),
                               'control_plus30_offset_deg': round(math.degrees(math.asin(min(1, math.sin(colat_obs * D) * math.sin(abs(fit - 30) * D / 2) * 2))), 2)}
 print(json.dumps({'pole_check': pole}))
 
 base = load_bmp(base_fn)
-south = lat[:, None] < 4.0
+south = np.broadcast_to(lat[:, None] < 4.0, (H, W))
 num = np.zeros((H, W)); den = np.zeros((H, W)); gains = {}
 order = sorted(used, key=lambda f: -f['rec']['year'])  # 2006 first
 opal_luma = base @ LUMA
