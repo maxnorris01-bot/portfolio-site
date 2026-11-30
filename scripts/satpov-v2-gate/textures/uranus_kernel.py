@@ -23,6 +23,7 @@ Writes <sources dir>/uranus-kernel.json.
 """
 import glob, json, math, sys
 import numpy as np
+np.seterr(all='ignore')  # macOS Accelerate matmul raises spurious warnings on finite inputs
 import spiceypy as sp
 
 kdir, fdir, navf, srcdir = sys.argv[1:5]
@@ -102,9 +103,9 @@ for pid, g in geo.items():
         'kernel_twist_deg': round(math.degrees(th_k) % 360, 2), 'ue_vn_handedness_deg': round(hand, 2),
         'accuracy_boresight_px': {'kernel_centre': [round(pred[0], 1), round(pred[1], 1)], 'limb_fit_centre': [round(cx, 1), round(cy, 1)], 'offset_px': round(math.hypot(pred[0] - cx, pred[1] - cy), 1)},
         'accuracy_vs_5d_bright_side_deg': round((math.degrees(img_ang(g, g['S'])) - n['measured_deg'] + 180) % 360 - 180, 2),
-        'pole_check': {'zonal_fit_offset_from_kernel_deg': fit, 'on_search_edge': abs(fit) >= 20, 'score_best': round(sc[i], 6), 'score_kernel': round(score(th_k), 6),
-                       'fitted_pole_lat_under_kernel': round(p_k, 2), 'pass': p_k <= -89 and abs(fit) < 20,
-                       'control_kernel_plus_30': {'score': round(s30, 6), 'pole_lat': round(p_c, 2), 'fails': s30 > sc[i] and p_c > -89}}}
+        'pole_check': {'zonal_fit_offset_from_kernel_deg': fit, 'on_search_edge': bool(abs(fit) >= 20), 'score_best': round(sc[i], 6), 'score_kernel': round(score(th_k), 6),
+                       'fitted_pole_lat_under_kernel': round(p_k, 2), 'pass': bool(p_k <= -89 and abs(fit) < 20),
+                       'control_kernel_plus_30': {'score': round(s30, 6), 'pole_lat': round(p_c, 2), 'fails': bool(s30 > sc[i] and p_c > -89)}}}
 json.dump(out, open(f'{srcdir}/uranus-kernel.json', 'w'), indent=2)
 for pid, f in out['frames'].items():
     pc = f['pole_check']
