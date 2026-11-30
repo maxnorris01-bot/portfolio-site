@@ -1,0 +1,2252 @@
+{
+  "1997": {
+    "window": [
+      "1997-07-25",
+      "1997-08-05"
+    ],
+    "sub_earth_lat": -40.4,
+    "latitudes_shown": [
+      -90,
+      34.6
+    ],
+    "observations": [
+      {
+        "obs_id": "u43h0201m",
+        "instrument": "WFPC2/WFC",
+        "filters": "FQCH4N",
+        "exptime_s": 40,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:25"
+      },
+      {
+        "obs_id": "u43h0202m",
+        "instrument": "WFPC2/WFC",
+        "filters": "F1042M",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:28"
+      },
+      {
+        "obs_id": "u43h0203m",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:35"
+      },
+      {
+        "obs_id": "u43h0204m",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:38"
+      },
+      {
+        "obs_id": "u43h0205m",
+        "instrument": "WFPC2/PC",
+        "filters": "F785LP",
+        "exptime_s": 80,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:43"
+      },
+      {
+        "obs_id": "u43h0206m",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:47"
+      },
+      {
+        "obs_id": "u43h0207m",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:52"
+      },
+      {
+        "obs_id": "u43h0208m",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 400,
+        "proposal": "7429",
+        "start_utc": "1997-07-25 15:56"
+      },
+      {
+        "obs_id": "n43h05b3q",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F160W",
+        "exptime_s": 127.9236,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 08:08"
+      },
+      {
+        "obs_id": "n43h05b5q",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F171M",
+        "exptime_s": 175.9028,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 08:10"
+      },
+      {
+        "obs_id": "n43h05b7q",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F187W",
+        "exptime_s": 127.9236,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 08:13"
+      },
+      {
+        "obs_id": "n43h05b8q",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F204M",
+        "exptime_s": 175.9028,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 08:16"
+      },
+      {
+        "obs_id": "n43h05baq",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F160W",
+        "exptime_s": 127.9236,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:30"
+      },
+      {
+        "obs_id": "n43h05bcq",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F171M",
+        "exptime_s": 175.9028,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:33"
+      },
+      {
+        "obs_id": "n43h05beq",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F187W",
+        "exptime_s": 127.9236,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:36"
+      },
+      {
+        "obs_id": "n43h05bfq",
+        "instrument": "NICMOS/NIC2",
+        "filters": "F204M",
+        "exptime_s": 175.9028,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:39"
+      },
+      {
+        "obs_id": "n43h05bhq",
+        "instrument": "NICMOS/NIC1",
+        "filters": "F108N",
+        "exptime_s": 191.9612,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:46"
+      },
+      {
+        "obs_id": "n43h05bkq",
+        "instrument": "NICMOS/NIC1",
+        "filters": "F165M",
+        "exptime_s": 127.9236,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:50"
+      },
+      {
+        "obs_id": "n43h05blq",
+        "instrument": "NICMOS/NIC1",
+        "filters": "F108N",
+        "exptime_s": 191.9612,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:53"
+      },
+      {
+        "obs_id": "n43h05bpq",
+        "instrument": "NICMOS/NIC1",
+        "filters": "F165M",
+        "exptime_s": 127.9236,
+        "proposal": "7429",
+        "start_utc": "1997-07-28 09:57"
+      },
+      {
+        "obs_id": "u43h0101m",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 22:39"
+      },
+      {
+        "obs_id": "u43h0102m",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 10,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 22:44"
+      },
+      {
+        "obs_id": "u43h0103m",
+        "instrument": "WFPC2/PC",
+        "filters": "F631N",
+        "exptime_s": 100,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 22:47"
+      },
+      {
+        "obs_id": "u43h0104m",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 22:51"
+      },
+      {
+        "obs_id": "u43h0105m",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 22:56"
+      },
+      {
+        "obs_id": "u43h0106m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 160,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 23:04"
+      },
+      {
+        "obs_id": "u43h0107m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 400,
+        "proposal": "7429",
+        "start_utc": "1997-07-29 23:08"
+      },
+      {
+        "obs_id": "u3y30101m",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 26,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:24"
+      },
+      {
+        "obs_id": "u3y30102m",
+        "instrument": "WFPC2/PC",
+        "filters": "F467M",
+        "exptime_s": 10,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:27"
+      },
+      {
+        "obs_id": "u3y30103m",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 2.6,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:30"
+      },
+      {
+        "obs_id": "u3y30104m",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 100,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:33"
+      },
+      {
+        "obs_id": "u3y30105m",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 50,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:37"
+      },
+      {
+        "obs_id": "u3y30106m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 100,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:42"
+      },
+      {
+        "obs_id": "u3y30107m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:49"
+      },
+      {
+        "obs_id": "u3y30108m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 13:58"
+      },
+      {
+        "obs_id": "u3y30109m",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 600,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 14:58"
+      },
+      {
+        "obs_id": "u3y3010am",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 600,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 15:11"
+      },
+      {
+        "obs_id": "u3y3010bm",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 50,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 15:25"
+      },
+      {
+        "obs_id": "u3y3010cm",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 15:32"
+      },
+      {
+        "obs_id": "u3y30201m",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 26,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:28"
+      },
+      {
+        "obs_id": "u3y30202m",
+        "instrument": "WFPC2/PC",
+        "filters": "F467M",
+        "exptime_s": 10,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:31"
+      },
+      {
+        "obs_id": "u3y30203m",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 2.6,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:34"
+      },
+      {
+        "obs_id": "u3y30204m",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 100,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:37"
+      },
+      {
+        "obs_id": "u3y30205m",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 50,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:41"
+      },
+      {
+        "obs_id": "u3y30206m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 100,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:46"
+      },
+      {
+        "obs_id": "u3y30207m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 21:53"
+      },
+      {
+        "obs_id": "u3y30208m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 22:02"
+      },
+      {
+        "obs_id": "u3y30209m",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 600,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 23:02"
+      },
+      {
+        "obs_id": "u3y3020am",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 600,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 23:15"
+      },
+      {
+        "obs_id": "u3y3020bm",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 50,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 23:29"
+      },
+      {
+        "obs_id": "u3y3020cm",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-07-31 23:36"
+      },
+      {
+        "obs_id": "u3y30301m",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 26,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 13:35"
+      },
+      {
+        "obs_id": "u3y30302m",
+        "instrument": "WFPC2/PC",
+        "filters": "F467M",
+        "exptime_s": 10,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 13:38"
+      },
+      {
+        "obs_id": "u3y30303m",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 2.6,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 13:41"
+      },
+      {
+        "obs_id": "u3y30304m",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 100,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 13:44"
+      },
+      {
+        "obs_id": "u3y30305m",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 50,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 13:48"
+      },
+      {
+        "obs_id": "u3y30306m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 100,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 13:53"
+      },
+      {
+        "obs_id": "u3y30307m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 14:01"
+      },
+      {
+        "obs_id": "u3y30308m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 14:10"
+      },
+      {
+        "obs_id": "u3y30309m",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 600,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 15:10"
+      },
+      {
+        "obs_id": "u3y3030am",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 600,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 15:23"
+      },
+      {
+        "obs_id": "u3y3030bm",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 50,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 15:37"
+      },
+      {
+        "obs_id": "u3y3030cm",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 350,
+        "proposal": "6818",
+        "start_utc": "1997-08-01 15:44"
+      }
+    ],
+    "by_instrument_filter": {
+      "NICMOS/NIC1 F108N": 2,
+      "NICMOS/NIC1 F165M": 2,
+      "NICMOS/NIC2 F160W": 2,
+      "NICMOS/NIC2 F171M": 2,
+      "NICMOS/NIC2 F187W": 2,
+      "NICMOS/NIC2 F204M": 2,
+      "WFPC2/PC F255W": 8,
+      "WFPC2/PC F336W": 4,
+      "WFPC2/PC F380W": 1,
+      "WFPC2/PC F467M": 3,
+      "WFPC2/PC F547M": 4,
+      "WFPC2/PC F631N": 1,
+      "WFPC2/PC F658N": 1,
+      "WFPC2/PC F673N": 4,
+      "WFPC2/PC F785LP": 1,
+      "WFPC2/PC F850LP": 2,
+      "WFPC2/PC F953N": 6,
+      "WFPC2/PC FQCH4N15": 3,
+      "WFPC2/PC FQCH4P15": 11,
+      "WFPC2/WFC F1042M": 1,
+      "WFPC2/WFC FQCH4N": 1
+    }
+  },
+  "2001": {
+    "window": [
+      "2001-07-08",
+      "2001-07-18"
+    ],
+    "sub_earth_lat": -23.2,
+    "latitudes_shown": [
+      -90,
+      51.8
+    ],
+    "observations": [
+      {
+        "obs_id": "u6ee0101r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 04:49"
+      },
+      {
+        "obs_id": "u6ee0102r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 04:54"
+      },
+      {
+        "obs_id": "u6ee0103r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 04:57"
+      },
+      {
+        "obs_id": "u6ee0104r",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 05:02"
+      },
+      {
+        "obs_id": "u6ee0105r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 05:10"
+      },
+      {
+        "obs_id": "u6ee0106m",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 10,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 05:22"
+      },
+      {
+        "obs_id": "u6ee0107r",
+        "instrument": "WFPC2/PC",
+        "filters": "F467M",
+        "exptime_s": 60,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 05:25"
+      },
+      {
+        "obs_id": "u6ee0108r",
+        "instrument": "WFPC2/WFC",
+        "filters": "FQCH4N",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 05:31"
+      },
+      {
+        "obs_id": "u6ee0201r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 09:38"
+      },
+      {
+        "obs_id": "u6ee0202r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 09:43"
+      },
+      {
+        "obs_id": "u6ee0203r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 09:46"
+      },
+      {
+        "obs_id": "u6ee0204r",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 09:51"
+      },
+      {
+        "obs_id": "u6ee0205m",
+        "instrument": "WFPC2/PC",
+        "filters": "F631N",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 09:54"
+      },
+      {
+        "obs_id": "u6ee0206r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 09:59"
+      },
+      {
+        "obs_id": "u6ee0207r",
+        "instrument": "WFPC2/PC",
+        "filters": "F588N",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 10:04"
+      },
+      {
+        "obs_id": "u6ee0208r",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 10:07"
+      },
+      {
+        "obs_id": "u6ee0209r",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 10:11"
+      },
+      {
+        "obs_id": "u6ee020ar",
+        "instrument": "WFPC2/WFC",
+        "filters": "FQCH4N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 10:17"
+      },
+      {
+        "obs_id": "u6ee0301r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:27"
+      },
+      {
+        "obs_id": "u6ee0302m",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:32"
+      },
+      {
+        "obs_id": "u6ee0303r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:35"
+      },
+      {
+        "obs_id": "u6ee0304r",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:40"
+      },
+      {
+        "obs_id": "u6ee0305r",
+        "instrument": "WFPC2/PC",
+        "filters": "F439W",
+        "exptime_s": 35,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:43"
+      },
+      {
+        "obs_id": "u6ee0306r",
+        "instrument": "WFPC2/PC",
+        "filters": "F300W",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:46"
+      },
+      {
+        "obs_id": "u6ee0307r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:51"
+      },
+      {
+        "obs_id": "u6ee0308r",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 14:56"
+      },
+      {
+        "obs_id": "u6ee0309r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 15:04"
+      },
+      {
+        "obs_id": "u6ee0401r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:16"
+      },
+      {
+        "obs_id": "u6ee0402r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:21"
+      },
+      {
+        "obs_id": "u6ee0403r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:24"
+      },
+      {
+        "obs_id": "u6ee0404r",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:29"
+      },
+      {
+        "obs_id": "u6ee0405r",
+        "instrument": "WFPC2/PC",
+        "filters": "F631N",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:32"
+      },
+      {
+        "obs_id": "u6ee0406r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:37"
+      },
+      {
+        "obs_id": "u6ee0407r",
+        "instrument": "WFPC2/PC",
+        "filters": "F588N",
+        "exptime_s": 80,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:47"
+      },
+      {
+        "obs_id": "u6ee0408r",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 19:51"
+      },
+      {
+        "obs_id": "u6ee0501r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:29"
+      },
+      {
+        "obs_id": "u6ee0502r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:34"
+      },
+      {
+        "obs_id": "u6ee0503r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:37"
+      },
+      {
+        "obs_id": "u6ee0504r",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:42"
+      },
+      {
+        "obs_id": "u6ee0505r",
+        "instrument": "WFPC2/PC",
+        "filters": "F631N",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:45"
+      },
+      {
+        "obs_id": "u6ee0506r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:50"
+      },
+      {
+        "obs_id": "u6ee0507r",
+        "instrument": "WFPC2/PC",
+        "filters": "F588N",
+        "exptime_s": 80,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:55"
+      },
+      {
+        "obs_id": "u6ee0508r",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 22:59"
+      },
+      {
+        "obs_id": "u6ee0509r",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-12 23:04"
+      },
+      {
+        "obs_id": "u6ee0601r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:17"
+      },
+      {
+        "obs_id": "u6ee0602r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:22"
+      },
+      {
+        "obs_id": "u6ee0603r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:25"
+      },
+      {
+        "obs_id": "u6ee0604r",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:30"
+      },
+      {
+        "obs_id": "u6ee0605r",
+        "instrument": "WFPC2/PC",
+        "filters": "F439W",
+        "exptime_s": 35,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:33"
+      },
+      {
+        "obs_id": "u6ee0606r",
+        "instrument": "WFPC2/PC",
+        "filters": "F300W",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:36"
+      },
+      {
+        "obs_id": "u6ee0607r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:41"
+      },
+      {
+        "obs_id": "u6ee0608r",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:46"
+      },
+      {
+        "obs_id": "u6ee0609r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 03:55"
+      },
+      {
+        "obs_id": "u6ee0701r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:07"
+      },
+      {
+        "obs_id": "u6ee0702r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:12"
+      },
+      {
+        "obs_id": "u6ee0703r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:15"
+      },
+      {
+        "obs_id": "u6ee0704r",
+        "instrument": "WFPC2/PC",
+        "filters": "F380W",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:20"
+      },
+      {
+        "obs_id": "u6ee0705r",
+        "instrument": "WFPC2/PC",
+        "filters": "F631N",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:23"
+      },
+      {
+        "obs_id": "u6ee0706r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:28"
+      },
+      {
+        "obs_id": "u6ee0707r",
+        "instrument": "WFPC2/PC",
+        "filters": "F588N",
+        "exptime_s": 80,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:38"
+      },
+      {
+        "obs_id": "u6ee0708r",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 10,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:42"
+      },
+      {
+        "obs_id": "u6ee0709r",
+        "instrument": "WFPC2/PC",
+        "filters": "F467M",
+        "exptime_s": 60,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:45"
+      },
+      {
+        "obs_id": "u6ee070ar",
+        "instrument": "WFPC2/WFC",
+        "filters": "FQCH4N",
+        "exptime_s": 40,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 08:51"
+      },
+      {
+        "obs_id": "u6ee0801r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:02"
+      },
+      {
+        "obs_id": "u6ee0802r",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 30,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:07"
+      },
+      {
+        "obs_id": "u6ee0803r",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:10"
+      },
+      {
+        "obs_id": "u6ee0804r",
+        "instrument": "WFPC2/PC",
+        "filters": "F953N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:15"
+      },
+      {
+        "obs_id": "u6ee0805r",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 100,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:20"
+      },
+      {
+        "obs_id": "u6ee0806r",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:24"
+      },
+      {
+        "obs_id": "u6ee0807r",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 400,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 13:32"
+      },
+      {
+        "obs_id": "u6ee0808r",
+        "instrument": "WFPC2/WFC",
+        "filters": "FQCH4N",
+        "exptime_s": 160,
+        "proposal": "9235",
+        "start_utc": "2001-07-13 14:31"
+      }
+    ],
+    "by_instrument_filter": {
+      "WFPC2/PC F255W": 2,
+      "WFPC2/PC F300W": 2,
+      "WFPC2/PC F336W": 2,
+      "WFPC2/PC F380W": 6,
+      "WFPC2/PC F439W": 2,
+      "WFPC2/PC F467M": 2,
+      "WFPC2/PC F547M": 2,
+      "WFPC2/PC F588N": 4,
+      "WFPC2/PC F631N": 4,
+      "WFPC2/PC F658N": 8,
+      "WFPC2/PC F673N": 2,
+      "WFPC2/PC F791W": 8,
+      "WFPC2/PC F850LP": 11,
+      "WFPC2/PC F953N": 4,
+      "WFPC2/PC FQCH4N15": 4,
+      "WFPC2/PC FQCH4P15": 4,
+      "WFPC2/WFC FQCH4N": 4
+    }
+  },
+  "2003": {
+    "window": [
+      "2003-08-25",
+      "2003-09-05"
+    ],
+    "sub_earth_lat": -15.0,
+    "latitudes_shown": [
+      -90,
+      60.0
+    ],
+    "observations": [
+      {
+        "obs_id": "u8oj0101m",
+        "instrument": "WFPC2/PC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:20"
+      },
+      {
+        "obs_id": "u8oj0102m",
+        "instrument": "WFPC2/PC",
+        "filters": "F255W",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:25"
+      },
+      {
+        "obs_id": "u8oj0103m",
+        "instrument": "WFPC2/PC",
+        "filters": "F336W",
+        "exptime_s": 100,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:30"
+      },
+      {
+        "obs_id": "u8oj0104m",
+        "instrument": "WFPC2/PC",
+        "filters": "F439W",
+        "exptime_s": 35,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:34"
+      },
+      {
+        "obs_id": "u8oj0105m",
+        "instrument": "WFPC2/PC",
+        "filters": "F547M",
+        "exptime_s": 10,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:37"
+      },
+      {
+        "obs_id": "u8oj0106m",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4N15",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:41"
+      },
+      {
+        "obs_id": "u8oj0107m",
+        "instrument": "WFPC2/PC",
+        "filters": "F658N",
+        "exptime_s": 100,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:46"
+      },
+      {
+        "obs_id": "u8oj0108m",
+        "instrument": "WFPC2/PC",
+        "filters": "F673N",
+        "exptime_s": 100,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:50"
+      },
+      {
+        "obs_id": "u8oj0109m",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 26,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:54"
+      },
+      {
+        "obs_id": "u8oj010am",
+        "instrument": "WFPC2/PC",
+        "filters": "F791W",
+        "exptime_s": 100,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 19:56"
+      },
+      {
+        "obs_id": "u8oj010bm",
+        "instrument": "WFPC2/PC",
+        "filters": "FQCH4P15",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-29 20:01"
+      },
+      {
+        "obs_id": "j8oj02xxq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 60,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:20"
+      },
+      {
+        "obs_id": "j8oj02xyq",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:23"
+      },
+      {
+        "obs_id": "j8oj02xzq",
+        "instrument": "ACS/HRC",
+        "filters": "F250W",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:27"
+      },
+      {
+        "obs_id": "j8oj02y0q",
+        "instrument": "ACS/HRC",
+        "filters": "F330W",
+        "exptime_s": 60,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:31"
+      },
+      {
+        "obs_id": "j8oj02y1q",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 25,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:33"
+      },
+      {
+        "obs_id": "j8oj02y2q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 30,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:35"
+      },
+      {
+        "obs_id": "j8oj02y3q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 80,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:37"
+      },
+      {
+        "obs_id": "j8oj02y4q",
+        "instrument": "ACS/HRC",
+        "filters": "F660N",
+        "exptime_s": 110,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:40"
+      },
+      {
+        "obs_id": "j8oj02y5q",
+        "instrument": "ACS/HRC",
+        "filters": "F814W",
+        "exptime_s": 50,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:43"
+      },
+      {
+        "obs_id": "j8oj02y6q",
+        "instrument": "ACS/HRC",
+        "filters": "F814W",
+        "exptime_s": 200,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:45"
+      },
+      {
+        "obs_id": "j8oj02y7q",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:50"
+      },
+      {
+        "obs_id": "j8oj02y8q",
+        "instrument": "ACS/HRC",
+        "filters": "FR914M",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:54"
+      },
+      {
+        "obs_id": "j8oj02y9q",
+        "instrument": "ACS/HRC",
+        "filters": "FR914M",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 11:58"
+      },
+      {
+        "obs_id": "j8oj02yaq",
+        "instrument": "ACS/HRC",
+        "filters": "FR914M",
+        "exptime_s": 160,
+        "proposal": "9725",
+        "start_utc": "2003-08-30 12:02"
+      }
+    ],
+    "by_instrument_filter": {
+      "ACS/HRC F250W": 1,
+      "ACS/HRC F330W": 1,
+      "ACS/HRC F435W": 1,
+      "ACS/HRC F550M": 1,
+      "ACS/HRC F658N": 1,
+      "ACS/HRC F660N": 1,
+      "ACS/HRC F775W": 1,
+      "ACS/HRC F814W": 2,
+      "ACS/HRC F850LP": 1,
+      "ACS/HRC F892N": 1,
+      "ACS/HRC FR914M": 3,
+      "WFPC2/PC F255W": 1,
+      "WFPC2/PC F336W": 1,
+      "WFPC2/PC F439W": 1,
+      "WFPC2/PC F547M": 1,
+      "WFPC2/PC F658N": 1,
+      "WFPC2/PC F673N": 1,
+      "WFPC2/PC F791W": 2,
+      "WFPC2/PC F850LP": 1,
+      "WFPC2/PC FQCH4N15": 1,
+      "WFPC2/PC FQCH4P15": 1
+    }
+  },
+  "2006": {
+    "window": [
+      "2006-07-20",
+      "2006-08-30"
+    ],
+    "sub_earth_lat": -3.9,
+    "latitudes_shown": [
+      -78.9,
+      71.1
+    ],
+    "observations": [
+      {
+        "obs_id": "j9q301010",
+        "instrument": "ACS/HRC",
+        "filters": "F250W",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 13:43"
+      },
+      {
+        "obs_id": "j9q301g0q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 14:02"
+      },
+      {
+        "obs_id": "j9q301g1q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 14:04"
+      },
+      {
+        "obs_id": "j9q301g2q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 14:11"
+      },
+      {
+        "obs_id": "j9q301020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 14:13"
+      },
+      {
+        "obs_id": "j9q302g6q",
+        "instrument": "ACS/WFC",
+        "filters": "FR601N",
+        "exptime_s": 35,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:20"
+      },
+      {
+        "obs_id": "j9q302g7q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 24,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:24"
+      },
+      {
+        "obs_id": "j9q302g8q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 34,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:28"
+      },
+      {
+        "obs_id": "j9q302g9q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 55,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:32"
+      },
+      {
+        "obs_id": "j9q302gaq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 350,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:36"
+      },
+      {
+        "obs_id": "j9q302gcq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 71,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:45"
+      },
+      {
+        "obs_id": "j9q302gdq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 250,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:50"
+      },
+      {
+        "obs_id": "j9q302geq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 113,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 15:57"
+      },
+      {
+        "obs_id": "j9q303gsq",
+        "instrument": "ACS/HRC",
+        "filters": "F330W",
+        "exptime_s": 344,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 18:31"
+      },
+      {
+        "obs_id": "j9q303gtq",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 18:38"
+      },
+      {
+        "obs_id": "j9q303guq",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 18:40"
+      },
+      {
+        "obs_id": "j9q303gvq",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 18:43"
+      },
+      {
+        "obs_id": "j9q303gwq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 18:50"
+      },
+      {
+        "obs_id": "j9q303010",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 1170,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 18:52"
+      },
+      {
+        "obs_id": "j9q304h1q",
+        "instrument": "ACS/WFC",
+        "filters": "FR601N",
+        "exptime_s": 35,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:07"
+      },
+      {
+        "obs_id": "j9q304h2q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 24,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:12"
+      },
+      {
+        "obs_id": "j9q304h3q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 34,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:15"
+      },
+      {
+        "obs_id": "j9q304h4q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 55,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:19"
+      },
+      {
+        "obs_id": "j9q304h5q",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 350,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:24"
+      },
+      {
+        "obs_id": "j9q304h7q",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 71,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:33"
+      },
+      {
+        "obs_id": "j9q304h8q",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 250,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:38"
+      },
+      {
+        "obs_id": "j9q304h9q",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 113,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 20:45"
+      },
+      {
+        "obs_id": "j9q305hbq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 21:43"
+      },
+      {
+        "obs_id": "j9q305hcq",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 21:46"
+      },
+      {
+        "obs_id": "j9q305hdq",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 21:48"
+      },
+      {
+        "obs_id": "j9q305heq",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 21:50"
+      },
+      {
+        "obs_id": "j9q305010",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 204,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 21:58"
+      },
+      {
+        "obs_id": "j9q305020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 990,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 22:04"
+      },
+      {
+        "obs_id": "j9q305hkq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-25 22:25"
+      },
+      {
+        "obs_id": "j9q306010",
+        "instrument": "ACS/HRC",
+        "filters": "F250W",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 13:42"
+      },
+      {
+        "obs_id": "j9q306l3q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 14:01"
+      },
+      {
+        "obs_id": "j9q306l4q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 14:03"
+      },
+      {
+        "obs_id": "j9q306l5q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 14:10"
+      },
+      {
+        "obs_id": "j9q306020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 14:12"
+      },
+      {
+        "obs_id": "j9q307l9q",
+        "instrument": "ACS/WFC",
+        "filters": "FR601N",
+        "exptime_s": 35,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:18"
+      },
+      {
+        "obs_id": "j9q307laq",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 24,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:23"
+      },
+      {
+        "obs_id": "j9q307lbq",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 34,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:26"
+      },
+      {
+        "obs_id": "j9q307lcq",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 55,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:30"
+      },
+      {
+        "obs_id": "j9q307ldq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 350,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:35"
+      },
+      {
+        "obs_id": "j9q307lfq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 71,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:44"
+      },
+      {
+        "obs_id": "j9q307lgq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 250,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:49"
+      },
+      {
+        "obs_id": "j9q307lhq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 113,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 15:56"
+      },
+      {
+        "obs_id": "j9q308lvq",
+        "instrument": "ACS/HRC",
+        "filters": "F330W",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 18:30"
+      },
+      {
+        "obs_id": "j9q308lwq",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 18:37"
+      },
+      {
+        "obs_id": "j9q308lxq",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 18:39"
+      },
+      {
+        "obs_id": "j9q308lyq",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 18:41"
+      },
+      {
+        "obs_id": "j9q308lzq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 18:48"
+      },
+      {
+        "obs_id": "j9q308010",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 18:51"
+      },
+      {
+        "obs_id": "j9q309m4q",
+        "instrument": "ACS/WFC",
+        "filters": "FR601N",
+        "exptime_s": 35,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:06"
+      },
+      {
+        "obs_id": "j9q309m5q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 24,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:10"
+      },
+      {
+        "obs_id": "j9q309m6q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 34,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:14"
+      },
+      {
+        "obs_id": "j9q309m7q",
+        "instrument": "ACS/WFC",
+        "filters": "FR782N",
+        "exptime_s": 55,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:18"
+      },
+      {
+        "obs_id": "j9q309m8q",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 350,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:23"
+      },
+      {
+        "obs_id": "j9q309maq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 71,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:32"
+      },
+      {
+        "obs_id": "j9q309mbq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 250,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:36"
+      },
+      {
+        "obs_id": "j9q309mcq",
+        "instrument": "ACS/WFC",
+        "filters": "FR931N",
+        "exptime_s": 113,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 20:44"
+      },
+      {
+        "obs_id": "j9q310meq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 21:42"
+      },
+      {
+        "obs_id": "j9q310mfq",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 21:44"
+      },
+      {
+        "obs_id": "j9q310mgq",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 21:47"
+      },
+      {
+        "obs_id": "j9q310mhq",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 21:49"
+      },
+      {
+        "obs_id": "j9q310010",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 204,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 21:56"
+      },
+      {
+        "obs_id": "j9q310020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 0,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 22:03"
+      },
+      {
+        "obs_id": "j9q310mnq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-07-26 22:24"
+      },
+      {
+        "obs_id": "j9q351010",
+        "instrument": "ACS/HRC",
+        "filters": "F250W",
+        "exptime_s": 900,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 09:57"
+      },
+      {
+        "obs_id": "j9q351m0q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 10:15"
+      },
+      {
+        "obs_id": "j9q351m1q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 10:18"
+      },
+      {
+        "obs_id": "j9q351m2q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 10:25"
+      },
+      {
+        "obs_id": "j9q351020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 700,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 10:27"
+      },
+      {
+        "obs_id": "j9q352n0q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 14:45"
+      },
+      {
+        "obs_id": "j9q352n1q",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 14:47"
+      },
+      {
+        "obs_id": "j9q352n2q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 14:50"
+      },
+      {
+        "obs_id": "j9q352n3q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 14:52"
+      },
+      {
+        "obs_id": "j9q352010",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 204,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 14:59"
+      },
+      {
+        "obs_id": "j9q352020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 990,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 15:06"
+      },
+      {
+        "obs_id": "j9q352n9q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 15:27"
+      },
+      {
+        "obs_id": "j9q353njq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 17:57"
+      },
+      {
+        "obs_id": "j9q353nkq",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 18:00"
+      },
+      {
+        "obs_id": "j9q353nlq",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 18:02"
+      },
+      {
+        "obs_id": "j9q353nmq",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 18:04"
+      },
+      {
+        "obs_id": "j9q353010",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 204,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 18:11"
+      },
+      {
+        "obs_id": "j9q353020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 990,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 18:18"
+      },
+      {
+        "obs_id": "j9q353nsq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-23 18:39"
+      },
+      {
+        "obs_id": "j9q354010",
+        "instrument": "ACS/HRC",
+        "filters": "F250W",
+        "exptime_s": 900,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 09:56"
+      },
+      {
+        "obs_id": "j9q354q0q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 10:14"
+      },
+      {
+        "obs_id": "j9q354q1q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 10:16"
+      },
+      {
+        "obs_id": "j9q354q2q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 10:23"
+      },
+      {
+        "obs_id": "j9q354020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 700,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 10:26"
+      },
+      {
+        "obs_id": "j9q355r1q",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 14:43"
+      },
+      {
+        "obs_id": "j9q355r2q",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 14:46"
+      },
+      {
+        "obs_id": "j9q355r3q",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 14:48"
+      },
+      {
+        "obs_id": "j9q355r4q",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 14:51"
+      },
+      {
+        "obs_id": "j9q355010",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 204,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 14:58"
+      },
+      {
+        "obs_id": "j9q355020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 990,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 15:05"
+      },
+      {
+        "obs_id": "j9q355raq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 15:26"
+      },
+      {
+        "obs_id": "j9q356rkq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 64,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 17:55"
+      },
+      {
+        "obs_id": "j9q356rlq",
+        "instrument": "ACS/HRC",
+        "filters": "F435W",
+        "exptime_s": 45,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 17:58"
+      },
+      {
+        "obs_id": "j9q356rmq",
+        "instrument": "ACS/HRC",
+        "filters": "F550M",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 18:01"
+      },
+      {
+        "obs_id": "j9q356rnq",
+        "instrument": "ACS/HRC",
+        "filters": "F658N",
+        "exptime_s": 354,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 18:03"
+      },
+      {
+        "obs_id": "j9q356010",
+        "instrument": "ACS/HRC",
+        "filters": "F850LP",
+        "exptime_s": 204,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 18:10"
+      },
+      {
+        "obs_id": "j9q356020",
+        "instrument": "ACS/HRC",
+        "filters": "F892N",
+        "exptime_s": 990,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 18:17"
+      },
+      {
+        "obs_id": "j9q356rtq",
+        "instrument": "ACS/HRC",
+        "filters": "F775W",
+        "exptime_s": 46,
+        "proposal": "10805",
+        "start_utc": "2006-08-24 18:38"
+      }
+    ],
+    "by_instrument_filter": {
+      "ACS/HRC F250W": 4,
+      "ACS/HRC F330W": 2,
+      "ACS/HRC F435W": 8,
+      "ACS/HRC F550M": 12,
+      "ACS/HRC F658N": 12,
+      "ACS/HRC F775W": 18,
+      "ACS/HRC F850LP": 6,
+      "ACS/HRC F892N": 12,
+      "ACS/WFC FR601N": 4,
+      "ACS/WFC FR782N": 12,
+      "ACS/WFC FR931N": 16
+    }
+  }
+}
