@@ -18,6 +18,7 @@ window.LK = {
   focus: () => M.focusOn(BODY),
   ready: () => !M.flying && !!M.focus && !document.querySelector('.sp2-credit').hidden,
   view(kind) {
+    if (kind === 'landing') { M.draw(); return { az: M.focus.az, el: M.focus.el } } // PR 5h U1: the view as it lands (what Max saw)
     const o = M.view.bodies.orientation(BODY), p = norm(o.y), x = norm(o.x)
     let d = kind === 'southpole' ? p.map((v) => -v) : kind === 'sunlit' ? norm(pos.map((v) => -v)) : p // amendment 1: the south pole view too
     if (kind.startsWith('lat:')) { // PR 5h: a view from latitude <deg> on the sunlit side (a 3/4 view across a join)
