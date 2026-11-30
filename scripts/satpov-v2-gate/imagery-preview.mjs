@@ -14,7 +14,7 @@ const dist = opt('--dist'), shots = opt('--shots')
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
 const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon'] // PR 5b: the Moon
-const WORDS = { Venus: /radar map, not a photograph/i, Jupiter: /cloud tops as of .*not the planet.s present appearance.*polar caps filled in/i, Saturn: /composite of 14 Sep 2026, 22 Aug 2024 .*and 6 Jun 2018 .*cloud tops as of .*not the planet.s present appearance/i /* PR 5f amendment 1 */, Uranus: /cloud tops as of .*not the planet.s present appearance.*filled in, not imaged/i /* PR 5d amendment 10 */, Neptune: /cloud tops as of .*not the planet.s present appearance.*estimated, not imaged/i /* PR 5d E6 */, Mercury: /MESSENGER/, Mars: /Viking/, Moon: /LROC WAC.*greyscale/ }
+const WORDS = { Venus: /radar map, not a photograph/i, Jupiter: /polar caps from JunoCam .*PJ54.*PJ17.*cloud tops as of .*not the planet.s present appearance/i /* PR 5h */, Saturn: /composite of 14 Sep 2026, 22 Aug 2024 .*and 6 Jun 2018 .*cloud tops as of .*not the planet.s present appearance/i /* PR 5f amendment 1 */, Uranus: /south of 4° N: Hubble archive images .*1997.*2006.*cloud tops as of .*not the planet.s present appearance/i /* PR 5h */ /* PR 5d amendment 10 */, Neptune: /cloud tops as of .*not the planet.s present appearance.*estimated, not imaged/i /* PR 5d E6 */, Mercury: /MESSENGER/, Mars: /Viking/, Moon: /LROC WAC.*greyscale/ }
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const fx = readFileSync(join(root, 'tests/fixtures/objects-stations-2026-10-10.json'), 'utf8')
@@ -89,6 +89,12 @@ try {
   const c390 = await creditCheck(b.page, 390)
   check(`I2 Jupiter 390: contrast ${c390?.contrast}, overlaps ${c390?.overlaps}`, !!c390 && c390.contrast >= 4.5 && c390.overlaps === 0)
   await b.ctx.close()
+  // PR 5h: Jupiter's credit at 1011 too (the 390 and 1280 checks above; Uranus and Neptune at all three in pr5d-preview)
+  const b2 = await openPage(1011, 800)
+  await b2.page.selectOption('.sp2-focus', 'Jupiter'); await after(b2.page, 4800); await b2.page.waitForFunction(() => !document.querySelector('.sp2-credit').hidden, null, { timeout: 10000 }).catch(() => {})
+  const c1011 = await creditCheck(b2.page, 1011)
+  check(`I2 Jupiter 1011: contrast ${c1011?.contrast}, overlaps ${c1011?.overlaps}`, !!c1011 && c1011.contrast >= 4.5 && c1011.overlaps === 0)
+  await b2.ctx.close()
   // ---- I4 delayed (3 s) ----
   let servedAt = null
   const d = await openPage(1280, 800, async (route) => { await new Promise((r) => setTimeout(r, 3000)); servedAt = Date.now(); await route.continue() })
