@@ -161,3 +161,8 @@
 - **Neptune: shipped.** North of 27 N is extended from the real 17 to 27 N bands (K3 fill), labelled "estimated, not imaged". The 12-cycle OPAL median failed: OPAL's limb brightening at 30 to 47.5 N is systematic, because every cycle sees Neptune from −19 to −28.
 - **Jupiter: built, not shipped.** Real JunoCam caps, 0 pixels without data; the north pole is lit (PJ54 to PJ67, 2023 to 2024). The north cap passes every check. The south cap (PJ17 and PJ21, approved in 5g) fails the new seam check by 0.14 (3.86 against 3.72) at a smooth real brightness ring at −79.35°. Jupiter amendments used: 1.
 - **Uranus south: built, not shipped; amendments exhausted (2).** Hubble archive 1997 to 2006, 100% coverage, E5 3.03 against 5.49, vertical-edge check 7 against 8; the seam check fails 1.25 against 1.01 at the 4° N join row. Under the rule it keeps today's fill, recorded as decided unless Max grants an exception.
+
+**After checkpoint 2 (Max's decision): Jupiter and Uranus shipped, with labelled seam exceptions.**
+- **Jupiter:** both caps real (JunoCam), 0 filled pixels.
+- **Uranus:** south of 4 N real (Hubble archive 1997 to 2006), 100% coverage.
+- **Remaining estimate:** only Neptune north of 27 N (no imagery exists north of about 50 N anywhere).
