@@ -1,0 +1,498 @@
+{
+  "frames": [
+    {
+      "file": "j8oj02y2q_drz.fits",
+      "year": 2003,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 52881.483,
+      "limb_centre": [
+        582.36,
+        657.11
+      ],
+      "limb_R_px": 74.05,
+      "limb_rms_px": 0.595,
+      "wcs_centre_shift_px": [
+        6.7,
+        890.5
+      ],
+      "scale_check": 0.9995,
+      "sub_earth_lat": -16.82,
+      "sub_earth_lon": 355.77,
+      "kept": true,
+      "minnaert_k": 0.827
+    },
+    {
+      "file": "j9q301g0q_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53941.58524,
+      "limb_centre": [
+        573.77,
+        631.19
+      ],
+      "limb_R_px": 0.5,
+      "limb_rms_px": 0.0,
+      "wcs_centre_shift_px": [
+        7.5,
+        -520.6
+      ],
+      "scale_check": 0.0069,
+      "sub_earth_lat": -3.37,
+      "sub_earth_lon": 277.8,
+      "kept": false
+    },
+    {
+      "file": "j9q303guq_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53941.7787,
+      "limb_centre": [
+        548.07,
+        567.54
+      ],
+      "limb_R_px": 72.84,
+      "limb_rms_px": 0.655,
+      "wcs_centre_shift_px": [
+        -49.2,
+        -596.2
+      ],
+      "scale_check": 0.9978,
+      "sub_earth_lat": -3.38,
+      "sub_earth_lon": 14.76,
+      "kept": true,
+      "minnaert_k": 0.808
+    },
+    {
+      "file": "j9q305hdq_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53941.90903,
+      "limb_centre": [
+        547.34,
+        568.28
+      ],
+      "limb_R_px": 72.8,
+      "limb_rms_px": 0.65,
+      "wcs_centre_shift_px": [
+        -49.9,
+        -596.7
+      ],
+      "scale_check": 0.9972,
+      "sub_earth_lat": -3.38,
+      "sub_earth_lon": 80.08,
+      "kept": true,
+      "minnaert_k": 0.805
+    },
+    {
+      "file": "j9q306l3q_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53942.58429,
+      "limb_centre": [
+        469.76,
+        500.74
+      ],
+      "limb_R_px": 85.63,
+      "limb_rms_px": 0.759,
+      "wcs_centre_shift_px": [
+        -122.6,
+        -660.4
+      ],
+      "scale_check": 1.1726,
+      "sub_earth_lat": -3.4,
+      "sub_earth_lon": 58.52,
+      "kept": false
+    },
+    {
+      "file": "j9q308lxq_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53942.77776,
+      "limb_centre": [
+        576.28,
+        640.65
+      ],
+      "limb_R_px": 0.5,
+      "limb_rms_px": 0.0,
+      "wcs_centre_shift_px": [
+        -16.1,
+        -522.4
+      ],
+      "scale_check": 0.0068,
+      "sub_earth_lat": -3.4,
+      "sub_earth_lon": 155.48,
+      "kept": false
+    },
+    {
+      "file": "j9q310mgq_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53942.90807,
+      "limb_centre": [
+        627.36,
+        1006.73
+      ],
+      "limb_R_px": 81.59,
+      "limb_rms_px": 0.83,
+      "wcs_centre_shift_px": [
+        34.9,
+        -157.5
+      ],
+      "scale_check": 1.117,
+      "sub_earth_lat": -3.41,
+      "sub_earth_lon": 220.79,
+      "kept": false
+    },
+    {
+      "file": "j9q351m0q_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53970.42792,
+      "limb_centre": [
+        577.73,
+        558.5
+      ],
+      "limb_R_px": 73.63,
+      "limb_rms_px": 0.682,
+      "wcs_centre_shift_px": [
+        -49.9,
+        -786.9
+      ],
+      "scale_check": 0.9975,
+      "sub_earth_lat": -4.33,
+      "sub_earth_lon": 333.09,
+      "kept": true,
+      "minnaert_k": 0.805
+    },
+    {
+      "file": "j9q352n2q_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53970.61851,
+      "limb_centre": [
+        575.39,
+        560.0
+      ],
+      "limb_R_px": 73.64,
+      "limb_rms_px": 0.661,
+      "wcs_centre_shift_px": [
+        -52.9,
+        -786.1
+      ],
+      "scale_check": 0.9976,
+      "sub_earth_lat": -4.33,
+      "sub_earth_lon": 68.6,
+      "kept": true,
+      "minnaert_k": 0.806
+    },
+    {
+      "file": "j9q353nlq_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53970.75188,
+      "limb_centre": [
+        575.28,
+        561.36
+      ],
+      "limb_R_px": 73.63,
+      "limb_rms_px": 0.665,
+      "wcs_centre_shift_px": [
+        -53.5,
+        -785.1
+      ],
+      "scale_check": 0.9975,
+      "sub_earth_lat": -4.34,
+      "sub_earth_lon": 135.44,
+      "kept": true,
+      "minnaert_k": 0.806
+    },
+    {
+      "file": "j9q354q0q_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53971.42703,
+      "limb_centre": [
+        569.21,
+        564.63
+      ],
+      "limb_R_px": 73.63,
+      "limb_rms_px": 0.68,
+      "wcs_centre_shift_px": [
+        -62.2,
+        -783.7
+      ],
+      "scale_check": 0.9973,
+      "sub_earth_lat": -4.37,
+      "sub_earth_lon": 113.8,
+      "kept": true,
+      "minnaert_k": 0.804
+    },
+    {
+      "file": "j9q355r3q_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53971.61761,
+      "limb_centre": [
+        568.37,
+        565.89
+      ],
+      "limb_R_px": 73.64,
+      "limb_rms_px": 0.655,
+      "wcs_centre_shift_px": [
+        -63.9,
+        -783.1
+      ],
+      "scale_check": 0.9974,
+      "sub_earth_lat": -4.37,
+      "sub_earth_lon": 209.31,
+      "kept": true,
+      "minnaert_k": 0.805
+    },
+    {
+      "file": "j9q356rmq_drz.fits",
+      "year": 2006,
+      "instrument": "ACS/HRC F550M",
+      "mjd": 53971.75096,
+      "limb_centre": [
+        567.07,
+        566.28
+      ],
+      "limb_R_px": 73.65,
+      "limb_rms_px": 0.691,
+      "wcs_centre_shift_px": [
+        -65.8,
+        -783.0
+      ],
+      "scale_check": 0.9975,
+      "sub_earth_lat": -4.38,
+      "sub_earth_lon": 276.15,
+      "kept": true,
+      "minnaert_k": 0.805
+    },
+    {
+      "file": "u3y30103m_c0m.fits",
+      "year": 1997,
+      "instrument": "WFPC2/PC F547M",
+      "mjd": 50660.56267,
+      "limb_centre": [
+        422.06,
+        413.78
+      ],
+      "limb_R_px": 41.32,
+      "limb_rms_px": 0.353,
+      "wcs_centre_shift_px": [
+        -46.4,
+        -460.3
+      ],
+      "scale_check": 1.0043,
+      "sub_earth_lat": -40.42,
+      "sub_earth_lon": 75.44,
+      "kept": true,
+      "minnaert_k": 0.913
+    },
+    {
+      "file": "u3y30203m_c0m.fits",
+      "year": 1997,
+      "instrument": "WFPC2/PC F547M",
+      "mjd": 50660.89878,
+      "limb_centre": [
+        422.17,
+        413.96
+      ],
+      "limb_R_px": 41.27,
+      "limb_rms_px": 0.373,
+      "wcs_centre_shift_px": [
+        -46.2,
+        -460.0
+      ],
+      "scale_check": 1.003,
+      "sub_earth_lat": -40.43,
+      "sub_earth_lon": 243.88,
+      "kept": true,
+      "minnaert_k": 0.915
+    },
+    {
+      "file": "u3y30303m_c0m.fits",
+      "year": 1997,
+      "instrument": "WFPC2/PC F547M",
+      "mjd": 50661.57031,
+      "limb_centre": [
+        431.23,
+        434.25
+      ],
+      "limb_R_px": 41.32,
+      "limb_rms_px": 0.354,
+      "wcs_centre_shift_px": [
+        -240.8,
+        -365.1
+      ],
+      "scale_check": 1.0042,
+      "sub_earth_lat": -40.46,
+      "sub_earth_lon": 220.42,
+      "kept": true,
+      "minnaert_k": 0.917
+    },
+    {
+      "file": "u43h0102m_c0m.fits",
+      "year": 1997,
+      "instrument": "WFPC2/PC F547M",
+      "mjd": 50658.94744,
+      "limb_centre": [
+        587.74,
+        469.85
+      ],
+      "limb_R_px": 41.41,
+      "limb_rms_px": 0.324,
+      "wcs_centre_shift_px": [
+        -457.7,
+        -9.5
+      ],
+      "scale_check": 1.0064,
+      "sub_earth_lat": -40.35,
+      "sub_earth_lon": 345.97,
+      "kept": true,
+      "minnaert_k": 1.006
+    },
+    {
+      "file": "u6ee0106m_c0m.fits",
+      "year": 2001,
+      "instrument": "WFPC2/PC F547M",
+      "mjd": 52102.22384,
+      "limb_centre": [
+        391.43,
+        430.28
+      ],
+      "limb_R_px": 40.48,
+      "limb_rms_px": 0.401,
+      "wcs_centre_shift_px": [
+        224.7,
+        264.2
+      ],
+      "scale_check": 1.0003,
+      "sub_earth_lat": -23.2,
+      "sub_earth_lon": 60.92,
+      "kept": true,
+      "minnaert_k": 0.875
+    },
+    {
+      "file": "u6ee0708r_c0m.fits",
+      "year": 2001,
+      "instrument": "WFPC2/PC F547M",
+      "mjd": 52103.36273,
+      "limb_centre": [
+        420.86,
+        448.43
+      ],
+      "limb_R_px": 40.52,
+      "limb_rms_px": 0.408,
+      "wcs_centre_shift_px": [
+        266.3,
+        274.6
+      ],
+      "scale_check": 1.0008,
+      "sub_earth_lat": -23.24,
+      "sub_earth_lon": 271.71,
+      "kept": true,
+      "minnaert_k": 0.876
+    }
+  ],
+  "used": [
+    "j8oj02y2q_drz.fits",
+    "j9q303guq_drz.fits",
+    "j9q305hdq_drz.fits",
+    "j9q351m0q_drz.fits",
+    "j9q352n2q_drz.fits",
+    "j9q353nlq_drz.fits",
+    "j9q354q0q_drz.fits",
+    "j9q355r3q_drz.fits",
+    "j9q356rmq_drz.fits",
+    "u3y30103m_c0m.fits",
+    "u3y30203m_c0m.fits",
+    "u3y30303m_c0m.fits",
+    "u43h0102m_c0m.fits",
+    "u6ee0106m_c0m.fits",
+    "u6ee0708r_c0m.fits"
+  ],
+  "gains": {
+    "j9q303guq_drz.fits": 0.09916879088827167,
+    "j9q305hdq_drz.fits": 0.09932988953221125,
+    "j9q351m0q_drz.fits": 0.09876329397626733,
+    "j9q352n2q_drz.fits": 0.0987484439065107,
+    "j9q353nlq_drz.fits": 0.09866768402863389,
+    "j9q354q0q_drz.fits": 0.09892443386784269,
+    "j9q355r3q_drz.fits": 0.09874826606011532,
+    "j9q356rmq_drz.fits": 0.09862542804776311,
+    "j8oj02y2q_drz.fits": 0.0948497988850229,
+    "u6ee0106m_c0m.fits": 0.07097122879525776,
+    "u6ee0708r_c0m.fits": 0.07133048466238018,
+    "u3y30103m_c0m.fits": 0.13411098143292122,
+    "u3y30203m_c0m.fits": 0.1346475943171411,
+    "u3y30303m_c0m.fits": 0.1348616437853484,
+    "u43h0102m_c0m.fits": 0.06662013286644726
+  },
+  "years_used": [
+    1997,
+    2001,
+    2003,
+    2006
+  ],
+  "pole_check": {
+    "u3y30103m_c0m.fits": {
+      "rotation_fit_deg": -20.0,
+      "pole_offset_deg": 15.33,
+      "score_range": [
+        0.00042,
+        0.00058
+      ],
+      "score_spread_pct": 39.0,
+      "discriminating": false,
+      "control_plus30_offset_deg": 40.05
+    },
+    "u3y30203m_c0m.fits": {
+      "rotation_fit_deg": -20.0,
+      "pole_offset_deg": 15.33,
+      "score_range": [
+        0.00045,
+        0.00065
+      ],
+      "score_spread_pct": 45.1,
+      "discriminating": false,
+      "control_plus30_offset_deg": 40.05
+    },
+    "u3y30303m_c0m.fits": {
+      "rotation_fit_deg": -20.0,
+      "pole_offset_deg": 15.32,
+      "score_range": [
+        0.00044,
+        0.00064
+      ],
+      "score_spread_pct": 45.5,
+      "discriminating": false,
+      "control_plus30_offset_deg": 40.02
+    },
+    "u43h0102m_c0m.fits": {
+      "rotation_fit_deg": -20.0,
+      "pole_offset_deg": 15.35,
+      "score_range": [
+        0.0018,
+        0.00198
+      ],
+      "score_spread_pct": 9.8,
+      "discriminating": false,
+      "control_plus30_offset_deg": 40.1
+    }
+  },
+  "coverage_pct_south_of_4N": 100.0,
+  "uncovered_pixels": 0,
+  "tint_rgb_per_luma": [
+    0.6727,
+    1.0883,
+    1.0886
+  ],
+  "e5": {
+    "join_max_channel_diff": 3.03,
+    "reference": 5.49,
+    "pass": true,
+    "bands": "OPAL rows 166-171 vs Hubble rows 178-183"
+  }
+}
