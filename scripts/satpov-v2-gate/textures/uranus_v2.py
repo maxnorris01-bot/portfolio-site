@@ -158,7 +158,7 @@ vcol = lambda vv: np.clip(vv[..., None] * gain * tint, 1, 255)
 comp[cov] = vcol(V[cov])
 gap = []
 for x in range(W):
-    j1 = nr[x]
+    j1 = int(nr[x])
     if j1 < 0: gap.append([x, 172, H - 1, 'flat']); continue
     if j1 > 172:
         top, bot = base[171, x], comp[j1, x]
