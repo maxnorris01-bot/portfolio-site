@@ -33,6 +33,8 @@ const jobs = [
   { name: 'saturn', parts: ['saturn_north.bmp'], fill: true, darkRows: true },
   // PR 5d (amendment 10): Uranus as real Hubble north of 4 N and a flat labelled fill south of it (uranus_fill.py); the Voyager builds are follow-up 5d-2
   { name: 'uranus', parts: ['uranus_fill.bmp'], fill: true },
+  // PR 5g: Uranus south from Voyager 2 (uranus_v2.py), a preview until it passes (--only uranus-v2 writes uranus-v2.jpg)
+  { name: 'uranus-v2', parts: ['uranus_v2.bmp'], fill: true, preview: true },
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
   { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
