@@ -33,6 +33,8 @@ const jobs = [
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
   { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
+  // PR 5g: Venus's UV cloud tops (venus_clouds.py), grey, no fill (uncovered polar pixels stay black and are reported, not filled)
+  { name: 'venus-clouds', parts: ['venus_clouds.bmp'] },
 ].filter((j) => !only || only.includes(j.name))
 const browser = await chromium.launch({ headless: true })
 const page = await browser.newPage()
