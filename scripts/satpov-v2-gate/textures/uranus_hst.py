@@ -27,6 +27,7 @@ warnings.filterwarnings('ignore'); np.seterr(all='ignore')
 here = os.path.dirname(os.path.abspath(__file__))
 s = importlib.util.spec_from_file_location('bmpio', os.path.join(here, 'bmpio.py')); bmpio = importlib.util.module_from_spec(s); s.loader.exec_module(bmpio)
 kdir, fdir, base_fn, out, srcdir = sys.argv[1:6]
+A3 = '--a3' in sys.argv  # Uranus amendment 3: colour and tone matched to OPAL by per-channel gain and offset
 for f in ('naif0012.tls', 'pck00011.tpc', 'de440s.bsp'): sp.furnsh(f'{kdir}/{f}')
 D = math.pi / 180; RU = 25559.0; LUMA = np.array([0.2126, 0.7152, 0.0722])
 W, H = 721, 361
@@ -160,6 +161,29 @@ cov = (den > 0) & south
 Vb = np.where(cov, num / np.where(cov, den, 1), 0)
 bandc = base[166:172].reshape(-1, 3); tint = bandc.mean(0) / (bandc @ LUMA).mean()
 comp = base.copy(); comp[cov] = np.clip(Vb[cov][:, None] * tint, 1, 255)
+fit = None
+if A3:
+    # the composite north of 4 N too (same frames, gains and weights), for the fit only
+    numA = np.zeros((H, W)); denA = np.zeros((H, W))
+    for f in order:
+        g = gains[f['rec']['file']]
+        if math.isnan(g): continue
+        tt = np.clip((f['mu'] - math.cos(75 * D)) / (math.cos(55 * D) - math.cos(75 * D)), 0, 1)
+        w = np.where(f['ok'], f['mu'] ** 2 * tt * tt * (3 - 2 * tt), 0); numA += g * f['v'] * w; denA += w
+    covA = denA > 0; VA = np.where(covA, numA / np.where(covA, denA, 1), 0)
+    real = (base @ LUMA) >= 10
+    bands = []
+    for j0 in range(120, 172, 5):  # 2.5 deg bands, 30.0 to 4.5 N
+        m = np.zeros((H, W), bool); m[j0:min(j0 + 5, 172)] = True; m &= covA & real
+        if m.sum() > 200: bands.append((j0, float(VA[m].mean()), base[m].mean(0), int(m.sum())))
+    Vm = np.array([b[1] for b in bands]); Cm = np.array([b[2] for b in bands])
+    A = np.c_[np.ones(len(Vm)), Vm]; coef = np.linalg.lstsq(A, Cm, rcond=None)[0]  # 2 x 3: offsets a_c, gains b_c
+    resid = Cm - A @ coef
+    comp[cov] = np.clip(coef[0] + Vb[cov][:, None] * coef[1], 1, 255)
+    fit = {'bands': [{'rows': [b[0], min(b[0] + 4, 171)], 'lat': [90 - 0.5 * b[0], 90 - 0.5 * min(b[0] + 4, 171)], 'hubble_V': round(b[1], 2), 'opal_rgb': [round(float(v), 1) for v in b[2]], 'pixels': b[3]} for b in bands],
+           'offset_rgb': [round(float(v), 3) for v in coef[0]], 'gain_rgb': [round(float(v), 5) for v in coef[1]], 'residual_rms_rgb': [round(float(v), 2) for v in np.sqrt((resid ** 2).mean(0))],
+           'hubble_V_range_south': [round(float(Vb[cov].min()), 1), round(float(Vb[cov].max()), 1)]}
+    print(json.dumps({'a3_fit': fit}))
 # 3 deg blend from OPAL into Hubble below 4 N: rows 172 to 177
 for j in range(172, 178):
     t = (j - 171) / 7; m = cov[j]; comp[j, m] = (1 - t) * base[171, m] + t * comp[j, m]
@@ -170,7 +194,7 @@ e5 = float(np.abs(out8[166:172].reshape(-1, 3).mean(0) - out8[178:184][cov[178:1
 bands = [out8[j:j + 6].reshape(-1, 3).mean(0) for j in range(120, 166, 6)]
 e5_ref = float(max(np.abs(bands[i] - bands[i + 1]).max() for i in range(len(bands) - 1)))
 years = sorted({f['rec']['year'] for f in used if not math.isnan(gains[f['rec']['file']])})
-info = {'frames': [f['rec'] for f in frames], 'used': [f['rec']['file'] for f in used], 'gains': gains, 'years_used': years, 'pole_check': pole,
+info = {'amendment_3_fit': fit, 'frames': [f['rec'] for f in frames], 'used': [f['rec']['file'] for f in used], 'gains': gains, 'years_used': years, 'pole_check': pole,
         'coverage_pct_south_of_4N': round(float(cov[south].mean() * 100), 3), 'uncovered_pixels': int(miss.sum()), 'tint_rgb_per_luma': [round(float(v), 4) for v in tint],
         'e5': {'join_max_channel_diff': round(e5, 2), 'reference': round(e5_ref, 2), 'pass': e5 <= e5_ref, 'bands': 'OPAL rows 166-171 vs Hubble rows 178-183'}}
 json.dump(info, open(f'{srcdir}/uranus-hst.json', 'w'), indent=2)
