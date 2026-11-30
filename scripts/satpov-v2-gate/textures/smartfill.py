@@ -11,7 +11,7 @@ Synthesis, in the equirectangular texture (rows of equal latitude; the map's own
 - Profile: a fill row at distance d (rows) mirrors band row k = pingpong(d - 1, Nb); its mean colour is the band row's mean, eased to
   the band's overall mean with distance (e-folding 10 degrees): no invented trend, no pole tone (none is supported strongly enough by
   the literature for these previews).
-- Detail: the band row's high-pass (pixel minus row mean), shifted in longitude by round(n * 0.6180340 * W) on the n-th reflection (no
+- Detail: the band row's high-pass (pixel minus row median), clipped to 2.5 x the band's MAD (artefacts are not copied), shifted in longitude by round(n * 0.6180340 * W) on the n-th reflection (no
   aligned repeats), smoothed along longitude with a circular box of 1/cos(latitude) pixels (no polar pinch), and faded to 0 over the
   last 6 degrees before the pole (a smooth pole). Deterministic: no random numbers.
 Writes <out .bmp> (bmpio, rows padded to 4 bytes) and <out .bmp>.json (the mask's pixel count, boundary row, band rows).
@@ -49,7 +49,10 @@ rows_m = np.nonzero(mask.any(1))[0]
 jb = rows_m.max() + 1 if north else rows_m.min() - 1  # first fully real row next to the gap
 Nb = max(2, int(round(BAND_DEG / deg_per_row)))
 band = [jb + k if north else jb - k for k in range(Nb)]
-m = img[band].mean(1); M = m.mean(0); detail = img[band] - m[:, None, :]
+m = np.median(img[band], axis=1); M = m.mean(0); detail = img[band] - m[:, None, :]
+# robust detail: clip to 2.5 x the band's median absolute deviation per channel, so isolated artefacts (e.g. OPAL's bright limb spots on
+# Neptune near 28 N) are not copied into the fill
+mad = np.median(np.abs(detail.reshape(-1, 3)), axis=0) * 1.4826; detail = np.clip(detail, -2.5 * mad, 2.5 * mad)
 syn = img.copy()
 gap_rows = range(0, jb) if north else range(jb + 1, H)
 for j in gap_rows:
