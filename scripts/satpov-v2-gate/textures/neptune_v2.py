@@ -20,6 +20,9 @@ L, bmpio = mod('e13lib'), mod('bmpio')
 args = sys.argv[1:]
 CHECK = args[args.index('--check') + 1] if '--check' in args else None
 IMGROT = '--image-rotation' in args
+A2 = '--a2' in args  # Neptune amendment 2: 70 deg limits, 6 deg blend into the estimate
+LIM = 70 if A2 else 75
+EB = 12 if A2 else 6
 kdir, fdir, base_fn, out, srcdir = [a for a in args if not a.startswith('--') and a != CHECK][:5]
 D = math.pi / 180
 W, H = 721, 361
@@ -177,7 +180,7 @@ def sample(g):
     u1, v1 = P @ g['ue'], P @ g['vn']; c, s = math.cos(g['th']), math.sin(g['th'])
     u, v = u1 * c - v1 * s, u1 * s + v1 * c
     x, y = g['cx'] + u * g['R'], g['cy'] - v * g['R']
-    ok = (w > math.cos(75 * D)) & (mu0 > math.cos(75 * D)) & (x >= 1) & (x < 998) & (y >= 1) & (y < 998)
+    ok = (w > math.cos(LIM * D)) & (mu0 > math.cos(LIM * D)) & (x >= 1) & (x < 998) & (y >= 1) & (y < 998)
     x0, y0 = np.clip(x.astype(int), 0, 998), np.clip(y.astype(int), 0, 998); fx, fy = x - x0, y - y0; im = g['img']
     val = (im[y0, x0] * (1 - fx) + im[y0, x0 + 1] * fx) * (1 - fy) + (im[y0 + 1, x0] * (1 - fx) + im[y0 + 1, x0 + 1] * fx) * fy
     val = np.where(ok, val / (np.clip(mu0, 1e-3, 1) ** g['k'] * np.clip(w, 1e-3, 1) ** (g['k'] - 1)), 0)
@@ -218,7 +221,7 @@ for x in range(W):
     if b >= 117: continue  # Voyager does not reach north of 31.5 N here: the PR 5d estimate stays in this column
     for j in range(0, b):
         k = b - j
-        comp[j, x] = est_col if k > 6 else (1 - (7 - k) / 7) * est_col + ((7 - k) / 7) * vv[b, x]
+        comp[j, x] = est_col if k > EB else (1 - (EB + 1 - k) / (EB + 1)) * est_col + ((EB + 1 - k) / (EB + 1)) * vv[b, x]
         est[j, x] = True
 out_img = np.clip(np.round(comp), 0, 255).astype(np.uint8)
 bmpio.write_bmp(f'{out}/neptune_v2.bmp', W, H, lambda x, j: tuple(int(c) for c in out_img[j, x]))
@@ -240,6 +243,7 @@ info = {'kernel_rotation_verified': kernel_ok, 'kernel_check': kernel_check, 'tr
         'voyager_pixels_north_of_30N': int(cov[:120].sum()), 'estimate_pixels': int(est.sum()), 'estimate_colour': [round(float(v), 1) for v in est_col],
         'e5': {'join_max_channel_diff': round(e5_join, 2), 'reference': round(e5_ref, 2), 'pass': e5_join <= e5_ref},
         'e13': {'reference_a': round(ref_a, 1), 'reference_b': round(ref_b, 1)}}
+info['amendment'] = 2 if A2 else 1
 json.dump(info, open(f'{srcdir}/neptune-v2.json', 'w'), indent=2)
 json.dump({'body': 'neptune', 'width': W, 'height': H, 'convention': 'row 0 = 90 N, 0.5 deg per row; column 0 = 0 E', 'label': 'estimated, not imaged',
            'estimate_pixels': int(est.sum()), 'boundary_row_by_column': [int(b) for b in bnd]}, open(f'{srcdir}/neptune-v2-mask.json', 'w'))
