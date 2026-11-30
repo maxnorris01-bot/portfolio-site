@@ -2,8 +2,8 @@
 
     <python with numpy> -I scripts/satpov-v2-gate/textures/blockcheck.py <texture .bmp|.jpg> <region rows a:b> <reference rows c:d>
 
-cd = the largest channel difference between two pixels (e13lib's). T = the 99th percentile of cd between horizontal neighbours
-(longitude wraps) over the reference rows (real imagery).
+step = the largest channel difference between the 4-pixel means on the two sides of a column boundary (longitude wraps).
+T = the 99th percentile of the step over the reference rows (real imagery).
 - Vertical edges (blocks, wedges at a pole): for each column boundary, the longest run of consecutive rows with a horizontal step above T.
   Measured: the longest run in the region. Reference: the longest run in the reference rows.
 - Horizontal seams: the largest max-channel jump between neighbouring row means. Measured over the region (and its edge rows);
@@ -24,7 +24,9 @@ up = H > 0; H = abs(H); rb = ((W * bp) + 3) // 4 * 4
 img = np.frombuffer(b, np.uint8, count=rb * H, offset=off).reshape(H, rb)[:, :W * bp].reshape(H, W, bp)[:, :, :3][:, :, ::-1].astype(float)
 if up: img = img[::-1]
 a0, a1 = map(int, reg.split(':')); r0, r1 = map(int, ref.split(':'))
-step = np.abs(img - np.roll(img, -1, axis=1)).max(-1)  # step between column x and x+1
+K = 4  # compare 4-pixel means on each side of the boundary between columns x and x+1 (block edges are broad, low-contrast steps)
+left = sum(np.roll(img, i, axis=1) for i in range(K)) / K; right = sum(np.roll(img, -1 - i, axis=1) for i in range(K)) / K
+step = np.abs(left - right).max(-1)
 T = float(np.percentile(step[r0:r1 + 1], 99))
 
 
