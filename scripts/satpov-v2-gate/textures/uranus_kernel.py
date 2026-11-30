@@ -4,7 +4,7 @@
 
 Kernels: Rings node vg2_ura_version1_type1_iss_sedr.bc (pointing, calculation only, never shipped); NAIF vg200051.tsc, vg2_v02.tf,
 vg2_issna_v02.ti, vgr2.ura111.bsp, de440s.bsp, pck00011.tpc, naif0012.tls. Frame time: the image ID is the FDS count (partition 3).
-Camera: VG2_ISSWA for C26811xx, VG2_ISSNA otherwise (checked: measured disc radius / SPICE angular radius gives each frame's scale).
+Camera: from the index (C2681155 and C2681219 wide angle, the rest narrow angle) (checked: measured disc radius / SPICE angular radius gives each frame's scale).
 Positions are relative to the Uranus barycentre (the Voyager SPK has no Uranus-centre segment; the offset is tens of km at 10^6 km).
 
 Per frame:
@@ -33,10 +33,12 @@ summ_cols = None
 D = math.pi / 180
 FRAMES = {'C2681155': 0.80, 'C2681219': 0.85, 'C2654725': 0.80, 'C2654707': 0.85, 'C2651855': 0.80, 'C2651837': 0.85}  # Minnaert k by filter (green, blue)
 Z = np.array([0, 0, 1.0])
+# from VGISS_7999_index.tab's INSTRUMENT_NAME column (and checked by each frame's measured scale)
+CAMERA = {'C2681155': 'VG2_ISSWA', 'C2681219': 'VG2_ISSWA', 'C2654725': 'VG2_ISSNA', 'C2654707': 'VG2_ISSNA', 'C2651855': 'VG2_ISSNA', 'C2651837': 'VG2_ISSNA'}
 out = {'kernels': sorted(f.split('/')[-1] for f in glob.glob(kdir + '/*')), 'frames': {}}
 geo = {}
 for pid, k in FRAMES.items():
-    cam = 'VG2_ISSWA' if pid.startswith('C26811') else 'VG2_ISSNA'
+    cam = CAMERA[pid]
     et = sp.scs2e(-32, f'3/{pid[1:6]}:{pid[6:8]}:001')
     cmat, clk = sp.ckgp(-32100, sp.sce2c(-32, et), sp.sctiks(-32, '0:01:001') - sp.sctiks(-32, '0:00:001'), 'J2000')
     Mcam = np.array(sp.mxm(sp.pxform('VG2_SCAN_PLATFORM', cam, et), cmat))
