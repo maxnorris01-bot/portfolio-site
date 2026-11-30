@@ -26,6 +26,7 @@ args = sys.argv[1:]
 opt = lambda k, d=None: args[args.index(k) + 1] if k in args else d
 inp, outp, side, mspec = args[:4]
 BAND_DEG = float(opt('--band-deg', 10))
+GROW_DEG = float(opt('--grow-deg', 0))  # move the boundary this far equatorward past an artefacted edge (replaces real-but-artefacted pixels; reported)
 
 
 def load(fn):
@@ -46,6 +47,11 @@ else:
     mask = dark & (np.abs(lat) >= lim)[:, None] & ((lat > 0) == (side == 'north'))[:, None]
 north = side == 'north'
 rows_m = np.nonzero(mask.any(1))[0]
+if GROW_DEG > 0:
+    g = int(round(GROW_DEG / deg_per_row)); e = rows_m.max() if north else rows_m.min()
+    if north: mask[:e + g + 1] = True
+    else: mask[e - g:] = True
+    rows_m = np.nonzero(mask.any(1))[0]
 jb = rows_m.max() + 1 if north else rows_m.min() - 1  # first fully real row next to the gap
 Nb = max(2, int(round(BAND_DEG / deg_per_row)))
 band = [jb + k if north else jb - k for k in range(Nb)]
@@ -61,6 +67,10 @@ for j in gap_rows:
     ease = math.exp(-d * deg_per_row / 10.0)
     prof = M + (m[k] - M) * ease
     det = np.roll(detail[k], int(round(n * 0.6180340 * W)) % W, axis=0)
+    if r >= 0.75 * Nb:  # cross-fade into the next reflection over the last quarter (no seam where the shift steps)
+        n2, k2 = n + 1, Nb - 1 - r if n % 2 == 0 else r
+        t = (r - 0.75 * Nb + 1) / (0.25 * Nb + 1)
+        det = (1 - t) * det + t * np.roll(detail[k2], int(round(n2 * 0.6180340 * W)) % W, axis=0)
     wbox = int(min(W, math.ceil(1 / max(math.cos(math.radians(lat[j])), 1e-3))))
     if wbox > 1:  # circular running mean over wbox pixels (x - h .. x - h + wbox - 1)
         h = wbox // 2; ext = np.concatenate([det[W - h:] if h else det[:0], det, det[:wbox]]); c = np.concatenate([np.zeros((1, 3)), np.cumsum(ext, axis=0)])
