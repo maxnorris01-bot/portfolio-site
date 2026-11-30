@@ -19,6 +19,8 @@ def mod(n):
 L, bmpio = mod('e13lib'), mod('bmpio')
 args = sys.argv[1:]
 CHECK = args[args.index('--check') + 1] if '--check' in args else None
+A2 = '--a2' in args  # Uranus amendment 2: 70 deg limits, smoothed gap boundary, E13 reference under 60 deg
+LIM = 70 if A2 else 80
 kdir, fdir, navf, base_fn, out, srcdir = [a for a in args if not a.startswith('--') and a != CHECK][:6]
 D = math.pi / 180
 W, H = 721, 361
@@ -130,11 +132,11 @@ def sample(g):
     u1, v1 = P @ g['ue'], P @ g['vn']; c, s = math.cos(g['th']), math.sin(g['th'])
     u, v = u1 * c - v1 * s, u1 * s + v1 * c
     x, y = g['cx'] + u * g['R'], g['cy'] - v * g['R']
-    ok = south & (w > math.cos(80 * D)) & (mu0 > math.cos(80 * D)) & (x >= 1) & (x < 998) & (y >= 1) & (y < 998)
+    ok = south & (w > math.cos(LIM * D)) & (mu0 > math.cos(LIM * D)) & (x >= 1) & (x < 998) & (y >= 1) & (y < 998)
     x0, y0 = np.clip(x.astype(int), 0, 998), np.clip(y.astype(int), 0, 998); fx, fy = x - x0, y - y0; im = g['img']
     val = (im[y0, x0] * (1 - fx) + im[y0, x0 + 1] * fx) * (1 - fy) + (im[y0 + 1, x0] * (1 - fx) + im[y0 + 1, x0 + 1] * fx) * fy
     val = np.where(ok, val / (np.clip(mu0, 1e-3, 1) ** g['k'] * np.clip(w, 1e-3, 1) ** (g['k'] - 1)), 0)
-    return val, ok, np.where(ok, (w * mu0) ** 2, 0)
+    return val, ok, np.where(ok, (w * mu0) ** 2, 0), ok & (w > math.cos(60 * D)) & (mu0 > math.cos(60 * D))
 
 
 smp = {f: sample(geo[f]) for f in used}
@@ -151,17 +153,26 @@ V = np.where(cov, num / np.where(cov, den, 1), 0)
 # anchor and tint at the join band (OPAL rows 166 to 171)
 band = base[166:172].reshape(-1, 3); L_opal = float((band @ np.array([0.2126, 0.7152, 0.0722])).mean()); tint = band.mean(0) / L_opal
 nr = np.array([np.argmax(cov[:, x]) if cov[:, x].any() else -1 for x in range(W)])
+if A2:  # smoothed boundary: southernmost first row within +/-15 columns, then a +/-15 running mean (circular), rounded down
+    f0 = np.where(nr < 0, H, nr); mx = np.array([max(f0[(x + d) % W] for d in range(-15, 16)) for x in range(W)])
+    bnd = np.floor(np.array([mx[[(x + d) % W for d in range(-15, 16)]].mean() for x in range(W)])).astype(int)
+    nr = np.where(bnd <= H - 7, bnd, -1)
+    rowsel = np.arange(H)[:, None] >= np.where(nr < 0, H, nr)[None, :]
+    cov = cov & rowsel
 vb = np.concatenate([V[nr[x]:nr[x] + 6, x][cov[nr[x]:nr[x] + 6, x]] for x in range(W) if nr[x] >= 0]) if (nr >= 0).any() else np.array([1.0])
 gain = L_opal / float(vb.mean())
 comp = base.copy()
 vcol = lambda vv: np.clip(vv[..., None] * gain * tint, 1, 255)
 comp[cov] = vcol(V[cov])
+if A2:  # the interpolation's bottom value: mean Voyager colour of the 6 rows below the boundary, averaged over +/-10 columns
+    colm = np.array([comp[nr[x]:nr[x] + 6, x][cov[nr[x]:nr[x] + 6, x]].mean(0) if nr[x] >= 0 and cov[nr[x]:nr[x] + 6, x].any() else np.full(3, np.nan) for x in range(W)])
+    botv = np.array([np.nanmean(colm[[(x + d) % W for d in range(-10, 11)]], axis=0) for x in range(W)])
 gap = []
 for x in range(W):
     j1 = int(nr[x])
     if j1 < 0: gap.append([x, 172, H - 1, 'flat']); continue
     if j1 > 172:
-        top, bot = base[171, x], comp[j1, x]
+        top, bot = base[171, x], (botv[x] if A2 else comp[j1, x])
         for j in range(172, j1):
             t = (j - 171) / (j1 - 171); comp[j, x] = (1 - t) * top + t * bot
         gap.append([x, 172, j1 - 1, 'interpolated'])
@@ -177,7 +188,7 @@ e5_ref = float(max(np.abs(bands[i] - bands[i + 1]).max() for i in range(len(band
 # E13 references: each used frame alone, same gain and tint, over its covered pixels
 ref_a = ref_b = 0.0
 for f in used:
-    one = base.copy(); okf = smp[f][1]; one[okf] = vcol(gains[f] * smp[f][0][okf])
+    one = base.copy(); okf = smp[f][3] if A2 else smp[f][1]; one[okf] = vcol(gains[f] * smp[f][0][okf])
     a, b = e13_stats(np.clip(np.round(one), 0, 255).astype(np.uint8), range(172, H), okf)
     ref_a, ref_b = max(ref_a, a), max(ref_b, b)
 area = np.cos(lat * D)[:, None] * np.ones((1, W))
@@ -187,6 +198,7 @@ info = {'pairs': pairs, 'used_frames': used, 'frame_gains': gains, 'anchor_gain'
         'coverage_pct_area_rows_172_360': round(covered_pct, 2), 'gap_pixels': gap_px, 'northernmost_voyager_lat': float(lat[nr[nr >= 0].min()]) if (nr >= 0).any() else None,
         'e5': {'join_max_channel_diff': round(e5_join, 2), 'reference': round(e5_ref, 2), 'pass': e5_join <= e5_ref},
         'e13': {'reference_a': round(ref_a, 1), 'reference_b': round(ref_b, 1), 'note': 'references from each used frame alone (the Voyager zone against its own smoothness); measured with --check on the shipped texture'}}
+info['amendment'] = 2 if A2 else 1
 json.dump(info, open(f'{srcdir}/uranus-v2.json', 'w'), indent=2)
 json.dump({'body': 'uranus', 'width': W, 'height': H, 'convention': 'row 0 = 90 N, 0.5 deg per row; column 0 = 360 E', 'label': 'filled in, not imaged',
            'gap_pixels': gap_px, 'columns': gap}, open(f'{srcdir}/uranus-v2-mask.json', 'w'))
