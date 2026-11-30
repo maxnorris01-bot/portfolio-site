@@ -5,8 +5,8 @@
 OPAL 2025a (3600 x 1800, left edge 360 W decreasing to the right, planetographic rows) keeps 62 S to 62 N; 62 to 66 cross-fade
 (smoothstep); caps above 66 are JunoCam (polar azimuthal equidistant, planetocentric).
 - North maps (SwRI maps archive, PJ41 to PJ72, 2700 x 2700, "down to 45 N at the edges, at 30 px/deg"): each map's drawn grid is
-  verified first: the drawn axis (a thin grey line in the unimaged area) and its 10-degree ticks must put the pole within 3 px of
-  (1350, 1350) with ticks 300 +/- 3 px apart, else the map is not used. Convention as PR 5b's north maps: L3 = 0 to the right, west
+  verified first: the drawn axis (a thin grey line in the unimaged area) must lie within 3 px of the centre line, and every tick on it
+  within 3 px of a predicted position 1350 +/- 300 k (10-degree ticks at 30 px/deg), at least 2 ticks; else the map is not used. Convention as PR 5b's north maps: L3 = 0 to the right, west
   longitude increasing clockwise. Real pixels: luma > 25 over 80% of a 7 x 7 neighbourhood, and at least 60 px (2 deg) from the map's
   night side (luma <= 25), so twilight edges are not used; weight (luma^2 + 1) x smoothstep((d - 60) / 90).
 - South maps: PR 5g's PJ21 and PJ17 (1800 x 1800, centre (900, 900), 30 px/deg; L3 = 0 to the left, increasing counter-clockwise).
@@ -54,13 +54,12 @@ def verify_grid(a):
             else: ticks[-1].append(i)
         tpos = [float(np.mean(t)) for t in ticks]
         if len(tpos) < 2: continue
-        sp = np.diff(tpos); spacing = float(np.median(sp))
-        # the pole is one spacing beyond the 80 deg tick, on the side away from the other ticks
-        first, last = tpos[0], tpos[-1]
-        pole_along = first - spacing if abs(first - 1350) < abs(last - 1350) else last + spacing
-        pole = (pole_along, k) if axis == 'h' else (k, pole_along)
-        found.append({'axis': axis, 'line_index': k, 'ticks': [round(t, 1) for t in tpos], 'spacing_px': round(spacing, 2), 'pole_xy': [round(pole[0], 1), round(pole[1], 1)]})
-    ok = bool(found) and all(abs(f['spacing_px'] - 300) <= 3 and abs(f['pole_xy'][0] - 1350) <= 3 and abs(f['pole_xy'][1] - 1350) <= 3 for f in found)
+        # the stated geometry predicts the axis through the centre and ticks at 1350 +/- 300 k (k = 1..4, 80 to 50 deg)
+        pred = np.array([1350 + sgn * 300 * kk for sgn in (1, -1) for kk in (1, 2, 3, 4)])
+        resid = [float(np.min(np.abs(pred - t))) for t in tpos]
+        found.append({'axis': axis, 'line_index': k, 'ticks': [round(t, 1) for t in tpos], 'tick_residual_px': [round(r, 1) for r in resid],
+                      'spacing_px': round(float(np.median(np.diff(tpos))), 2)})
+    ok = bool(found) and all(abs(f['line_index'] - 1350) <= 3 and max(f['tick_residual_px']) <= 3 and len(f['ticks']) >= 2 for f in found)
     return ok, found
 
 
@@ -149,4 +148,4 @@ info = {'maps': report, 'used': [m['name'] for m in used], 'gains_rgb': {k: [rou
 json.dump(info, open(f'{srcdir}/jupiter-v3.json', 'w'), indent=2)
 json.dump({'body': 'jupiter', 'width': W, 'height': H, 'unfilled_pixels': len(unfilled), 'unfilled': unfilled}, open(f'{srcdir}/jupiter-v3-mask.json', 'w'))
 print(json.dumps({k: v for k, v in info.items() if k != 'maps'}))
-print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk in ('grid_verified', 'used', 'why')} | ({'pole': v['grid'][0]['pole_xy'], 'spacing': v['grid'][0]['spacing_px']} if v.get('grid') else {}) for k, v in report.items()}))
+print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk in ('grid_verified', 'used', 'why')} | ({'line': [g['line_index'] for g in v['grid']], 'tick_residual_max': [max(g['tick_residual_px']) for g in v['grid']]} if v.get('grid') else {}) for k, v in report.items()}))
