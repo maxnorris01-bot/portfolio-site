@@ -26,6 +26,14 @@ if PJ35: i = argv.index('--pj35'); argv = argv[:i] + argv[i + 2:]
 args = [a for a in argv if not a.startswith('--')]
 GRID = '--grid' in sys.argv
 TWILIGHT = '--twilight' in sys.argv  # PR 5g Jupiter amendment 1 (north maps only)
+TWCUT = '--twilight-cut' in sys.argv  # PR 5g Jupiter amendment 2: also drop pixels nearer the night side than the map's 50%-of-plateau bin
+# PR 5g cap-grid anomaly test: --grid-scale k draws the synthetic maps at k times their resolution (sampling errors should shrink);
+# --grid-l3-offset d turns the synthetic maps' longitudes by d degrees (the control: the grid must then fail everywhere)
+GSCALE = float(sys.argv[sys.argv.index('--grid-scale') + 1]) if '--grid-scale' in sys.argv else 1.0
+GOFF = float(sys.argv[sys.argv.index('--grid-l3-offset') + 1]) if '--grid-l3-offset' in sys.argv else 0.0
+for _flag in ('--grid-scale', '--grid-l3-offset'):
+    if _flag in argv: _i = argv.index(_flag); argv = argv[:_i] + argv[_i + 2:]
+args = [a for a in argv if not a.startswith('--')]
 opal_fn, n24, n34, s21, s17, out, srcdir = args
 F = 0.06487
 D = math.pi / 180
@@ -59,6 +67,7 @@ class PolarMap:
     def __init__(self, fn, north, cx, cy, ppd, name):
         self.north, self.cx, self.cy, self.ppd, self.name = north, cx, cy, ppd, name
         if GRID:
+            self.cx, self.cy, self.ppd = cx * GSCALE, cy * GSCALE, ppd * GSCALE
             self.W = self.H = int(2 * cx)
             return
         self.im = Img(fn)
@@ -115,6 +124,8 @@ class PolarMap:
         med = lambda a: sorted(a)[len(a) // 2]
         self.plateau = med(plat)
         self.profile = [med(b) if len(b) >= 20 else None for b in bins]
+        # amendment 2: the cut, the start of the first 5 px bin whose median reaches 50% of the plateau
+        self.cut = next((i * 5 for i, v in enumerate(self.profile) if v is not None and v >= 0.5 * self.plateau), 50)
         self.dist = d
 
     def tw_gain_weight(self, xi, yi):
@@ -150,8 +161,11 @@ class PolarMap:
         if not (0 <= xi < self.W and 0 <= yi < self.H):
             return None
         if GRID:
-            return code(*self.inverse(xi, yi))
+            la, lo = self.inverse(xi, yi)
+            return code(la, (lo + GOFF) % 360)
         if not self.real[yi][xi]:
+            return None
+        if TWCUT and self.north and self.dist[yi][xi] < self.cut:
             return None
         if self.tw is not None or (TWILIGHT and self.north):
             g, wf = self.tw_gain_weight(xi, yi)
@@ -270,7 +284,7 @@ open(f'{out}/jupiter_comp.bmp', 'wb').write(b'BM' + struct.pack('<IHHI', 54 + le
 info = {'body': 'Jupiter', 'width': W, 'height': H, 'pixels': counts, 'filled': counts['unfilled'],
         'gains_rgb': {k: [round(v, 4) for v in g] for k, g in gains.items()}, 'joins_lat': [64, -64], 'fade': '62 to 66 deg planetographic'}
 if TWILIGHT and not GRID:
-    info['twilight'] = {m.name: {'plateau_luma': round(m.plateau, 1), 'profile_luma_by_5px': [None if v is None else round(v, 1) for v in m.profile]} for m in maps[True]}
+    info['twilight'] = {m.name: {'plateau_luma': round(m.plateau, 1), 'profile_luma_by_5px': [None if v is None else round(v, 1) for v in m.profile], 'cut_px': m.cut if TWCUT else None} for m in maps[True]}
 json.dump(info, open(f'{srcdir}/jupiter.json', 'w'), indent=2)
 print(json.dumps(info))
 if PJ35:
