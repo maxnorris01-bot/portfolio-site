@@ -1,0 +1,48 @@
+{
+  "body": "Jupiter",
+  "width": 3600,
+  "height": 1800,
+  "pixels": {
+    "OPAL 2025a": 4475672,
+    "blend OPAL/JunoCam": 276328,
+    "unfilled": 0,
+    "PJ24 (26 Dec 2019) (largest weight)": 339077,
+    "PJ34 (8 Jun 2021) (largest weight)": 146774,
+    "PJ35 (largest weight)": 378149,
+    "PJ21 (21 Jul 2019) (largest weight)": 635962,
+    "PJ17 (21 Dec 2018) (largest weight)": 228038
+  },
+  "filled": 0,
+  "gains_rgb": {
+    "PJ24 (26 Dec 2019)": [
+      1.192,
+      1.0091,
+      0.8103
+    ],
+    "PJ34 (8 Jun 2021)": [
+      1.1508,
+      0.9395,
+      0.7107
+    ],
+    "PJ35": [
+      0.9815,
+      0.8229,
+      0.6876
+    ],
+    "PJ21 (21 Jul 2019)": [
+      1.3095,
+      0.9869,
+      0.8921
+    ],
+    "PJ17 (21 Dec 2018)": [
+      1.319,
+      1.1474,
+      1.0459
+    ]
+  },
+  "joins_lat": [
+    64,
+    -64
+  ],
+  "fade": "62 to 66 deg planetographic"
+}

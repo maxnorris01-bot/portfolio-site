@@ -24,7 +24,8 @@ const jobs = [
   { name: 'mercury', parts: ['mercury.jpg'] },
   { name: 'venus', parts: ['venus_w.png', 'venus_e.png'], join: true },
   // PR 5b: Jupiter stopped under J3 (jupiter.py's JunoCam composite left 20,984 cap pixels without real data); PR 5's job and file stay
-  { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
+  // PR 5g (Max's decision after checkpoint 1): the JunoCam caps (jupiter.py with PJ35 as a third north map), no pixel left without real data
+  { name: 'jupiter', parts: ['jupiter_comp.bmp'], fill: true },
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   // PR 5f amendment 1: the north cap from OPAL 2018a anchored to 2026a (saturn_north.py), shipped as a labelled E13 exception; 0 fill
   { name: 'saturn', parts: ['saturn_north.bmp'], fill: true, darkRows: true },
