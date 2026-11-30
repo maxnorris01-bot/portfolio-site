@@ -68,11 +68,17 @@ def real_and_dist(a, cut_twilight):
     c = np.pad(lit.astype(int), 3).cumsum(0).cumsum(1); c = np.pad(c, ((1, 0), (1, 0)))
     box = c[7:, 7:] - c[:-7, 7:] - c[7:, :-7] + c[:-7, :-7]
     real = lit & (box >= 40)
-    if not cut_twilight: return real, np.full(lit.shape, 999.0)
+    if not cut_twilight: return real, np.full(lit.shape, 999.0), share(real)
     dist = np.zeros(lit.shape); cur = lit.copy()
     for _ in range(150):
         p = np.pad(cur, 1, constant_values=False); cur = cur & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]; dist += cur
-    return real & (dist >= 60), dist
+    real = real & (dist >= 60)
+    return real, dist, share(real)
+
+
+def share(real):  # amendment 1: the share of real pixels in a 41 x 41 neighbourhood (a map fades out toward its coverage edge)
+    c = np.pad(real.astype(float), 20).cumsum(0).cumsum(1); c = np.pad(c, ((1, 0), (1, 0)))
+    return (c[41:, 41:] - c[:-41, 41:] - c[41:, :-41] + c[:-41, :-41]) / 1681
 
 
 opal = load(opal_fn); H, W, _ = opal.shape
@@ -87,11 +93,11 @@ for fn in north_fns:
     ok, found = verify_grid(a)
     report[name] = {'file': os.path.basename(fn), 'grid_verified': ok, 'grid': found}
     if not ok: report[name]['used'] = False; continue
-    real, dist = real_and_dist(a, True)
-    maps.append(dict(name=name, a=a, real=real, dist=dist, north=True, cx=1350.0, cy=1350.0, ppd=30.0))
+    real, dist, sh = real_and_dist(a, True)
+    maps.append(dict(name=name, a=a, real=real, dist=dist, share=sh, north=True, cx=1350.0, cy=1350.0, ppd=30.0))
 for fn, nm in ((s21, 'PJ21'), (s17, 'PJ17')):
-    a = load(fn); real, dist = real_and_dist(a, False)
-    maps.append(dict(name=nm, a=a, real=real, dist=dist, north=False, cx=900.0, cy=900.0, ppd=30.0))
+    a = load(fn); real, dist, sh = real_and_dist(a, False)
+    maps.append(dict(name=nm, a=a, real=real, dist=dist, share=sh, north=False, cx=900.0, cy=900.0, ppd=30.0))
 
 
 def sample(m, rows):
@@ -107,7 +113,7 @@ def sample(m, rows):
     val = (A[y0, x0] * (1 - fx) + A[y0, x0 + 1] * fx) * (1 - fy) + (A[y0 + 1, x0] * (1 - fx) + A[y0 + 1, x0 + 1] * fx) * fy
     d = m['dist'][yi, xi]
     t = np.clip((d - 60) / 90, 0, 1); wt = (val @ LUMA) ** 2 + 1
-    w = np.where(ok, wt * (t * t * (3 - 2 * t) if m['north'] else 1.0), 0)
+    w = np.where(ok, wt * (t * t * (3 - 2 * t) if m['north'] else 1.0) * m['share'][yi, xi] ** 4, 0)
     return val, ok, w
 
 
