@@ -58,7 +58,7 @@ X, Y, F = np.concatenate(rows_x), np.concatenate(rows_y), np.concatenate(rows_f)
 A = np.zeros((len(X), len(files) + 1)); A[:, 0] = X; A[np.arange(len(X)), 1 + F] = 1
 sol, *_ = np.linalg.lstsq(A, Y, rcond=None)
 k, logB = sol[0], sol[1:]
-resid = Y - A @ sol
+resid = Y - (k * X + logB[F])
 print(f'Minnaert k {k:.3f}, residual rms {np.sqrt((resid ** 2).mean()):.3f} (log units), {len(X)} samples')
 
 # pass 2: composite in the cloud frame
@@ -88,8 +88,8 @@ vals, wts = comp[cov], area[cov]
 o = np.argsort(vals); cw = np.cumsum(wts[o]) / wts.sum()
 lo, hi = vals[o][np.searchsorted(cw, 0.005)], vals[o][np.searchsorted(cw, 0.995)]
 g = np.where(cov, np.clip((comp - lo) / (hi - lo), 0, 1) * 255, 0).round().astype(np.uint8)
-pix = bytearray(np.repeat(g[:, :, None], 3, axis=2).tobytes())
-bmpio.write_bmp(out_bmp, OW, OH, pix)
+gl = g.tolist()
+bmpio.write_bmp(out_bmp, OW, OH, lambda x, j: (gl[j][x],) * 3)
 
 cov_area = float(area[cov].sum() / area.sum())
 row_cov = cov.mean(1)
