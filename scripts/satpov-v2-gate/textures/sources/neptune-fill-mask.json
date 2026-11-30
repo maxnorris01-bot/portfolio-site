@@ -1,0 +1,20 @@
+{
+  "body": "neptune",
+  "width": 721,
+  "height": 361,
+  "convention": "row 0 = 90 N, 0.5 deg per row; whole rows",
+  "label": "estimated, not imaged",
+  "estimated_rows": [
+    0,
+    125
+  ],
+  "start_lat": 27.0,
+  "replaces": "OPAL 2026a rows 120 to 125 (30.0 to 27.5 N, artefacted limb rows) and PR 5d's flat estimate north of 30 N",
+  "filled_pixels": 90846,
+  "method": "mirrored band profile eased to the band mean (10 deg), reflected high-pass detail with golden-ratio longitude shifts, 1/cos(lat) longitude smoothing, 6 deg pole fade; deterministic",
+  "band_rows": [
+    126,
+    145
+  ],
+  "boundary_row": 126
+}

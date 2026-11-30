@@ -38,7 +38,9 @@ const jobs = [
   // PR 5g: Uranus south from Voyager 2 (uranus_v2.py), a preview until it passes (--only uranus-v2 writes uranus-v2.jpg)
   { name: 'uranus-v2', parts: ['uranus_v2.bmp'], fill: true, preview: true },
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
-  { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
+  // PR 5h (K3, Max's decisions 3 and 4): north of 27 N extrapolated from the real 17 to 27 N band (smartfill.py on neptune_est.bmp,
+  // --grow-deg 3, writes neptune_sf.bmp), labelled; the 12-cycle OPAL median failed its checks
+  { name: 'neptune', parts: ['neptune_sf.bmp'], fill: true },
   // PR 5g: Neptune's north from Voyager 2 (neptune_v2.py), a preview until it passes (--only neptune-v2 writes neptune-v2.jpg)
   { name: 'neptune-v2', parts: ['neptune_v2.bmp'], fill: true, preview: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },
