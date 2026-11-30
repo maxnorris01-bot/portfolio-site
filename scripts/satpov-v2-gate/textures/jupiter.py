@@ -68,7 +68,7 @@ class PolarMap:
         self.north, self.cx, self.cy, self.ppd, self.name = north, cx, cy, ppd, name
         if GRID:
             self.cx, self.cy, self.ppd = cx * GSCALE, cy * GSCALE, ppd * GSCALE
-            self.W = self.H = int(2 * cx)
+            self.W = self.H = int(2 * self.cx)  # PR 5g: the scaled synthetic map
             return
         self.im = Img(fn)
         W, H = self.im.W, self.im.H
