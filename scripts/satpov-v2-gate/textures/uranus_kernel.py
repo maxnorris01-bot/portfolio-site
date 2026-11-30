@@ -47,7 +47,7 @@ for pid, k in FRAMES.items():
     ue = np.cross(Z, O); ue /= np.linalg.norm(ue); vn = Z - Z.dot(O) * O; vn /= np.linalg.norm(vn)
     Mbc = Mcam @ Mb.T  # body -> camera
     tn = Mcam @ t; tn /= np.linalg.norm(tn)
-    def cam_xy(v):
+    def cam_xy(v, Mbc=Mbc, tn=tn):  # bound per frame (not the loop's last values)
         c = Mbc @ v; c = c - c.dot(tn) * tn; return c[0], c[1]
     geo[pid] = dict(cam=cam, k=k, O=O, S=Sv, ue=ue, vn=vn, cam_xy=cam_xy, tn=tn, ang_r=math.asin(25559 / np.linalg.norm(t)), olat=olat / D, olon=olon / D % 360, ck_dt=sp.sct2e(-32, clk) - et)
 
