@@ -24,6 +24,8 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage()
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()) })
+  const texReqs = [] // PR 5g: texture requests, to show a toggled texture loads only on the click
+  page.on('request', (r) => { if (r.url().includes('/textures/planets/')) texReqs.push(r.url().split('/').pop()) })
   if (tex) await ctx.route(`**/textures/planets/${BODY.toLowerCase()}.jpg`, (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: tex }))
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 404, body: '' }))
   await page.goto(`http://127.0.0.1:${PORT}/scripts/satpov-v2-gate/harness/look.html?t=${T}&body=${BODY}`, { waitUntil: 'load' })
@@ -39,10 +41,12 @@ try {
   }
   await shoot(name)
   if (TOGGLE) {
+    console.log(`texture requests before the click: ${texReqs.join(', ')}`)
     const before = await page.locator('.sp2-credit').textContent()
     await page.locator(TOGGLE).click()
     await page.waitForFunction((b) => document.querySelector('.sp2-credit').textContent !== b, before, { timeout: 60000 })
     console.log(`toggle ${TOGGLE}: label now "${await page.locator(TOGGLE).textContent()}", aria-pressed ${await page.locator(TOGGLE).getAttribute('aria-pressed')}`)
+    console.log(`texture requests after the click: ${texReqs.join(', ')}`)
     await shoot(`${name}-toggled`)
   }
 } finally { await browser.close(); await dev.close() }
