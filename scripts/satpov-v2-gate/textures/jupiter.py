@@ -1,6 +1,10 @@
 """SatPOV v2 PR 5b (amendments 1 and 2): Jupiter's polar caps from JunoCam, joined to Hubble OPAL 2025a.
 
-    python3 -I scripts/satpov-v2-gate/textures/jupiter.py <opal.bmp> <pj24.bmp> <pj34.bmp> <pj21.bmp> <pj17.bmp> <out dir> <sources dir> [--grid]
+    python3 -I scripts/satpov-v2-gate/textures/jupiter.py <opal.bmp> <pj24.bmp> <pj34.bmp> <pj21.bmp> <pj17.bmp> <out dir> <sources dir> [--grid] [--pj35 <bmp>]
+
+PR 5g (Max's decision after checkpoint 1): --pj35 adds PJ35's north map (PJ35_polN-maps-auto-merged_30N, 1200 x 1200, centre (600, 600),
+10 px per degree, its drawn grid verified in PR 5b) as a third north map, and writes <sources dir>/jupiter-mask.json: every pixel left
+without real data (to be filled by build.mjs and labelled), with the cap, blend and per-pole zones for E5 and E13.
 
 The OPAL map (3600 x 1800, left edge 360 W decreasing to the right, planetographic rows) keeps 62 S to 62 N. Above 66 the caps are
 JunoCam (polar azimuthal equidistant, planetocentric); 62 to 66 cross-fade (smoothstep), both real. North maps: L3 = 0 to the right,
@@ -13,7 +17,10 @@ areas); real pixels weigh luma^2. Each map's channels are scaled to OPAL's mean 
 import json, math, struct, sys
 from array import array
 
-args = [a for a in sys.argv[1:] if not a.startswith('--')]
+argv = sys.argv[1:]
+PJ35 = argv[argv.index('--pj35') + 1] if '--pj35' in argv else None
+if PJ35: i = argv.index('--pj35'); argv = argv[:i] + argv[i + 2:]
+args = [a for a in argv if not a.startswith('--')]
 GRID = '--grid' in sys.argv
 opal_fn, n24, n34, s21, s17, out, srcdir = args
 F = 0.06487
@@ -111,6 +118,7 @@ W, H = opal.W, opal.H
 assert (W, H) == (3600, 1800) and opal.bp == 3
 maps = {True: [PolarMap(n24, True, 900, 900, 10, 'PJ24 (26 Dec 2019)'), PolarMap(n34, True, 600, 600, 10, 'PJ34 (8 Jun 2021)')],
         False: [PolarMap(s21, False, 900, 900, 30, 'PJ21 (21 Jul 2019)'), PolarMap(s17, False, 900, 900, 30, 'PJ17 (21 Dec 2018)')]}
+if PJ35: maps[True].append(PolarMap(PJ35, True, 600, 600, 10, 'PJ35'))
 row_lat = lambda j: 90 - (j + 0.5) * 180 / H
 col_l3 = lambda x: (360 - 360 * (x + 0.5) / W) % 360
 to_c = lambda g: math.atan((1 - F) ** 2 * math.tan(g * D)) / D
@@ -148,13 +156,15 @@ for ms in maps.values():
 rb = W * 3
 buf = bytearray(rb * H)
 mism, tested, cells, where = 0, 0, set(), {}
+unfilled_px = []  # PR 5g: (row, column) of every pixel left without real data
 for j in range(H):
     g = row_lat(j)
     base = (H - 1 - j) * rb
     if abs(g) < 62 and not GRID:
         rowb = opal.rowbytes(j)
         buf[base:base + rb] = rowb
-        bad = sum(1 for x in range(W) if luma((rowb[3 * x + 2], rowb[3 * x + 1], rowb[3 * x])) <= 10)
+        badx = [x for x in range(W) if luma((rowb[3 * x + 2], rowb[3 * x + 1], rowb[3 * x])) <= 10]
+        bad = len(badx); unfilled_px += [(j, x) for x in badx]
         counts['unfilled'] += bad; counts['OPAL 2025a'] += W - bad
         continue
     north = g > 0
@@ -177,7 +187,7 @@ for j in range(H):
                 wsum += w
         cap = [acc[c] / wsum for c in range(3)] if wsum > 0 else None
         if cap is None and (t == 1.0 or not o_ok):
-            col = (0, 0, 0); counts['unfilled'] += 1
+            col = (0, 0, 0); counts['unfilled'] += 1; unfilled_px.append((j, x))
         elif cap is None or (t < 1.0 and not o_ok and False):
             col = o; counts['OPAL 2025a'] += 1
         elif not o_ok or t == 1.0:
@@ -207,3 +217,16 @@ info = {'body': 'Jupiter', 'width': W, 'height': H, 'pixels': counts, 'filled': 
         'gains_rgb': {k: [round(v, 4) for v in g] for k, g in gains.items()}, 'joins_lat': [64, -64], 'fade': '62 to 66 deg planetographic'}
 json.dump(info, open(f'{srcdir}/jupiter.json', 'w'), indent=2)
 print(json.dumps(info))
+if PJ35:
+    lat_of = lambda j: round(row_lat(j), 2)
+    rows = sorted({j for j, _ in unfilled_px})
+    mask = {'body': 'jupiter', 'width': W, 'height': H, 'convention': 'row 0 = 90 N planetographic, 0.1 deg per row; column 0 = 360 W',
+            'zones': [{'class': 'JunoCam north cap', 'rows': [0, 239]}, {'class': 'blend JunoCam/OPAL 62 to 66 N', 'rows': [240, 279]},
+                      {'class': 'OPAL 2025a', 'rows': [280, 1519]}, {'class': 'blend OPAL/JunoCam 62 to 66 S', 'rows': [1520, 1559]}, {'class': 'JunoCam south cap', 'rows': [1560, 1799]}],
+            'north': {'estimated_rows': [0, 279], 'blend_rows': [240, 279]}, 'south': {'estimated_rows': [1520, 1799], 'blend_rows': [1520, 1559]},
+            'unfilled_pixels': len(unfilled_px), 'unfilled_lat_range': [lat_of(rows[-1]), lat_of(rows[0])] if rows else None,
+            'unfilled': [list(p) for p in unfilled_px]}
+    json.dump(mask, open(f'{srcdir}/jupiter-mask.json', 'w'))
+    for pole in ('north', 'south'):
+        json.dump({'body': 'jupiter', 'pole': pole, **mask[pole], 'filled_pixels': len(unfilled_px)}, open(f'{srcdir}/jupiter-cap-{pole}.json', 'w'), indent=2)
+    print('unfilled pixels', len(unfilled_px), 'rows', rows[:3], '...', rows[-3:], 'lat', mask['unfilled_lat_range'])
