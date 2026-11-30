@@ -1,0 +1,31 @@
+{
+  "kernels": [
+    "juno_rec_orbit.bsp",
+    "naif0012.tls"
+  ],
+  "method": "10 minute sampling from the first epoch, interior local minima of the distance from Jupiter barycentre; the n-th is PJn",
+  "first_epoch_utc": "2016-07-05T03:48:31",
+  "PJ1_utc": "2016-08-27T12:48:31",
+  "perijoves": {
+    "PJ17": {
+      "utc": "2018-12-21T16:58:30",
+      "distance_km": 76053
+    },
+    "PJ21": {
+      "utc": "2019-07-21T03:58:30",
+      "distance_km": 79451
+    },
+    "PJ24": {
+      "utc": "2019-12-26T17:38:30",
+      "distance_km": 76105
+    },
+    "PJ34": {
+      "utc": "2021-06-08T07:48:30",
+      "distance_km": 74074
+    },
+    "PJ35": {
+      "utc": "2021-07-21T08:18:30",
+      "distance_km": 74414
+    }
+  }
+}
