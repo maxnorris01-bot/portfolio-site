@@ -27,7 +27,7 @@ async function openPage(vw, vh, ringRoute) {
   page.on('request', (r) => { if (r.url().endsWith('/' + RING)) ring.push(Date.now()) })
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.request().url().endsWith('/objects/current.json') ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fx }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
   if (ringRoute) await ctx.route('**/' + RING, ringRoute)
-  await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+  await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
   return { ctx, page, errors, ring }
 }
 const credit = (page) => page.evaluate(() => { const c = document.querySelector('.sp2-credit'); return c && !c.hidden ? c.textContent : '' })

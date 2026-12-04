@@ -30,7 +30,7 @@ async function openPage(vw, vh, textureRoute) {
   page.on('request', (r) => { if (r.url().includes('/textures/planets/') && r.url().endsWith('.jpg')) tex.push({ file: r.url().split('/').pop(), at: Date.now() }) })
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.request().url().endsWith('/objects/current.json') ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fx }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
   if (textureRoute) await ctx.route('**/textures/planets/**', textureRoute)
-  await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+  await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
   return { ctx, page, errors, tex }
 }
 const after = (page, ms) => page.evaluate(() => performance.now()).then((t0) => page.waitForFunction(([t, d]) => performance.now() > t + d, [t0, ms], { timeout: ms + 10000 }))

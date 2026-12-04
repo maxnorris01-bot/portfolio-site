@@ -23,7 +23,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.request().url().endsWith('/objects/current.json') ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fx }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
-  await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+  await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
   { const s = await page.evaluate(() => performance.now()); await page.waitForFunction(([t, d]) => performance.now() > t + d, [s, 2000]) }
   await page.selectOption('.sp2-focus', 'Moon')
   const t0 = await page.evaluate(() => performance.now()); await page.waitForFunction(([t, d]) => performance.now() > t + d, [t0, 4800], { timeout: 15000 })

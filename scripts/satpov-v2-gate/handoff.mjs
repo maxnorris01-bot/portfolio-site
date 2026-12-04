@@ -243,7 +243,7 @@ if (pv) {
     await ctx.close()
     for (const [w, h] of [[1280, 720], [390, 844]]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 640 / w : 1 }), pg = await c2.newPage(); watch(pg); await routeBucket(c2)
-      await pg.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
+      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
       await pg.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).catch(() => {})
       await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
       const L = await pg.evaluate(() => {
