@@ -35,9 +35,11 @@ const jobs = [
   { name: 'saturn', parts: ['saturn_north.bmp'], fill: true, darkRows: true },
   // PR 5d (amendment 10): Uranus as real Hubble north of 4 N and a flat labelled fill south of it (uranus_fill.py); the Voyager builds are follow-up 5d-2
   // PR 5h (Max's decision after checkpoint 2): south of 4 N from Hubble archive frames 1997 to 2006 (uranus_hst.py, amendments 1 and 2), 100% coverage
-  // PR 5h Uranus amendment 4 (Max's decision 2026-12-03, three labelled exceptions): south of 4 N in colour from Hubble blue, green and red
-  // filter frames (uranus_color.py -> uranus_color.bmp). The earlier single-band build was uranus_hst.bmp (checkpoint 3).
-  { name: 'uranus', parts: ['uranus_color.bmp'], fill: true },
+  // PR 5h: the shipped Uranus is checkpoint 3's single-band build (uranus_hst.py). The colour build (uranus_color.py -> uranus_color.bmp) met every rule
+  // except the blue join (4.95 against the granted 4.90, after JPEG), so it is a preview job (--only uranus-color writes uranus-color.jpg); branch
+  // wip/satpov-v2-pr5h-uranus-colour holds it ready to adopt if Max extends the exception.
+  { name: 'uranus', parts: ['uranus_hst.bmp'], fill: true },
+  { name: 'uranus-color', parts: ['uranus_color.bmp'], fill: true, preview: true },
   // PR 5g: Uranus south from Voyager 2 (uranus_v2.py), a preview until it passes (--only uranus-v2 writes uranus-v2.jpg)
   { name: 'uranus-v2', parts: ['uranus_v2.bmp'], fill: true, preview: true },
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
