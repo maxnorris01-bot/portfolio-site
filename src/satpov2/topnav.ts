@@ -81,6 +81,7 @@ export function createTopNav(d: TopNavDeps) {
     h.id = titleId; h.className = 'sp2-panel-title'; h.textContent = name
     head.append(dot, h)
     panel.append(head)
+    // The action sits in the header row beside the title (the panel stays short enough to clear the credit box on a narrow view).
     const f = bodyFacts(name, d.time)
     if (f.sunAU !== null) panel.append(line('Distance from the Sun', `${fmt(f.sunAU, 3)} AU`, 'sunAu', f.sunAU))
     if (f.earthAU !== null) panel.append(line('Distance from the Earth', `${fmt(f.earthAU, 3)} AU`, 'earthAu', f.earthAU))
@@ -88,12 +89,12 @@ export function createTopNav(d: TopNavDeps) {
     if (name === 'Sun') {
       const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.textContent = 'Flying to the Sun is not available yet.'; panel.append(p)
     } else if (d.getFocused() === name) {
-      const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.dataset.viewing = 'true'; p.textContent = "You're viewing this body"; panel.append(p)
+      const p = document.createElement('span'); p.className = 'sp2-panel-note sp2-panel-viewing'; p.dataset.viewing = 'true'; p.textContent = "You're viewing this body"; head.append(p)
     } else {
       const b = document.createElement('button')
       b.type = 'button'; b.className = 'sp2-navigate'; b.textContent = 'Navigate here'
       b.addEventListener('click', () => { d.navigate(name); close(false) })
-      panel.append(b)
+      head.append(b)
     }
   }
   const place = () => {

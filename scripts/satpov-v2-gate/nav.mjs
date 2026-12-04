@@ -85,11 +85,11 @@ try {
   // keyboard
   await hp.locator('button.sp2-chip').first().focus(); await hp.keyboard.press('ArrowRight'); const a1 = await hp.evaluate(() => document.activeElement?.textContent)
   await hp.keyboard.press('ArrowRight'); await hp.keyboard.press('ArrowLeft'); const a2 = await hp.evaluate(() => document.activeElement?.textContent)
-  await hp.keyboard.press('Enter'); const enterFocus = await hp.evaluate(() => document.activeElement?.className)
+  await hp.keyboard.press('ArrowRight'); await hp.keyboard.press('Enter'); const enterFocus = await hp.evaluate(() => document.activeElement?.className)
   await hp.keyboard.press('Escape'); const backTo = await hp.evaluate(() => document.activeElement?.textContent)
   await hp.keyboard.press('ArrowRight'); await hp.keyboard.press('Space'); const spaceFocus = await hp.evaluate(() => document.activeElement?.className); await hp.keyboard.press('Escape')
   const groupOk = await hp.evaluate(() => { const g = document.querySelector('.sp2-nav'); const p = document.querySelector('.sp2-panel'); return g.getAttribute('role') === 'group' && !!g.getAttribute('aria-label') && p.getAttribute('role') === 'region' && !!p.getAttribute('aria-labelledby') && !p.hasAttribute('aria-modal') && [...g.querySelectorAll('button')].length === 10 })
-  check('N4 arrows move between chips; Enter and Space open the panel and focus Navigate here; Esc returns to the chip', a1 === 'Sun' && a2 === 'Sun' && /sp2-navigate/.test(enterFocus) && backTo === 'Sun' && /sp2-navigate/.test(spaceFocus), `arrow ${a1}/${a2}, Enter -> ${enterFocus}, Esc -> ${backTo}, Space -> ${spaceFocus}`)
+  check('N4 arrows move between chips; Enter and Space open the panel and focus Navigate here; Esc returns to the chip', a1 === 'Sun' && a2 === 'Sun' && /sp2-navigate/.test(enterFocus) && backTo === 'Mercury' && /sp2-navigate/.test(spaceFocus), `arrow ${a1}/${a2}, Enter -> ${enterFocus}, Esc -> ${backTo}, Space -> ${spaceFocus}`)
   check('N4 real buttons in a labelled group; the panel is a labelled non-modal region', groupOk)
   await H.ctx.close()
   // Navigate here against the drop-down, same fixed clock
@@ -137,8 +137,8 @@ try {
       const rgb = (s) => s.match(/[\d.]+/g).map(Number), lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }, lum = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
       const bg = rgb(getComputedStyle(p).backgroundColor), a = bg[3] ?? 1, worst = [0, 1, 2].map((i) => bg[i] * a + 255 * (1 - a)), cont = (fg) => { const l1 = lum(rgb(fg)), l2 = lum(worst); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) }
       const texts = [...p.querySelectorAll('.sp2-panel-title, .sp2-panel-line, .sp2-panel-value')].map((e) => cont(getComputedStyle(e).color))
-      return { inside: pr.l >= host.l - 0.5 && pr.r <= host.r + 0.5 && pr.t >= host.t - 0.5 && pr.b <= host.b + 0.5, credit: hit(pr, cr), bar: btns.some((b) => hit(pr, b)), width: pr.r - pr.l, hostW: host.r - host.l, left: pr.l - host.l, underChip: pr.t >= chipR.b - 0.5, chipVisible: chipR.l >= strip.l - 1 && chipR.r <= strip.r + 1, minContrast: Math.min(...texts), top: pr.t - host.t } })
-    check(`N5/N6 ${w}: the panel is inside the view and overlaps neither the credit box nor the Back, Reset and Grid row`, g.inside && !g.credit && !g.bar, `inside ${g.inside}, credit overlap ${g.credit}, buttons overlap ${g.bar}`)
+      return { inside: pr.l >= host.l - 0.5 && pr.r <= host.r + 0.5 && pr.t >= host.t - 0.5 && pr.b <= host.b + 0.5, credit: hit(pr, cr), bar: btns.some((b) => hit(pr, b)), width: pr.r - pr.l, hostW: document.querySelector('.sp2-view').clientWidth, left: pr.l - host.l - document.querySelector('.sp2-view').clientLeft, rects: JSON.stringify({ panel: pr, credit: cr }), underChip: pr.t >= chipR.b - 0.5, chipVisible: chipR.l >= strip.l - 1 && chipR.r <= strip.r + 1, minContrast: Math.min(...texts), top: pr.t - host.t } })
+    check(`N5/N6 ${w}: the panel is inside the view and overlaps neither the credit box nor the Back, Reset and Grid row`, g.inside && !g.credit && !g.bar, `inside ${g.inside}, credit overlap ${g.credit}, buttons overlap ${g.bar}${g.credit || g.bar ? ' ' + g.rects : ''}`)
     if (w < 600) check(`N5 ${w}: the card spans the width minus 8 px margins`, Math.abs(g.width - (g.hostW - 16)) <= 1 && Math.abs(g.left - 8) <= 1, `width ${g.width.toFixed(0)} of ${g.hostW.toFixed(0)}, left ${g.left.toFixed(0)}`)
     else check(`N5 ${w}: the panel sits under its chip`, g.underChip)
     check(`N5 ${w}: the opened chip is in view in the strip`, g.chipVisible)

@@ -237,7 +237,7 @@
   position: absolute;
   z-index: 4;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 10px 12px;
   border: 1px solid #3a4560;
   border-radius: 12px;
   background: rgb(5 7 13 / 92%);
@@ -254,7 +254,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+}
+
+.sp2-panel-viewing {
+  margin: 0 0 0 auto;
 }
 
 .sp2-panel-title {
@@ -283,9 +287,9 @@
 }
 
 .sp2-navigate {
-  width: 100%;
   min-height: 36px;
-  margin-top: 10px;
+  margin: -6px 0 -6px auto;
+  padding: 0 12px;
   border: 0;
   border-radius: 8px;
   background: #eef2fb;
