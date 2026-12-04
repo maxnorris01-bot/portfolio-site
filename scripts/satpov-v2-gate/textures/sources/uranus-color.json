@@ -526,7 +526,7 @@
       "band_pixels": 8384,
       "opal_variation_pct": 1.11,
       "hubble_variation_pct": 1.17,
-      "in_bounds": true
+      "in_bounds": false
     },
     "R2003": {
       "opal_ratio": 0.6261,
@@ -583,43 +583,6 @@
       "in_bounds": true
     }
   },
-  "gains_all_in_bounds": true,
-  "result": "built",
-  "coverage_pct_south_of_4N": 100.0,
-  "pixels_lacking_a_channel": {
-    "R": 0,
-    "B": 0
-  },
-  "mixed_share_pct_paired_under_half": {
-    "R": 0.0,
-    "B": 0.443
-  },
-  "mixed_share_pct_any": {
-    "R": 8.34,
-    "B": 89.23
-  },
-  "green_channel_vs_today_south_rows172plus": {
-    "max_abs_diff": 0,
-    "mean_abs_diff": 0.0
-  },
-  "colour_gates_prejpeg": {
-    "a_south_mean_chroma": 61.12,
-    "a_north_p95_chroma_at_join": 90.0,
-    "a_pass": true,
-    "b_join_mean_rgb_difference": [
-      1.47,
-      3.03,
-      4.9
-    ],
-    "b_tolerance_max_channel": 4.0,
-    "b_pass": false,
-    "c_hue_range_deg_new_p5_p95": 236.51,
-    "c_hue_range_deg_single_tint_p5_p95": 169.45,
-    "c_pass": true
-  },
-  "e5_prejpeg": {
-    "join_max_channel_diff": 4.9,
-    "reference": 5.49,
-    "pass": true
-  }
+  "gains_all_in_bounds": false,
+  "result": "FAIL: a gain is missing or outside 0.5 to 2"
 }
