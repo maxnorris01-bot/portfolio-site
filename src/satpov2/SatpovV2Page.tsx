@@ -21,7 +21,9 @@ export default function SatpovV2Page() {
     if (!host) return
     // The page owns the one WebGL context: created here, released on unmount.
     const renderer = new THREE.WebGLRenderer({ antialias: true })
-    const mounted = mountSolarView(host, renderer, clockFrom(window.location.search))
+    // L1: the top navigation row is the default; ?nav=select brings the old focus drop-down back (the earlier PRs' gates drive the page through it).
+    const topNav = new URLSearchParams(window.location.search).get('nav') !== 'select'
+    const mounted = mountSolarView(host, renderer, clockFrom(window.location.search), undefined, { topNav })
     return () => {
       mounted.dispose()
       renderer.dispose()
