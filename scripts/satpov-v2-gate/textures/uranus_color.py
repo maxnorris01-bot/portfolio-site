@@ -18,18 +18,20 @@ frame (a "group": the first six characters of the observation ID):
 - Mixing: a pixel whose paired weight (groups with both the green frame and the X frame) is under half of the total green weight there is
   "mixed" (the colour ratio comes from a minority of the green data); reported per channel. A pixel with no pair at all lacks a channel
   (FAIL). More than 2 percent mixed also FAILS.
+--diagnostic-ignore-bounds builds anyway and labels the result DIAGNOSTIC ONLY (never shipped).
 Writes <out>/uranus_color.bmp and <sources>/uranus-color.json (all gains, variations, shares, colour gates).
 """
 import contextlib, glob, io, json, math, os, sys, warnings
 import numpy as np
 
 warnings.filterwarnings('ignore'); np.seterr(all='ignore')
-kdir, gdir, cdir, base_fn, out, srcdir = sys.argv[1:7]
+DIAG = '--diagnostic-ignore-bounds' in sys.argv  # NOT shippable: builds even when a gain is out of 0.5 to 2, to show what the colour would look like
+kdir, gdir, cdir, base_fn, out, srcdir = [a for a in sys.argv[1:] if not a.startswith('--')][:6]
 here = os.path.dirname(os.path.abspath(__file__))
 scratch = os.path.join(out, 'green_run'); os.makedirs(scratch, exist_ok=True)
 g = {'__file__': os.path.join(here, 'uranus_hst.py')}
 argv0 = sys.argv
-sys.argv = ['uranus_hst.py', kdir, gdir, base_fn, scratch, scratch]
+sys.argv = ['uranus_hst.py', kdir, gdir, base_fn, scratch, scratch]  # (the flag above is read before this)
 with contextlib.redirect_stdout(io.StringIO()):
     exec(open(g['__file__']).read(), g)  # today's green pipeline, unchanged
 sys.argv = argv0
@@ -118,7 +120,7 @@ for X in 'RB':
         ok_gain &= bool(0.5 <= gv <= 2)
 info = {'groups': {k: {'year': v['year'], 'green': v['green']['rec']['file'], 'R': [f['rec']['file'] for f, _ in v['X'].get('R', [])], 'B': [f['rec']['file'] for f, _ in v['X'].get('B', [])]} for k, v in groups.items()},
         'extra_frames': regs, 'calibration_band': 'rows 156 to 171 (12.0 to 4.5 N)', 'gains': {k: (round(v, 4) if v is not None else None) for k, v in gains.items()}, 'calibration': calib, 'gains_all_in_bounds': bool(ok_gain)}
-if not ok_gain:
+if not ok_gain and not DIAG:
     info['result'] = 'FAIL: a gain is missing or outside 0.5 to 2'
     json.dump(info, open(f'{srcdir}/uranus-color.json', 'w'), indent=2); print(json.dumps({k: info[k] for k in ('gains', 'result')})); sys.exit(1)
 # combine
@@ -151,7 +153,7 @@ hue_new, hue_old = hr(out8), hr(today)
 TOL = 4.0
 bands = [out8[j:j + 6].reshape(-1, 3).mean(0) for j in range(120, 166, 6)]
 e5_ref = float(max(np.abs(bands[i] - bands[i + 1]).max() for i in range(len(bands) - 1)))
-info.update({'result': 'built', 'coverage_pct_south_of_4N': round(float(cov[south].mean() * 100), 3), 'pixels_lacking_a_channel': lack,
+info.update({'result': 'DIAGNOSTIC ONLY (a gain is out of bounds; not shippable)' if not ok_gain else 'built', 'coverage_pct_south_of_4N': round(float(cov[south].mean() * 100), 3), 'pixels_lacking_a_channel': lack,
              'mixed_share_pct_paired_under_half': {k: round(v, 3) for k, v in mixed_half.items()}, 'mixed_share_pct_any': {k: round(v, 3) for k, v in mixed_any.items()},
              'green_channel_vs_today_south_rows172plus': {'max_abs_diff': int(gdiff.max()), 'mean_abs_diff': round(float(gdiff.mean()), 4)},
              'colour_gates_prejpeg': {'a_south_mean_chroma': round(south_chroma, 2), 'a_north_p95_chroma_at_join': round(north_p95, 2), 'a_pass': bool(south_chroma <= north_p95),
