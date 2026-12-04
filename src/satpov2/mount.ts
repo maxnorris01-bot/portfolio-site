@@ -159,8 +159,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (view.events.length) handoffs.push({ frame: frameNo, events: view.events.map((e) => ({ ...e })) })
     if (more) request()
     const navEl = host.querySelector<HTMLElement>('.sp2-nav')
-    const shownNames = names.update({ pose, w, h, fov: view.fov, hovered: labelFor?.name ?? null, focused: focus?.body ?? null, top: navEl ? navEl.offsetTop + navEl.offsetHeight : 0 })
-    const at = labelFor && !shownNames.has(labelFor.name) && project(pose, labelFor.pos, w, h, view.fov)
+    names.update({ pose, w, h, fov: view.fov, hovered: labelFor?.name ?? null, focused: focus?.body ?? null, top: navEl ? navEl.offsetTop + navEl.offsetHeight : 0 })
+    const at = labelFor && project(pose, labelFor.pos, w, h, view.fov)
     if (labelFor && at && at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h) {
       label.hidden = false
       label.textContent = labelFor.name

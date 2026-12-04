@@ -173,7 +173,7 @@ try {
       const rgb = lb.color.match(/[\d.]+/g).map(Number).slice(0, 3)
       check('O4 names are smaller (11 px, was 14), lighter (weight 300) and muted, contrast at least 4.5:1', lb.font <= 11 && Number(lb.weight) <= 300 && contrast(rgb, [5, 7, 13]) >= 4.5, `font ${lb.font}px, weight ${lb.weight}, colour ${lb.color}, contrast ${f2(contrast(rgb, [5, 7, 13]))}`)
       check('O4 names visible at the whole-system view for the outer planets', ['Jupiter', 'Saturn', 'Uranus', 'Neptune'].every((n) => lb.shown.some((s) => s.name === n)), `shown: ${lb.shown.map((s) => s.name).join(', ')}`)
-      check('O4 hover still highlights (the name shows highlighted, or through the highlight label)', Object.entries(lb.hov).every(([n, v]) => v.hot.includes(n) || v.label === n), Object.entries(lb.hov).map(([n, v]) => `${n}: ${v.hot.includes(n) ? 'highlighted name' : v.label === n ? 'highlight label' : 'NOTHING'}`).join('; '))
+      check('O4 hover still highlights: the highlight label shows the name, as before, and the plain name steps aside', Object.entries(lb.hov).every(([n, v]) => v.label === n), Object.entries(lb.hov).map(([n, v]) => `${n}: ${v.label === n ? 'highlight label' : 'NOTHING'}`).join('; '))
     }
   }
 
