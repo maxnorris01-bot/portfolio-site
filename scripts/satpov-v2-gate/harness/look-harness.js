@@ -18,8 +18,13 @@ window.LK = {
   focus: () => M.focusOn(BODY),
   ready: () => !M.flying && !!M.focus && !document.querySelector('.sp2-credit').hidden,
   view(kind) {
+    if (kind === 'landing') { M.draw(); return { az: M.focus.az, el: M.focus.el } } // PR 5h U1: the view as it lands (what Max saw)
     const o = M.view.bodies.orientation(BODY), p = norm(o.y), x = norm(o.x)
     let d = kind === 'southpole' ? p.map((v) => -v) : kind === 'sunlit' ? norm(pos.map((v) => -v)) : p // amendment 1: the south pole view too
+    if (kind.startsWith('lat:')) { // PR 5h: a view from latitude <deg> on the sunlit side (a 3/4 view across a join)
+      const s = norm(pos.map((v) => -v)), e = norm(s.map((v, i) => v - (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) * p[i])), a = (parseFloat(kind.slice(4)) * Math.PI) / 180
+      d = norm(e.map((v, i) => Math.cos(a) * v + Math.sin(a) * p[i]))
+    }
     if (kind === 'threequarter') { const e = norm(x.map((v, i) => v - (x[0] * p[0] + x[1] * p[1] + x[2] * p[2]) * p[i])); const a = (20 * Math.PI) / 180; d = norm(p.map((v, i) => Math.cos(a) * v + Math.sin(a) * e[i])) }
     M.focus.az = Math.atan2(d[2], d[0]); M.focus.el = Math.asin(Math.max(-1, Math.min(1, d[1])))
     M.draw(); return { az: M.focus.az, el: M.focus.el }

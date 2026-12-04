@@ -26,17 +26,24 @@ const jobs = [
   // PR 5b: Jupiter stopped under J3 (jupiter.py's JunoCam composite left 20,984 cap pixels without real data); PR 5's job and file stay
   // PR 5b: Jupiter stopped under J3; PR 5's job and file stay. PR 5g: the JunoCam caps (jupiter.py --pj35 --twilight) are a preview for
   // Max's look, not shipped (E13 and the north-pole twilight band, checkpoint 2); build it with --only jupiter-junocam (writes jupiter-junocam.jpg)
-  { name: 'jupiter', parts: ['jupiter_opal_2025a.png'], fill: true },
+  // PR 5h (Max's decision after checkpoint 2): JunoCam caps, north PJ54/62/65/66/67, south PJ17/PJ21 (jupiter_v3.py with amendment 1), 0 filled
+  { name: 'jupiter', parts: ['jupiter_v3.bmp'], fill: true },
   { name: 'jupiter-junocam', parts: ['jupiter_comp.bmp'], fill: true, preview: true },
+  // PR 5h: Jupiter's caps from JunoCam, north from the lit PJ41 to PJ72 maps (jupiter_v3.py); a preview until Max's look
   // PR 5b amendment 1: the ring band from OPAL 2024a (saturn.py); the north cap keeps PR 5's fill, as decided
   // PR 5f amendment 1: the north cap from OPAL 2018a anchored to 2026a (saturn_north.py), shipped as a labelled E13 exception; 0 fill
   { name: 'saturn', parts: ['saturn_north.bmp'], fill: true, darkRows: true },
   // PR 5d (amendment 10): Uranus as real Hubble north of 4 N and a flat labelled fill south of it (uranus_fill.py); the Voyager builds are follow-up 5d-2
-  { name: 'uranus', parts: ['uranus_fill.bmp'], fill: true },
+  // PR 5h (Max's decision after checkpoint 2): south of 4 N from Hubble archive frames 1997 to 2006 (uranus_hst.py, amendments 1 and 2), 100% coverage
+  // PR 5h Uranus amendment 4 (Max's decision 2026-12-03, three labelled exceptions, the blue join extended to 4.95): south of 4 N in colour from Hubble
+  // blue, green and red filter frames (uranus_color.py -> uranus_color.bmp). Checkpoint 3's single-band build was uranus_hst.bmp.
+  { name: 'uranus', parts: ['uranus_color.bmp'], fill: true },
   // PR 5g: Uranus south from Voyager 2 (uranus_v2.py), a preview until it passes (--only uranus-v2 writes uranus-v2.jpg)
   { name: 'uranus-v2', parts: ['uranus_v2.bmp'], fill: true, preview: true },
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
-  { name: 'neptune', parts: ['neptune_est.bmp'], fill: true },
+  // PR 5h (K3, Max's decisions 3 and 4): north of 27 N extrapolated from the real 17 to 27 N band (smartfill.py on neptune_est.bmp,
+  // --grow-deg 3, writes neptune_sf.bmp), labelled; the 12-cycle OPAL median failed its checks
+  { name: 'neptune', parts: ['neptune_sf.bmp'], fill: true },
   // PR 5g: Neptune's north from Voyager 2 (neptune_v2.py), a preview until it passes (--only neptune-v2 writes neptune-v2.jpg)
   { name: 'neptune-v2', parts: ['neptune_v2.bmp'], fill: true, preview: true },
   { name: 'moon', parts: ['moon_area_4096.bmp'] },

@@ -1,0 +1,342 @@
+{
+  "maps": {
+    "PJ45": {
+      "file": "PJ45_polN-map-merged_45N_30px_NEW.bmp",
+      "grid_verified": false,
+      "grid": [],
+      "used": false
+    },
+    "PJ49": {
+      "file": "PJ49_polN_30px_rgb.bmp",
+      "grid_verified": false,
+      "grid": [],
+      "used": false
+    },
+    "PJ50": {
+      "file": "PJ50_N-polar-map-automerged_30px_rgb.bmp",
+      "grid_verified": false,
+      "grid": [],
+      "used": false
+    },
+    "PJ52": {
+      "file": "PJ52_125-151_polN-map-merged_30px_45N.bmp",
+      "grid_verified": false,
+      "grid": [],
+      "used": false
+    },
+    "PJ53": {
+      "file": "PJ53_polN-maps-merged_45N_NEW.bmp",
+      "grid_verified": false,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1351,
+          "ticks": [
+            146.5,
+            446.5,
+            746.5,
+            1046.5
+          ],
+          "tick_residual_px": [
+            3.5,
+            3.5,
+            3.5,
+            3.5
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": false
+    },
+    "PJ54": {
+      "file": "PJ54_polN-map-automerged_30px_45N.bmp",
+      "grid_verified": true,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1349,
+          "ticks": [
+            151.0,
+            451.0,
+            751.0
+          ],
+          "tick_residual_px": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": true
+    },
+    "PJ57": {
+      "file": "PJ57_polN-map_30px_RGB_all-merged_v2-JHR.bmp",
+      "grid_verified": false,
+      "grid": [],
+      "used": false
+    },
+    "PJ62C00123-129": {
+      "file": "PJ62C00123-129_polN-maps-merged_45N_30px.bmp",
+      "grid_verified": true,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1351,
+          "ticks": [
+            147.5,
+            447.5,
+            747.0,
+            1047.0
+          ],
+          "tick_residual_px": [
+            2.5,
+            2.5,
+            3.0,
+            3.0
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": true
+    },
+    "PJ64": {
+      "file": "PJ64_polN_45N_30px_rgb_002_all.bmp",
+      "grid_verified": false,
+      "grid": [],
+      "used": false
+    },
+    "PJ65": {
+      "file": "PJ65_polN-map_45N.bmp",
+      "grid_verified": true,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1352,
+          "ticks": [
+            1649.0,
+            1948.5,
+            2248.5,
+            2548.5
+          ],
+          "tick_residual_px": [
+            1.0,
+            1.5,
+            1.5,
+            1.5
+          ],
+          "spacing_px": 300.0
+        },
+        {
+          "axis": "v",
+          "line_index": 1349,
+          "ticks": [
+            1652.0,
+            1952.0,
+            2251.5,
+            2551.5
+          ],
+          "tick_residual_px": [
+            2.0,
+            2.0,
+            1.5,
+            1.5
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": true
+    },
+    "PJ66": {
+      "file": "PJ66_polN_30px_45N.bmp",
+      "grid_verified": true,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1352,
+          "ticks": [
+            1648.5,
+            1948.5,
+            2248.5,
+            2548.5
+          ],
+          "tick_residual_px": [
+            1.5,
+            1.5,
+            1.5,
+            1.5
+          ],
+          "spacing_px": 300.0
+        },
+        {
+          "axis": "v",
+          "line_index": 1349,
+          "ticks": [
+            1652.0,
+            1951.5,
+            2251.5,
+            2551.5
+          ],
+          "tick_residual_px": [
+            2.0,
+            1.5,
+            1.5,
+            1.5
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": true
+    },
+    "PJ67": {
+      "file": "PJ67_polN-map-automerged_30px-deg.bmp",
+      "grid_verified": true,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1351,
+          "ticks": [
+            149.5,
+            449.5,
+            749.5,
+            1049.5
+          ],
+          "tick_residual_px": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "spacing_px": 300.0
+        },
+        {
+          "axis": "v",
+          "line_index": 1349,
+          "ticks": [
+            1650.5,
+            1950.5,
+            2250.5,
+            2550.5
+          ],
+          "tick_residual_px": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": true
+    },
+    "PJ68": {
+      "file": "PJ68_polN-map_30px_rgb.bmp",
+      "grid_verified": false,
+      "grid": [
+        {
+          "axis": "h",
+          "line_index": 1351,
+          "ticks": [
+            149.5,
+            449.5,
+            749.5,
+            1049.5
+          ],
+          "tick_residual_px": [
+            0.5,
+            0.5,
+            0.5,
+            0.5
+          ],
+          "spacing_px": 300.0
+        },
+        {
+          "axis": "v",
+          "line_index": 1349,
+          "ticks": [
+            1650.5,
+            1950.5,
+            2250.5,
+            2550.5,
+            2699.0
+          ],
+          "tick_residual_px": [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            149.0
+          ],
+          "spacing_px": 300.0
+        }
+      ],
+      "used": false
+    },
+    "PJ21": {
+      "used": true
+    },
+    "PJ17": {
+      "used": true
+    }
+  },
+  "used": [
+    "PJ54",
+    "PJ62C00123-129",
+    "PJ65",
+    "PJ66",
+    "PJ67",
+    "PJ21",
+    "PJ17"
+  ],
+  "gains_rgb": {
+    "PJ54": [
+      0.9653,
+      0.8136,
+      0.6108
+    ],
+    "PJ62C00123-129": [
+      1.0865,
+      0.8973,
+      0.6441
+    ],
+    "PJ65": [
+      0.8519,
+      0.7117,
+      0.4996
+    ],
+    "PJ66": [
+      0.9046,
+      0.7657,
+      0.6082
+    ],
+    "PJ67": [
+      0.9374,
+      0.757,
+      0.5257
+    ],
+    "PJ21": [
+      1.3088,
+      0.9863,
+      0.8916
+    ],
+    "PJ17": [
+      1.3194,
+      1.1473,
+      1.0462
+    ]
+  },
+  "pixels_largest_weight": {
+    "PJ54": 285815,
+    "PJ62C00123-129": 44364,
+    "PJ65": 270485,
+    "PJ66": 131718,
+    "PJ67": 275618,
+    "PJ21": 779337,
+    "PJ17": 216999
+  },
+  "unfilled_pixels": 0,
+  "unfilled_lat_range": null,
+  "twilight_cut_px": 60,
+  "fade": "62 to 66 deg planetographic",
+  "sampling": "bilinear"
+}
