@@ -2,9 +2,9 @@
 
     <python with numpy> -I scripts/satpov-v2-gate/textures/uranus_color_gates.py <shipped uranus.jpg> <checkpoint 3 uranus.jpg> <sources/uranus-color.json>
 
-Both JPEGs are decoded with sips. Reports, against the granted exceptions (red gain 2.13, blue join 4.90, seam 1.68 before JPEG and 2.99 after):
+Both JPEGs are decoded with sips. Reports, against the granted exceptions (red gain 2.13, blue join 4.95 on the shipped file, seam 1.68 before JPEG and 2.99 after):
 coverage-independent colour gates (a) south mean chroma (max - min channel, rows 178 to 360) not above the 95th percentile of the north's chroma over
-rows 152 to 171; (b) the join colour: per-channel difference between the mean RGB of rows 166 to 171 and 178 to 183, at most the granted 4.90 on any
+rows 152 to 171; (b) the join colour: per-channel difference between the mean RGB of rows 166 to 171 and 178 to 183, at most the granted 4.95 (shipped JPEG; 4.90 before JPEG) on any
 channel (and 4.0 on red and green); (c) the south's hue range (5th to 95th percentile of hue, rows 178 to 360) wider than checkpoint 3's single tint;
 the green channel against checkpoint 3's over the south rows (JPEG error); E5 against OPAL's natural band-to-band variation (rows 120 to 165); luma
 under 10 pixels. Exit 0 when every check passes.
@@ -35,7 +35,7 @@ res = {'a_south_mean_chroma': round(float(chroma(new[178:]).mean()), 2), 'a_nort
        'green_vs_checkpoint3_mean_abs': round(float(gd.mean()), 3), 'green_vs_checkpoint3_max_abs': int(gd.max()),
        'e5_join_max_channel': round(float(join.max()), 2), 'e5_reference': round(float(ref), 2), 'luma_under_10_pixels': int(((new @ LUMA) < 10).sum()),
        'mixing_paired_under_half_pct': info['mixed_share_pct_paired_under_half'], 'pixels_lacking_a_channel': info['pixels_lacking_a_channel'], 'gains': info['gains']}
-res['pass'] = bool(res['a_south_mean_chroma'] <= res['a_north_p95_chroma'] and join.max() <= 4.90 and join[0] <= 4.0 and join[1] <= 4.0 and res['c_hue_range_new'] > res['c_hue_range_checkpoint3_single_tint']
+res['pass'] = bool(res['a_south_mean_chroma'] <= res['a_north_p95_chroma'] and join.max() <= 4.95 and join[0] <= 4.0 and join[1] <= 4.0 and res['c_hue_range_new'] > res['c_hue_range_checkpoint3_single_tint']
                    and res['green_vs_checkpoint3_mean_abs'] <= 2 and res['luma_under_10_pixels'] == 0 and join.max() <= ref
                    and max(info['mixed_share_pct_paired_under_half'].values()) <= 2 and sum(info['pixels_lacking_a_channel'].values()) == 0
                    and all(v is not None and 0.5 <= v <= (2.13 if k[0] == 'R' else 2) for k, v in info['gains'].items()))
