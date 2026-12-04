@@ -45,7 +45,8 @@ function lineSet(loops: Vec3[][], color: number, alphaOf?: (i: number, n: number
   let k = 0, q = 0
   for (const l of loops) for (let i = 0; i < l.length; i++) {
     const a = l[i], b = l[(i + 1) % l.length]; pts.set(a, k); pts.set(b, k + 3); k += 6
-    cols.set([c.r, c.g, c.b, alphaOf ? alphaOf(i, l.length) : 1, c.r, c.g, c.b, alphaOf ? alphaOf((i + 1) % l.length, l.length) : 1], q); q += 8
+    const A = (j: number) => (alphaOf ? alphaOf(j, l.length) : 1)
+    cols.set([c.r, c.g, c.b, A(i), c.r, c.g, c.b, A((i + 1) % l.length)], q); q += 8
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 6), 3))
