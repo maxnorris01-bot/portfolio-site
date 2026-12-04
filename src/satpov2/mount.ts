@@ -7,6 +7,7 @@ import { AU_KM, BODY_NAMES, computeFocusWorld, len, mul, norm, sub, type Vec3 } 
 import { HANDOFF_IN, createEarthHandoff } from './earthhandoff'
 import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from './textures'
 import { loadObjects } from '../globe/data'
+import { createTopNav } from './topnav'
 
 const PICK_PX = 12
 const TAP_PX = 6
@@ -15,7 +16,8 @@ const TAP_PX = 6
 /** `now` is the flight clock (the gate's harness passes its own; the page uses the real one). */
 /** `earthHandoff` (default true): Earth's close view is the existing globe engine (PR 4); the gate turns it off to keep PR 3's checks. */
 /** `textures` (default true): real planet textures, loaded lazily on focus (PR 5); the gate turns them off for PR 3's placeholder checks. */
-export type MountOptions = { now?: () => number; earthHandoff?: boolean; textures?: boolean }
+/** `topNav` (default false): L1's top navigation row of chips with an info panel replaces the focus drop-down (the page turns it on; the gate's harness keeps the drop-down). */
+export type MountOptions = { now?: () => number; earthHandoff?: boolean; textures?: boolean; topNav?: boolean }
 export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time: Date, pixelRatio = Math.min(window.devicePixelRatio || 1, 2), opts: MountOptions = {}) {
   const world = computeFocusWorld(time)
   const now = opts.now ?? (() => performance.now())
@@ -50,11 +52,13 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   backBtn.className = 'btn btn-secondary sp2-back'
   backBtn.textContent = 'Back to solar system'
   backBtn.hidden = true
-  bar.append(focusSel, backBtn, reset, gridBtn)
+  bar.append(...(opts.topNav ? [] : [focusSel]), backBtn, reset, gridBtn) // L1: the top navigation row replaces the drop-down when topNav is on
   const caption = document.createElement('p')
   caption.className = 'sp2-time'
   caption.textContent = `Positions at ${time.toISOString().slice(0, 16).replace('T', ' ')} UTC`
   host.append(canvas, label, bar, caption)
+  if (opts.topNav) host.classList.add('sp2-has-nav')
+  let nav: ReturnType<typeof createTopNav> | null = null
 
   const view = createSolarView(renderer, world, pixelRatio, { bodies: true })
   let w = 1, h = 1
@@ -120,6 +124,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
     credit.hidden = !c
     credit.textContent = c ? c.credit + (focus!.body === 'Saturn' && ringTextured ? ' ' + RING_TEXTURE.credit : '') : ''
+    nav?.update()
   }
 
   let frame = 0
@@ -321,6 +326,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   focusSel.addEventListener('change', onFocus)
   backBtn.addEventListener('click', back)
 
+  // L1: the top navigation row. A chip opens a panel; its Navigate here button calls focusOn, exactly what the drop-down did.
+  if (opts.topNav) {
+    nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: onReset })
+    nav.update()
+  }
+
   return {
     view,
     get state() { return state },
@@ -344,6 +355,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     dispose() {
       if (frame) cancelAnimationFrame(frame)
       earth?.dispose()
+      nav?.dispose()
+      host.classList.remove('sp2-has-nav')
       ro?.disconnect()
       reset.removeEventListener('click', onReset)
       gridBtn.removeEventListener('click', onGrid)

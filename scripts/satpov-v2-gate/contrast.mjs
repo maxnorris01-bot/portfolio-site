@@ -36,7 +36,7 @@ try {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
       await routeBucket(ctx)
-      await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+      await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
       if (view !== 'solar') {
         await page.selectOption('.sp2-focus', view === 'earth' ? 'Earth' : 'Jupiter')
         const t0 = await page.evaluate(() => performance.now())

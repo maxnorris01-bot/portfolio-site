@@ -166,7 +166,7 @@ if (dist && !args.includes('--control')) {
   try {
     for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/`)).ok) break } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 250)) }
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(); watch(page)
-    await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+    await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
     const settle = () => page.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
     const frames2 = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     const shot = async () => { await page.evaluate(() => scrollTo(0, 0)); await settle(); await frames2(); return (await page.locator('.sp2-canvas').screenshot()).toString('base64') }
@@ -180,7 +180,7 @@ if (dist && !args.includes('--control')) {
     await ctx.close()
     for (const [w, h] of [[1280, 720], [390, 844]]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 640 / w : 1 }), pg = await c2.newPage(); watch(pg)
-      await pg.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
       const L = await pg.evaluate(() => {
         const v = document.querySelector('.sp2-view').getBoundingClientRect(), c = document.querySelector('.sp2-canvas').getBoundingClientRect(), pg = document.querySelector('.sp2-page')
         const items = [...document.querySelectorAll('.sp2-bar > *')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect())

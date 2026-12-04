@@ -14,6 +14,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2)
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z', HARNESS = '/scripts/satpov-v2-gate/harness/handoff.html'
+// L1: the real page offers the top navigation row by default (chips and Navigate here); the harness and ?nav=select offer the drop-down.
+const pickBody = async (page, body) => { if (await page.locator('.sp2-focus').count()) return page.selectOption('.sp2-focus', body); await page.locator('button.sp2-chip', { hasText: new RegExp(`^${body}$`) }).click(); await page.locator('.sp2-navigate').click() }
 const shots = opt('--shots')
 const startDev = async () => { const s = await createServer({ root, server: { port: PORT, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine', 'satellite.js'] } }); await s.listen(); return s }
 if (args.includes('--serve')) { await startDev(); console.log(`Harness on http://127.0.0.1:${PORT}${HARNESS}?mode=fps (Ctrl-C to stop)`); await new Promise(() => {}) }
@@ -229,7 +231,7 @@ if (pv) {
     const per = []
     for (let c = 0; c < 5; c++) {
       await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas')
-      await page.selectOption('.sp2-focus', 'Earth')
+      await pickBody(page, 'Earth')
       const ok = await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).then(() => true, () => false)
       const inV = await page.evaluate(() => ({ alive: window.__ctx.alive, created: window.__ctx.created, engines: document.querySelectorAll('.sp2-engine canvas').length }))
       await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live')
@@ -243,7 +245,7 @@ if (pv) {
     await ctx.close()
     for (const [w, h] of [[1280, 720], [390, 844]]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 640 / w : 1 }), pg = await c2.newPage(); watch(pg); await routeBucket(c2)
-      await pg.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
+      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
       await pg.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).catch(() => {})
       await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
       const L = await pg.evaluate(() => {
@@ -301,7 +303,7 @@ if (sm) {
     let count = null
     page.on('response', async (r) => { if (r.url().endsWith('/objects/current.json')) { try { count = (await r.json()).objects.length } catch { count = -1 } } })
     await page.goto('http://localhost:4173/satpov-v2', { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
-    await page.selectOption('.sp2-focus', 'Earth')
+    await pickBody(page, 'Earth')
     const ok = await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 60000 }).then(() => true, () => false)
     report.smoke = { count, ok, errs }
     check(`E10 real-data smoke (localhost:4173, real bucket): ${count} objects; hand-off ${ok}; errors ${errs.length}`, count >= 15000 && ok && errs.length === 0, errs.slice(0, 2).join(' | '))

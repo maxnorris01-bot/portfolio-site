@@ -159,3 +159,147 @@
   line-height: 1.35;
   pointer-events: none;
 }
+
+/* L1: the top navigation row (mockup A): a dark translucent bar flush with the top of the view, small chips with a planet-colour dot, and an
+   info panel under the open chip. The Back, Reset and Grid row moves below the bar. */
+.sp2-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  background: rgb(5 7 13 / 78%);
+  border-bottom: 1px solid rgb(143 163 196 / 25%);
+}
+
+.sp2-nav-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 3px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
+
+.sp2-nav-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.sp2-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #e8eefc;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sp2-chip:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.sp2-chip-active {
+  background: rgb(255 255 255 / 16%);
+}
+
+.sp2-chip[aria-expanded='true'] {
+  border-color: #8fa3c4;
+}
+
+.sp2-chip:focus-visible,
+.sp2-navigate:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 1px;
+}
+
+.sp2-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.sp2-view.sp2-has-nav .sp2-bar {
+  top: 48px;
+}
+
+.sp2-panel {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #3a4560;
+  border-radius: 12px;
+  background: rgb(5 7 13 / 92%);
+  color: #e8eefc;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sp2-panel[hidden] {
+  display: none;
+}
+
+.sp2-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.sp2-panel-viewing {
+  margin: 0 0 0 auto;
+}
+
+.sp2-panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.sp2-panel-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  color: #b9c6df;
+}
+
+.sp2-panel-value {
+  color: #e8eefc;
+  text-align: right;
+}
+
+.sp2-panel-note {
+  margin: 8px 0 0;
+  color: #b9c6df;
+}
+
+.sp2-navigate {
+  min-height: 36px;
+  margin: -6px 0 -6px auto;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #eef2fb;
+  color: #05070d;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sp2-navigate:hover {
+  background: #fff;
+}

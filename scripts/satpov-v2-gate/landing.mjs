@@ -56,7 +56,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true }), page = await ctx.newPage()
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
     await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.request().url().endsWith('/objects/current.json') ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fx }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
-    await page.goto(`${base}/satpov-v2?t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+    await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
     for (const b of BODIES) {
       await page.selectOption('.sp2-focus', b); await settled(page)
       const m = await disc(page), fh = m.run / m.h, fw = m.run / m.w
