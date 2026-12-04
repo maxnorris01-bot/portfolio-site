@@ -83,7 +83,7 @@ try {
   // amendment 9: Uranus's fill and Voyager zones must be shown with their labels (independent of the label: uranus.jpg loaded and Uranus focused)
   { const u = await openPage(1280, 800); let uLoaded = 0; u.page.on('response', (r) => { if (r.url().endsWith('/uranus.jpg') && r.status() === 200) uLoaded++ })
     await u.page.selectOption('.sp2-focus', 'Uranus'); await after(u.page, 4800); await textured(u.page, 10000)
-    const ULAB = (t) => /south of 4° N: Hubble archive images/.test(t) // PR 5h (was amendment 10's fill label)
+    const ULAB = (t) => /south of 4° N: Hubble archive images .*blue, green and red filters/.test(t) // PR 5h (was amendment 10's fill label)
     const uv = async () => uLoaded > 0 && (await u.page.evaluate(() => document.querySelector('.sp2-focus').value)) === 'Uranus' && !ULAB(await credit(u.page))
     const r0 = await uv(); await u.page.evaluate(() => { document.querySelector('.sp2-credit').hidden = true }); const c0 = await uv(); await u.page.evaluate(() => { document.querySelector('.sp2-credit').hidden = false })
     check(`Uranus label rule (amendment 9): fill or Voyager shown without its label: real ${r0} (must be false); control with the label hidden ${c0} (must be true)`, !r0 && c0)
@@ -108,7 +108,7 @@ try {
       const box = await p.page.evaluate(() => { const r = document.querySelector('.sp2-credit').getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } })
       const inside = box.l >= 0 && box.t >= 0 && box.r <= vw && box.b <= vh, c = await creditCheck(p.page, vw)
       report[`e9_${body}_${vw}`] = { box, ...c }
-      const words = body === 'Neptune' ? LABEL.test(c?.text || '') : /south of 4° N: Hubble archive images/.test(c?.text || '') /* PR 5h */
+      const words = body === 'Neptune' ? LABEL.test(c?.text || '') : /south of 4° N: Hubble archive images .*blue, green and red filters/.test(c?.text || '') /* PR 5h */
       check(`E9 ${body} ${vw}x${vh}: box ${Math.round(box.l)},${Math.round(box.t)} to ${Math.round(box.r)},${Math.round(box.b)} inside ${inside}; contrast ${c?.contrast}; overlaps ${c?.overlaps}; wording ${words}; errors ${p.errors.length}`, inside && !!c && c.contrast >= 4.5 && c.overlaps === 0 && words && p.errors.length === 0, p.errors.slice(0, 2).join(' | '))
     }
     await p.ctx.close()
