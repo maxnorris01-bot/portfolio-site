@@ -38,6 +38,8 @@ const jobs = [
   { name: 'uranus', parts: ['uranus_hst.bmp'], fill: true },
   // PR 5h Uranus amendment 3 (colour fit): a preview only, not shipped (--only uranus-a3 writes uranus-a3.jpg)
   { name: 'uranus-a3', parts: ['uranus_hst_a3.bmp'], fill: true, preview: true },
+  // PR 5h Uranus amendment 4: the colour build (uranus_color.py); the bounded build FAILED (red 2001 gain 2.129), this preview is the DIAGNOSTIC build, never shipped
+  { name: 'uranus-color', parts: ['uranus_color.bmp'], fill: true, preview: true },
   // PR 5g: Uranus south from Voyager 2 (uranus_v2.py), a preview until it passes (--only uranus-v2 writes uranus-v2.jpg)
   { name: 'uranus-v2', parts: ['uranus_v2.bmp'], fill: true, preview: true },
   // PR 5d (E6, amendment 7): Neptune's north from 30 N as a labelled estimate (neptune_a7.py writes neptune_est.bmp); no fill left to do
