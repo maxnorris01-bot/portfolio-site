@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { mkdirSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { tmpdir } from 'node:os'
 
 process.env.VITE_SHOW_SATPOV_V2 = 'true'
 const { createServer } = await import('vite')
@@ -24,8 +25,8 @@ const contrast = (a, b) => { const x = wcag(a), y = wcag(b); return (Math.max(x,
 const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 
 async function serve(root, port) {
-  for (const f of ['l3.html', 'l3-harness.js']) { const d = join(root, 'scripts/satpov-v2-gate/harness', f); if (!existsSync(d)) { mkdirSync(dirname(d), { recursive: true }) } copyFileSync(join(here, 'harness', f), d) }
-  const dev = await createServer({ root, server: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
+  for (const f of ['l3.html', 'l3-harness.js']) { const d = join(root, 'scripts/satpov-v2-gate/harness', f); const src = join(here, 'harness', f); if (resolve(src) === resolve(d)) continue; mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d) } // scratch trees get the current harness; the repo's own is left alone
+  const dev = await createServer({ root, cacheDir: join(tmpdir(), `sp2-l3-vite-${port}`), server: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
   return { dev, base: `http://127.0.0.1:${port}`, url: `http://127.0.0.1:${port}/scripts/satpov-v2-gate/harness/l3.html` }
 }
 async function open(url, query = '', w = 1280, h = 800) {
@@ -65,7 +66,7 @@ async function markers(url) {
   const { ctx, page } = await open(url)
   const r = await page.evaluate((BG) => {
     const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false, markers: true, sun: true })
-    const J = L.planets.find((p) => p.name === 'Jupiter'), widths = []
+    const J = L.planets.find((p) => p.name === 'Neptune'), widths = [] // Neptune: its globe is under 0.2 px even at 0.5 AU, so it cannot cover the core
     for (const dist of [6, 2, 0.5]) {
       L.state({ target: J.pos, dist, az: 0.4, el: 0.5 }); L.snap()
       const cx = Math.round(L.W / 2), cy = Math.round(L.H / 2), row = L.row(cy, cx - 20, cx + 20), { A, P } = L.coreArea(cx, cy)
@@ -141,9 +142,9 @@ try {
   let mono = true; for (let i = 1; i <= 500; i++) if (a(i / 1000) > a((i - 1) / 1000) + 1e-12 && i / 1000 <= 0.5) mono = false
   let seam = 0; for (let i = 0; i < N; i++) seam = Math.max(seam, Math.abs(a(((N - i) % N) / N) - a(((N - i - 1 + N) % N) / N)))
   check('O1 opacity: at the planet, at the opposite point, monotonic behind it, no seam', a(0) >= 0.5 && a(0.5) <= 0.12 && mono && seam <= 0.08, `${f2(a(0))} at the planet, ${f2(a(0.5))} opposite, monotonic ${mono}, largest step between neighbouring vertices ${f2(seam)} (including across the planet, where the loop closes)`)
-  const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 3) ok = false; return { name, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
+  const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 3) ok = false; return { name, l, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
   const rb = orbitRatio(ob)
-  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (3 levels of tolerance)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic)'}`).join('; '))
+  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (3 levels of tolerance)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
 
   // O2
   if (Mn) {

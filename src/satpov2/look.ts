@@ -1,3 +1,4 @@
+import { ShaderChunk } from 'three'
 // L3 look ("Quiet"): the orbit fade, the glow-point marker shader, the grid dimming and the lighting floor, shared by the solar pass and the body passes.
 
 /** Orbit opacity by the fraction of a period BEHIND the planet (0 at the planet): 0.6 there, falling smoothly to 0.1 at the opposite point, flat until
@@ -32,12 +33,12 @@ export const AMBIENT = 0.1
 export const KEY_LIGHT = 2.6 + (0.35 - AMBIENT)
 export const LIGHT_SOFT = 0.3
 export function softLambert(m: import('three').MeshLambertMaterial) {
-  m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-      `float nl = dot( geometryNormal, directLight.direction ); float e = ${LIGHT_SOFT.toFixed(3)};
+  // The shader still holds `#include <lights_lambert_pars_fragment>` when onBeforeCompile runs, so the chunk is swapped for an edited copy.
+  const soft = ShaderChunk.lights_lambert_pars_fragment.replace(
+    'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
+    `float nl = dot( geometryNormal, directLight.direction ); float e = ${LIGHT_SOFT.toFixed(3)};
 	float dotNL = 0.5 * ( nl + sqrt( nl * nl + e * e ) ) / ( 0.5 * ( 1.0 + sqrt( 1.0 + e * e ) ) );`,
-    )
-  }
+  )
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', soft) }
   m.customProgramCacheKey = () => 'sp2-soft-lambert'
 }
