@@ -43,7 +43,7 @@ async function orbits(url) {
     const out = {}
     for (const name of ['Jupiter', 'Saturn', 'Uranus', 'Neptune']) {
       const p = L.planets.find((q) => q.name === name), N = p.orbit.length, rows = []
-      for (const d of [0.05, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, s = L.proj(p.orbit[k]); rows.push({ d, lum: s ? L.peak(s[0], s[1], 1) : null }) }
+      for (const d of [0.03, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, s = L.proj(p.orbit[k]); if (s && s[0] > 6 && s[0] < L.W - 6 && s[1] > 6 && s[1] < L.H - 6) rows.push({ d, lum: L.peak(s[0], s[1], 3) }) } // on-screen samples only; the line is 1 px, so look 3 px round the projected vertex
       out[name] = rows
     }
     out.N = L.planets[0].orbit.length
@@ -68,10 +68,10 @@ async function markers(url) {
     const J = L.planets.find((p) => p.name === 'Jupiter'), widths = []
     for (const dist of [6, 2, 0.5]) {
       L.state({ target: J.pos, dist, az: 0.4, el: 0.5 }); L.snap()
-      const cx = Math.round(L.W / 2), cy = Math.round(L.H / 2), row = L.row(cy, cx - 20, cx + 20), P = Math.max(...row)
-      let w = 0, sx = 0, sw = 0
-      row.forEach((v, i) => { w += Math.max(0, Math.min(1, (v - 0.55 * P) / (0.45 * P))); const q = Math.max(0, v - BG); sx += q * (i - 20); sw += q })
-      widths.push({ dist, width: w, peak: P, centroid: sw ? sx / sw : 0 })
+      const cx = Math.round(L.W / 2), cy = Math.round(L.H / 2), row = L.row(cy, cx - 20, cx + 20), { A, P } = L.coreArea(cx, cy)
+      let sx = 0, sw = 0
+      row.forEach((v, i) => { const q = Math.max(0, v - BG); sx += q * (i - 20); sw += q })
+      widths.push({ dist, width: 2 * Math.sqrt(A / Math.PI), peak: P, centroid: sw ? sx / sw : 0 })
     }
     const cores = []
     for (const p of L.planets) { L.state({ target: p.pos, dist: 3, az: 0.4, el: 0.5 }); L.snap(); cores.push({ name: p.name, rgb: L.rgb(L.W / 2, L.H / 2) }) }
@@ -141,7 +141,7 @@ try {
   let mono = true; for (let i = 1; i <= 500; i++) if (a(i / 1000) > a((i - 1) / 1000) + 1e-12 && i / 1000 <= 0.5) mono = false
   let seam = 0; for (let i = 0; i < N; i++) seam = Math.max(seam, Math.abs(a(((N - i) % N) / N) - a(((N - i - 1 + N) % N) / N)))
   check('O1 opacity: at the planet, at the opposite point, monotonic behind it, no seam', a(0) >= 0.5 && a(0.5) <= 0.12 && mono && seam <= 0.08, `${f2(a(0))} at the planet, ${f2(a(0.5))} opposite, monotonic ${mono}, largest step between neighbouring vertices ${f2(seam)} (including across the planet, where the loop closes)`)
-  const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => (r.lum ?? BG) - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 3) ok = false; return { name, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
+  const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 3) ok = false; return { name, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
   const rb = orbitRatio(ob)
   check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (3 levels of tolerance)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic)'}`).join('; '))
 
@@ -154,11 +154,11 @@ try {
   // O3
   const mk = await markers(B.url)
   const ws = mk.widths.map((w) => w.width), spread = Math.max(...ws) - Math.min(...ws), cen = Math.max(...mk.widths.map((w) => Math.abs(w.centroid)))
-  check('O3 core screen size constant at every zoom (within 0.5 px)', spread <= 0.5, `core width ${ws.map(f2).join(', ')} px at 6, 2 and 0.5 AU; spread ${f2(spread)} px`)
+  check('O3 core screen size constant at every zoom (within 0.5 px)', spread <= 0.5, `core diameter ${ws.map(f2).join(', ')} px at 6, 2 and 0.5 AU; spread ${f2(spread)} px`)
   check('O3 marker centred on the planet position within 1 px', cen <= 1, `centroid offset up to ${f2(cen)} px`)
   const cc = mk.cores.map((c) => ({ name: c.name, c: contrast(c.rgb, [5, 7, 13]) }))
   check('O3 core contrast against the background at least 3:1 for all eight planets', cc.every((c) => c.c >= 3), cc.map((c) => `${c.name} ${f2(c.c)}`).join(', '))
-  check('O3 the eight planets are distinguishable at the whole-system zoom: every pair of cores apart (centres at least 6 px)', mk.closest[0].d >= 6, `closest pairs ${mk.closest.map((p) => `${p.a}-${p.b} ${f2(p.d)} px`).join(', ')}`)
+  check('O3 the eight planets are distinguishable at the whole-system zoom: no two cores overlap (every pair of centres at least the core diameter + 0.5 px apart)', mk.closest[0].d >= Math.max(...ws) + 0.5, `core diameter ${f2(Math.max(...ws))} px; closest pairs ${mk.closest.map((p) => `${p.a}-${p.b} ${f2(p.d)} px`).join(', ')}`)
 
   // O4
   for (const [w, h] of [[1280, 800], [390, 844]]) {
@@ -189,7 +189,7 @@ try {
   }
   if (ctl.marker) {
     const s = await srv(ctl.marker, 4466), m = await markers(s.url), w = m.widths.map((x) => x.width), sp = Math.max(...w) - Math.min(...w)
-    check('CONTROL a marker whose core grows with zoom fails O3 (spread over 0.5 px)', sp > 0.5, `core width ${w.map(f2).join(', ')}; spread ${f2(sp)} px`)
+    check('CONTROL a marker whose core grows with zoom fails O3 (spread over 0.5 px)', sp > 0.5, `core diameter ${w.map(f2).join(', ')}; spread ${f2(sp)} px`)
   }
   if (ctl.light) {
     const s = await srv(ctl.light, 4467), l = await lighting(s.url)

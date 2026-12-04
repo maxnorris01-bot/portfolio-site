@@ -11,15 +11,15 @@ export function orbitAlpha(behind: number): number {
   return d <= 0.5 ? fall : ORBIT_ALPHA_TAIL + (ORBIT_ALPHA_HEAD - ORBIT_ALPHA_TAIL) * smooth((d - 0.92) / 0.08)
 }
 
-/** The grid keeps its hue at 0.42 of today's linear colour. */
-export const GRID_DIM = 0.42
+/** The grid keeps its hue at 0.18 of today's linear colour (about 0.4 of today's pixel luminance). */
+export const GRID_DIM = 0.18
 
 /** Glow-point marker: uSize is the whole quad (CSS px times the pixel ratio); the core is a fixed fraction of it, so both stay constant at every zoom. */
 export const MARKER_VERTEX = 'uniform float uSize; void main(){ gl_PointSize=uSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
 export const MARKER_FRAGMENT = `uniform float uSize; uniform vec3 uColor;
 void main(){
   float R=uSize*0.5; float d=length(gl_PointCoord-0.5)*uSize;
-  float rc=uSize*0.16;
+  float rc=uSize*0.085;
   float core=1.0-smoothstep(rc-0.75,rc+0.75,d);
   float g=d/(R*0.5); float glow=0.5*exp(-g*g)*(1.0-smoothstep(R*0.8,R,d));
   float a=max(core,glow); if(a<=0.0) discard;
@@ -30,7 +30,7 @@ void main(){
  *  and a smooth wrap of N.L (softplus, width LIGHT_SOFT) in place of the hard clamp, so the terminator has no kink. */
 export const AMBIENT = 0.1
 export const KEY_LIGHT = 2.6 + (0.35 - AMBIENT)
-export const LIGHT_SOFT = 0.12
+export const LIGHT_SOFT = 0.3
 export function softLambert(m: import('three').MeshLambertMaterial) {
   m.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(

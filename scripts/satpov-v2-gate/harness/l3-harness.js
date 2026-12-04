@@ -27,6 +27,8 @@ window.L3 = {
   rgb(x, y) { const i = (Math.round(y) * img.width + Math.round(x)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]] },
   /** The brightest luminance (0 to 255) in a (2r+1) square around (x, y). */
   peak(x, y, r = 2) { let m = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = Math.round(x) + i, Y = Math.round(y) + j; if (X < 0 || Y < 0 || X >= img.width || Y >= img.height) continue; m = Math.max(m, lum((Y * img.width + X) * 4)) } return m },
+  /** The core's area in px (pixels above 55 % of the peak, weighted), phase-robust: diameter = 2 sqrt(area / pi). */
+  coreArea(x, y, r = 12) { const P = this.peak(x, y, r); let A = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = Math.round(x) + i, Y = Math.round(y) + j, v = lum((Y * img.width + X) * 4); A += Math.max(0, Math.min(1, (v - 0.55 * P) / (0.45 * P))) } return { A, P } },
   /** Luminance along a horizontal line y from x0 to x1. */
   row(y, x0, x1) { const out = []; for (let x = x0; x <= x1; x++) out.push(lum((Math.round(y) * img.width + x) * 4)); return out },
   /** Focus on a body at once at `dist` radii, looking from `deg` degrees round (about the ecliptic pole) from the Sun's direction (0 = the lit face, 90 = the terminator a vertical line). */
