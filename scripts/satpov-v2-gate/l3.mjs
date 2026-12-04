@@ -90,6 +90,7 @@ async function lighting(url) {
   for (const body of ['Uranus', 'Jupiter', 'Saturn']) {
     out[body] = await page.evaluate(async (body) => {
       const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false, markers: false, sun: false })
+      for (const e of L.M.view.bodies.passes.values()) e.globe.children.forEach((c) => { c.visible = false }) // the graticule lines are not shading: measure the lit sphere alone
       await L.focusView(body, 90, 4); L.snap()
       const cx = L.W / 2, cy = Math.round(L.H / 2), k = L.H / 2 / Math.tan(L.M.view.fov * Math.PI / 360), R = Math.tan(Math.asin(1 / 4)) * k
       const x0 = Math.round(cx - 0.9 * R), x1 = Math.round(cx + 0.9 * R), row = L.row(cy - 50, x0, x1) // 50 px above the equator: clear of the equator graticule and Saturn's ring plane (seen edge-on here)
