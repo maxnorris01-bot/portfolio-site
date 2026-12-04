@@ -1,9 +1,9 @@
 // L3: always-on body names, small, light and muted. A name is hidden when it would overlap another name, a marker or the chip bar; priority goes to the
-// hovered body, then the focused one, then the nearest to the pointer. The hovered or tapped body also keeps the highlight label (mount.ts).
+// hovered body (the one nearest the pointer, within the pick radius), then the focused one. The hovered or tapped body also keeps the highlight label (mount.ts).
 import { project, type Pose } from './camera'
-import type { Vec3 } from './world'
+import { len, sub, type Vec3 } from './world'
 
-export type LabelTarget = { name: string; pos: Vec3; px: number } // px: the marker's quad, CSS px
+export type LabelTarget = { name: string; pos: Vec3; px: number; rAU: number } // px: the marker's quad, CSS px; rAU: the body's radius
 type Rect = [number, number, number, number]
 const hit = (a: Rect, b: Rect) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
 
@@ -17,12 +17,14 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
   return {
     hide() { layer.hidden = true },
     /** Place the names for this frame; returns the names shown. `top` is the chip bar's bottom edge (px from the view's top). */
-    update(a: { pose: Pose; w: number; h: number; fov: number; hovered: string | null; focused: string | null; pointer: readonly [number, number] | null; top: number }): Set<string> {
+    update(a: { pose: Pose; w: number; h: number; fov: number; hovered: string | null; focused: string | null; top: number }): Set<string> {
       layer.hidden = false
       const at = new Map(markers.map((m) => [m.name, project(a.pose, m.pos, a.w, a.h, a.fov)] as const))
       const obstacles = markers.flatMap((m) => { const p = at.get(m.name); return p ? [{ n: m.name, r: [p[0] - m.px / 2, p[1] - m.px / 2, p[0] + m.px / 2, p[1] + m.px / 2] as Rect }] : [] })
-      const dist = (n: string) => { const p = at.get(n); return p && a.pointer ? Math.hypot(p[0] - a.pointer[0], p[1] - a.pointer[1]) : 0 }
-      const key = (n: string) => (n === a.hovered ? -2 : n === a.focused ? -1 : dist(n))
+      // A name never sits on a globe: a body's disc (when it is more than 6 px across its radius) hides any name it would cover, whatever is behind it.
+      const k = a.h / 2 / Math.tan((a.fov * Math.PI) / 360)
+      const discs = markers.flatMap((m) => { const p = at.get(m.name), r = (m.rAU / len(sub(m.pos, a.pose.pos))) * k; return p && r > 6 ? [{ x: p[0], y: p[1], r }] : [] })
+      const key = (n: string) => (n === a.hovered ? -2 : n === a.focused ? -1 : 0)
       const shown = new Set<string>(), placed: Rect[] = []
       for (const t of targets.slice().sort((p, q) => key(p.name) - key(q.name))) {
         const e = els.get(t.name)!, p = at.get(t.name)
@@ -30,7 +32,7 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
         if (!p) continue
         if (!widths.get(t.name)) { e.hidden = false; widths.set(t.name, e.offsetWidth) }
         const x = Math.round(p[0] + t.px / 2 + 2), y = Math.round(p[1] - 7), r: Rect = [x, y, x + widths.get(t.name)!, y + 15]
-        if (r[0] < 0 || r[2] > a.w || r[1] < a.top || r[3] > a.h || obstacles.some((o) => o.n !== t.name && hit(r, o.r)) || placed.some((q) => hit(r, q))) { e.hidden = true; continue }
+        if (r[0] < 0 || r[2] > a.w || r[1] < a.top || r[3] > a.h || obstacles.some((o) => o.n !== t.name && hit(r, o.r)) || discs.some((d) => Math.hypot(Math.max(r[0] - d.x, 0, d.x - r[2]), Math.max(r[1] - d.y, 0, d.y - r[3])) < d.r) || placed.some((q) => hit(r, q))) { e.hidden = true; continue }
         e.hidden = false
         e.style.transform = `translate(${x}px, ${y}px)`
         e.classList.toggle('sp2-pname-hot', key(t.name) < 0)
@@ -39,6 +41,5 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
       }
       return shown
     },
-    dispose() { layer.remove() },
   }
 }

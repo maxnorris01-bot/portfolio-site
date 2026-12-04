@@ -7,7 +7,7 @@ import { type Pose, VFOV_DEG } from './camera'
 import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
-import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, orbitAlpha } from './look'
+import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors, orbitAlpha } from './look'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
@@ -69,10 +69,7 @@ function clipInto(set: ReturnType<typeof lineSet>, cam: Vec3, f: Vec3, m: number
     const t = da / (da - db)
     if (da < 0) { out[k] = ax + (bx - ax) * t; out[k + 1] = ay + (by - ay) * t; out[k + 2] = az + (bz - az) * t } else { out[k] = ax; out[k + 1] = ay; out[k + 2] = az }
     if (db < 0) { out[k + 3] = ax + (bx - ax) * t; out[k + 4] = ay + (by - ay) * t; out[k + 5] = az + (bz - az) * t } else { out[k + 3] = bx; out[k + 4] = by; out[k + 5] = bz }
-    const c0 = (i / 6) * 8, w = (k / 6) * 8, a0 = cols[c0 + 3], a1 = cols[c0 + 7]
-    for (let j = 0; j < 3; j++) { co[w + j] = cols[c0 + j]; co[w + 4 + j] = cols[c0 + 4 + j] }
-    co[w + 3] = da < 0 ? a0 + (a1 - a0) * t : a0
-    co[w + 7] = db < 0 ? a0 + (a1 - a0) * t : a1
+    clipColors(cols, co, i / 6, k / 6, da < 0 ? t : -1, db < 0 ? t : -1)
     k += 6
   }
   set.obj.geometry.setDrawRange(0, k / 3)

@@ -177,6 +177,19 @@ try {
     }
   }
 
+  // O4 in a focus view: no name sits on a globe (the disc hides it, whatever is behind it)
+  {
+    const { ctx, page } = await open(B.url, '&nav=1')
+    const r = await page.evaluate(async () => {
+      const L = window.L3; await L.focusView('Uranus', 40, 3.2, 600); await new Promise((q) => setTimeout(q, 300)); L.M.draw()
+      const k = L.H / 2 / Math.tan(L.M.view.fov * Math.PI / 360), R = Math.tan(Math.asin(1 / 3.2)) * k, c = [L.W / 2, L.H / 2]
+      const on = L.labels().filter((l) => Math.hypot(Math.max(l.r[0] - c[0], 0, c[0] - l.r[2]), Math.max(l.r[1] - c[1], 0, c[1] - l.r[3])) < R).map((l) => l.name)
+      return { shown: L.labels().map((l) => l.name), on, R }
+    })
+    check('O4 focus view: no name sits on the globe', r.on.length === 0, `disc radius ${f2(r.R)} px; names shown: ${r.shown.join(', ') || 'none'}; on the disc: ${r.on.join(', ') || 'none'}`)
+    await ctx.close()
+  }
+
   // O5
   const lt = await lighting(B.url), ltm = Mn ? await lighting(Mn.url) : null
   for (const body of ['Uranus', 'Jupiter', 'Saturn']) {

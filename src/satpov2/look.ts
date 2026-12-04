@@ -3,13 +3,19 @@ import { ShaderChunk } from 'three'
 
 /** Orbit opacity by the fraction of a period BEHIND the planet (0 at the planet): 0.6 there, falling smoothly to 0.1 at the opposite point, flat until
  *  a short lead ahead of the planet (the last 8 %) rises back to 0.6, so the loop has no seam and no step at the planet. */
-export const ORBIT_ALPHA_HEAD = 0.6
-export const ORBIT_ALPHA_TAIL = 0.1
 const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x) }
 export function orbitAlpha(behind: number): number {
   const d = ((behind % 1) + 1) % 1
-  const fall = ORBIT_ALPHA_HEAD - (ORBIT_ALPHA_HEAD - ORBIT_ALPHA_TAIL) * smooth(d / 0.5)
-  return d <= 0.5 ? fall : ORBIT_ALPHA_TAIL + (ORBIT_ALPHA_HEAD - ORBIT_ALPHA_TAIL) * smooth((d - 0.92) / 0.08)
+  const fall = 0.6 - (0.6 - 0.1) * smooth(d / 0.5)
+  return d <= 0.5 ? fall : 0.1 + (0.6 - 0.1) * smooth((d - 0.92) / 0.08)
+}
+
+/** Copy segment `s`'s two rgba ends from `cols` to slot `o` of `out`, interpolating the alpha at an end clipped at `ta` or `tb` (negative: not clipped). */
+export function clipColors(cols: Float32Array, out: Float32Array, s: number, o: number, ta: number, tb: number) {
+  const c = s * 8, w = o * 8, a = cols[c + 3], b = cols[c + 7]
+  for (let j = 0; j < 8; j++) out[w + j] = cols[c + j]
+  if (ta >= 0) out[w + 3] = a + (b - a) * ta
+  if (tb >= 0) out[w + 7] = a + (b - a) * tb
 }
 
 /** The grid keeps its hue at 0.18 of today's linear colour (about 0.4 of today's pixel luminance). */
@@ -26,9 +32,9 @@ export const KEY_LIGHT = 2.6 + (0.35 - AMBIENT)
 export const LIGHT_SOFT = 0.3
 export function softLambert(m: import('three').MeshLambertMaterial) {
   // The shader still holds `#include <lights_lambert_pars_fragment>` when onBeforeCompile runs, so the chunk is swapped for an edited copy.
-  const soft = ShaderChunk.lights_lambert_pars_fragment.replace(
+  const e2 = LIGHT_SOFT * LIGHT_SOFT, soft = ShaderChunk.lights_lambert_pars_fragment.replace(
     'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-    `float nl = dot( geometryNormal, directLight.direction ); float dotNL = 0.5 * ( nl + sqrt( nl * nl + ${LIGHT_SOFT * LIGHT_SOFT} ) ) / ${(0.5 * (1 + Math.sqrt(1 + LIGHT_SOFT * LIGHT_SOFT))).toFixed(5)};`,
+    `float nl=dot(geometryNormal,directLight.direction);float dotNL=(nl+sqrt(nl*nl+${e2}))/${(1 + Math.sqrt(1 + e2)).toFixed(4)};`,
   )
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', soft) }
 }
