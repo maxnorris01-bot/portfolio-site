@@ -99,12 +99,12 @@ async function lighting(url) {
   await ctx.close()
   const res = {}
   for (const [body, { row }] of Object.entries(out)) {
-    const med = row.map((_, i) => { const w = row.slice(Math.max(0, i - 2), i + 3).sort((a, b) => a - b); return w[Math.floor(w.length / 2)] }) // 5-tap median: the graticule lines are 1 to 2 px
+    const med = row.map((_, i) => { const w = row.slice(Math.max(0, i - 4), i + 5).sort((a, b) => a - b); return w[Math.floor(w.length / 2)] }) // 9-tap median: the graticule lines are up to 4 px
     const left = med.slice(0, 40).reduce((a, b) => a + b, 0) / 40, right = med.slice(-40).reduce((a, b) => a + b, 0) / 40
-    const peak = Math.max(...med), dark = left < right ? med.slice(0, Math.floor(med.length * 0.3)) : med.slice(-Math.floor(med.length * 0.3))
-    const night = dark.reduce((a, b) => a + b, 0) / dark.length
-    let step = 0; for (let i = 3; i < med.length - 3; i++) step = Math.max(step, Math.abs(med[i - 3] - 2 * med[i] + med[i + 3]))
-    res[body] = { peak, night, nightPct: (100 * night) / peak, step: step / peak, nightLevel: night }
+    const peak = Math.max(...med), n10 = Math.floor(med.length * 0.1), dark = left < right ? med.slice(10, 10 + n10) : med.slice(-10 - n10, -10) // the outer tenth of the dark side
+    const night = dark.reduce((a, b) => a + b, 0) / dark.length, lin = (v) => ((v / 255 + 0.055) / 1.055) ** 2.4
+    let step = 0; for (let i = 5; i < med.length - 5; i++) step = Math.max(step, Math.abs(med[i - 5] - 2 * med[i] + med[i + 5]))
+    res[body] = { peak, night, nightPct: (100 * lin(night)) / lin(peak), nightEnc: (100 * night) / peak, step: step / peak }
   }
   return res
 }
@@ -142,9 +142,9 @@ try {
   let mono = true; for (let i = 1; i <= 500; i++) if (a(i / 1000) > a((i - 1) / 1000) + 1e-12 && i / 1000 <= 0.5) mono = false
   let seam = 0; for (let i = 0; i < N; i++) seam = Math.max(seam, Math.abs(a(((N - i) % N) / N) - a(((N - i - 1 + N) % N) / N)))
   check('O1 opacity: at the planet, at the opposite point, monotonic behind it, no seam', a(0) >= 0.5 && a(0.5) <= 0.12 && mono && seam <= 0.08, `${f2(a(0))} at the planet, ${f2(a(0.5))} opposite, monotonic ${mono}, largest step between neighbouring vertices ${f2(seam)} (including across the planet, where the loop closes)`)
-  const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 3) ok = false; return { name, l, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
+  const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 0.2 * l[0]) ok = false; return { name, l, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
   const rb = orbitRatio(ob)
-  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (3 levels of tolerance)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
+  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (a rise of up to 20% of the head level tolerated: 1 px lines jitter with sub-pixel coverage)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
 
   // O2
   if (Mn) {
@@ -180,7 +180,7 @@ try {
   const lt = await lighting(B.url), ltm = Mn ? await lighting(Mn.url) : null
   for (const body of ['Uranus', 'Jupiter', 'Saturn']) {
     const b = lt[body], m = ltm?.[body]
-    check(`O5 ${body}: night side at least 3% of the day-side peak, day peak unchanged (within 3% of main), terminator step at most half of main's`, b.nightPct >= 3 && (!m || (Math.abs(b.peak / m.peak - 1) <= 0.03 && b.step <= 0.5 * m.step)), `night ${f2(b.nightPct)}% (main ${m ? f2(m.nightPct) : 'n/a'}%), day peak ${f2(b.peak)} (main ${m ? f2(m.peak) : 'n/a'}), step ${b.step.toFixed(4)} (main ${m ? m.step.toFixed(4) : 'n/a'})`)
+    check(`O5 ${body}: night side at least 3% of the day-side peak (linear luminance), day peak unchanged (within 3% of main), terminator step at most half of main's`, b.nightPct >= 3 && (!m || (Math.abs(b.peak / m.peak - 1) <= 0.03 && b.step <= 0.5 * m.step)), `night ${f2(b.nightPct)}% linear, ${f2(b.nightEnc)}% as pixel value (main ${m ? f2(m.nightPct) : 'n/a'}% linear, ${m ? f2(m.nightEnc) : 'n/a'}%), day peak ${f2(b.peak)} (main ${m ? f2(m.peak) : 'n/a'}), step ${b.step.toFixed(4)} (main ${m ? m.step.toFixed(4) : 'n/a'})`)
   }
 
   // ---- controls: each must fail the check it is for ----
@@ -195,7 +195,7 @@ try {
   if (ctl.light) {
     const s = await srv(ctl.light, 4467), l = await lighting(s.url)
     const fails = ['Uranus', 'Jupiter', 'Saturn'].filter((b) => !(l[b].step <= 0.5 * (ltm?.[b].step ?? Infinity)))
-    check('CONTROL today\'s floor and clamp (ambient 0.35) fail the terminator step check', fails.length === 3, `step ${['Uranus', 'Jupiter', 'Saturn'].map((b) => `${b} ${l[b].step.toFixed(4)}`).join(', ')} against the limit ${['Uranus', 'Jupiter', 'Saturn'].map((b) => (0.5 * (ltm?.[b].step ?? 0)).toFixed(4)).join(', ')}; night ${f2(l.Uranus.nightPct)}%`)
+    check('CONTROL today\'s floor and clamp (ambient 0.35) fail the terminator step check', fails.length === 3, `step ${['Uranus', 'Jupiter', 'Saturn'].map((b) => `${b} ${l[b].step.toFixed(4)}`).join(', ')} against the limit ${['Uranus', 'Jupiter', 'Saturn'].map((b) => (0.5 * (ltm?.[b].step ?? 0)).toFixed(4)).join(', ')}; night ${f2(l.Uranus.nightPct)}% linear`)
   }
 
   // ---- O7 renders: main (left) and branch (right), plain; and the chip bar over the new look ----
