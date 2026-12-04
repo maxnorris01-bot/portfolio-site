@@ -166,3 +166,5 @@
 - **Jupiter:** both caps real (JunoCam), 0 filled pixels.
 - **Uranus:** south of 4 N real (Hubble archive 1997 to 2006), 100% coverage.
 - **Remaining estimate:** only Neptune north of 27 N (no imagery exists north of about 50 N anywhere).
+
+**Uranus south, colour (2026-12-03):** the south of 4 N is now real Hubble in blue, green and red (1997 to 2006), 100% covered, 0 filled, replacing the single tinted green band. Remaining estimate in the whole product: Neptune north of 27 N only.

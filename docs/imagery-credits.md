@@ -99,3 +99,18 @@ Sources used for builds that did not ship, recorded for reference. Nothing here 
 |---|---|---|---|---|
 | **Jupiter polar caps** (above 66°; 62 to 66° blended into OPAL) | JunoCam polar maps, SwRI maps archive https://missionjuno.swri.edu/junocam/think-tank/maps-archive. **North:** `PJ41-PJ50_N-polar-maps.zip` and `PJ51-PJ72_N-polar-maps.zip` (PJ54, 62, 65, 66 and 67, each with its drawn grid verified). **South:** PJ17 and PJ21 (PR 5b files). | "The maps are provided under a CC-BY license" | "…polar caps from JunoCam (NASA / JPL / SwRI / MSSS / Gerald Eichstädt / John Rogers, CC BY): north PJ54 (7 Sep 2023), PJ62, 65, 66 and 67 (13 Jun to 24 Nov 2024), south PJ17 (21 Dec 2018) and PJ21 (21 Jul 2019). …" | **Dates:** from NAIF's reconstructed Juno orbit (`sources/juno-perijoves.json`), not from memory. **Filled pixels:** 0 (`sources/jupiter-v3-mask.json`). **Twilight:** edges cut at 2° from each map's night side. **Seam:** the south-cap seam is a labelled exception (`docs/satpov-v2-pr5h-exceptions.md`). |
 | **Uranus south of 4° N** | Hubble archive (MAST, https://archive.stsci.edu). WFPC2/PC F547M: 29 Jul to 1 Aug 1997 (4 frames), 12 to 13 Jul 2001 (2). ACS/HRC F550M: 30 Aug 2003 (1), 25 Jul 2006 (2), 23 to 24 Aug 2006 (6). | "Most data hosted at MAST are in the public domain. Per NASA policy, they are licensed under CC0" | "…south of 4° N: Hubble archive images (NASA, ESA, STScI; MAST) of Jul 1997, Jul 2001, Aug 2003 and Jul–Aug 2006, low resolution, one green band tinted to match. …" | **Coverage:** 100% (`sources/uranus-hst-mask.json`: 0 uncovered). **Geometry:** the WCS plus a limb fit. **Colour:** tinted from OPAL's join band. **Seam:** the 4° N join seam is a labelled exception. **Replaces:** PR 5d's flat fill. |
+
+### PR 5h (2026-12-03, after checkpoint 6): Uranus south now in colour from real Hubble filter frames
+
+Supersedes the single-green-band Uranus row above. **Source:** Hubble archive (MAST, https://archive.stsci.edu), "licensed under CC0" ("Most data hosted at MAST are in the public domain. Per NASA policy, they are licensed under CC0 and therefore do not have restrictions on use."). **Frames (blue, green, red):**
+
+| Epoch | Instrument | Blue | Green | Red |
+|---|---|---|---|---|
+| Jul 1997 | WFPC2/PC | F467M | F547M | F673N |
+| Jul 2001 | WFPC2/PC | F467M | F547M | F658N |
+| Aug 2003 | ACS/HRC | F435W | F550M | F658N |
+| Jul to Aug 2006 | ACS/HRC | F435W | F550M | F658N |
+
+**Credit line shown:** "…south of 4° N: Hubble archive images (NASA, ESA, STScI; MAST) in blue, green and red filters of Jul 1997 (F467M, F547M, F673N), Jul 2001 (F467M, F547M, F658N), Aug 2003 (F435W, F550M, F658N) and Jul–Aug 2006 (F435W, F550M, F658N), low resolution, colour scaled to match. Cloud tops as of those dates, not the planet's present appearance."
+
+**Notes:** green is the checkpoint 3 build unchanged. Red and blue come from the frames of the same Hubble visit, scaled to OPAL's colour ratios over 12.0 to 4.5 N (`sources/uranus-color.json`). Coverage 100%, 0 filled. **Labelled exceptions** (Max, 2026-12-03): red gain 2.13, blue join 4.95 on the shipped file, seam 1.68 before JPEG and 2.99 after (`docs/satpov-v2-pr5h-exceptions.md`).
