@@ -59,3 +59,14 @@ Max looked at the checkpoint 5b renders and decided to ship the colour build. **
 3. **Seam at the 4 N join: 1.68 against 1.01 before JPEG, and 2.99 against 2.4 after JPEG.**
 
 **Condition:** if the shipped file is worse than any of these numbers, or fails any other rule, checkpoint 3's `uranus.jpg` stays.
+
+## Addendum 2: the blue-join exception extended to 4.95 (granted by Max after seeing results, 2026-12-03)
+
+Checkpoint 6 found the blue channel at the 4 N join at **4.95 on the shipped JPEG**, against the 4.90 granted. **4.90 was the pre-JPEG number** (checkpoint 5b, measured on the BMP); JPEG encoding adds 0.05. Max extended the exception to the shipped value.
+
+**The three granted exceptions are now:**
+1. **Red gain** 2.13 against the 2.0 bound (red 2001 is 2.129).
+2. **Blue channel at the 4 N join** 4.95 against the tolerance 4.0, on the shipped file (4.90 before JPEG).
+3. **Seam at the 4 N join** 1.68 against 1.01 before JPEG, and 2.99 against 2.4 after JPEG.
+
+No other rule is relaxed, and no number may be worse than these. The colour build on `wip/satpov-v2-pr5h-uranus-colour` is adopted as it is: no re-tuning, no re-encoding.

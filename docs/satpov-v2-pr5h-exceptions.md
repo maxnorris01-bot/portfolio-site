@@ -20,3 +20,13 @@ Three further labelled exceptions, for the colour texture built from Hubble blue
 | Seam at the 4° N join | **1.68 before JPEG, 2.99 after JPEG** | 1.01 and 2.4 |
 
 No other rule is relaxed: coverage 100% and 0 filled, no pixel lacking a channel, mixing at most 2%, the green channel equal to today's, E5, the block check and its control, orientation, no blank pixels, hue overlay 0, credit box, lazy loading and the 404 case, tests, typecheck, lint, flags, and main chunk +0 B.
+
+## Addendum 2: the blue join exception, 4.95 (granted by Max after seeing results, 2026-12-03)
+
+| Exception | Pre-JPEG | Shipped (JPEG) | Granted at |
+|---|---|---|---|
+| Red gain (red 2001) | 2.129 | — | **2.13** (bound 2.0) |
+| Join colour, blue channel, max channel difference | 4.90 | **4.95** | **4.95 on the shipped file** (tolerance 4.0) |
+| Seam at the 4° N join | 1.68 | 2.99 | **1.68 before JPEG, 2.99 after** (references 1.01 and 2.4) |
+
+This replaces the 4.90 recorded in the earlier addendum. No other rule is relaxed.
