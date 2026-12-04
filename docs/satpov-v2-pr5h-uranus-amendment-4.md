@@ -49,3 +49,13 @@
 - renders from the shipping branch, shipped against rebuilt side by side;
 - PASS or FAIL per rule;
 - **if it fails or looks worse, checkpoint 3's `uranus.jpg` stays.**
+
+## Addendum: three labelled exceptions granted by Max after seeing results (2026-12-03)
+
+Max looked at the checkpoint 5b renders and decided to ship the colour build. **Granted by Max after seeing results**, for exactly these three misses, at these numbers and no worse; no other rule is relaxed:
+
+1. **Red gain: 2.13 against the 2.0 bound** (red 2001 is 2.129, a 6% overshoot). Every red gain is 1.6 to 2.1. **Reason:** Hubble's narrowband red (F658N, F673N) is about half of OPAL's red relative to green: the Hubble red/green ratio is 0.29 to 0.39 against OPAL's 0.626. The gain is the factor that makes them agree; it is large because the two products differ in how red is rendered, not because a frame is wrong (the calibration band is uniform: OPAL 1.11%, Hubble 0.55 to 1.17%).
+2. **Join colour, blue channel: 4.90 against the tolerance 4.0** (red 1.47 and green 3.03 are inside; E5's reference is 5.49).
+3. **Seam at the 4 N join: 1.68 against 1.01 before JPEG, and 2.99 against 2.4 after JPEG.**
+
+**Condition:** if the shipped file is worse than any of these numbers, or fails any other rule, checkpoint 3's `uranus.jpg` stays.
