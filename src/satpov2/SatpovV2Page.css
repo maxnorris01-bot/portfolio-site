@@ -40,10 +40,37 @@
   padding: 2px 6px;
   border-radius: 4px;
   background: rgb(5 7 13 / 80%);
-  color: #e8eefc;
-  font-size: 14px;
+  color: #c9d3e8;
+  font-size: 12px;
+  font-weight: 300;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* L3: always-on names, small, light and muted (about 9:1 against the background). */
+.sp2-names {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sp2-pname {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: 11px;
+  font-weight: 300;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  color: #9aa8c4;
+  white-space: nowrap;
+  text-shadow: 0 0 3px #05070d, 0 0 3px #05070d;
+}
+
+.sp2-pname-hot {
+  color: #d5deef;
 }
 
 .sp2-time {

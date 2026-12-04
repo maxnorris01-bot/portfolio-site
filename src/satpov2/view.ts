@@ -7,12 +7,13 @@ import { type Pose, VFOV_DEG } from './camera'
 import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
+import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, orbitAlpha } from './look'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
-export const GRID_COLOR = 0x2a4466
-export const MARKER_PX = 9
-export const SUN_MARKER_PX = 12
+export const GRID_COLOR = new THREE.Color(0x2a4466).multiplyScalar(GRID_DIM).getHex()
+export const MARKER_PX = 18 // the glow quad; the core is a fixed fraction of it (look.ts)
+export const SUN_MARKER_PX = 24
 const RING_SEGMENTS = 256
 
 export type Layers = { grid: boolean; orbits: boolean; markers: boolean; sun: boolean; bodies?: boolean }
@@ -28,8 +29,8 @@ function marker(color: number, px: number) {
     uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
     transparent: true,
     depthWrite: false,
-    vertexShader: 'uniform float uSize; void main(){ gl_PointSize=uSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform float uSize; uniform vec3 uColor; void main(){ float R=uSize*0.5; float d=length(gl_PointCoord-0.5)*uSize; float a=1.0-smoothstep(R-1.5,R,d); if(a<=0.0) discard; gl_FragColor=vec4(uColor,a); }',
+    vertexShader: MARKER_VERTEX,
+    fragmentShader: MARKER_FRAGMENT,
   })
   const p = new THREE.Points(g, m)
   p.frustumCulled = false
@@ -38,22 +39,27 @@ function marker(color: number, px: number) {
 }
 
 /** A set of closed polylines (world AU doubles) drawn as segments, clipped and written camera-relative each frame. */
-function lineSet(loops: Vec3[][], color: number) {
+function lineSet(loops: Vec3[][], color: number, alphaOf?: (i: number, n: number) => number) {
   const segs = loops.reduce((n, l) => n + l.length, 0)
-  const pts = new Float64Array(segs * 6)
-  let k = 0
-  for (const l of loops) for (let i = 0; i < l.length; i++) { const a = l[i], b = l[(i + 1) % l.length]; pts.set(a, k); pts.set(b, k + 3); k += 6 }
+  const pts = new Float64Array(segs * 6), cols = new Float32Array(segs * 8), c = new THREE.Color(color)
+  let k = 0, q = 0
+  for (const l of loops) for (let i = 0; i < l.length; i++) {
+    const a = l[i], b = l[(i + 1) % l.length]; pts.set(a, k); pts.set(b, k + 3); k += 6
+    cols.set([c.r, c.g, c.b, alphaOf ? alphaOf(i, l.length) : 1, c.r, c.g, c.b, alphaOf ? alphaOf((i + 1) % l.length, l.length) : 1], q); q += 8
+  }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(segs * 6), 3))
-  const obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }))
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(segs * 8), 4))
+  const obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
   obj.frustumCulled = false
   obj.renderOrder = 1
-  return { obj, pts }
+  return { obj, pts, cols }
 }
 
 /** Clip every segment against the plane `dot(p - cam, f) = m` and write the kept parts relative to the camera. */
 function clipInto(set: ReturnType<typeof lineSet>, cam: Vec3, f: Vec3, m: number) {
-  const src = set.pts, attr = set.obj.geometry.attributes.position as THREE.BufferAttribute, out = attr.array as Float32Array
+  const src = set.pts, cols = set.cols, attr = set.obj.geometry.attributes.position as THREE.BufferAttribute, out = attr.array as Float32Array
+  const cattr = set.obj.geometry.attributes.color as THREE.BufferAttribute, co = cattr.array as Float32Array
   let k = 0
   for (let i = 0; i < src.length; i += 6) {
     const ax = src[i] - cam[0], ay = src[i + 1] - cam[1], az = src[i + 2] - cam[2], bx = src[i + 3] - cam[0], by = src[i + 4] - cam[1], bz = src[i + 5] - cam[2]
@@ -62,10 +68,15 @@ function clipInto(set: ReturnType<typeof lineSet>, cam: Vec3, f: Vec3, m: number
     const t = da / (da - db)
     if (da < 0) { out[k] = ax + (bx - ax) * t; out[k + 1] = ay + (by - ay) * t; out[k + 2] = az + (bz - az) * t } else { out[k] = ax; out[k + 1] = ay; out[k + 2] = az }
     if (db < 0) { out[k + 3] = ax + (bx - ax) * t; out[k + 4] = ay + (by - ay) * t; out[k + 5] = az + (bz - az) * t } else { out[k + 3] = bx; out[k + 4] = by; out[k + 5] = bz }
+    const c0 = (i / 6) * 8, w = (k / 6) * 8, a0 = cols[c0 + 3], a1 = cols[c0 + 7]
+    for (let j = 0; j < 3; j++) { co[w + j] = cols[c0 + j]; co[w + 4 + j] = cols[c0 + 4 + j] }
+    co[w + 3] = da < 0 ? a0 + (a1 - a0) * t : a0
+    co[w + 7] = db < 0 ? a0 + (a1 - a0) * t : a1
     k += 6
   }
   set.obj.geometry.setDrawRange(0, k / 3)
   attr.needsUpdate = true
+  cattr.needsUpdate = true
 }
 
 const ringLoop = (r: number): Vec3[] => Array.from({ length: RING_SEGMENTS }, (_, i) => { const a = (i / RING_SEGMENTS) * 2 * Math.PI; return [r * Math.cos(a), 0, r * Math.sin(a)] as Vec3 })
@@ -83,7 +94,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   sun.frustumCulled = false
   const sunMarker = marker(SUN_COLOR, SUN_MARKER_PX)
   const grid = lineSet(GRID_RINGS_AU.map(ringLoop), GRID_COLOR)
-  const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color)))
+  // Opacity by the fraction of the period behind the planet (vertex k is k periods/N ahead of it; the loop starts at the planet).
+  const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color), (i, n) => orbitAlpha((n - i) / n)))
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
   scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.

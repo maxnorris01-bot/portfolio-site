@@ -2,12 +2,13 @@
 // the Reset and Grid buttons and the time caption. Framework-free so the page and the gate's harness mount exactly the same thing.
 import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, clampFocus, flightPose, landingDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
 import type { WebGLRenderer } from 'three'
-import { createSolarView } from './view'
+import { createSolarView, MARKER_PX, SUN_MARKER_PX } from './view'
 import { AU_KM, BODY_NAMES, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
 import { HANDOFF_IN, createEarthHandoff } from './earthhandoff'
 import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from './textures'
 import { loadObjects } from '../globe/data'
 import { createTopNav } from './topnav'
+import { createLabels } from './labels'
 
 const PICK_PX = 12
 const TAP_PX = 6
@@ -65,7 +66,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const aspect = () => w / h
   let state: CameraState = wholeSystem(1)
   let labelFor: { name: string; pos: Vec3 } | null = null
+  let pointer: readonly [number, number] | null = null
   const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), { name: 'Moon', pos: world.moon!.pos }]
+  // L3: always-on names for the Sun and the planets; every body's marker counts as an obstacle.
+  const names = createLabels(host, targets.filter((t) => t.name !== 'Moon').map((t) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX })), targets.map((t) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX })))
   const centre = (n: string): Vec3 => (n === 'Moon' ? world.moon!.pos : world.planets.find((p) => p.name === n)!.pos)
   const rAU = (n: string) => (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
@@ -141,6 +145,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (near && dE < 100) { if (!linesOff) { view.setLayers({ orbits: false, grid: false }); linesOff = true } } else if (linesOff) { view.setLayers({ orbits: true, grid: gridOn }); linesOff = false }
     if (earth?.shown) {
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
+      names.hide()
       if (flight) earth.follow(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
       frameNo++
       if (more) request()
@@ -154,7 +159,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     frameNo++
     if (view.events.length) handoffs.push({ frame: frameNo, events: view.events.map((e) => ({ ...e })) })
     if (more) request()
-    const at = labelFor && project(pose, labelFor.pos, w, h, view.fov)
+    const navEl = host.querySelector<HTMLElement>('.sp2-nav')
+    const shownNames = names.update({ pose, w, h, fov: view.fov, hovered: labelFor?.name ?? null, focused: focus?.body ?? null, pointer, top: navEl ? navEl.offsetTop + navEl.offsetHeight : 0 })
+    const at = labelFor && !shownNames.has(labelFor.name) && project(pose, labelFor.pos, w, h, view.fov)
     if (labelFor && at && at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h) {
       label.hidden = false
       label.textContent = labelFor.name
@@ -243,6 +250,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   }
   const onMove = (e: PointerEvent) => {
     const [x, y] = local(e)
+    if (e.pointerType === 'mouse') pointer = [x, y]
     const p = pointers.get(e.pointerId)
     if (!p) {
       // PR 5e amendment 3: Safari can give a press to the native select popup, so the first drag after picking from the focus list arrives
@@ -297,7 +305,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     }
     if (!pointers.size) down = null
   }
-  const onLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !pointers.size && labelFor) { labelFor = null; request() } }
+  const onLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse' && !pointers.size) { pointer = null; if (labelFor) { labelFor = null; request() } } }
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * h : e.deltaY
@@ -356,6 +364,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       if (frame) cancelAnimationFrame(frame)
       earth?.dispose()
       nav?.dispose()
+      names.dispose()
       host.classList.remove('sp2-has-nav')
       ro?.disconnect()
       reset.removeEventListener('click', onReset)
