@@ -92,7 +92,7 @@ async function lighting(url) {
       const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false, markers: false, sun: false })
       await L.focusView(body, 90, 4); L.snap()
       const cx = L.W / 2, cy = Math.round(L.H / 2), k = L.H / 2 / Math.tan(L.M.view.fov * Math.PI / 360), R = Math.tan(Math.asin(1 / 4)) * k
-      const x0 = Math.round(cx - 0.9 * R), x1 = Math.round(cx + 0.9 * R), row = L.row(cy, x0, x1)
+      const x0 = Math.round(cx - 0.9 * R), x1 = Math.round(cx + 0.9 * R), row = L.row(cy - 50, x0, x1) // 50 px above the equator: clear of the equator graticule and Saturn's ring plane (seen edge-on here)
       return { row, R }
     }, body)
   }
