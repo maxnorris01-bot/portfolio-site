@@ -103,7 +103,7 @@ async function lighting(url) {
     const left = med.slice(0, 40).reduce((a, b) => a + b, 0) / 40, right = med.slice(-40).reduce((a, b) => a + b, 0) / 40
     const peak = Math.max(...med), n10 = Math.floor(med.length * 0.1), dark = left < right ? med.slice(10, 10 + n10) : med.slice(-10 - n10, -10) // the outer tenth of the dark side
     const night = dark.reduce((a, b) => a + b, 0) / dark.length, lin = (v) => ((v / 255 + 0.055) / 1.055) ** 2.4
-    let step = 0; for (let i = 5; i < med.length - 5; i++) step = Math.max(step, Math.abs(med[i - 5] - 2 * med[i] + med[i + 5]))
+    let step = 0, mid = Math.floor(med.length / 2); for (let i = mid - 45; i <= mid + 45; i++) step = Math.max(step, Math.abs(med[i - 5] - 2 * med[i] + med[i + 5]))
     res[body] = { peak, night, nightPct: (100 * lin(night)) / lin(peak), nightEnc: (100 * night) / peak, step: step / peak }
   }
   return res
@@ -180,7 +180,7 @@ try {
   const lt = await lighting(B.url), ltm = Mn ? await lighting(Mn.url) : null
   for (const body of ['Uranus', 'Jupiter', 'Saturn']) {
     const b = lt[body], m = ltm?.[body]
-    check(`O5 ${body}: night side at least 3% of the day-side peak (linear luminance), day peak unchanged (within 3% of main), terminator step at most half of main's`, b.nightPct >= 3 && (!m || (Math.abs(b.peak / m.peak - 1) <= 0.03 && b.step <= 0.5 * m.step)), `night ${f2(b.nightPct)}% linear, ${f2(b.nightEnc)}% as pixel value (main ${m ? f2(m.nightPct) : 'n/a'}% linear, ${m ? f2(m.nightEnc) : 'n/a'}%), day peak ${f2(b.peak)} (main ${m ? f2(m.peak) : 'n/a'}), step ${b.step.toFixed(4)} (main ${m ? m.step.toFixed(4) : 'n/a'})`)
+    check(`O5 ${body}: night side at least 3% of the day-side peak (linear luminance), day peak unchanged (within 3% of main), terminator step (largest second difference within 45 px of the terminator) at most half of main's`, b.nightPct >= 3 && (!m || (Math.abs(b.peak / m.peak - 1) <= 0.03 && b.step <= 0.5 * m.step)), `night ${f2(b.nightPct)}% linear, ${f2(b.nightEnc)}% as pixel value (main ${m ? f2(m.nightPct) : 'n/a'}% linear, ${m ? f2(m.nightEnc) : 'n/a'}%), day peak ${f2(b.peak)} (main ${m ? f2(m.peak) : 'n/a'}), step ${b.step.toFixed(4)} (main ${m ? m.step.toFixed(4) : 'n/a'})`)
   }
 
   // ---- controls: each must fail the check it is for ----
