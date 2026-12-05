@@ -42,6 +42,7 @@ async function serve(root, port) {
 }
 async function open(url, query = '', w = 1280, h = 800) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
+  await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 404, body: '' }))
   page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()) })
   await page.goto(`${url}?t=${T}&w=${w}&h=${h}${query}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 }); await page.waitForTimeout(500)
   return { ctx, page }
@@ -50,7 +51,7 @@ const servers = []
 const srv = async (root, port) => { const s = await serve(root, port); servers.push(s.dev); return s }
 
 /** Marker core centroid vs truth, core size (flux, so it does not depend on the sub-pixel phase) at three zooms, contrast; shift = the control's offset of the true projection (px).
- *  The globe is hidden (it is bright and would pull the window) and a marker with another moon's marker within 22 px (its glow would reach the window) is not measurable at that zoom. */
+ *  The globe is hidden (it is bright and would pull the window) and a marker with another moon's or the planet's marker within 22 px (its glow would reach the window) is not measurable at that zoom. */
 const COLOUR = { Moon: 0xc8c8c8, Io: 0xe0c878, Europa: 0xd8d0c0, Ganymede: 0xb8aa98, Callisto: 0xa09484 }
 async function markers(url, host, shift = [0, 0]) {
   const { ctx, page } = await open(url, '&tex=0'); const out = {}
@@ -63,7 +64,7 @@ async function markers(url, host, shift = [0, 0]) {
       out[n] ??= []
       out[n].push(await page.evaluate(([n, tps, shift, zoom, col]) => {
         const L = window.L3, s = L.projF(tps[n]); if (!s) return { found: false, zoom }
-        const others = Object.keys(tps).filter((k) => k !== n).map((k) => L.projF(tps[k])).filter(Boolean)
+        const others = [...Object.keys(tps).filter((k) => k !== n).map((k) => L.projF(tps[k])), L.projF(L.planets.find((q) => q.name === (n === 'Moon' ? 'Earth' : 'Jupiter')).pos)].filter(Boolean)
         if (others.some((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < 22)) return { found: false, crowded: true, zoom }
         const R = 6, P = L.peak(s[0], s[1], R); if (P < 40) return { found: false, zoom }
         let sw = 0, sx = 0, sy = 0, flux = 0
@@ -123,11 +124,11 @@ try {
       const L = window.L3, out = {}
       for (const s of L.sats.filter((q) => names.includes(q.name))) {
         const host = L.planets.find((p) => p.name === s.host), N = s.track.length, rows = []
-        // other lines (the other moons' paths and the planet's own track) that pass within 6 px of a sample would add to it: such samples are skipped
+        // other lines (the other moons' paths and the planet's own track) that pass within 4 px of a sample would add to it: such samples are skipped
         const others = [...L.sats.filter((q) => q !== s && q.host === s.host).map((q) => q.track), L.world.planets.find((q) => q.name === s.host).track]
         const polys = others.map((tr) => tr.map((o) => L.projF([host.pos[0] + o[0], host.pos[1] + o[1], host.pos[2] + o[2]])))
         const segD = (q, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / l2)); return Math.hypot(q[0] - a[0] - t * vx, q[1] - a[1] - t * vy) }
-        const clean = (q) => polys.every((pl) => { for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length]; if (a && b && segD(q, a, b) < 6) return false } return true })
+        const clean = (q) => polys.every((pl) => { for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length]; if (a && b && segD(q, a, b) < 4) return false } return true })
         for (const d of [0.04, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, p = [host.pos[0] + s.track[k][0], host.pos[1] + s.track[k][1], host.pos[2] + s.track[k][2]], q = L.projF(p); if (q && q[0] > 4 && q[1] > 4 && q[0] < L.W - 4 && q[1] < L.H - 4 && clean(q)) rows.push({ d, lum: L.peak(q[0], q[1], 2) }) }
         out[s.name] = rows
       }

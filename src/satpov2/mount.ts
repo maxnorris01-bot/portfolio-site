@@ -246,7 +246,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   resize()
 
   const pick = (x: number, y: number) => {
-    const pose = poseOf(state)
+    const pose = currentPose() // Moons A: in a focus the moons are picked where they are drawn
     let best: (typeof targets)[number] | null = null, bd = PICK_PX
     for (const t of targets) { if (satHost.has(t.name) && satHost.get(t.name) !== moonsOn) continue; const p = project(pose, t.pos, w, h); if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t } } }
     return best
