@@ -218,6 +218,15 @@ const serve = async (dir, port) => {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://${port === 4173 ? 'localhost' : '127.0.0.1'}:${port}/`)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 250)) }
   return srv
 }
+// Moons A probe change (labelled): Earth now lands at its outermost moon orbit, outside the 25 R hand-in, so these probes wheel in as a user does until the engine is shown.
+const intoEngine = async (page) => {
+  const box = await page.locator('.sp2-canvas').boundingBox()
+  await page.waitForFunction(() => new Promise((r) => setTimeout(() => r(true), 1700)))
+  for (let i = 0; i < 40; i++) {
+    if (await page.evaluate(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible')) return
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel(0, -300); await page.waitForTimeout(150)
+  }
+}
 const pv = opt('--preview')
 if (pv) {
   const srv = await serve(pv, PORT)
@@ -231,7 +240,7 @@ if (pv) {
     const per = []
     for (let c = 0; c < 5; c++) {
       await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas')
-      await pickBody(page, 'Earth')
+      await pickBody(page, 'Earth'); await intoEngine(page)
       const ok = await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).then(() => true, () => false)
       const inV = await page.evaluate(() => ({ alive: window.__ctx.alive, created: window.__ctx.created, engines: document.querySelectorAll('.sp2-engine canvas').length }))
       await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live')
@@ -245,7 +254,7 @@ if (pv) {
     await ctx.close()
     for (const [w, h] of [[1280, 720], [390, 844]]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 640 / w : 1 }), pg = await c2.newPage(); watch(pg); await routeBucket(c2)
-      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
+      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth'); await intoEngine(pg)
       await pg.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).catch(() => {})
       await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
       const L = await pg.evaluate(() => {
