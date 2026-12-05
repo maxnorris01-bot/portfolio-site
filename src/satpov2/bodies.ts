@@ -203,6 +203,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     return { detach() { const i = attachments.indexOf(a); if (i >= 0) attachments.splice(i, 1); for (const [id, p] of a.copies) { sceneOf(id).remove(p); p.geometry.dispose(); (p.material as THREE.Material).dispose() } }, copies: a.copies }
   }
   for (const b of bodies) attach(b.name, b.color, markerPx)
+  const native = new Set(attachments) // the planet and Moon markers; probes attached later are never gated
 
   // Moons A: each moon's path over one period (fading, in its host's pass) and, for the Galilean moons, a glow marker; shown only while `moonsFor` is the host.
   const sats = (world.satellites ?? []).map((s) => {
@@ -229,7 +230,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       for (const a of attachments) {
         const at = frameFor(a.body), rB = rKm(a.body)
         for (const [id, p] of a.copies) {
-          p.visible = visible && id === at && (a.body !== 'Moon' || moonsFor === 'Earth')
+          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth')
           if (id !== at) continue
           if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
           else {
