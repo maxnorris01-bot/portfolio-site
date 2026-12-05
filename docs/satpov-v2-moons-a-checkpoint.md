@@ -2,6 +2,33 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 1 (Max's decision after the renders: landing too zoomed out)
+- M4 replaced: landing is unchanged for every planet (PR 4d: 50% of the height, 3.606 radii at 1280x800; Earth 4 R with the engine, 1.1 R without). The auto-frame is removed. The PR 4d landing gate, F1 and the Jupiter landing row are back to their original text (landing.mjs is identical to main; F1 differs from main only by none). Landing re-run: 15 of 16, only the known Saturn 390 row fails.
+- M8, "Show moons" button (`.sp2-moons`, in the bar beside Back and Reset, `btn btn-secondary`, 44 px tall at every width): shown in the focus view of Earth and Jupiter only (also during the flight to them); hidden for other planets and for the Moon. A click flies along the current direction in 1.5 s to the framing distance (outermost moon orbit fits with a 10% margin, planet centred: Earth 136.8 R and Jupiter 57.1 R at 1280x800, 269.7 and 112.6 R at 390x844), with the elevation raised to at least 25 degrees. The button then reads "Hide moons"; a click returns to the landing distance and restores the elevation. A drag or a wheel interrupts the Show moons move (a drag also interrupted flights before; the wheel did not, so this is new for these moves only); the move back in to Earth's hand-in is not interruptible, like the landing flight. Back, Reset, the chip bar, the drop-down and Navigate here clear the toggle. From the engine view on Earth the click leaves the engine as Back does, then flies out; Hide moons flies back in and the engine takes over (gated in the hand-off harness).
+- Gate (moons.mjs, 40 of 40): M4 landing unchanged (4 cases); M8 Show moons distance within 1% of the framing distance, fit margin at least 10%, planet within 1 px of the centre, at least 25 degrees, 1.5 s (4 cases); Hide moons within 1% of the landing distance and elevation restored (4 cases); button at least 44 px tall (4 cases); keyboard (Enter), wheel interruption, accessible name flips (button role, name is the text); Back clears the toggle; absent for Saturn, Mars and the Moon. Control: a build with the button hidden on Earth fails the visibility check (the click times out). M1 to M3 and M5 pass, with their controls failing as required. M1, M2 and M5 now get their framing through the Show moons button.
+- Probe fixes kept (hand-off and contrast): harmless when the camera already starts inside the hand-in. They act only when the engine is not shown 8 s after landing, and the harness zoom only runs beyond 30 R. Hand-off result is the baseline's (below).
+- Contrast gate: the new button adds 12 cells (78 in all). The original 66 cells are unchanged at 50 passes; the new button passes 10 of its 12 and fails its focus-ring row (ring 1.33:1, the same row failure the Back and Reset buttons have). New failing row: "Show moons | focus".
+
+## Amendment 1 results, branch against main
+| Gate | Branch | Main |
+|---|---|---|
+| npm test, tsc, lint, build | 936 pass, pass | same |
+| flags, flags control | 27 of 27, 27 of 27 | n/a |
+| Moons gate | 40 of 40 | n/a |
+| solar | 16 of 16 | 15 of 16 (V7, known) |
+| focus | F3, F8 fail | F3, F8 fail |
+| landing | 15 of 16, Saturn 390 fails | same |
+| rings | Cassini, C inner, R4 low tilt | same |
+| hand-off | 11 of 16, the five known fails | the same five |
+| nav, imagery, imagery-preview, pr5d, rings-preview, drag | pass | |
+| contrast | 60 of 78 (the original 66 cells: 50) | 50 of 66 |
+| L3 | 16 of 20, same four as before (equal to main's numbers) | |
+
+Chunks: main 244,772 B, +0 B. v2 chunk 41,312 to 44,307 B: +2,995 B, margin 77 B under the 3,072 B cap. Astronomy-engine chunk 65,902 to 71,355 B (+5,453 B raw), unchanged by this amendment (Max's separate call).
+Renders (6): `/tmp/satpov-v2-moons-a-shots/amend1/{earth-1280,jupiter-1280,jupiter-390}-{landing,show-moons}.png`, canvas only, buttons and labels hidden; landing taken after choosing the planet in the drop-down (the same focusOn call as Navigate here).
+
+Earlier checkpoint text below is superseded where it describes the auto-frame, the Earth 137 R landing and the Jupiter landing row tolerance.
+
 ## Hand-off diagnosis (extension step 1)
 Cause: (a), the probes assumed the old landing. Earth now lands at about 137 R, outside the 25 R hand-in, so the probes that fly to Earth and wait for the engine never saw it.
 - Default mode, 7 of 12 on main, on the branch with Earth forced back to the old landing, and on the branch with the probe fix: the same five failures (E4, E7/E3 out by Back, E7 kept, E9 list, E6 slow).
