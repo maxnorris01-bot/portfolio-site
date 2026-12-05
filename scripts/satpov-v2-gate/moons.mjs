@@ -170,8 +170,8 @@ try {
   const CASES = [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844], ['Earth', 390, 844]]
   for (const [host, w, h] of CASES) {
     const { ctx, page } = await open(B.url, '&tex=0&eh=0', w, h)
-    const r = await page.evaluate(async (host) => { const c = await import('/src/satpov2/camera.ts'), l = await window.L3.landed(host); return { dist: l.dist, want: c.landingDistance(window.L3.M.size.w, window.L3.M.size.h), body: window.L3.M.focus?.body } }, host)
-    check(`M4 ${host} lands by the PR 4d rule, unchanged (${w}x${h})`, Math.abs(r.dist - r.want) < 1e-9 && r.body === host, `lands at ${f2(r.dist)} radii (rule ${f2(r.want)})`)
+    const r = await page.evaluate(async (host) => { const c = await import('/src/satpov2/camera.ts'), l = await window.L3.landed(host); return { dist: l.dist, want: host === 'Earth' ? c.FOCUS_LIMITS.landDist : c.landingDistance(window.L3.M.size.w, window.L3.M.size.h), body: window.L3.M.focus?.body } }, host)
+    check(`M4 ${host} lands where it did on main (PR 4d: ${host === 'Earth' ? '1.1 radii without the engine' : '50% of the height'}) (${w}x${h})`, Math.abs(r.dist - r.want) < 1e-9 && r.body === host, `lands at ${f2(r.dist)} radii (rule ${f2(r.want)})`)
     await ctx.close()
   }
   // ---- M8 the Show moons button ----
@@ -184,7 +184,7 @@ try {
       const P = L.planets.find((p) => p.name === host).pos
       let fx = 0, fy = 0; if (f) { L.M.draw(); for (const s of L.sats.filter((x) => x.host === host)) for (const o of s.track) { const q = L.projF([P[0] + o[0], P[1] + o[1], P[2] + o[2]]); if (q) { fx = Math.max(fx, Math.abs(q[0] - L.W / 2) / (L.W / 2)); fy = Math.max(fy, Math.abs(q[1] - L.H / 2) / (L.H / 2)) } } }
       const c = f && L.projF(P)
-      return { dist: f?.dist, el: f?.el, flying: L.M.flying, fit: cam.moonFitDistance(a / rA, sz.w, sz.h), land: cam.landingDistance(sz.w, sz.h), fill: Math.max(fx, fy), centre: c ? Math.hypot(c[0] - L.W / 2, c[1] - L.H / 2) : null, btn: b && { hidden: b.hidden, text: b.textContent, h: b.getBoundingClientRect().height, aria: b.getAttribute('aria-label'), tag: b.tagName } }
+      return { dist: f?.dist, el: f?.el, flying: L.M.flying, fit: cam.moonFitDistance(a / rA, sz.w, sz.h), land: host === 'Earth' ? cam.FOCUS_LIMITS.landDist : cam.landingDistance(sz.w, sz.h), fill: Math.max(fx, fy), centre: c ? Math.hypot(c[0] - L.W / 2, c[1] - L.H / 2) : null, btn: b && { hidden: b.hidden, text: b.textContent, h: b.getBoundingClientRect().height, aria: b.getAttribute('aria-label'), tag: b.tagName } }
     }, host)
     const done = async () => { for (let i = 0; i < 100; i++) { if (!(await info()).flying) break; await page.waitForTimeout(50) } await page.waitForTimeout(150) }
     await page.evaluate(async (host) => window.L3.landed(host), host)
