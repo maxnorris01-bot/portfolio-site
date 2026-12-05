@@ -50,7 +50,7 @@ const servers = []
 const srv = async (root, port) => { const s = await serve(root, port); servers.push(s.dev); return s }
 
 /** Marker core centroid vs truth, core size (flux, so it does not depend on the sub-pixel phase) at three zooms, contrast; shift = the control's offset of the true projection (px).
- *  The globe is hidden (it is bright and would pull the window) and a marker with another moon's marker within 14 px is not measurable at that zoom. */
+ *  The globe is hidden (it is bright and would pull the window) and a marker with another moon's marker within 22 px (its glow would reach the window) is not measurable at that zoom. */
 const COLOUR = { Moon: 0xc8c8c8, Io: 0xe0c878, Europa: 0xd8d0c0, Ganymede: 0xb8aa98, Callisto: 0xa09484 }
 async function markers(url, host, shift = [0, 0]) {
   const { ctx, page } = await open(url, '&tex=0'); const out = {}
@@ -64,7 +64,7 @@ async function markers(url, host, shift = [0, 0]) {
       out[n].push(await page.evaluate(([n, tps, shift, zoom, col]) => {
         const L = window.L3, s = L.projF(tps[n]); if (!s) return { found: false, zoom }
         const others = Object.keys(tps).filter((k) => k !== n).map((k) => L.projF(tps[k])).filter(Boolean)
-        if (others.some((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < 14)) return { found: false, crowded: true, zoom }
+        if (others.some((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < 22)) return { found: false, crowded: true, zoom }
         const R = 6, P = L.peak(s[0], s[1], R); if (P < 40) return { found: false, zoom }
         let sw = 0, sx = 0, sy = 0, flux = 0
         for (let y = Math.round(s[1]) - 10; y <= Math.round(s[1]) + 10; y++) for (let x = Math.round(s[0]) - 10; x <= Math.round(s[0]) + 10; x++) {
@@ -124,7 +124,7 @@ try {
       for (const s of L.sats.filter((q) => names.includes(q.name))) {
         const host = L.planets.find((p) => p.name === s.host), N = s.track.length, rows = []
         // other lines (the other moons' paths and the planet's own track) that pass within 6 px of a sample would add to it: such samples are skipped
-        const others = [...L.sats.filter((q) => q !== s && q.host === s.host).map((q) => q.track), host.track]
+        const others = [...L.sats.filter((q) => q !== s && q.host === s.host).map((q) => q.track), L.world.planets.find((q) => q.name === s.host).track]
         const polys = others.map((tr) => tr.map((o) => L.projF([host.pos[0] + o[0], host.pos[1] + o[1], host.pos[2] + o[2]])))
         const segD = (q, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / l2)); return Math.hypot(q[0] - a[0] - t * vx, q[1] - a[1] - t * vy) }
         const clean = (q) => polys.every((pl) => { for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length]; if (a && b && segD(q, a, b) < 6) return false } return true })
