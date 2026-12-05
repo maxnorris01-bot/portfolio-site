@@ -36,11 +36,11 @@ window.L3 = {
   /** Luminance along a horizontal line y from x0 to x1. */
   row(y, x0, x1) { const out = []; for (let x = x0; x <= x1; x++) out.push(lum((Math.round(y) * img.width + x) * 4)); return out },
   /** Focus on a body at once at `dist` radii, looking from `deg` degrees round (about the ecliptic pole) from the Sun's direction (0 = the lit face, 90 = the terminator a vertical line). */
-  async focusView(body, deg, dist, wait = 0) {
+  async focusView(body, deg, dist, wait = 0, el = null) {
     M.focusAt(body, dist)
     const pos = world.planets.find((p) => p.name === body).pos, s = norm(pos.map((v) => -v)), a = (deg * Math.PI) / 180
     const d = norm([s[0] * Math.cos(a) - s[2] * Math.sin(a), s[1], s[0] * Math.sin(a) + s[2] * Math.cos(a)])
-    M.focus.az = Math.atan2(d[2], d[0]); M.focus.el = Math.asin(d[1])
+    M.focus.az = Math.atan2(d[2], d[0]); M.focus.el = el ?? Math.asin(d[1]) // `el`: a tilted view (the orbits seen edge-on overlap)
     M.draw(); if (wait) { await new Promise((r) => setTimeout(r, wait)); M.draw() }
   },
   hover(x, y) { const c = document.querySelector('.sp2-canvas'), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + x, clientY: r.top + y, pointerType: 'mouse', bubbles: true })) },

@@ -51,20 +51,20 @@ const servers = []
 const srv = async (root, port) => { const s = await serve(root, port); servers.push(s.dev); return s }
 
 /** Marker core centroid vs truth, core size (flux, so it does not depend on the sub-pixel phase) at three zooms, contrast; shift = the control's offset of the true projection (px).
- *  The globe is hidden (it is bright and would pull the window) and a marker with another moon's or the planet's marker within 22 px (its glow would reach the window) is not measurable at that zoom. */
+ *  The globe is hidden (it is bright and would pull the window) and a marker with another marker (a moon, a planet or the Sun) within 22 px (its glow would reach the window) is not measurable at that zoom. */
 const COLOUR = { Moon: 0xc8c8c8, Io: 0xe0c878, Europa: 0xd8d0c0, Ganymede: 0xb8aa98, Callisto: 0xa09484 }
 async function markers(url, host, shift = [0, 0]) {
   const { ctx, page } = await open(url, '&tex=0'); const out = {}
   const names = Object.keys(HOST).filter((n) => HOST[n] === host)
   const r = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false }); return L.landed(host) }, host)
-  for (const zoom of [1, 0.6, 0.38]) {
-    await page.evaluate(async ([host, d]) => { const L = window.L3; L.M.view.setLayers({ bodies: false }); await L.focusView(host, 40, d); L.snap() }, [host, r.dist * zoom])
+  for (const zoom of [1, 0.8, 0.6, 0.45, 0.33]) {
+    await page.evaluate(async ([host, d]) => { const L = window.L3; L.M.view.setLayers({ bodies: false }); await L.focusView(host, 40, d, 0, 0.9); L.snap() }, [host, r.dist * zoom])
     const tps = Object.fromEntries(names.map((n) => [n, truthPos(n)]))
     for (const n of names) {
       out[n] ??= []
       out[n].push(await page.evaluate(([n, tps, shift, zoom, col]) => {
         const L = window.L3, s = L.projF(tps[n]); if (!s) return { found: false, zoom }
-        const others = [...Object.keys(tps).filter((k) => k !== n).map((k) => L.projF(tps[k])), L.projF(L.planets.find((q) => q.name === (n === 'Moon' ? 'Earth' : 'Jupiter')).pos)].filter(Boolean)
+        const others = [...Object.keys(tps).filter((k) => k !== n).map((k) => L.projF(tps[k])), ...L.planets.map((q) => L.projF(q.pos)), L.projF([0, 0, 0])].filter(Boolean) // every planet marker and the Sun's count: one far away can line up with a moon at one zoom
         if (others.some((o) => Math.hypot(o[0] - s[0], o[1] - s[1]) < 22)) return { found: false, crowded: true, zoom }
         const R = 6, P = L.peak(s[0], s[1], R); if (P < 40) return { found: false, zoom }
         let sw = 0, sx = 0, sy = 0, flux = 0
@@ -91,7 +91,7 @@ try {
     const rows = Object.entries(r)
     const all = rows.flatMap(([, v]) => v.filter(Boolean)), enough = rows.every(([, v]) => v.filter((x) => x.found).length >= 2)
     const err = Math.max(...all.filter((x) => x.found).map((x) => x.err))
-    check(`M1 ${host}: every moon marker measured at 2 or more of 3 zooms and its core within 1 px of astronomy-engine`, enough && err <= 1, `${rows.map(([n]) => n).join(', ')}; worst error ${f2(err)} px; measured ${all.filter((x) => x.found).length} of ${all.length} (${all.filter((x) => x.crowded).length} skipped as crowded)`)
+    check(`M1 ${host}: every moon marker measured at 2 or more of 5 zooms and its core within 1 px of astronomy-engine`, enough && err <= 1, `${rows.map(([n]) => n).join(', ')}; worst error ${f2(err)} px; measured ${all.filter((x) => x.found).length} of ${all.length} (${all.filter((x) => x.crowded).length} skipped as crowded); per sample: ${rows.map(([n, v]) => n + ' ' + v.map((x) => (x.found ? f2(x.err) : x.crowded ? 'crowded' : 'none')).join('/')).join(', ')}`)
     const dias = rows.map(([n, v]) => ({ n, d: v.filter((x) => x?.found).map((x) => x.dia) })); const spread = Math.max(...dias.map((x) => Math.max(...x.d) - Math.min(...x.d)))
     check(`M1 ${host}: marker size (flux-equivalent diameter) constant within 0.5 px at every zoom`, spread <= 0.5, dias.map((x) => `${x.n} ${x.d.map(f2).join('/')}`).join('; '))
     const cc = rows.map(([n, v]) => ({ n, c: Math.min(...v.filter((x) => x?.found).map((x) => contrast(x.rgb, bg))) }))
@@ -104,7 +104,7 @@ try {
   async function orbitMeasure(url, shift = [0, 0], host = 'Jupiter') {
     const { ctx, page } = await open(url, '&tex=0'); const names = Object.keys(HOST).filter((n) => HOST[n] === host)
     const rec = {}
-    const land = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: true, markers: false }); const r = await L.landed(host); await L.focusView(host, 40, r.dist); L.M.view.bodies.passes.get(host).globe.visible = false; L.snap(); return r }, host)
+    const land = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: true, markers: false }); const r = await L.landed(host); await L.focusView(host, 40, r.dist, 0, 0.9); L.snap(); return r }, host)
     void land
     for (const n of names) {
       const hostNow = helioP(host, time), path = truthPath(n).map((o) => [hostNow[0] + o[0], hostNow[1] + o[1], hostNow[2] + o[2]]), now = truthPos(n)
