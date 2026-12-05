@@ -47,9 +47,13 @@ function read(x0, y0, x1, y1) {
 function centroid(ref, R = 12) {
   if (!ref) return null
   const b = read(ref[0] - R, ref[1] - R, ref[0] + R + 1, ref[1] + R + 1); if (!b) return null
+  // L3 amendment (docs/satpov-v2-l3-detector-amendment.md): the marker is a glow point now, so the centroid uses the core only (the probe signal
+  // above half the window's maximum); a wide soft glow, or a neighbour's, no longer pulls it. A solid marker (main's build) is all above half, so it reads the same.
+  const vs = []; let sv = 0, vmax = 0
+  for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) { const c = b.at(x, y), v = Math.max(0, Math.min(c[0], c[2]) - c[1]) / 255; if (v > 0) { vs.push([x, y, v]); sv += v; vmax = Math.max(vmax, v) } }
   let sw = 0, sx = 0, sy = 0
-  for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) { const c = b.at(x, y), v = Math.max(0, Math.min(c[0], c[2]) - c[1]) / 255; if (v > 0) { sw += v; sx += v * (x + 0.5); sy += v * (y + 0.5) } }
-  return sw >= 0.2 ? { x: sx / sw, y: sy / sw } : null
+  for (const [x, y, v] of vs) { const w = Math.max(0, v - 0.5 * vmax); sw += w; sx += w * (x + 0.5); sy += w * (y + 0.5) }
+  return sv >= 0.2 && sw > 0 ? { x: sx / sw, y: sy / sw } : null
 }
 const px = (x, y) => { const b = read(x, y, x + 1, y + 1); return b ? b.at(Math.floor(x), Math.floor(y)) : null }
 const near = (c, t, tol) => c && c.every((v, i) => Math.abs(v - t[i]) <= tol)
@@ -103,11 +107,22 @@ function f2cells(n) {
     { id: '1.1R', pose: { pos: add(c, mul(U, 1.1 * r)), target: Mpt(n) } },
   ]
 }
-function still(view, pose, truth) {
+function still(view, pose, truth, shift = [0, 0]) { // shift: the control moves the true projection by 3 px
   const cs = []
   for (let f = 0; f < 60; f++) { view.render(pose); const m = centroid(proj(pose, truth)); if (m) cs.push(m) }
   const ref = proj(pose, truth)
-  return cs.length === 60 ? { drift: Math.max(...cs.map((m) => Math.hypot(m.x - cs[0].x, m.y - cs[0].y))), err: Math.hypot(cs[0].x - ref[0], cs[0].y - ref[1]) } : { found: cs.length }
+  return cs.length === 60 ? { drift: Math.max(...cs.map((m) => Math.hypot(m.x - cs[0].x, m.y - cs[0].y))), err: Math.hypot(cs[0].x - ref[0] - shift[0], cs[0].y - ref[1] - shift[1]) } : { found: cs.length }
+}
+/** L3 amendment control: the same whole-view cells with the true projection moved 3 px; every row must FAIL. */
+function f2shift() {
+  const view = viewOf(), rows = []
+  for (const n of NAMES) {
+    const probe = view.attach(n, MAGENTA, 6, mul(MHAT, 1.5)), r = still(view, WHOLE, Mpt(n), [3, 0])
+    rows.push({ body: n, ...r, pass: r.drift !== undefined && r.drift < 0.005 && r.err <= 1 })
+    probe.detach()
+  }
+  view.dispose()
+  return rows
 }
 function f2(kind = 'real', controlOnly = false) {
   const view = viewOf(kind), rows = []
@@ -217,16 +232,19 @@ function f4() {
 }
 
 // ---- F5 orbit line ----
-function f5() {
+// L3 amendment: the line is alpha-blended now, so a point has the line when its pixels differ from the same render with orbits hidden (a line behind
+// the globe leaves no difference). `perp` (the control) moves the sample 3 px sideways of the line: the front must then read MISSING.
+function f5(perp = 0) {
   const out = []
   for (const n of ['Earth', 'Jupiter']) {
     const view = viewOf(), c = truePos(n), r = rAU(n), period = A.PlanetOrbitalPeriod(A.Body[n]) * 86400000
     const df = norm(sub(helio(n, new Date(time.getTime() + period * 1e-6)), c)), db = mul(df, -1)
     const ax = norm(cross(df, [0, 1, 0])), e = 25 * D2R, dir = add(mul(df, Math.cos(e)), mul(cross(ax, df), Math.sin(e)))
     const pose = { pos: add(c, mul(dir, 6 * r)), target: c }
-    view.setLayers({ markers: false }); view.render(pose)
-    const planet = computeFocusWorld(time).planets.find((p) => p.name === n), lineCol = hexRGB(new THREE.Color(planet.color).multiplyScalar(0.55).getHex())
-    const lineAt = (p) => { const s = proj(pose, p); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const q = px(s[0] + dx, s[1] + dy); if (q && near(q, lineCol, 4)) return true } return false }
+    view.setLayers({ markers: false }); view.render(pose); const withLine = read(0, 0, W, H)
+    view.setLayers({ markers: false, orbits: false }); view.render(pose); const without = read(0, 0, W, H)
+    const a = proj(pose, add(c, mul(df, 2 * r))), b = proj(pose, add(c, mul(df, 2.2 * r))), tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = [(-(b[1] - a[1]) / tl) * perp, ((b[0] - a[0]) / tl) * perp]
+    const lineAt = (p) => { const s = proj(pose, p); for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const x = Math.floor(s[0] + side[0] + dx), y = Math.floor(s[1] + side[1] + dy); if (x < 0 || y < 0 || x >= W || y >= H) continue; const p1 = withLine.at(x, y), p0 = without.at(x, y); if (p1.some((v, i) => v !== p0[i])) return true } return false }
     out.push({ body: n, front: lineAt(add(c, mul(df, 2 * r))), back: lineAt(add(c, mul(db, 2 * r))) })
     view.dispose()
   }
@@ -268,7 +286,7 @@ function f7() {
 // ---- modes ----
 if (mode === 'measure') {
   setup()
-  window.F = { f2, f4, f5, f6, f7, flight, flightCentre, names: NAMES }
+  window.F = { f2, f2shift, f4, f5, f6, f7, flight, flightCentre, names: NAMES }
 } else {
   if (mode === 'fps') document.body.classList.add('fps')
   window.__T = 0

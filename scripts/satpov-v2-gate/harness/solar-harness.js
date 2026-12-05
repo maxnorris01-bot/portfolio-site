@@ -190,16 +190,20 @@ function discBleed(px, c, r) {
 }
 
 // ---- V4 ----
-function v4() {
+// L3 amendment (docs/satpov-v2-l3-detector-amendment.md): on the flat clear colour any difference is the line (the orbit now fades to 2 to 7 levels).
+// `shift` moves every reference point (the control: a line shifted by 3 px must fail).
+const litLine = (c) => c[0] !== BG[0] || c[1] !== BG[1] || c[2] !== BG[2]
+function v4(shift = [0, 0]) {
   const base = computeWorld(time), out = []
   const poses = { whole: orbitPose([0, 0, 0], wholeDist(W / H), 20, 35), inner: orbitPose([0, 0, 0], 3, 20, 35) }
   const k = H / 2 / Math.tan((VFOV * D2R) / 2)
   for (const [pname, pose] of Object.entries(poses)) for (const p of base.planets) {
     const view = viewOf({ time, planets: [p] }); only(view, { orbits: true }); view.render(pose)
-    const px = readAll(measure.gl), litNear = (ref, maxD) => {
+    const px = readAll(measure.gl), litNear = (ref0, maxD) => {
+      const ref = [ref0[0] + shift[0], ref0[1] + shift[1]]
       let best = Infinity
       for (let y = Math.floor(ref[1]) - 3; y <= Math.floor(ref[1]) + 3; y++) for (let x = Math.floor(ref[0]) - 3; x <= Math.floor(ref[0]) + 3; x++) {
-        if (x < 0 || y < 0 || x >= W || y >= H || !lit(px.at(x, y))) continue
+        if (x < 0 || y < 0 || x >= W || y >= H || !litLine(px.at(x, y))) continue
         best = Math.min(best, Math.hypot(x + 0.5 - ref[0], y + 0.5 - ref[1]))
       }
       return best <= maxD ? best : best

@@ -74,6 +74,11 @@ try {
       const rows = r4.rows.filter((r) => r.view === v)
       check(`V4 orbit lines, ${v} view: measurable ${rows.filter((r) => r.measurable).map((r) => r.planet).join(' ') || 'none'}; through marker worst ${f2(Math.max(0, ...rows.filter((r) => r.throughPx != null).map((r) => r.throughPx)))} px; path worst ${f2(Math.max(...rows.map((r) => r.worstPx)))} px over ${rows.reduce((n, r) => n + r.samples, 0)} samples; failing: ${rows.filter((r) => !r.pass).map((r) => `${r.planet} (through ${f2(r.throughPx)}, ${r.fails} of ${r.samples})`).join(', ') || 'none'}`, rows.every((r) => r.pass))
     }
+    // L3 amendment control: every reference point moved 3 px (sideways, then up): each measurable line must FAIL V4 (a detector that still passes would be blind).
+    for (const [name, sh] of [['sideways', [3, 0]], ['up', [0, 3]]]) {
+      const c4 = await page.evaluate((sh) => window.H.v4(sh), sh), m = c4.rows.filter((r) => r.measurable)
+      check(`V4 control (reference moved 3 px ${name}): all ${m.length} measurable lines FAIL as required (${m.filter((r) => !r.pass).length} fail)`, m.length > 0 && m.every((r) => !r.pass))
+    }
     check(`V4 depth: ${r4.depthBleedPixels} pixels behind the Sun bleed through (disc ${f2(r4.sunDiscPx)} px)`, r4.depthBleedPixels === 0)
     const r5 = await page.evaluate(() => window.H.v5()); report.v5 = r5
     check(`V5 grid stray pixels: ${r5.rows.map((r) => `${r.dist}AU/${r.el}deg ${r.stray} of ${r.lit}`).join(', ')}`, r5.pass)
