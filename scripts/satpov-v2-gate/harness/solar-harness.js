@@ -190,28 +190,36 @@ function discBleed(px, c, r) {
 }
 
 // ---- V4 ----
-function v4() {
+// L3 amendment (docs/satpov-v2-l3-detector-amendment.md): on the flat clear colour any difference is the line (the orbit now fades to 2 to 7 levels).
+// `shift` moves every reference point (the control: a line shifted by 3 px must fail).
+const litLine = (c) => c[0] !== BG[0] || c[1] !== BG[1] || c[2] !== BG[2]
+// shift: [dx, dy] px, or 'normal' (3 px along the line's local normal, from the true path either side of each reference).
+function v4(shift = [0, 0]) {
   const base = computeWorld(time), out = []
   const poses = { whole: orbitPose([0, 0, 0], wholeDist(W / H), 20, 35), inner: orbitPose([0, 0, 0], 3, 20, 35) }
   const k = H / 2 / Math.tan((VFOV * D2R) / 2)
   for (const [pname, pose] of Object.entries(poses)) for (const p of base.planets) {
     const view = viewOf({ time, planets: [p] }); only(view, { orbits: true }); view.render(pose)
-    const px = readAll(measure.gl), litNear = (ref, maxD) => {
+    const px = readAll(measure.gl), litNear = (ref0, maxD, sh = shift) => {
+      const ref = [ref0[0] + sh[0], ref0[1] + sh[1]]
       let best = Infinity
       for (let y = Math.floor(ref[1]) - 3; y <= Math.floor(ref[1]) + 3; y++) for (let x = Math.floor(ref[0]) - 3; x <= Math.floor(ref[0]) + 3; x++) {
-        if (x < 0 || y < 0 || x >= W || y >= H || !lit(px.at(x, y))) continue
+        if (x < 0 || y < 0 || x >= W || y >= H || !litLine(px.at(x, y))) continue
         best = Math.min(best, Math.hypot(x + 0.5 - ref[0], y + 0.5 - ref[1]))
       }
       return best <= maxD ? best : best
     }
-    const mp = proj(pose, truePos(p.name, time)), through = mp ? litNear(mp, 1) : null
-    const period = A.PlanetOrbitalPeriod(A.Body[p.name]) * 86400000, ds = len(pose.pos), sunPx = k * Math.tan(Math.asin(SUN_R / ds)), sc = proj(pose, [0, 0, 0])
+    const period = A.PlanetOrbitalPeriod(A.Body[p.name]) * 86400000
+    const normalAt = (t) => { const a = proj(pose, truePos(p.name, new Date(t.getTime() - period / 720))), b = proj(pose, truePos(p.name, new Date(t.getTime() + period / 720))); if (!a || !b) return [0, 0]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(-(b[1] - a[1]) / l) * 3, ((b[0] - a[0]) / l) * 3] }
+    const shiftAt = (t) => (shift === 'normal' ? normalAt(t) : shift)
+    const mp = proj(pose, truePos(p.name, time)), through = mp ? litNear(mp, 1, shiftAt(time)) : null
+    const ds = len(pose.pos), sunPx = k * Math.tan(Math.asin(SUN_R / ds)), sc = proj(pose, [0, 0, 0])
     let counted = 0, worst = 0, fails = 0
     for (let j = 0; j < 90; j++) {
-      const s = proj(pose, truePos(p.name, new Date(time.getTime() + ((j + 0.5) / 90) * period)))
+      const tj = new Date(time.getTime() + ((j + 0.5) / 90) * period), s = proj(pose, truePos(p.name, tj))
       if (!s || s[0] < 2 || s[1] < 2 || s[0] > W - 2 || s[1] > H - 2 || (sc && Math.hypot(s[0] - sc[0], s[1] - sc[1]) < sunPx + 2)) continue
       counted++
-      const d = litNear(s, 1); worst = Math.max(worst, d); if (d > 1) fails++
+      const d = litNear(s, 1, shiftAt(tj)); worst = Math.max(worst, d); if (d > 1) fails++
     }
     view.dispose()
     // Iteration 1: a marker outside this view, or no sample in it, is reported as not measurable here instead of failing (the first run failed

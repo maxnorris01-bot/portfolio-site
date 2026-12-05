@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import type { Frames, FrameId } from './frames'
 import { EARTH_FRAGMENT_SHADER, EARTH_VERTEX_SHADER } from '../globe/daynight'
 import { axesAt } from './earthaxes'
+import { AMBIENT, KEY_LIGHT, MARKER_FRAGMENT, MARKER_VERTEX, clipColors, orbitAlpha, softLambert } from './look'
 import { AU_KM, len, mul, norm, sub, type BodyName, type Orientation, type Vec3, type World } from './world'
 
 export const BODY_TINT: Record<BodyName, number> = {
@@ -62,8 +63,8 @@ export function pointMarker(color: number, px: number) {
     uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
     transparent: true,
     depthWrite: false,
-    vertexShader: 'uniform float uSize; void main(){ gl_PointSize=uSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform float uSize; uniform vec3 uColor; void main(){ float R=uSize*0.5; float d=length(gl_PointCoord-0.5)*uSize; float a=1.0-smoothstep(R-1.5,R,d); if(a<=0.0) discard; gl_FragColor=vec4(uColor,a); }',
+    vertexShader: MARKER_VERTEX,
+    fragmentShader: MARKER_FRAGMENT,
   })
   const p = new THREE.Points(g, m)
   p.frustumCulled = false
@@ -92,7 +93,9 @@ function graticule() {
 }
 
 function globe(name: BodyName, o: Orientation) {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), new THREE.MeshLambertMaterial({ color: BODY_TINT[name] }))
+  const mat = new THREE.MeshLambertMaterial({ color: BODY_TINT[name] })
+  softLambert(mat) // L3: a smooth terminator and a low ambient floor (look.ts)
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), mat)
   m.quaternion.copy(basisQuat(o))
   m.add(...graticule())
   m.frustumCulled = false
@@ -100,12 +103,13 @@ function globe(name: BodyName, o: Orientation) {
 }
 
 /** An open-or-closed line set of points (frame units, doubles), clipped against the near plane and written camera-relative per frame. */
-function clippedLoop(pts: Vec3[], color: number) {
-  const n = pts.length, src = new Float64Array(n * 6)
-  for (let i = 0; i < n; i++) { src.set(pts[i], i * 6); src.set(pts[(i + 1) % n], i * 6 + 3) }
+function clippedLoop(pts: Vec3[], color: number, alphas?: number[]) {
+  const n = pts.length, src = new Float64Array(n * 6), cols = new Float32Array(n * 8), cc = new THREE.Color(color)
+  for (let i = 0; i < n; i++) { src.set(pts[i], i * 6); src.set(pts[(i + 1) % n], i * 6 + 3); cols.set([cc.r, cc.g, cc.b, alphas ? alphas[i] : 1, cc.r, cc.g, cc.b, alphas ? alphas[(i + 1) % n] : 1], i * 8) }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3))
-  const obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color }))
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 8), 4))
+  const obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
   obj.frustumCulled = false
   obj.renderOrder = 1
   let extent = 0
@@ -114,6 +118,7 @@ function clippedLoop(pts: Vec3[], color: number) {
     obj, extent,
     write(cam: Vec3, f: Vec3, m: number) {
       const attr = g.attributes.position as THREE.BufferAttribute, out = attr.array as Float32Array
+      const cattr = g.attributes.color as THREE.BufferAttribute, co = cattr.array as Float32Array
       let k = 0
       for (let i = 0; i < src.length; i += 6) {
         const ax = src[i] - cam[0], ay = src[i + 1] - cam[1], az = src[i + 2] - cam[2], bx = src[i + 3] - cam[0], by = src[i + 4] - cam[1], bz = src[i + 5] - cam[2]
@@ -122,10 +127,12 @@ function clippedLoop(pts: Vec3[], color: number) {
         const t = da / (da - db)
         if (da < 0) { out[k] = ax + (bx - ax) * t; out[k + 1] = ay + (by - ay) * t; out[k + 2] = az + (bz - az) * t } else { out[k] = ax; out[k + 1] = ay; out[k + 2] = az }
         if (db < 0) { out[k + 3] = ax + (bx - ax) * t; out[k + 4] = ay + (by - ay) * t; out[k + 5] = az + (bz - az) * t } else { out[k + 3] = bx; out[k + 4] = by; out[k + 5] = bz }
+        clipColors(cols, co, i / 6, k / 6, da < 0 ? t : -1, db < 0 ? t : -1)
         k += 6
       }
       g.setDrawRange(0, k / 3)
       attr.needsUpdate = true
+      cattr.needsUpdate = true
     },
   }
 }
@@ -160,17 +167,17 @@ function engineEarth(time: Date, sunDirV2: Vec3) {
 
 export function createBodyPasses(world: World, frames: Frames, solarScene: THREE.Scene, markerPx: number, dim: (c: number) => number) {
   const moon = world.moon!
-  const bodies = [...world.planets.map((p) => ({ name: p.name as BodyName, color: p.color, rKm: p.radiusKm, orient: p.orient!, track: p.track })), { name: 'Moon' as BodyName, color: moon.color, rKm: moon.radiusKm, orient: moon.orient, track: undefined as Vec3[] | undefined }]
+  const bodies = [...world.planets.map((p) => ({ name: p.name as BodyName, color: p.color, rKm: p.radiusKm, orient: p.orient!, track: p.track, trackU: p.trackU })), { name: 'Moon' as BodyName, color: moon.color, rKm: moon.radiusKm, orient: moon.orient, trackU: undefined as number[] | undefined, track: undefined as Vec3[] | undefined }]
   const passes = new Map<BodyName, { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof clippedLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh }>()
   let earthLook: ReturnType<typeof engineEarth> | null = null
   for (const b of bodies) {
     const scene = new THREE.Scene()
     if (b.name === 'Earth') earthLook = engineEarth(world.time, norm(mul(world.planets.find((p) => p.name === 'Earth')!.pos, -1)))
     const g = b.name === 'Earth' ? earthLook!.group : globe(b.name, b.orient)
-    const light = new THREE.DirectionalLight(0xffffff, 2.6)
-    scene.add(g, light, light.target, new THREE.AmbientLight(0xffffff, 0.35))
+    const light = new THREE.DirectionalLight(0xffffff, b.name === 'Earth' ? 2.6 : KEY_LIGHT)
+    scene.add(g, light, light.target, new THREE.AmbientLight(0xffffff, b.name === 'Earth' ? 0.35 : AMBIENT))
     const entry: { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof clippedLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh } = { scene, globe: g, light }
-    if (b.track) { entry.line = clippedLoop(b.track.map((v) => mul(v, AU_KM / b.rKm)), dim(b.color)); scene.add(entry.line.obj) }
+    if (b.track) { entry.line = clippedLoop(b.track.map((v) => mul(v, AU_KM / b.rKm)), dim(b.color), b.trackU?.map((u) => orbitAlpha(u < 0 ? -u : 1 - u))); scene.add(entry.line.obj) }
     if (b.name === 'Saturn') {
       const ring = new THREE.Mesh(new THREE.RingGeometry(RING_IN, RING_OUT, 160, 1), new THREE.MeshBasicMaterial({ color: RING_COLOR, side: THREE.DoubleSide }))
       ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...b.orient.pole))

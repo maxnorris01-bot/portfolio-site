@@ -34,7 +34,7 @@ export function helio(name: PlanetName, date: Date): Vec3 {
   return [e.x, e.z, -e.y]
 }
 
-export type Planet = { name: PlanetName; pos: Vec3; color: number; radiusKm: number; orbit: Vec3[]; orient?: Orientation; track?: Vec3[] }
+export type Planet = { name: PlanetName; pos: Vec3; color: number; radiusKm: number; orbit: Vec3[]; orient?: Orientation; track?: Vec3[]; trackU?: number[] }
 export type World = { time: Date; planets: Planet[]; moon?: MoonBody }
 
 // ---- PR 3: bodies, orientation, the Moon, and each planet's orbit track around its own position ----
@@ -65,17 +65,18 @@ export function moonPos(date: Date): Vec3 {
   return add(helio('Earth', date), m)
 }
 /** A planet's orbit as one closed loop of offsets (AU) from its position at the clock time: dense near the planet, coarse far away. */
-function trackOf(name: PlanetName, time: Date, pos: Vec3): Vec3[] {
+function trackOf(name: PlanetName, time: Date, pos: Vec3): { pts: Vec3[]; us: number[] } {
   const periodMs = PlanetOrbitalPeriod(Body[name]) * 86400000
   const us = new Set<number>([0])
   for (let k = 0; k <= 48; k++) { const g = 1e-9 * Math.pow(2.5e6, k / 48); us.add(g); us.add(-g) } // 1e-9 to 2.5e-3 of a period
   for (let k = -180; k < 180; k++) if (Math.abs(k / 360) > 2.5e-3) us.add(k / 360)
-  return [...us].sort((a, b) => a - b).map((u) => (u === 0 ? [0, 0, 0] : sub(helio(name, new Date(time.getTime() + u * periodMs)), pos)))
+  const sorted = [...us].sort((a, b) => a - b)
+  return { us: sorted, pts: sorted.map((u) => (u === 0 ? [0, 0, 0] : sub(helio(name, new Date(time.getTime() + u * periodMs)), pos))) }
 }
 /** computeWorld plus what the focus view needs: orientation and orbit tracks for the planets, and the Moon. */
 export function computeFocusWorld(time: Date): World {
   const w = computeWorld(time)
-  for (const p of w.planets) { p.orient = orientationOf(p.name, time); p.track = trackOf(p.name, time, p.pos) }
+  for (const p of w.planets) { p.orient = orientationOf(p.name, time); const t = trackOf(p.name, time, p.pos); p.track = t.pts; p.trackU = t.us }
   w.moon = { name: 'Moon', pos: moonPos(time), color: MOON_COLOR, radiusKm: MOON_RADIUS_KM, orient: orientationOf('Moon', time) }
   return w
 }

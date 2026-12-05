@@ -74,6 +74,17 @@ try {
       const rows = r4.rows.filter((r) => r.view === v)
       check(`V4 orbit lines, ${v} view: measurable ${rows.filter((r) => r.measurable).map((r) => r.planet).join(' ') || 'none'}; through marker worst ${f2(Math.max(0, ...rows.filter((r) => r.throughPx != null).map((r) => r.throughPx)))} px; path worst ${f2(Math.max(...rows.map((r) => r.worstPx)))} px over ${rows.reduce((n, r) => n + r.samples, 0)} samples; failing: ${rows.filter((r) => !r.pass).map((r) => `${r.planet} (through ${f2(r.throughPx)}, ${r.fails} of ${r.samples})`).join(', ') || 'none'}`, rows.every((r) => r.pass))
     }
+    // L3 amendment control (ruled by Max after seeing results): every reference point moved 3 px along the line's local NORMAL: every measurable line must FAIL.
+    // The sideways and up shifts are kept as a combined control: every line must fail under at least one of the three.
+    const shifts = {}
+    for (const [name, sh] of [['sideways', [3, 0]], ['up', [0, 3]], ['normal', 'normal']]) {
+      const c4 = await page.evaluate((sh) => window.H.v4(sh), sh); shifts[name] = c4.rows.filter((r) => r.measurable)
+      const failing = shifts[name].filter((r) => !r.pass).length, passing = shifts[name].filter((r) => r.pass).map((r) => `${r.view} ${r.planet}`)
+      if (name === 'normal') check(`V4 control (reference moved 3 px along the line's normal): all ${shifts[name].length} measurable lines FAIL as required (${failing} fail; passing: ${passing.join(', ') || 'none'})`, shifts[name].length > 0 && passing.length === 0)
+      else console.log(`  V4 control, ${name}: ${failing} of ${shifts[name].length} fail; passing: ${passing.join(', ') || 'none'}`)
+    }
+    const key = (r) => `${r.view} ${r.planet}`, allLines = shifts.normal.map(key)
+    check(`V4 combined control: every one of the ${allLines.length} lines fails under at least one of the sideways, up and normal shifts`, allLines.every((l) => Object.values(shifts).some((m) => m.some((r) => key(r) === l && !r.pass))))
     check(`V4 depth: ${r4.depthBleedPixels} pixels behind the Sun bleed through (disc ${f2(r4.sunDiscPx)} px)`, r4.depthBleedPixels === 0)
     const r5 = await page.evaluate(() => window.H.v5()); report.v5 = r5
     check(`V5 grid stray pixels: ${r5.rows.map((r) => `${r.dist}AU/${r.el}deg ${r.stray} of ${r.lit}`).join(', ')}`, r5.pass)

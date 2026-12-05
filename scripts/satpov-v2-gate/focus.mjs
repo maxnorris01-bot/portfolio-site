@@ -66,6 +66,9 @@ try {
     const rows = await page.evaluate(() => window.F.f2('real')); report.f2 = rows
     const bad2 = rows.filter((r) => !r.pass)
     check(`F2 stillness: ${rows.length - bad2.length} of ${rows.length} cells (36 + 2 control); worst drift ${f2(Math.max(...rows.map((r) => r.drift ?? 99)))} px, worst err ${f2(Math.max(...rows.map((r) => r.err ?? 99)))} px`, !bad2.length, bad2.map((r) => `${r.body} ${r.cell} ${r.found !== undefined ? 'found ' + r.found : f2(r.err)}`).join('; '))
+    // L3 amendment control: the true projection moved 3 px: every F2 whole-view cell must FAIL.
+    const c2 = await page.evaluate(() => window.F.f2shift())
+    check(`F2 control (true projection moved 3 px): all ${c2.length} cells FAIL as required (${c2.filter((r) => !r.pass).length} fail; errors ${c2.map((r) => f2(r.err)).join(', ')})`, c2.every((r) => !r.pass))
     // ---- F3 ----
     const fl = []
     for (const n of await page.evaluate(() => window.F.names)) fl.push(await page.evaluate((b) => window.F.flight(b, 'real'), n))
@@ -77,6 +80,9 @@ try {
     check(`F4 rings: front ${r4.front} ring ${r4.frontIsRing}; back ${r4.back} ring ${r4.backIsRing}; edge-on stray ring pixels ${r4.edgeStray}`, r4.pass)
     const r5 = await page.evaluate(() => window.F.f5()); report.f5 = r5
     check(`F5 orbit line: ${r5.rows.map((r) => `${r.body} front ${r.front ? 'visible' : 'MISSING'} back ${r.back ? 'VISIBLE' : 'hidden'}`).join('; ')}`, r5.pass)
+    // L3 amendment control: the sample moved 3 px sideways of the line: the front must read MISSING (F5 must fail).
+    const c5 = await page.evaluate(() => window.F.f5(3))
+    check(`F5 control (sample 3 px off the line): F5 FAILS as required (${c5.rows.map((r) => `${r.body} front ${r.front ? 'visible' : 'MISSING'}`).join('; ')})`, !c5.pass && c5.rows.every((r) => !r.front))
     const r6 = await page.evaluate(() => window.F.f6()); report.f6 = r6
     check(`F6 orientation: worst pole ${Math.max(...r6.rows.map((r) => r.poleErr)).toExponential(2)} deg, worst spin ${Math.max(...r6.rows.map((r) => r.spinErr)).toExponential(2)} deg (9 bodies)`, r6.pass)
     const r7 = await page.evaluate(() => window.F.f7()); report.f7 = r7
