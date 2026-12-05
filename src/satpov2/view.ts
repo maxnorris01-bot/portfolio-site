@@ -173,7 +173,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       renderer.autoClear = false
       renderer.clear()
       renderer.render(scene, camera)
-      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false })
+      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, markers: layers.markers })
       renderer.autoClear = true
     },
     /** PR 3: the hand-offs of the last render, the frames and the body passes (null without `bodies`). */

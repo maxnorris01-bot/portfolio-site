@@ -21,6 +21,10 @@ window.L3 = {
   whole() { M.setState(wholeSystem(W / H)); M.draw() },
   state(s) { M.setState(s); M.draw() },
   whole0: () => wholeSystem(W / H),
+  /** Projection with the current pose (a focus, a flight or the solar view). */
+  projF(pos) { return project(M.pose(), pos, W, H, M.view.fov) },
+  sats: world.satellites,
+  async landed(body) { M.focusOn(body); for (let i = 0; i < 400 && (M.flying || !M.focus); i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 800)); return { dist: M.focus?.dist, body: M.focus?.body } },
   proj(pos) { return project(poseOf(M.state), pos, W, H, M.view.fov) },
   /** Copy the canvas (the WebGL drawing buffer) into memory for pixel reads. */
   snap() { const c = document.querySelector('.sp2-canvas'), t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d'); g.drawImage(c, 0, 0); img = g.getImageData(0, 0, t.width, t.height); return [t.width, t.height] },

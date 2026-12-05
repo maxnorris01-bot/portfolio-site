@@ -1,0 +1,213 @@
+// SatPOV v2 Moons A gate (M1 to M5): the Moon and the Galilean moons as glow points with fading orbit lines while their planet is the focus; Earth and
+// Jupiter land with their outermost moon orbit in frame.
+//   PLAYWRIGHT_DIR=<folder with node_modules/playwright> node scripts/satpov-v2-gate/moons.mjs --main <tree of main> --ctl-uniform <tree> [--shots dir] [--json file]
+// Truth is astronomy-engine called directly here (not the app's world module). Controls: positions offset 3 px (M1), a uniform-opacity build (scratch tree),
+// the line shifted 3 px (M2). The harness page is harness/l3.html (copied into a tree that lacks it).
+import { createRequire } from 'node:module'
+import { mkdirSync, writeFileSync, copyFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+import * as A from 'astronomy-engine'
+
+process.env.VITE_SHOW_SATPOV_V2 = 'true'
+const { createServer } = await import('vite')
+const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, '..', '..')
+const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? resolve(args[args.indexOf(n) + 1]) : undefined)
+const T = '2026-01-01T00:00:00Z', shots = opt('--shots'); if (shots) mkdirSync(shots, { recursive: true })
+let chromium
+try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
+const results = [], errors = []
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : String(v))
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const wcag = (rgb) => { const l = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] }
+const contrast = (a, b) => { const x = wcag(a), y = wcag(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+
+// ---- truth: astronomy-engine called directly, ecliptic J2000 in three's axes (x, z, -y) ----
+const time = new Date(T), ROT = A.Rotation_EQJ_ECL()
+const ax = (v, d) => { const e = A.RotateVector(ROT, new A.Vector(v.x, v.y, v.z, A.MakeTime(d))); return [e.x, e.z, -e.y] }
+const helioP = (n, d) => ax(A.HelioVector(A.Body[n], d), d)
+const PERIOD = { Moon: 27.321661, Io: 1.769138, Europa: 3.551181, Ganymede: 7.154553, Callisto: 16.689018 }
+const HOST = { Moon: 'Earth', Io: 'Jupiter', Europa: 'Jupiter', Ganymede: 'Jupiter', Callisto: 'Jupiter' }
+const offsetOf = (n, d) => (n === 'Moon' ? ax(A.GeoMoon(d), d) : ax(A.JupiterMoons(d)[n.toLowerCase()], d))
+const truthPos = (n, d = time) => { const h = helioP(HOST[n], d), o = offsetOf(n, d); return [h[0] + o[0], h[1] + o[1], h[2] + o[2]] }
+// path over one period relative to the host AT THE CLOCK TIME (the line is drawn in the host's frame)
+const truthPath = (n, m = 90) => Array.from({ length: m }, (_, j) => offsetOf(n, new Date(time.getTime() + ((j + 0.5) / m) * PERIOD[n] * 86400000)))
+
+async function serve(root, port) {
+  for (const f of ['l3.html', 'l3-harness.js']) { const d = join(root, 'scripts/satpov-v2-gate/harness', f), src = join(here, 'harness', f); if (resolve(src) === resolve(d)) continue; mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d) }
+  const dev = await createServer({ root, cacheDir: join(tmpdir(), `sp2-ma-vite-${port}`), server: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
+  return { dev, url: `http://127.0.0.1:${port}/scripts/satpov-v2-gate/harness/l3.html` }
+}
+async function open(url, query = '', w = 1280, h = 800) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()) })
+  await page.goto(`${url}?t=${T}&w=${w}&h=${h}${query}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 }); await page.waitForTimeout(500)
+  return { ctx, page }
+}
+const servers = []
+const srv = async (root, port) => { const s = await serve(root, port); servers.push(s.dev); return s }
+
+/** Marker core centroid vs truth, core size at three zooms, contrast; shift = the control's offset of the true projection (px). */
+async function markers(url, host, shift = [0, 0]) {
+  const { ctx, page } = await open(url, '&tex=0'); const out = {}
+  const names = Object.keys(HOST).filter((n) => HOST[n] === host)
+  for (const zoom of [1, 0.6, 0.38]) {
+    const base = await page.evaluate(async ([host, z]) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false }); const r = await L.landed(host); await L.focusView(host, 40, r.dist * z); L.snap(); return r }, [host, zoom])
+    for (const n of names) {
+      const tp = truthPos(n)
+      out[n] ??= []
+      out[n].push(await page.evaluate(([tp, shift, z]) => {
+        const L = window.L3, s = L.projF(tp); if (!s) return null
+        const X = s[0] + shift[0], Y = s[1] + shift[1]
+        // core centroid: pixels above 60% of the window's peak, weighted
+        const R = 8, P = L.peak(s[0], s[1], R); if (P < 40) return { found: false, zoom: z }
+        let sw = 0, sx = 0, sy = 0
+        for (let y = Math.round(s[1]) - R; y <= Math.round(s[1]) + R; y++) for (let x = Math.round(s[0]) - R; x <= Math.round(s[0]) + R; x++) { const v = L.row(y, x, x)[0]; const w = Math.max(0, v - 0.6 * P); sw += w; sx += w * (x + 0.5); sy += w * (y + 0.5) }
+        const { A: area } = L.coreArea(s[0], s[1], R)
+        return { found: true, err: Math.hypot(sx / sw - X, sy / sw - Y), dia: 2 * Math.sqrt(area / Math.PI), rgb: L.rgb(Math.round(sx / sw - 0.5), Math.round(sy / sw - 0.5)), zoom: z, base: null }
+      }, [tp, shift, zoom]))
+    }
+    void base
+  }
+  await ctx.close(); return out
+}
+
+try {
+  const B = await srv(repo, 4463), Mn = opt('--main') ? await srv(opt('--main'), 4464) : null
+  const bg = [5, 7, 13]
+
+  // ---- M1 markers ----
+  for (const host of ['Jupiter', 'Earth']) {
+    const r = await markers(B.url, host)
+    const rows = Object.entries(r)
+    const all = rows.flatMap(([, v]) => v.filter(Boolean)), found = all.every((x) => x.found)
+    const err = Math.max(...all.filter((x) => x.found).map((x) => x.err))
+    check(`M1 ${host}: every moon marker found at 3 zooms and its core within 1 px of astronomy-engine`, found && err <= 1, `${rows.map(([n]) => n).join(', ')}; worst error ${f2(err)} px; found ${all.filter((x) => x.found).length} of ${all.length}`)
+    const dias = rows.map(([n, v]) => ({ n, d: v.filter((x) => x?.found).map((x) => x.dia) })); const spread = Math.max(...dias.map((x) => Math.max(...x.d) - Math.min(...x.d)))
+    check(`M1 ${host}: core size constant within 0.5 px at every zoom`, spread <= 0.5, dias.map((x) => `${x.n} ${x.d.map(f2).join('/')}`).join('; '))
+    const cc = rows.map(([n, v]) => ({ n, c: Math.min(...v.filter((x) => x?.found).map((x) => contrast(x.rgb, bg))) }))
+    check(`M1 ${host}: core contrast against the background at least 3:1`, cc.every((x) => x.c >= 3), cc.map((x) => `${x.n} ${f2(x.c)}`).join(', '))
+  }
+  { const r = await markers(B.url, 'Jupiter', [3, 0]), e = Object.values(r).flatMap((v) => v.filter((x) => x?.found).map((x) => x.err))
+    check('CONTROL M1: positions offset 3 px FAIL (errors over 1 px)', e.length > 0 && e.every((x) => x > 1), `errors ${f2(Math.min(...e))} to ${f2(Math.max(...e))} px`) }
+
+  // ---- M2 orbits ----
+  async function orbitMeasure(url, shift = [0, 0], host = 'Jupiter') {
+    const { ctx, page } = await open(url, '&tex=0'); const names = Object.keys(HOST).filter((n) => HOST[n] === host)
+    const rec = {}
+    const land = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: true, markers: false }); const r = await L.landed(host); await L.focusView(host, 40, r.dist); L.M.view.bodies.passes.get(host).globe.visible = false; L.snap(); return r }, host)
+    void land
+    for (const n of names) {
+      const hostNow = helioP(host, time), path = truthPath(n).map((o) => [hostNow[0] + o[0], hostNow[1] + o[1], hostNow[2] + o[2]]), now = truthPos(n)
+      rec[n] = await page.evaluate(([path, now, shift]) => {
+        const L = window.L3, near = (s) => { let best = 99; for (let y = Math.floor(s[1]) - 3; y <= Math.floor(s[1]) + 3; y++) for (let x = Math.floor(s[0]) - 3; x <= Math.floor(s[0]) + 3; x++) { const c = L.rgb(x, y); if (c[0] !== 5 || c[1] !== 7 || c[2] !== 13) best = Math.min(best, Math.hypot(x + 0.5 - s[0], y + 0.5 - s[1])) } return best }
+        const sh = (s) => [s[0] + shift[0], s[1] + shift[1]]
+        let worst = 0, n = 0, fails = 0
+        for (const p of path) { const s = L.projF(p); if (!s || s[0] < 3 || s[1] < 3 || s[0] > L.W - 3 || s[1] > L.H - 3) continue; n++; const d = near(sh(s)); worst = Math.max(worst, d); if (d > 1) fails++ }
+        const sn = L.projF(now), through = sn ? near(sh(sn)) : null
+        // brightness along the path by distance behind the moon: the track vertices are in L3.sats
+        const sat = L.sats.find((q) => q.name === window.__n), tr = sat ? sat.track : null
+        return { worst, n, fails, through }
+      }, [path, now, shift])
+    }
+    // fade: luminance near the moon vs opposite, from the app's own track vertices (host-relative offsets, k = 0 is the moon now)
+    const fade = await page.evaluate(([names]) => {
+      const L = window.L3, out = {}
+      for (const s of L.sats.filter((q) => names.includes(q.name))) {
+        const host = L.planets.find((p) => p.name === s.host), N = s.track.length, rows = []
+        for (const d of [0.04, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, p = [host.pos[0] + s.track[k][0], host.pos[1] + s.track[k][1], host.pos[2] + s.track[k][2]], q = L.projF(p); if (q && q[0] > 4 && q[1] > 4 && q[0] < L.W - 4 && q[1] < L.H - 4) rows.push({ d, lum: L.peak(q[0], q[1], 2) }) }
+        out[s.name] = rows
+      }
+      return out
+    }, [names])
+    await ctx.close(); return { rec, fade }
+  }
+  const fadeStat = (fade) => Object.entries(fade).map(([n, rows]) => { const l = rows.map((r) => r.lum - 6); let mono = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 0.2 * l[0]) mono = false; return { n, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono, k: rows.length } })
+  for (const host of ['Jupiter', 'Earth']) {
+    const o = await orbitMeasure(B.url, [0, 0], host), rows = Object.entries(o.rec)
+    check(`M2 ${host}: each line passes through its marker within 1 px and lies within 1 px of the astronomy-engine path`, rows.every(([, v]) => v.through != null && v.through <= 1 && v.fails === 0 && v.n > 5), rows.map(([n, v]) => `${n}: through ${v.through == null ? 'off-screen' : f2(v.through)} px, path worst ${f2(v.worst)} px over ${v.n} samples`).join('; '))
+    const fs = fadeStat(o.fade)
+    check(`M2 ${host}: opacity falls monotonically from the moon (ratio near/opposite at least 3)`, fs.every((r) => r.k >= 3 && r.mono && r.ratio >= 3), fs.map((r) => `${r.n} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' NOT monotonic'} (${r.k} samples)`).join('; '))
+    if (host === 'Jupiter') { const c = await orbitMeasure(B.url, [3, 0], host), cr = Object.entries(c.rec)
+      check('CONTROL M2: the line shifted 3 px FAILS (through marker or path over 1 px)', cr.every(([, v]) => v.fails > 0 || v.through > 1), cr.map(([n, v]) => `${n}: through ${f2(v.through)} px, ${v.fails} of ${v.n} off`).join('; ')) }
+  }
+  const lookMod = await import(new URL(`file://${join(repo, 'src/satpov2/look.ts')}`).href)
+  const a = lookMod.orbitAlpha; let seam = 0; for (let i = 0; i < 180; i++) seam = Math.max(seam, Math.abs(a(((180 - i) % 180) / 180) - a(((180 - i - 1 + 180) % 180) / 180)))
+  check('M2 opacity at the moon at least 0.5, opposite at most 0.12, no step at closure', a(0) >= 0.5 && a(0.5) <= 0.12 && seam <= 0.08, `${f2(a(0))} at the moon, ${f2(a(0.5))} opposite, largest step between neighbouring vertices ${f2(seam)}`)
+  if (opt('--ctl-uniform')) { const s = await srv(opt('--ctl-uniform'), 4465), o = await orbitMeasure(s.url, [0, 0], 'Jupiter'), fs = fadeStat(o.fade)
+    check('CONTROL M2: a uniform-opacity build FAILS (ratio under 3)', fs.every((r) => r.ratio < 3), fs.map((r) => `${r.n} ${f2(r.ratio)}`).join(', ')) }
+
+  // ---- M3 visibility ----
+  if (Mn) {
+    const grab = async (url, fn) => { const { ctx, page } = await open(url, '&tex=0'); const r = await page.evaluate(fn); await ctx.close(); return r }
+    const same = (a, b, skip) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && !(skip && skip(i))) d++; return d }
+    const view = (body) => async () => { const L = window.L3; if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
+    for (const body of ['Saturn', 'Mars']) {
+      const m = await grab(Mn.url, view(body)), b = await grab(B.url, view(body)), d = same(m, b)
+      check(`M3 ${body} focus: the view is unchanged from main (other planets unchanged, no moons)`, d === 0, `${d} of ${m.length} sampled channel values differ`)
+    }
+    const m = await grab(Mn.url, view(null)), b = await grab(B.url, view(null)), earth = await grab(B.url, async () => { const p = window.L3.planets.find((q) => q.name === 'Earth'); const s = window.L3.proj(p.pos); return s })
+    const skip = (i) => { const px = (i / 3) % 320 * 4, py = Math.floor((i / 3) / 320) * 4; return Math.hypot(px - earth[0], py - earth[1]) < 14 }
+    const d = same(m, b, skip)
+    check('M3 whole-system view: unchanged from main except the Moon marker beside Earth (hidden now)', d === 0, `${d} sampled values differ outside a 14 px window round Earth`)
+    const vis = await (async () => { const { ctx, page } = await open(B.url, '&nav=0'); const r = await page.evaluate(async () => { const L = window.L3, out = {}; for (const body of ['Jupiter', 'Earth', 'Mars']) { await L.focusView(body, 40, 60, 100); out[body] = L.labels().map((l) => l.name) } return out }); await ctx.close(); return r })()
+    void vis
+  }
+
+  // ---- M4 landing ----
+  for (const [host, w, h] of [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844], ['Earth', 390, 844]]) {
+    const { ctx, page } = await open(B.url, '&tex=0', w, h)
+    const r = await page.evaluate(async (host) => {
+      const L = window.L3; const l = await L.landed(host); L.M.draw()
+      const P = L.planets.find((p) => p.name === host).pos, sats = L.sats.filter((s) => s.host === host)
+      let fx = 0, fy = 0; for (const s of sats) for (const o of s.track) { const q = L.projF([P[0] + o[0], P[1] + o[1], P[2] + o[2]]); if (q) { fx = Math.max(fx, Math.abs(q[0] - L.W / 2) / (L.W / 2)); fy = Math.max(fy, Math.abs(q[1] - L.H / 2) / (L.H / 2)) } }
+      const c = L.projF(P)
+      return { dist: l.dist, fill: Math.max(fx, fy), centre: Math.hypot(c[0] - L.W / 2, c[1] - L.H / 2), focus: L.M.focus?.body }
+    }, host)
+    check(`M4 ${host} lands with its outermost moon orbit in frame (${w}x${h}): at least 10% margin, planet centred`, r.fill <= 0.9 + 1e-6 && r.fill > 0.5 && r.centre < 0.5 && r.focus === host, `lands at ${f2(r.dist)} radii; orbit fills ${f2(r.fill * 100)}% of the half-view; planet ${f2(r.centre)} px from centre`)
+    await ctx.close()
+  }
+
+  // ---- M5 picking and labels ----
+  {
+    const { ctx, page } = await open(B.url, '&tex=0&nav=0')
+    const xy = async (n) => page.evaluate((n) => { const L = window.L3, s = L.sats.find((q) => q.name === n), P = L.planets.find((p) => p.name === s.host).pos, q = L.projF([P[0] + s.offset[0], P[1] + s.offset[1], P[2] + s.offset[2]]); return q }, n)
+    await page.evaluate(async () => { await window.L3.landed('Jupiter') })
+    const res = {}
+    for (const n of ['Io', 'Europa', 'Ganymede', 'Callisto']) {
+      const p = await xy(n); await page.mouse.move(p[0], p[1]); await page.waitForTimeout(300)
+      const lab = await page.evaluate(() => { const e = document.querySelector('.sp2-label'); return e && !e.hidden ? e.textContent : null })
+      await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300)
+      res[n] = { lab, flying: await page.evaluate(() => window.L3.M.flying), focus: await page.evaluate(() => window.L3.M.focus?.body) }
+    }
+    check('M5 Galilean moons: hover shows the name; a click does not fly (Jupiter stays the focus)', Object.entries(res).every(([n, v]) => v.lab === n && !v.flying && v.focus === 'Jupiter'), Object.entries(res).map(([n, v]) => `${n}: label ${v.lab}, flying ${v.flying}, focus ${v.focus}`).join('; '))
+    await page.evaluate(async () => { await window.L3.landed('Earth') })
+    const mp = await xy('Moon'); await page.mouse.move(mp[0], mp[1]); await page.waitForTimeout(300)
+    const lab = await page.evaluate(() => { const e = document.querySelector('.sp2-label'); return e && !e.hidden ? e.textContent : null })
+    await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(500)
+    const fl = await page.evaluate(() => window.L3.M.flying)
+    for (let i = 0; i < 200 && (await page.evaluate(() => window.L3.M.flying)); i++) await page.waitForTimeout(100)
+    const fb = await page.evaluate(() => window.L3.M.focus?.body)
+    check('M5 the Moon: hover shows the name; a click flies there (focus becomes the Moon)', lab === 'Moon' && fl && fb === 'Moon', `label ${lab}, flying ${fl}, focus after ${fb}`)
+    await ctx.close()
+  }
+  { // labels in the L3 style, none overlapping another label or marker
+    const { ctx, page } = await open(B.url, '&nav=1')
+    const r = await page.evaluate(async () => {
+      const L = window.L3; await L.landed('Jupiter'); L.M.draw(); await new Promise((q) => setTimeout(q, 300)); L.M.draw()
+      const sh = L.labels(), mk = ['Io', 'Europa', 'Ganymede', 'Callisto'].map((n) => { const s = L.sats.find((q) => q.name === n), P = L.planets.find((p) => p.name === 'Jupiter').pos, q = L.projF([P[0] + s.offset[0], P[1] + s.offset[1], P[2] + s.offset[2]]); return { n, r: q ? [q[0] - 9, q[1] - 9, q[0] + 9, q[1] + 9] : null } })
+      const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
+      const cs = getComputedStyle(document.querySelector('.sp2-pname'))
+      return { shown: sh.map((l) => l.name), pairs: sh.flatMap((a, i) => sh.slice(i + 1).filter((b) => hit(a.r, b.r)).map((b) => a.name + '/' + b.name)), onMarker: sh.filter((l) => mk.some((m) => m.n !== l.name && m.r && hit(l.r, m.r))).map((l) => l.name), font: cs.fontSize, weight: cs.fontWeight }
+    })
+    check('M5 labels: L3 style (11 px, weight 300), none overlaps another label or a moon marker', r.pairs.length === 0 && r.onMarker.length === 0 && r.font === '11px' && r.weight === '300', `shown: ${r.shown.join(', ') || 'none'}; overlaps ${r.pairs.length} names, ${r.onMarker.length} markers`)
+    await ctx.close()
+  }
+  check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
+} finally { await browser.close(); for (const d of servers) await d.close() }
+const failed = results.filter((r) => !r.ok)
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`)
+if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ results, errors }, null, 2))
+process.exit(failed.length ? 1 : 0)

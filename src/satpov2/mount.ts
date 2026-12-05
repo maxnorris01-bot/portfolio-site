@@ -1,6 +1,6 @@
 // Mounts the v2 solar view into a host element: the canvas, the controller (mouse and touch through pointer events), the name label,
 // the Reset and Grid buttons and the time caption. Framework-free so the page and the gate's harness mount exactly the same thing.
-import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, clampFocus, flightPose, landingDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
+import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, clampFocus, flightPose, landingDistance, moonFitDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
 import type { WebGLRenderer } from 'three'
 import { createSolarView, MARKER_PX, SUN_MARKER_PX } from './view'
 import { AU_KM, BODY_NAMES, SUN_RADIUS_AU, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
@@ -66,11 +66,23 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const aspect = () => w / h
   let state: CameraState = wholeSystem(1)
   let labelFor: { name: string; pos: Vec3 } | null = null
-  const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), { name: 'Moon', pos: world.moon!.pos }]
+  // Moons A: the Moon and the Galilean moons are targets, labels and markers only while their host is the focus (moonsOn, set each draw).
+  const sats = world.satellites ?? []
+  const satHost = new Map(sats.map((s) => [s.name, s.host as string]))
+  let moonsOn: string | null = null
+  const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), ...sats.map((s) => ({ name: s.name as string, pos: s.pos }))]
   const centre = (n: string): Vec3 => (n === 'Moon' ? world.moon!.pos : world.planets.find((p) => p.name === n)!.pos)
   const rAU = (n: string) => (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM
-  // L3: always-on names for the Sun and the planets; every body's marker counts as an obstacle.
-  const names = createLabels(host, targets.filter((t) => t.name !== 'Moon').map((t) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX, rAU: t.name === 'Sun' ? SUN_RADIUS_AU : rAU(t.name) })), targets.map((t) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX, rAU: t.name === 'Sun' ? SUN_RADIUS_AU : rAU(t.name) })))
+  /** Earth and Jupiter land far enough back for their outermost moon orbit to fit (null for every other body). */
+  const fitOf = (n: string): number | null => {
+    if (n !== 'Earth' && n !== 'Jupiter') return null
+    let a = 0
+    for (const s of sats) if (s.host === n) for (const v of s.track) a = Math.max(a, len(v))
+    return moonFitDistance(a / rAU(n), w, h)
+  }
+  const named = (t: (typeof targets)[number]) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX, rAU: t.name === 'Sun' ? SUN_RADIUS_AU : (sats.find((s) => s.name === t.name)?.radiusKm ?? 0) / AU_KM || rAU(t.name), host: satHost.get(t.name) })
+  // L3: always-on names (the moons' only while their host is the focus); every body's marker counts as an obstacle.
+  const names = createLabels(host, targets.map(named), targets.map(named))
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
   let focus: FocusState | null = null
   let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string; fromBody?: string } | null = null
@@ -91,7 +103,6 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     onZoomOut: () => leaveEngine(false, () => request()),
     onPickName: (name) => { satLabel.hidden = !name; satLabel.textContent = name ?? '' },
   })
-  const EARTH_LAND = 4
   /** PR 4d: wheel and pinch stop where the disc fills the view height (or 80% of its width), for every body but Earth. */
   const zoomClamp = (s: FocusState): FocusState => { const c = clampFocus(s); return c.body === 'Earth' ? c : { ...c, dist: Math.max(c.dist, zoomInLimit(w, h)) } }
   // PR 5e amendment 2: a grabbed view may sit beyond the focus limit. There an orbit keeps the distance, zooming out stops, and zooming in
@@ -150,6 +161,11 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       if (more) request()
       return
     }
+    // Moons A: moons show while their host is the focus, and in flight within its landing distance (at least 50 radii).
+    moonsOn = focus ? (focus.body === 'Moon' ? 'Earth' : focus.body) : null
+    if (!moonsOn && flight) for (const hn of ['Earth', 'Jupiter']) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= Math.max(50, 1.02 * fitOf(hn)!)) moonsOn = hn
+    if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
+    view.bodies?.setMoonsFor(moonsOn)
     view.render(pose)
     if (near && earth && dE <= HANDOFF_IN && !(flight && flight.kind === 'out')) {
       if (earth.ready()) earth.handIn(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
@@ -159,7 +175,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (view.events.length) handoffs.push({ frame: frameNo, events: view.events.map((e) => ({ ...e })) })
     if (more) request()
     const navEl = host.querySelector<HTMLElement>('.sp2-nav')
-    names.update({ pose, w, h, fov: view.fov, hovered: labelFor?.name ?? null, focused: focus?.body ?? null, top: navEl ? navEl.offsetTop + navEl.offsetHeight : 0 })
+    names.update({ pose, w, h, fov: view.fov, moons: moonsOn, hovered: labelFor?.name ?? null, focused: focus?.body ?? null, top: navEl ? navEl.offsetTop + navEl.offsetHeight : 0 })
     const at = labelFor && project(pose, labelFor.pos, w, h, view.fov)
     if (labelFor && at && at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h) {
       label.hidden = false
@@ -195,8 +211,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
         request()
       })
     }
-    // PR 4d: every body but Earth lands with its disc filling half the view height (never wider than 80% of the view); Earth keeps its distances.
-    const to = clampFocus({ body: name, dist: name === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h), az, el })
+    // PR 4d: every body lands with its disc filling half the view height (never wider than 80% of the view); Moons A: Earth and Jupiter land far enough back for their outermost moon orbit to fit.
+    const to = clampFocus({ body: name, dist: fitOf(name) ?? landingDistance(w, h), az, el })
     const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'
     const fromBody = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined) // PR 5e: a flight from Earth is not grabbed
     focus = null
@@ -232,7 +248,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const pick = (x: number, y: number) => {
     const pose = poseOf(state)
     let best: (typeof targets)[number] | null = null, bd = PICK_PX
-    for (const t of targets) { const p = project(pose, t.pos, w, h); if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t } } }
+    for (const t of targets) { if (satHost.has(t.name) && satHost.get(t.name) !== moonsOn) continue; const p = project(pose, t.pos, w, h); if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t } } }
     return best
   }
   const local = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const }

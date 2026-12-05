@@ -204,19 +204,32 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
   }
   for (const b of bodies) attach(b.name, b.color, markerPx)
 
+  // Moons A: each moon's path over one period (fading, in its host's pass) and, for the Galilean moons, a glow marker; shown only while `moonsFor` is the host.
+  const sats = (world.satellites ?? []).map((s) => {
+    const k = AU_KM / rKm(s.host), n = s.track.length, scene = passes.get(s.host)!.scene
+    const line = clippedLoop(s.track.map((v) => mul(v, k)), dim(s.color), s.track.map((_, i) => orbitAlpha(((n - i) % n) / n)))
+    const marker = s.name === 'Moon' ? null : pointMarker(s.color, markerPx)
+    scene.add(line.obj)
+    if (marker) scene.add(marker)
+    return { host: s.host as BodyName, off: mul(s.offset, k), line, marker }
+  })
+  let moonsFor: string | null = null
+
   const active = (id: FrameId) => id === 'solar' || (id === 'Moon' ? frames.moon : frames.planet === id)
   /** Where a body's object is drawn now. */
   const frameFor = (n: BodyName): FrameId => chain(n).find(active)!
 
   return {
     passes, attachments, attach, frameFor,
-    setMarkerSize(px: number) { for (const a of attachments) for (const p of a.copies.values()) (p.material as THREE.ShaderMaterial).uniforms.uSize.value = px },
+    setMarkerSize(px: number) { for (const a of attachments) for (const p of a.copies.values()) (p.material as THREE.ShaderMaterial).uniforms.uSize.value = px; for (const s of sats) if (s.marker) (s.marker.material as THREE.ShaderMaterial).uniforms.uSize.value = px },
+    /** The host whose moons are shown (null: none). */
+    setMoonsFor(host: string | null) { moonsFor = host },
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
       for (const a of attachments) {
         const at = frameFor(a.body), rB = rKm(a.body)
         for (const [id, p] of a.copies) {
-          p.visible = visible && id === at
+          p.visible = visible && id === at && (a.body !== 'Moon' || moonsFor === 'Earth')
           if (id !== at) continue
           if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
           else {
@@ -228,7 +241,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
-    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean }) {
+    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean }) {
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
       if (frames.moon) ids.push('Moon')
@@ -251,14 +264,20 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
           if (!frames.moon) dNear = Math.min(dNear, Math.max(1e-4 * rr, len(sub(mo, cam)) - rr))
         }
         for (const a of attachments) { const p = a.copies.get(id); if (p && p.visible) dNear = Math.min(dNear, Math.max(1e-6, p.position.length())) }
+        let satExtent = 0
+        for (const s of sats) if (s.host === id && moonsFor === id) {
+          satExtent = Math.max(satExtent, s.line.extent)
+          if (s.marker) { s.marker.visible = layers.markers; s.marker.position.set(s.off[0] - cam[0], s.off[1] - cam[1], s.off[2] - cam[2]); if (layers.markers) dNear = Math.min(dNear, Math.max(1e-6, s.marker.position.length())) }
+        } else if (s.host === id && s.marker) s.marker.visible = false
         camera.near = 0.2 * dNear
-        camera.far = len(cam) + Math.max(RING_OUT, e.line ? e.line.extent : 0, e.moonCopy ? len(frames.toFrame('Earth', moon.pos)) + 1 : 0) + 1
+        camera.far = len(cam) + Math.max(RING_OUT, satExtent, e.line ? e.line.extent : 0, e.moonCopy ? len(frames.toFrame('Earth', moon.pos)) + 1 : 0) + 1
         camera.updateProjectionMatrix()
         camera.position.set(0, 0, 0)
         camera.up.set(0, 1, 0)
         camera.lookAt(f[0], f[1], f[2])
         camera.updateMatrixWorld()
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) e.line.write(cam, f, camera.near * 1.01) }
+        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }

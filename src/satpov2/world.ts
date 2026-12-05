@@ -1,6 +1,6 @@
 // SatPOV v2 world data in doubles: the solar frame in AU (origin the Sun), ecliptic J2000 mapped to three's axes as (x, z, -y), so +Y
 // is the ecliptic north pole. Positions come from astronomy-engine, imported only by the v2 chunk.
-import { Body, GeoMoon, HelioVector, MakeTime, PlanetOrbitalPeriod, RotateVector, RotationAxis, Rotation_EQJ_ECL, Vector } from 'astronomy-engine'
+import { Body, GeoMoon, HelioVector, JupiterMoons, MakeTime, PlanetOrbitalPeriod, RotateVector, RotationAxis, Rotation_EQJ_ECL, Vector } from 'astronomy-engine'
 
 export type Vec3 = [number, number, number]
 
@@ -35,7 +35,26 @@ export function helio(name: PlanetName, date: Date): Vec3 {
 }
 
 export type Planet = { name: PlanetName; pos: Vec3; color: number; radiusKm: number; orbit: Vec3[]; orient?: Orientation; track?: Vec3[]; trackU?: number[] }
-export type World = { time: Date; planets: Planet[]; moon?: MoonBody }
+export type World = { time: Date; planets: Planet[]; moon?: MoonBody; satellites?: Satellite[] }
+
+// ---- Moons A: the Moon and the four Galilean moons, each with its path over one period ----
+/** A moon: `offset` is its position from its host (AU, v2 axes), `pos` heliocentric; `track` the host-relative path over one period, vertex 0 the moon now. */
+export type Satellite = { host: PlanetName; name: string; color: number; radiusKm: number; pos: Vec3; offset: Vec3; track: Vec3[] }
+export const SAT_VERTICES = 180
+const SATS = [
+  { host: 'Earth', name: 'Moon', key: '', color: 0xc8c8c8, radiusKm: 1737.4, days: 27.321661 },
+  { host: 'Jupiter', name: 'Io', key: 'io', color: 0xe0c878, radiusKm: 1821.6, days: 1.769138 },
+  { host: 'Jupiter', name: 'Europa', key: 'europa', color: 0xd8d0c0, radiusKm: 1560.8, days: 3.551181 },
+  { host: 'Jupiter', name: 'Ganymede', key: 'ganymede', color: 0xb8aa98, radiusKm: 2634.1, days: 7.154553 },
+  { host: 'Jupiter', name: 'Callisto', key: 'callisto', color: 0xa09484, radiusKm: 2410.3, days: 16.689018 },
+] as const
+export function computeSatellites(time: Date, planets: Planet[]): Satellite[] {
+  return SATS.map((s) => {
+    const at = (d: Date): Vec3 => mapV(s.key ? (JupiterMoons(d) as unknown as Record<string, Vector>)[s.key] : GeoMoon(d), d)
+    const track = Array.from({ length: SAT_VERTICES }, (_, k) => at(new Date(time.getTime() + (k * s.days * 86400000) / SAT_VERTICES)))
+    return { host: s.host, name: s.name, color: s.color, radiusKm: s.radiusKm, pos: add(planets.find((p) => p.name === s.host)!.pos, track[0]), offset: track[0], track }
+  })
+}
 
 // ---- PR 3: bodies, orientation, the Moon, and each planet's orbit track around its own position ----
 
@@ -77,6 +96,7 @@ function trackOf(name: PlanetName, time: Date, pos: Vec3): { pts: Vec3[]; us: nu
 export function computeFocusWorld(time: Date): World {
   const w = computeWorld(time)
   for (const p of w.planets) { p.orient = orientationOf(p.name, time); const t = trackOf(p.name, time, p.pos); p.track = t.pts; p.trackU = t.us }
+  w.satellites = computeSatellites(time, w.planets)
   w.moon = { name: 'Moon', pos: moonPos(time), color: MOON_COLOR, radiusKm: MOON_RADIUS_KM, orient: orientationOf('Moon', time) }
   return w
 }

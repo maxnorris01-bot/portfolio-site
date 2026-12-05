@@ -89,5 +89,7 @@ export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'ac
 export const distanceForFill = (fill: number, fovDeg: number) => Math.sqrt(1 + 1 / (fill * Math.tan(((fovDeg * Math.PI) / 180) / 2)) ** 2)
 /** Landing: the disc fills 50% of the view height, but never more than 80% of its width. */
 export const landingDistance = (w: number, h: number, fovDeg: number = VFOV_DEG) => distanceForFill(Math.min(0.5, (0.8 * w) / h), fovDeg)
+/** Moons A: the distance (radii) at which a moon orbit of radius `a` (radii) fits the view with a 10% margin, the planet centred. */
+export const moonFitDistance = (a: number, w: number, h: number, fovDeg: number = VFOV_DEG) => a * distanceForFill(Math.min(1, w / h) / 1.1, fovDeg)
 /** Zoom-in limit: the disc fills at most 100% of the view height and at most 80% of its width. */
 export const zoomInLimit = (w: number, h: number, fovDeg: number = VFOV_DEG) => distanceForFill(Math.min(1, (0.8 * w) / h), fovDeg)
