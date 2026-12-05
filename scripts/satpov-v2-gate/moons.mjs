@@ -44,7 +44,7 @@ async function open(url, query = '', w = 1280, h = 800) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 404, body: '' }))
   page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()) })
-  await page.goto(`${url}?t=${T}&w=${w}&h=${h}${query}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 }); await page.waitForTimeout(500)
+  await page.goto(`${url}?t=${T}&w=${w}&h=${h}${query}&eh=0`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 }); await page.waitForTimeout(500)
   return { ctx, page }
 }
 const servers = []
@@ -56,7 +56,7 @@ const COLOUR = { Moon: 0xc8c8c8, Io: 0xe0c878, Europa: 0xd8d0c0, Ganymede: 0xb8a
 async function markers(url, host, shift = [0, 0]) {
   const { ctx, page } = await open(url, '&tex=0'); const out = {}
   const names = Object.keys(HOST).filter((n) => HOST[n] === host)
-  const r = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false }); return L.landed(host) }, host)
+  const r = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false }); return L.showMoons(host) }, host)
   for (const zoom of [1, 0.8, 0.6, 0.45, 0.33]) {
     await page.evaluate(async ([host, d]) => { const L = window.L3; L.M.view.setLayers({ bodies: false }); await L.focusView(host, 40, d, 0, 0.9); L.snap() }, [host, r.dist * zoom])
     const tps = Object.fromEntries(names.map((n) => [n, truthPos(n)]))
@@ -104,7 +104,7 @@ try {
   async function orbitMeasure(url, shift = [0, 0], host = 'Jupiter') {
     const { ctx, page } = await open(url, '&tex=0'); const names = Object.keys(HOST).filter((n) => HOST[n] === host)
     const rec = {}
-    const land = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: true, markers: false }); const r = await L.landed(host); await L.focusView(host, 40, r.dist, 0, 0.9); L.snap(); return r }, host)
+    const land = await page.evaluate(async (host) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: true, markers: false }); const r = await L.showMoons(host); await L.focusView(host, 40, r.dist, 0, 0.9); L.snap(); return r }, host)
     void land
     for (const n of names) {
       const hostNow = helioP(host, time), path = truthPath(n).map((o) => [hostNow[0] + o[0], hostNow[1] + o[1], hostNow[2] + o[2]]), now = truthPos(n)
@@ -180,7 +180,7 @@ try {
     const info = () => page.evaluate(async (host) => {
       const L = window.L3, cam = await import('/src/satpov2/camera.ts'), f = L.M.focus, b = document.querySelector('.sp2-moons')
       let a = 0; for (const s of L.sats.filter((x) => x.host === host)) for (const v of s.track) a = Math.max(a, Math.hypot(...v))
-      const rA = L.planets.find((p) => p.name === host).radiusKm / 149597870.7, sz = L.M.size
+      const rA = L.world.planets.find((p) => p.name === host).radiusKm / 149597870.7, sz = L.M.size
       const P = L.planets.find((p) => p.name === host).pos
       let fx = 0, fy = 0; if (f) { L.M.draw(); for (const s of L.sats.filter((x) => x.host === host)) for (const o of s.track) { const q = L.projF([P[0] + o[0], P[1] + o[1], P[2] + o[2]]); if (q) { fx = Math.max(fx, Math.abs(q[0] - L.W / 2) / (L.W / 2)); fy = Math.max(fy, Math.abs(q[1] - L.H / 2) / (L.H / 2)) } } }
       const c = f && L.projF(P)
