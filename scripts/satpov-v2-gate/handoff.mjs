@@ -130,6 +130,24 @@ try {
     const rd = hin.rampDots.filter((x) => x != null), fin = rd[rd.length - 1], steps = rd.slice(1).map((x, i) => Math.abs(x - rd[i])), maxStep = Math.max(0, steps.length ? Math.max(...steps) : 0, rd[0] ?? 0)
     check(`E4 dot ramp: dot-pixel count by frame ${rd.slice(0, 11).map((x) => x.toFixed(0)).join(', ')} ... final ${f2(fin)}; largest one-frame change ${f2(maxStep)} (limit final/6 = ${f2(fin / 6)}); orbit and grid line pixels in the last v2 frame ${r?.linePxLastV2}`, fin > 0 && maxStep <= fin / 6 && r?.linePxLastV2 === 0)
     check(`E5 spin at the hand-off: prime meridian ${f2(r?.spin?.spinDeg)} deg, pole ${f2(r?.spin?.poleDeg)} deg`, !!r && r.spin.spinDeg <= 0.01 && r.spin.poleDeg <= 0.01)
+    // ---- Moons A amendment 1 (M8): Show moons from the engine view, and Hide moons back into it ----
+    {
+      const o2 = await open(`t=${T}`, { ctx: { hasTouch: false } }), pg = o2.page
+      await pg.evaluate(() => window.HM.premount()); await pg.evaluate(() => window.HM.handIn())
+      const sm = await pg.evaluate(async () => {
+        const M = window.M, cam = await import('/src/satpov2/camera.ts'), wl = await import('/src/satpov2/world.ts'), w = wl.computeFocusWorld(wl.clockFrom(location.search))
+        let a = 0; for (const t of w.satellites.filter((x) => x.host === 'Earth')) for (const v of t.track) a = Math.max(a, Math.hypot(...v))
+        const fit = cam.moonFitDistance(a / (w.planets.find((x) => x.name === 'Earth').radiusKm / 149597870.7), M.size.w, M.size.h)
+        const before = M.earth.shown, btn = document.querySelector('.sp2-moons'), vis = !btn.hidden
+        const run = async (until) => { for (let i = 0; i < 1500 && !until(); i++) { window.__T += 1000 / 60; await window.HM.raf(); M.draw() } return until() }
+        btn.click(); const outOk = await run(() => !M.earth.shown && !M.flying && M.focus && M.focus.dist > 100)
+        const out = { dist: M.focus?.dist, shown: M.earth.shown, label: btn.textContent }
+        btn.click(); const inOk = await run(() => M.earth.shown && !M.flying)
+        return { before, vis, fit, outOk, out, inOk, back: { shown: M.earth.shown, label: btn.textContent, dist: M.focus?.dist } }
+      })
+      check(`M8 at Earth with the engine shown: Show moons leaves the engine and lands within 1% of the framing distance; Hide moons returns into the engine`, sm.before && sm.vis && sm.outOk && Math.abs(sm.out.dist / sm.fit - 1) <= 0.01 && !sm.out.shown && sm.out.label === 'Hide moons' && sm.inOk && sm.back.shown && sm.back.label === 'Show moons', JSON.stringify(sm))
+      await o2.ctx.close()
+    }
     // ---- E9 and E8 with the engine shown (landed at 4 R) ----
     const box = await page.locator('.sp2-engine canvas').boundingBox()
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2
