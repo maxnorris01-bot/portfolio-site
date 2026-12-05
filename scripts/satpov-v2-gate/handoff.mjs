@@ -221,7 +221,7 @@ const serve = async (dir, port) => {
 // Moons A probe change (labelled): Earth now lands at its outermost moon orbit, outside the 25 R hand-in, so these probes wheel in as a user does until the engine is shown.
 const intoEngine = async (page) => {
   const box = await page.locator('.sp2-canvas').boundingBox()
-  await page.waitForFunction(() => new Promise((r) => setTimeout(() => r(true), 1700)))
+  await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 8000 }).catch(() => {}) // already inside the hand-in: nothing to do
   for (let i = 0; i < 40; i++) {
     if (await page.evaluate(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible')) return
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel(0, -300); await page.waitForTimeout(150)

@@ -6,7 +6,6 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as A from 'astronomy-engine'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2)
@@ -16,11 +15,6 @@ const dist = opt('--dist'), tag = opt('--tag') ?? 'run', shots = opt('--shots')
 const centreLine = args.includes('--centre-line')
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
-// Moons A (amends PR 4d for Jupiter, and for Earth, which this gate does not visit): Jupiter lands far enough back for Callisto's whole orbit to fit with a 10%
-// margin, so its disc is small: expected disc height = tan(asin(1 / d)) / tan(30 deg) with d = a * sqrt(1 + (1.1 / (min(1, w / h) * tan 30 deg))^2), a = Callisto's
-// farthest distance over one period in Jupiter radii (astronomy-engine, here). Every other body keeps the 50% rule.
-const CALLISTO_A = (() => { let m = 0; for (let k = 0; k < 720; k++) { const v = A.JupiterMoons(new Date(Date.parse('2026-01-01T00:00:00Z') + (k / 720) * 16.689018 * 86400000)).callisto; m = Math.max(m, Math.hypot(v.x, v.y, v.z)) } return (m * 149597870.7) / 71492 })()
-const jupiterFill = (w, h) => { const t = Math.tan(Math.PI / 6), d = CALLISTO_A * Math.sqrt(1 + (1.1 / (Math.min(1, w / h) * t)) ** 2); return Math.tan(Math.asin(1 / d)) / t }
 const BODIES = ['Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon']
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
@@ -68,8 +62,8 @@ try {
       const m = await disc(page), fh = m.run / m.h, fw = m.run / m.w
       // Z1: 50% of the height (+/-2%) unless 80% of the width is stricter, then 80% of the width (+/-2%); never wider than 80%.
       const widthRules = 0.8 * m.w < 0.5 * m.h
-      const ok = b === 'Jupiter' ? (fh - jupiterFill(m.w, m.h) >= -0.005 && fh - jupiterFill(m.w, m.h) <= 0.005 + 6 / m.h) : widthRules ? Math.abs(fw - 0.8) <= 0.02 : Math.abs(fh - 0.5) <= 0.02 && fw <= 0.8 + 1e-9
-      rows.push({ size: vw, body: b, view: `${m.w}x${m.h}`, run: m.run, fillH: +(fh * 100).toFixed(1), fillW: +(fw * 100).toFixed(1), rule: b === 'Jupiter' ? `Callisto orbit fits (expect ${(100 * jupiterFill(m.w, m.h)).toFixed(1)}%, plus up to 6 px of marker glow in the centre column: the disc is 17 to 22 px; M4 in moons.mjs measures the fit exactly)` : widthRules ? 'width 80%' : 'height 50%', pass: ok })
+      const ok = widthRules ? Math.abs(fw - 0.8) <= 0.02 : Math.abs(fh - 0.5) <= 0.02 && fw <= 0.8 + 1e-9
+      rows.push({ size: vw, body: b, view: `${m.w}x${m.h}`, run: m.run, fillH: +(fh * 100).toFixed(1), fillW: +(fw * 100).toFixed(1), rule: widthRules ? 'width 80%' : 'height 50%', pass: ok })
       if (shots && vw === 1280 && ['Jupiter', 'Saturn'].includes(b)) { mkdirSync(shots, { recursive: true }); await page.locator('.sp2-canvas').screenshot({ path: join(shots, `${tag}-${b.toLowerCase()}-1280.png`), scale: 'css' }) }
       if (args.includes('--z2') && ['Mercury', 'Jupiter', 'Moon'].includes(b)) {
         const box = await page.locator('.sp2-canvas').boundingBox(), cx = box.x + box.width / 2, cy = box.y + box.height / 2

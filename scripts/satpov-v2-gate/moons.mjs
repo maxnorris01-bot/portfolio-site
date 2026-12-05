@@ -1,6 +1,6 @@
-// SatPOV v2 Moons A gate (M1 to M5): the Moon and the Galilean moons as glow points with fading orbit lines while their planet is the focus; Earth and
-// Jupiter land with their outermost moon orbit in frame.
-//   PLAYWRIGHT_DIR=<folder with node_modules/playwright> node scripts/satpov-v2-gate/moons.mjs --main <tree of main> --ctl-uniform <tree> [--shots dir] [--json file]
+// SatPOV v2 Moons A gate (M1 to M5, M8): the Moon and the Galilean moons as glow points with fading orbit lines while their planet is the focus; Earth and
+// Jupiter land as before (amendment 1); the Show moons button (M8) flies out to where their outermost moon orbit fits.
+//   PLAYWRIGHT_DIR=<folder with node_modules/playwright> node scripts/satpov-v2-gate/moons.mjs --main <tree of main> --ctl-uniform <tree> [--ctl-hide <tree>] [--shots dir] [--json file]
 // Truth is astronomy-engine called directly here (not the app's world module). Controls: positions offset 3 px (M1), a uniform-opacity build (scratch tree),
 // the line shifted 3 px (M2). The harness page is harness/l3.html (copied into a tree that lacks it).
 import { createRequire } from 'node:module'
@@ -166,25 +166,80 @@ try {
     check('M3 whole-system view: unchanged from main except the Moon marker beside Earth (hidden now)', d === 0, `${d} sampled values differ outside a 14 px window round Earth`)
   }
 
-  // ---- M4 landing ----
-  for (const [host, w, h] of [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844], ['Earth', 390, 844]]) {
-    const { ctx, page } = await open(B.url, '&tex=0', w, h)
-    const r = await page.evaluate(async (host) => {
-      const L = window.L3; const l = await L.landed(host); L.M.draw()
-      const P = L.planets.find((p) => p.name === host).pos, sats = L.sats.filter((s) => s.host === host)
-      let fx = 0, fy = 0; for (const s of sats) for (const o of s.track) { const q = L.projF([P[0] + o[0], P[1] + o[1], P[2] + o[2]]); if (q) { fx = Math.max(fx, Math.abs(q[0] - L.W / 2) / (L.W / 2)); fy = Math.max(fy, Math.abs(q[1] - L.H / 2) / (L.H / 2)) } }
-      const c = L.projF(P)
-      return { dist: l.dist, fill: Math.max(fx, fy), centre: Math.hypot(c[0] - L.W / 2, c[1] - L.H / 2), focus: L.M.focus?.body }
-    }, host)
-    check(`M4 ${host} lands with its outermost moon orbit in frame (${w}x${h}): at least 10% margin, planet centred`, r.fill <= 0.9 + 1e-6 && r.fill > 0.5 && r.centre < 0.5 && r.focus === host, `lands at ${f2(r.dist)} radii; orbit fills ${f2(r.fill * 100)}% of the half-view; planet ${f2(r.centre)} px from centre`)
+  // ---- M4 (amendment 1): landing is unchanged (PR 4d: 50% of the height, 3.606 radii) ----
+  const CASES = [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844], ['Earth', 390, 844]]
+  for (const [host, w, h] of CASES) {
+    const { ctx, page } = await open(B.url, '&tex=0&eh=0', w, h)
+    const r = await page.evaluate(async (host) => { const c = await import('/src/satpov2/camera.ts'), l = await window.L3.landed(host); return { dist: l.dist, want: c.landingDistance(window.L3.M.size.w, window.L3.M.size.h), body: window.L3.M.focus?.body } }, host)
+    check(`M4 ${host} lands by the PR 4d rule, unchanged (${w}x${h})`, Math.abs(r.dist - r.want) < 1e-9 && r.body === host, `lands at ${f2(r.dist)} radii (rule ${f2(r.want)})`)
     await ctx.close()
+  }
+  // ---- M8 the Show moons button ----
+  async function m8(url, host, w, h, mobile) {
+    const { ctx, page } = await open(url, '&tex=0&eh=0', w, h)
+    const info = () => page.evaluate(async (host) => {
+      const L = window.L3, cam = await import('/src/satpov2/camera.ts'), f = L.M.focus, b = document.querySelector('.sp2-moons')
+      let a = 0; for (const s of L.sats.filter((x) => x.host === host)) for (const v of s.track) a = Math.max(a, Math.hypot(...v))
+      const rA = L.planets.find((p) => p.name === host).radiusKm / 149597870.7, sz = L.M.size
+      const P = L.planets.find((p) => p.name === host).pos
+      let fx = 0, fy = 0; if (f) { L.M.draw(); for (const s of L.sats.filter((x) => x.host === host)) for (const o of s.track) { const q = L.projF([P[0] + o[0], P[1] + o[1], P[2] + o[2]]); if (q) { fx = Math.max(fx, Math.abs(q[0] - L.W / 2) / (L.W / 2)); fy = Math.max(fy, Math.abs(q[1] - L.H / 2) / (L.H / 2)) } } }
+      const c = f && L.projF(P)
+      return { dist: f?.dist, el: f?.el, flying: L.M.flying, fit: cam.moonFitDistance(a / rA, sz.w, sz.h), land: cam.landingDistance(sz.w, sz.h), fill: Math.max(fx, fy), centre: c ? Math.hypot(c[0] - L.W / 2, c[1] - L.H / 2) : null, btn: b && { hidden: b.hidden, text: b.textContent, h: b.getBoundingClientRect().height, aria: b.getAttribute('aria-label'), tag: b.tagName } }
+    }, host)
+    const done = async () => { for (let i = 0; i < 100; i++) { if (!(await info()).flying) break; await page.waitForTimeout(50) } await page.waitForTimeout(150) }
+    await page.evaluate(async (host) => window.L3.landed(host), host)
+    const land = await info()
+    const t0 = Date.now(); await page.click('.sp2-moons'); await done(); const dur = Date.now() - t0
+    const shown = await info()
+    await page.click('.sp2-moons'); await done()
+    const hidden = await info()
+    await ctx.close()
+    return { land, shown, hidden, dur }
+  }
+  async function m8wide(url) { // interrupt, keyboard, clearing, absence (Jupiter at 1280)
+    const { ctx, page } = await open(url, '&tex=0&eh=0', 1280, 800), out = {}
+    await page.evaluate(async () => window.L3.landed('Jupiter'))
+    await page.focus('.sp2-moons'); await page.keyboard.press('Enter'); await page.waitForTimeout(400)
+    out.kbFlying = await page.evaluate(() => window.L3.M.flying)
+    const box = await page.locator('.sp2-canvas').boundingBox(); await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel(0, -200); await page.waitForTimeout(200)
+    out.interrupted = await page.evaluate(() => !window.L3.M.flying && !!window.L3.M.focus)
+    out.label = await page.evaluate(() => document.querySelector('.sp2-moons').textContent)
+    out.byRole = await page.getByRole('button', { name: 'Hide moons' }).count()
+    await page.evaluate(() => window.L3.M.back()); await page.waitForTimeout(4500)
+    await page.evaluate(async () => window.L3.landed('Jupiter'))
+    out.afterBack = await page.evaluate(() => ({ text: document.querySelector('.sp2-moons').textContent, hidden: document.querySelector('.sp2-moons').hidden }))
+    await page.keyboard.press('Tab'); await page.focus('.sp2-moons'); await page.click('.sp2-moons'); await page.waitForTimeout(300)
+    await page.evaluate(() => window.L3.M.focusOn('Saturn')); await page.waitForTimeout(4500)
+    out.saturn = await page.evaluate(() => document.querySelector('.sp2-moons').hidden)
+    await page.evaluate(() => window.L3.M.focusOn('Jupiter')); await page.waitForTimeout(4500)
+    out.jupiterAgain = await page.evaluate(() => document.querySelector('.sp2-moons').textContent)
+    await page.evaluate(() => window.L3.M.focusOn('Mars')); await page.waitForTimeout(4500)
+    out.mars = await page.evaluate(() => document.querySelector('.sp2-moons').hidden)
+    await page.evaluate(() => window.L3.M.focusOn('Earth')); await page.waitForTimeout(4500)
+    await page.evaluate(() => window.L3.M.focusOn('Moon')); await page.waitForTimeout(6000)
+    out.moon = await page.evaluate(() => ({ body: window.L3.M.focus?.body, hidden: document.querySelector('.sp2-moons').hidden }))
+    await ctx.close(); return out
+  }
+  for (const [host, w, h] of CASES) {
+    const r = await m8(B.url, host, w, h)
+    const within = (x, y) => Math.abs(x / y - 1) <= 0.01
+    check(`M8 ${host} Show moons (${w}x${h}): distance within 1% of the framing distance, fit margin at least 10%, planet within 1 px of the centre, tilted to at least 25 degrees, 1.5 s move`, within(r.shown.dist, r.shown.fit) && r.shown.fill <= 0.9 + 1e-6 && r.shown.fill > 0.5 && r.shown.centre < 1 && r.shown.el >= (25 * Math.PI) / 180 - 1e-9 && r.dur >= 1300 && r.dur <= 2600 && r.shown.btn.text === 'Hide moons', `${f2(r.shown.dist)} R (framing ${f2(r.shown.fit)}); orbit fills ${f2(r.shown.fill * 100)}% of the half-view; planet ${f2(r.shown.centre)} px from centre; elevation ${f2((r.shown.el * 180) / Math.PI)} deg; took ${r.dur} ms`)
+    check(`M8 ${host} Hide moons (${w}x${h}): back to the landing distance within 1%, elevation restored, button reads Show moons`, within(r.hidden.dist, r.land.land) && Math.abs(r.hidden.el - r.land.el) < 1e-6 && r.hidden.btn.text === 'Show moons', `${f2(r.hidden.dist)} R (landing ${f2(r.land.land)}); elevation ${f2((r.hidden.el * 180) / Math.PI)} deg (was ${f2((r.land.el * 180) / Math.PI)})`)
+    check(`M8 ${host} button (${w}x${h}): visible after landing, a real button at least 44 px tall`, !r.land.btn.hidden && r.land.btn.tag === 'BUTTON' && r.land.btn.h >= 44, `height ${f2(r.land.btn.h)} px, text "${r.land.btn.text}"`)
+  }
+  { const o = await m8wide(B.url)
+    check('M8 keyboard (Enter on the focused button) starts the move; a wheel interrupts it; the screen-reader name is the visible text and flips to Hide moons', o.kbFlying && o.interrupted && o.label === 'Hide moons' && o.byRole === 1, JSON.stringify(o))
+    check('M8 Back clears the toggle (Jupiter lands again with Show moons); absent for Saturn, Mars and the Moon target; Show moons again after returning to Jupiter', o.afterBack.text === 'Show moons' && !o.afterBack.hidden && o.saturn && o.mars && o.moon.body === 'Moon' && o.moon.hidden && o.jupiterAgain === 'Show moons', JSON.stringify({ afterBack: o.afterBack, saturn: o.saturn, mars: o.mars, moon: o.moon, jupiterAgain: o.jupiterAgain })) }
+  if (opt('--ctl-hide')) {
+    const s = await srv(opt('--ctl-hide'), 4466), r = await m8(s.url, 'Earth', 1280, 800).catch((e) => ({ err: String(e).slice(0, 80) }))
+    check('CONTROL M8: a build with the button hidden on Earth FAILS the visibility check', !!r.err || !r.land?.btn || r.land.btn.hidden, r.err ?? `button hidden ${r.land?.btn?.hidden}`)
   }
 
   // ---- M5 picking and labels ----
   {
-    const { ctx, page } = await open(B.url, '&tex=0&nav=0')
+    const { ctx, page } = await open(B.url, '&tex=0&nav=0&eh=0')
     const xy = async (n) => page.evaluate((n) => { const L = window.L3, s = L.sats.find((q) => q.name === n), P = L.planets.find((p) => p.name === s.host).pos, q = L.projF([P[0] + s.offset[0], P[1] + s.offset[1], P[2] + s.offset[2]]); return q }, n)
-    await page.evaluate(async () => { await window.L3.landed('Jupiter') })
+    await page.evaluate(async () => { await window.L3.showMoons('Jupiter') })
     const res = {}
     for (const n of ['Io', 'Europa', 'Ganymede', 'Callisto']) {
       const p = await xy(n); await page.mouse.move(p[0], p[1]); await page.waitForTimeout(300)
@@ -193,7 +248,7 @@ try {
       res[n] = { lab, flying: await page.evaluate(() => window.L3.M.flying), focus: await page.evaluate(() => window.L3.M.focus?.body) }
     }
     check('M5 Galilean moons: hover shows the name; a click does not fly (Jupiter stays the focus)', Object.entries(res).every(([n, v]) => v.lab === n && !v.flying && v.focus === 'Jupiter'), Object.entries(res).map(([n, v]) => `${n}: label ${v.lab}, flying ${v.flying}, focus ${v.focus}`).join('; '))
-    await page.evaluate(async () => { await window.L3.landed('Earth') })
+    await page.evaluate(async () => { await window.L3.showMoons('Earth') })
     const mp = await xy('Moon'); await page.mouse.move(mp[0], mp[1]); await page.waitForTimeout(300)
     const lab = await page.evaluate(() => { const e = document.querySelector('.sp2-label'); return e && !e.hidden ? e.textContent : null })
     await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(500)
@@ -204,9 +259,9 @@ try {
     await ctx.close()
   }
   { // labels in the L3 style, none overlapping another label or marker
-    const { ctx, page } = await open(B.url, '&nav=1')
+    const { ctx, page } = await open(B.url, '&nav=1&eh=0')
     const r = await page.evaluate(async () => {
-      const L = window.L3; await L.landed('Jupiter'); L.M.draw(); await new Promise((q) => setTimeout(q, 300)); L.M.draw()
+      const L = window.L3; await L.showMoons('Jupiter'); L.M.draw(); await new Promise((q) => setTimeout(q, 300)); L.M.draw()
       const sh = L.labels(), mk = ['Io', 'Europa', 'Ganymede', 'Callisto'].map((n) => { const s = L.sats.find((q) => q.name === n), P = L.planets.find((p) => p.name === 'Jupiter').pos, q = L.projF([P[0] + s.offset[0], P[1] + s.offset[1], P[2] + s.offset[2]]); return { n, r: q ? [q[0] - 9, q[1] - 9, q[0] + 9, q[1] + 9] : null } })
       const hit = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]
       const cs = getComputedStyle(document.querySelector('.sp2-pname'))

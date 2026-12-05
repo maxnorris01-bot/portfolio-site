@@ -330,3 +330,8 @@
 .sp2-navigate:hover {
   background: #fff;
 }
+
+/* Moons A amendment 1 (M8): the Show moons button is a full-size touch target. */
+.sp2-moons {
+  min-height: 44px;
+}

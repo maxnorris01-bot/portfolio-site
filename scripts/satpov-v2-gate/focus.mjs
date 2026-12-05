@@ -98,17 +98,12 @@ try {
     // PR 4d gate maintenance: the landing and zoom-in limits of the shipped camera for this view (PR 3 amendment 2).
     const { LAND, ZMIN } = await p.evaluate(async () => { const c = await import('/src/satpov2/camera.ts'); const s = window.M.size; return { LAND: c.landingDistance(s.w, s.h), ZMIN: c.zoomInLimit(s.w, s.h) } })
     const f1 = []
-    const fitD = await p.evaluate(async () => {
-      const c = await import('/src/satpov2/camera.ts'), wl = await import('/src/satpov2/world.ts'), s = window.M.size, w = wl.computeFocusWorld(wl.clockFrom(location.search)), out = {}
-      for (const h of ['Earth', 'Jupiter']) { let a = 0; for (const t of w.satellites.filter((x) => x.host === h)) for (const v of t.track) a = Math.max(a, Math.hypot(...v)); out[h] = c.moonFitDistance(a / window.HM.rAU(h), s.w, s.h) }
-      return out
-    })
     for (const n of ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Moon']) {
       await p.evaluate((b) => window.M.focusOn(b), n); const fin = await p.evaluate(() => window.HM.fly()); const s1 = await st()
       const lands = await p.evaluate((b) => { const pose = window.M.pose(), c = window.HM.truePos(b), r = window.HM.rAU(b), d = Math.hypot(pose.pos[0] - c[0], pose.pos[1] - c[1], pose.pos[2] - c[2]) / r, t = Math.hypot(pose.target[0] - c[0], pose.target[1] - c[1], pose.target[2] - c[2]) / r; return { d, t } }, n)
       await p.evaluate(() => window.M.back()); const fout = await p.evaluate(() => window.HM.fly()); const s2 = await st()
       const ret = !s2.focus && Math.abs(s2.state.dist - whole) < 1e-9 && s2.state.target.every((v) => v === 0) && Math.abs(s2.state.el - (35 * Math.PI) / 180) < 1e-12
-      const want = fitD[n] ?? LAND // Moons A (M4): Earth and Jupiter land where their outermost moon orbit fits (PR 4d gate maintenance, PR 3 amendment 2 before)
+      const want = n === 'Earth' ? 1.1 : LAND // PR 4d gate maintenance (PR 3 amendment 2)
       f1.push({ n, ok: s1.focus?.body === n && Math.abs(lands.d - want) <= 1e-9 && lands.t <= 1e-9 && s1.back && ret && !s2.back, d: lands.d, fin, fout })
     }
     await p.evaluate(() => window.M.focusOn('Earth')); await p.evaluate(() => window.HM.fly())
@@ -117,7 +112,7 @@ try {
     await p.evaluate(() => window.M.back()); await p.evaluate(() => window.HM.fly())
     f1.push({ n: 'Earth>Mars', ok: sm.focus?.body === 'Mars' && Math.abs(mars - LAND) <= 1e-9, d: mars, fin: em, fout: 0 })
     report.f1 = f1
-    check(`F1 flights land at ${LAND.toFixed(3)} radii (Earth and Jupiter at the Callisto and Moon fits, Moons A M4) and return: ${f1.map((r) => `${r.n} ${r.ok ? 'ok' : 'FAIL'} (${r.d.toFixed(6)} R)`).join(', ')}`, f1.every((r) => r.ok))
+    check(`F1 flights land at ${LAND.toFixed(3)} radii (Earth 1.1) and return: ${f1.map((r) => `${r.n} ${r.ok ? 'ok' : 'FAIL'} (${r.d.toFixed(6)} R)`).join(', ')}`, f1.every((r) => r.ok))
     // F8: solar -> Earth -> Moon -> back on the shipped mount; a magenta probe at the destination body's centre, its step error on each hand-off frame
     const f8 = []
     await p.evaluate(() => window.M.focusOn('Earth')); f8.push(...(await p.evaluate(() => window.HM.flyTrack('Earth'))))

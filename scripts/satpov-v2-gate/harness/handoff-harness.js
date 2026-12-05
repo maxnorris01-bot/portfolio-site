@@ -117,7 +117,7 @@ async function premount(timeoutMs = 20000) {
 /** Fly to Earth from the solar view (injected clock), measuring the hand-in. `control`: no camera matching. */
 // Moons A probe change (labelled): Earth now lands at its outermost moon orbit (about 137 R), outside the 25 R hand-in, so after the flight the probe
 // zooms in 4% a frame, as the wheel does, until the engine takes over. The camera and engine matching being measured are unchanged.
-const zoomIn = () => { if (!M.flying && !M.earth.shown && M.focus?.body === 'Earth') M.focusAt('Earth', M.focus.dist * 0.96) }
+const zoomIn = () => { if (!M.flying && !M.earth.shown && M.focus?.body === 'Earth' && M.focus.dist > 30) M.focusAt('Earth', M.focus.dist * 0.96) }
 async function handIn({ control = false, shots = false, timeoutMs = 60000 } = {}) {
   window.__inCalled = false
   const t0 = performance.now()

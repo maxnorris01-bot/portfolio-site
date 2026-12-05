@@ -53,7 +53,13 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   backBtn.className = 'btn btn-secondary sp2-back'
   backBtn.textContent = 'Back to solar system'
   backBtn.hidden = true
-  bar.append(...(opts.topNav ? [] : [focusSel]), backBtn, reset, gridBtn) // L1: the top navigation row replaces the drop-down when topNav is on
+  // Moons A amendment 1 (M8): in the focus view of Earth and Jupiter, a button flies out to where the outermost moon orbit fits, and back.
+  const moonsBtn = document.createElement('button')
+  moonsBtn.type = 'button'
+  moonsBtn.className = 'btn btn-secondary sp2-moons'
+  moonsBtn.textContent = 'Show moons'
+  moonsBtn.hidden = true
+  bar.append(...(opts.topNav ? [] : [focusSel]), backBtn, moonsBtn, reset, gridBtn) // L1: the top navigation row replaces the drop-down when topNav is on
   const caption = document.createElement('p')
   caption.className = 'sp2-time'
   caption.textContent = `Positions at ${time.toISOString().slice(0, 16).replace('T', ' ')} UTC`
@@ -85,7 +91,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const names = createLabels(host, targets.map(named), targets.map(named))
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
   let focus: FocusState | null = null
-  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string; fromBody?: string } | null = null
+  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across'; t0: number; end: () => void; body?: string; fromBody?: string; dur?: number; moons?: 'show' | 'hide' } | null = null
   // PR 4: the Earth hand-off (the engine mounts once, the first time Earth is chosen).
   const satLabel = document.createElement('div')
   satLabel.className = 'sp2-satlabel'
@@ -129,12 +135,17 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const handoffs: { frame: number; events: { frame: string; to: string }[] }[] = []
   let frameNo = 0
   const currentPose = (): Pose => {
-    if (flight) return flightPose(flight.from, flight.to, Math.min(1, (now() - flight.t0) / FLIGHT_MS), flight.kind)
+    if (flight) return flightPose(flight.from, flight.to, Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), flight.kind)
     return focus ? focusPose(focus, centre(focus.body), rAU(focus.body)) : poseOf(state)
   }
+  let moonsShown = false, elBefore = 0 // M8: the toggle, and the elevation to restore on Hide moons
   const syncUi = () => {
     backBtn.hidden = !(focus || (flight && flight.kind !== 'out'))
     focusSel.value = focus ? focus.body : ''
+    const mb = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined)
+    moonsBtn.hidden = mb !== 'Earth' && mb !== 'Jupiter'
+    if (moonsBtn.hidden) moonsShown = false
+    moonsBtn.textContent = moonsShown ? 'Hide moons' : 'Show moons'
     const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
     credit.hidden = !c
     credit.textContent = c ? c.credit + (focus!.body === 'Saturn' && ringTextured ? ' ' + RING_TEXTURE.credit : '') : ''
@@ -146,7 +157,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     let more = false
-    if (flight && now() - flight.t0 >= FLIGHT_MS) { const f = flight; flight = null; f.end(); syncUi() } else if (flight) more = true
+    if (flight && now() - flight.t0 >= (flight.dur ?? FLIGHT_MS)) { const f = flight; flight = null; f.end(); syncUi() } else if (flight) more = true
     const pose = currentPose()
     // PR 4: near Earth (when it is the focus or the destination) v2 eases to the engine's 40 degree view and drops its lines.
     const rE = rAU('Earth'), dE = len(sub(pose.pos, centre('Earth'))) / rE, near = earthBound()
@@ -161,13 +172,13 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       if (more) request()
       return
     }
-    // Moons A: moons show while their host is the focus, and in flight within its landing distance (at least 50 radii).
+    // Moons A: moons show while their host is the focus, and in flight within 50 radii of it.
     moonsOn = focus ? (focus.body === 'Moon' ? 'Earth' : focus.body) : null
-    if (!moonsOn && flight) for (const hn of ['Earth', 'Jupiter']) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= Math.max(50, 1.02 * fitOf(hn)!)) moonsOn = hn
+    if (!moonsOn && flight) for (const hn of ['Earth', 'Jupiter']) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
     if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
     view.bodies?.setMoonsFor(moonsOn)
     view.render(pose)
-    if (near && earth && dE <= HANDOFF_IN && !(flight && flight.kind === 'out')) {
+    if (near && earth && dE <= HANDOFF_IN && !(flight && (flight.kind === 'out' || flight.moons === 'show'))) {
       if (earth.ready()) earth.handIn(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
       else more = true // keep v2's placeholder Earth until the engine is ready
     }
@@ -211,8 +222,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
         request()
       })
     }
-    // PR 4d: every body lands with its disc filling half the view height (never wider than 80% of the view); Moons A: Earth and Jupiter land far enough back for their outermost moon orbit to fit.
-    const to = clampFocus({ body: name, dist: fitOf(name) ?? landingDistance(w, h), az, el })
+    // PR 4d: every body lands with its disc filling half the view height (never wider than 80% of the view).
+    moonsShown = false
+    const to = clampFocus({ body: name, dist: landingDistance(w, h), az, el })
     const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'
     const fromBody = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined) // PR 5e: a flight from Earth is not grabbed
     focus = null
@@ -224,6 +236,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const back = (): void => {
     if (earth?.shown) return leaveEngine(true, back)
     if (!focus && !flight) return
+    moonsShown = false
     const from = currentPose(), whole = wholeSystem(aspect()), body = focus?.body ?? flight?.body
     focus = null
     // PR 4 iteration 1: the way back keeps its body, so leaving Earth starts at the engine's 40 degrees and eases out (first run: 60).
@@ -263,6 +276,14 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     down = pointers.size === 1 ? { x, y, moved: 0, pan: e.shiftKey || e.button === 2 } : null
     e.preventDefault()
   }
+  // A flight toward a body can be grabbed; so can the Show moons move (also at Earth, where it starts outside the hand-in), but not the move back in to Earth's hand-in.
+  const grabbable = () => !!flight && flight.kind !== 'out' && !!flight.body && (flight.moons === 'show' || (flight.body !== 'Earth' && flight.fromBody !== 'Earth'))
+  const grab = () => {
+    const pose = currentPose(), body = flight!.body!, d = sub(pose.pos, centre(body)), r = len(d)
+    flight = null
+    focus = { body, dist: r / rAU(body), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1] / r))) } // amendment 2: no clamp
+    syncUi(); request()
+  }
   const onMove = (e: PointerEvent) => {
     const [x, y] = local(e)
     const p = pointers.get(e.pointerId)
@@ -283,11 +304,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       down.moved += Math.hypot(dx, dy)
       // PR 5e: a drag (beyond the tap limit) during a flight toward a body grabs the camera: the flight stops where the camera is and the
       // focus becomes that pose, so the drag orbits from there. Flights back out and flights to or from Earth (the hand-off) still ignore it.
-      if (flight && down.moved >= TAP_PX && flight.kind !== 'out' && flight.body && flight.body !== 'Earth' && flight.fromBody !== 'Earth') {
-        const pose = currentPose(), body = flight.body, d = sub(pose.pos, centre(body)), r = len(d)
-        flight = null
-        focus = { body, dist: r / rAU(body), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1] / r))) } // amendment 2: no clamp
-        syncUi(); request()
+      if (flight && down.moved >= TAP_PX && grabbable()) {
+        grab()
         p.x = x; p.y = y; return // the view turns only by travel after the grab
       }
       if (flight) { p.x = x; p.y = y; return }
@@ -323,6 +341,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * h : e.deltaY
+    if (flight && grabbable()) grab() // a wheel interrupts the Show moons move
     if (flight) return
     if (focus) { focus = zoomFocus(focus, Math.exp(dy * 0.001)); request(); return }
     set(zoomBy(state, Math.exp(dy * 0.001), aspect()))
@@ -335,7 +354,22 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   canvas.addEventListener('pointerleave', onLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   canvas.addEventListener('contextmenu', noMenu)
-  const onReset = (): void => { if (earth?.shown) return leaveEngine(true, onReset); focus = null; flight = null; syncUi(); set(wholeSystem(aspect())) }
+  const onReset = (): void => { if (earth?.shown) return leaveEngine(true, onReset); focus = null; flight = null; moonsShown = false; syncUi(); set(wholeSystem(aspect())) }
+  /** M8: fly along the current direction to where the outermost moon orbit fits (tilted up to at least 25 degrees), or back to the landing distance. */
+  const MOONS_MS = 1500, MOONS_EL = (25 * Math.PI) / 180
+  const toggleMoons = (): void => {
+    if (flight) return
+    if (earth?.shown) return leaveEngine(false, toggleMoons)
+    if (!focus || (focus.body !== 'Earth' && focus.body !== 'Jupiter')) return
+    const body = focus.body, show = !moonsShown, from = currentPose()
+    if (show) elBefore = focus.el
+    const to = clampFocus({ ...focus, dist: show ? fitOf(body)! : landingDistance(w, h), el: show ? Math.max(focus.el, MOONS_EL) : elBefore })
+    moonsShown = show
+    focus = null
+    flight = { from, to: focusPose(to, centre(body), rAU(body)), kind: 'across', t0: now(), end: () => { focus = to }, body, dur: MOONS_MS, moons: show ? 'show' : 'hide' }
+    syncUi(); request()
+  }
+  moonsBtn.addEventListener('click', toggleMoons)
   const onFocus = () => { if (focusSel.value) focusOn(focusSel.value) }
   const onGrid = () => {
     gridOn = !gridOn
@@ -380,6 +414,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       nav?.dispose()
       host.classList.remove('sp2-has-nav')
       ro?.disconnect()
+      moonsBtn.removeEventListener('click', toggleMoons)
       reset.removeEventListener('click', onReset)
       gridBtn.removeEventListener('click', onGrid)
       focusSel.removeEventListener('change', onFocus)

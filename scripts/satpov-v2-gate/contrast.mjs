@@ -41,7 +41,7 @@ try {
         await page.selectOption('.sp2-focus', view === 'earth' ? 'Earth' : 'Jupiter')
         const t0 = await page.evaluate(() => performance.now())
         if (view === 'earth') { // Moons A probe change (labelled): Earth lands at its outermost moon orbit, so wheel in as a user does until the engine takes over
-          const bb = await page.locator('.sp2-canvas').boundingBox(); await page.waitForTimeout(4800)
+          const bb = await page.locator('.sp2-canvas').boundingBox(); await page.waitForTimeout(4800); await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 8000 }).catch(() => {})
           for (let i = 0; i < 40 && !(await page.evaluate(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible')); i++) { await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.wheel(0, -300); await page.waitForTimeout(150) }
         }
         if (view === 'earth') await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 })

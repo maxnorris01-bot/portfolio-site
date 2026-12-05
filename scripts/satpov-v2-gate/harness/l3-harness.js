@@ -10,7 +10,7 @@ const q = new URLSearchParams(location.search), time = clockFrom(location.search
 const W = +q.get('w') || 1280, H = +q.get('h') || 800
 const host = document.getElementById('host'); host.style.width = W + 'px'; host.style.height = H + 'px'
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
-const M = mountSolarView(host, renderer, time, 1, { topNav: q.get('nav') === '1', textures: q.get('tex') !== '0' })
+const M = mountSolarView(host, renderer, time, 1, { topNav: q.get('nav') === '1', textures: q.get('tex') !== '0', earthHandoff: q.get('eh') !== '0' })
 const world = computeFocusWorld(time)
 const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l) }
 let img = null
@@ -24,6 +24,7 @@ window.L3 = {
   /** Projection with the current pose (a focus, a flight or the solar view). */
   projF(pos) { return project(M.pose(), pos, W, H, M.view.fov) },
   sats: world.satellites,
+  async showMoons(body) { const r = await this.landed(body); document.querySelector('.sp2-moons').click(); for (let i = 0; i < 100 && M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)); return { ...r, dist: M.focus?.dist } }, // M8: landed, then Show moons
   async landed(body) { M.focusOn(body); for (let i = 0; i < 400 && (M.flying || !M.focus); i++) await new Promise((r) => setTimeout(r, 50)); await new Promise((r) => setTimeout(r, 800)); return { dist: M.focus?.dist, body: M.focus?.body } },
   proj(pos) { return project(poseOf(M.state), pos, W, H, M.view.fov) },
   /** Copy the canvas (the WebGL drawing buffer) into memory for pixel reads. */
