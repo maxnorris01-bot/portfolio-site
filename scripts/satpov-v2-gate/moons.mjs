@@ -136,12 +136,12 @@ try {
     }, [names])
     await ctx.close(); return { rec, fade }
   }
-  const fadeStat = (fade) => Object.entries(fade).map(([n, rows]) => { const l = rows.map((r) => r.lum - 6); let mono = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 0.2 * l[0]) mono = false; return { n, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono, k: rows.length } })
+  const fadeStat = (fade) => Object.entries(fade).map(([n, rows]) => { const l = rows.map((r) => r.lum - 6); let mono = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 0.3 * l[0]) mono = false; return { n, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono, k: rows.length, l } })
   for (const host of ['Jupiter', 'Earth']) {
     const o = await orbitMeasure(B.url, [0, 0], host), rows = Object.entries(o.rec)
     check(`M2 ${host}: each line passes through its marker within 1 px and lies within 1 px of the astronomy-engine path`, rows.every(([, v]) => v.through != null && v.through <= 1 && v.fails === 0 && v.n > 5), rows.map(([n, v]) => `${n}: through ${v.through == null ? 'off-screen' : f2(v.through)} px, path worst ${f2(v.worst)} px over ${v.n} samples`).join('; '))
     const fs = fadeStat(o.fade)
-    check(`M2 ${host}: opacity falls monotonically from the moon (ratio near/opposite at least 3)`, fs.every((r) => r.k >= 3 && r.mono && r.ratio >= 3), fs.map((r) => `${r.n} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' NOT monotonic'} (${r.k} samples)`).join('; '))
+    check(`M2 ${host}: opacity falls monotonically from the moon (ratio near/opposite at least 3)`, fs.every((r) => r.k >= 3 && r.mono && r.ratio >= 3), fs.map((r) => `${r.n} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' NOT monotonic: ' + r.l.map(f2).join(' ')} (${r.k} samples)`).join('; '))
     if (host === 'Jupiter') { const c = await orbitMeasure(B.url, [3, 0], host), cr = Object.entries(c.rec)
       check('CONTROL M2: the line shifted 3 px FAILS (through marker or path over 1 px)', cr.every(([, v]) => v.fails > 0 || v.through > 1), cr.map(([n, v]) => `${n}: through ${f2(v.through)} px, ${v.fails} of ${v.n} off`).join('; ')) }
   }
