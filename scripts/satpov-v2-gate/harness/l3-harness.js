@@ -65,7 +65,9 @@ window.L3 = {
   /** The tail the rules ask for: its on-screen radius, ramp, length and the path (screen px, every 0.5 px) walking back from the body along the true orbit. */
   const truth = (abs) => {
     const R = semiMinor(abs), ramp = sstep(10, 40, R), len = 6 + 0.14 * R, n = abs.length, dense = []
-    let prev = L.projF(abs[0]), s = 0; dense.push({ x: prev[0], y: prev[1], s: 0 })
+    let prev = L.projF(abs[0]), s = 0
+    if (!prev) return { R: 0, ramp: 0, len: 6, dense: [] } // the body is off screen or behind the camera
+    dense.push({ x: prev[0], y: prev[1], s: 0 })
     for (let j = 1; j <= n && s < len + 2; j++) { // the path runs 2 px past the formula's length so the stray test allows the app's own radius to differ a little
       const cur = L.projF(abs[(n - j) % n]); if (!cur) break
       const d = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]), end = Math.min(len + 2, s + d)

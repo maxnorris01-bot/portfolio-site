@@ -70,8 +70,9 @@ try {
   console.log('  radii (px): ' + T1.rows.map((r) => `${r.name} ${f2(r.R)} (tail ${f2(r.len)}, ramp ${f2(r.ramp)})`).join('; '))
   check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 1.5 px of 6 + 0.14 R', [...full, ...partial].every((r) => r.cover >= 0.97 && Math.abs(r.end - r.len) <= 1.5), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
   check('T1 no stray tail pixels beyond 1.6 px of an expected path', T1.stray.n === 0, `${T1.stray.n} stray lit pixels ${JSON.stringify(T1.stray.ex)}`)
-  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && Math.abs(r.v[1] / r.v[0] - 0.55 / 0.9) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.2 / 0.9) <= 0.1
-  check('T1 opacity in three monotonic steps, about 0.9, 0.55, 0.2 (ratios 0.61 and 0.22 of the first within 0.15 and 0.1)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
+  // Flux of a 1 px line over 3x3 pixels; the step ratios are judged on the tails long enough (20 px and over) for a 3x3 window to sit inside one step; the shorter ones must still fall monotonically.
+  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 20 || (Math.abs(r.v[1] / r.v[0] - 0.55 / 0.9) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.2 / 0.9) <= 0.1))
+  check('T1 opacity in three monotonic steps, about 0.9, 0.55, 0.2 (ratios 0.61 and 0.22 of the first within 0.15 and 0.1 on the tails of 20 px and over)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
   { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || Math.abs(r.end - r.len) > 1.5)
     check('CONTROL T1: a tail 3 px off the path FAILS the path check', bad.length >= 3, `${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
   if (Cs) { const o = await tailRun(Cs.url), f = o.rows.filter((r) => r.ramp >= 0.95); check('CONTROL T1: uniform tail opacity FAILS the steps check', !(f.length >= 3 && f.every(stepOk)), f.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; ')) }
@@ -83,7 +84,7 @@ try {
       const L = window.L3, G = window.TG, w0 = L.whole0(), rows = []
       for (const k of [1, 0.6, 0.4, 0.3, 0.22, 0.16, 0.12, 0.09, 0.07, 0.055, 0.04, 0.03]) {
         L.state({ ...w0, dist: w0.dist * k }); const trs = G.planetTruth(); G.shoot('tails')
-        for (const t of trs) { if (!['Mercury', 'Venus', 'Earth', 'Mars'].includes(t.name)) continue; const m = G.measure(t); let ink = 0; for (const p of t.dense) ink += Math.max(0, G.peak3(p.x, p.y)); const b = t.dense[0]; let near = 0; for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) if (G.lumAt(Math.round(b.x) + x, Math.round(b.y) + y) >= 2) near++; rows.push({ k, name: t.name, R: t.R, ramp: t.ramp, v1: m.v[0], near }) }
+        for (const t of trs) { if (!['Mercury', 'Venus', 'Earth', 'Mars'].includes(t.name) || !t.dense.length) continue; const m = G.measure(t); let ink = 0; for (const p of t.dense) ink += Math.max(0, G.peak3(p.x, p.y)); const b = t.dense[0]; let near = 0; for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) if (G.lumAt(Math.round(b.x) + x, Math.round(b.y) + y) >= 2) near++; rows.push({ k, name: t.name, R: t.R, ramp: t.ramp, v1: m.v[0], near }) }
       }
       return rows
     })
