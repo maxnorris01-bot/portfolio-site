@@ -6,7 +6,8 @@ import { clockFrom, computeFocusWorld } from '/src/satpov2/world.ts'
 import { project, poseOf, wholeSystem } from '/src/satpov2/camera.ts'
 import '/src/satpov2/SatpovV2Page.css'
 let SET = null
-try { SET = await import('/src/satpov2/settings.ts') } catch { /* builds before the settings object */ }
+const SETTINGS_PATH = '/src/satpov2/settings.ts' // a variable, so builds from before the settings object (the gate's controls) still load
+try { SET = await import(/* @vite-ignore */ SETTINGS_PATH) } catch { /* builds before the settings object */ }
 
 const q = new URLSearchParams(location.search), time = clockFrom(location.search)
 const W = +q.get('w') || 1280, H = +q.get('h') || 800
