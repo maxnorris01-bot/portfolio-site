@@ -8,7 +8,7 @@ import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3,
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
 import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors } from './look'
-import { LINE_TINT, RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
+import { LINE_WHITE, RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
@@ -86,7 +86,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   renderer.setClearColor(CLEAR, 1)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(VFOV_DEG, 1, 1e-6, 1e3)
-  const dim = (c: number) => new THREE.Color(c).multiplyScalar(LINE_TINT).getHex()
+  const dim = (c: number) => new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), LINE_WHITE).getHex()
 
   const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: SUN_COLOR }))
   sun.scale.setScalar(SUN_RADIUS_AU)

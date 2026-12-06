@@ -3,10 +3,10 @@ import type { Vec3 } from './world'
 // L3b look: a flat ring on every orbit and a short bright tail behind each body (the side it has just travelled over).
 
 /** Ring opacity of an orbit line (the two innermost planets a little lower). */
-export const RING_ALPHA = 0.55
-export const RING_ALPHA_INNER = 0.45
-/** Orbit lines and tails take their planet's colour times this (it was 0.55; at 2x a dim 1 px line was barely above the background). */
-export const LINE_TINT = 1
+export const RING_ALPHA = 0.75
+export const RING_ALPHA_INNER = 0.6
+/** Orbit lines and tails take their planet's colour mixed this far towards white (they were the colour times 0.55; at 2x that was barely above the background, and the blue of Neptune is dark). */
+export const LINE_WHITE = 0.3
 /** The tail's opacity in three steps from the body backwards, each a third of the tail's length; all multiplied by the ramp. */
 export const TAIL_STEPS = [1, 0.65, 0.3]
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }

@@ -37,12 +37,20 @@ async function measure(url) {
     const rel = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]), BG = rel([5, 7, 13]), contrast = (c) => (rel(c) + 0.05) / (BG + 0.05)
     const brightest = (x, y, r) => { let best = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) best = Math.max(best, contrast(L.devRgb(x * S + i, y * S + j))); return best }
     L.whole(); const trs = G.planetTruth(), marks = L.planets.map((p) => L.projF(p.pos)), sun = L.projF([0, 0, 0])
+    const ringsFor = (names) => {
+      const marks2 = L.planets.map((p) => L.projF(p.pos)), sun2 = L.projF([0, 0, 0])
+      return L.planets.filter((p) => names.includes(p.name)).map((p) => {
+        const vals = []
+        for (let k = 0; k < p.orbit.length; k++) { const s = L.projF(p.orbit[k]); if (!s || s[0] < 4 || s[1] < 4 || s[0] > L.W - 4 || s[1] > L.H - 4) continue; if (marks2.some((m) => m && Math.hypot(m[0] - s[0], m[1] - s[1]) < 10) || Math.hypot(sun2[0] - s[0], sun2[1] - s[1]) < 10) continue; vals.push(brightest(s[0], s[1], 2)) }
+        vals.sort((a, b) => a - b); return { name: p.name, n: vals.length, median: vals[vals.length >> 1] ?? 0, min: vals[0] ?? 0 }
+      })
+    }
     G.shoot('rings')
-    const rings = L.planets.map((p, i) => {
-      const vals = []
-      for (let k = 0; k < p.orbit.length; k++) { const s = L.projF(p.orbit[k]); if (!s || s[0] < 4 || s[1] < 4 || s[0] > L.W - 4 || s[1] > L.H - 4) continue; if (marks.some((m) => m && Math.hypot(m[0] - s[0], m[1] - s[1]) < 24) || Math.hypot(sun[0] - s[0], sun[1] - s[1]) < 24) continue; vals.push(brightest(s[0], s[1], 2)) }
-      vals.sort((a, b) => a - b); return { name: p.name, n: vals.length, median: vals[vals.length >> 1] ?? 0, min: vals[0] ?? 0 }
-    })
+    const outer = ringsFor(['Jupiter', 'Saturn', 'Uranus', 'Neptune'])
+    // The four inner orbits are a few px across at the whole-system view (inside the Sun's glow): they are measured in the inner-system view, ten times closer.
+    const w0 = L.whole0(); L.state({ ...w0, dist: w0.dist * 0.1 }); G.shoot('rings')
+    const inner = ringsFor(['Mercury', 'Venus', 'Earth', 'Mars'])
+    L.whole(); const rings = [...inner, ...outer]
     G.shoot('tails')
     const tails = trs.map((t) => { if (t.ramp < 0.95) return { name: t.name, ramp: t.ramp, c: null }; const pts = t.dense.filter((p) => p.s >= 1 && p.s <= 4); return { name: t.name, ramp: t.ramp, len: t.len, c: pts.length ? Math.max(...pts.map((p) => brightest(p.x, p.y, 1))) : 0 } })
     G.shootMarkers()
