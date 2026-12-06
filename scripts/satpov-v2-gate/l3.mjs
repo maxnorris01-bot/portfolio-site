@@ -44,7 +44,7 @@ async function orbits(url) {
     const out = {}
     for (const name of ['Jupiter', 'Saturn', 'Uranus', 'Neptune']) {
       const p = L.planets.find((q) => q.name === name), N = p.orbit.length, rows = []
-      for (const d of [0.03, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, s = L.proj(p.orbit[k]); if (s && s[0] > 6 && s[0] < L.W - 6 && s[1] > 6 && s[1] < L.H - 6) rows.push({ d, lum: L.peak(s[0], s[1], 3) }) } // on-screen samples only; the line is 1 px, so look 3 px round the projected vertex
+      for (const d of [0.002, 0.006, 0.012, 0.03, 0.1, 0.3, 0.5]) { /* Moons A amendment 2 (labelled): the fade of L3 is a flat ring with a short tail now, so the first samples lie inside the tail (11 to 46 px) */ const k = Math.round((1 - d) * N) % N, s = L.proj(p.orbit[k]); if (s && s[0] > 6 && s[0] < L.W - 6 && s[1] > 6 && s[1] < L.H - 6) rows.push({ d, lum: L.peak(s[0], s[1], 3) }) } // on-screen samples only; the line is 1 px, so look 3 px round the projected vertex
       out[name] = rows
     }
     out.N = L.planets[0].orbit.length
@@ -145,7 +145,7 @@ try {
   check('O1 opacity: at the planet, at the opposite point, monotonic behind it, no seam', a(0) >= 0.5 && a(0.5) <= 0.12 && mono && seam <= 0.08, `${f2(a(0))} at the planet, ${f2(a(0.5))} opposite, monotonic ${mono}, largest step between neighbouring vertices ${f2(seam)} (including across the planet, where the loop closes)`)
   const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 0.2 * l[0]) ok = false; return { name, l, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
   const rb = orbitRatio(ob)
-  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (a rise of up to 20% of the head level tolerated: 1 px lines jitter with sub-pixel coverage)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
+  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 1.4, amendment 3) and falls monotonically (a rise of up to 20% of the head level tolerated: 1 px lines jitter with sub-pixel coverage)', rb.every((r) => r.ratio >= 1.4 && r.mono) /* amendment 3: the ring is at 0.6 now, so the tail head over it is 1.7 in opacity: the limit is 1.4 (it was 3 for the 0.26 ring); the uniform build is at 1.0 and still fails */, rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
 
   // O2
   if (Mn) {
@@ -200,7 +200,7 @@ try {
   // ---- controls: each must fail the check it is for ----
   if (ctl.uniform) {
     const s = await srv(ctl.uniform, 4465), o = orbitRatio(await orbits(s.url))
-    check('CONTROL a uniform-opacity orbit build fails O1 (ratio under 3 for every orbit)', o.every((r) => r.ratio < 3), o.map((r) => `${r.name} ${f2(r.ratio)}`).join(', '))
+    check('CONTROL a uniform-opacity orbit build fails O1 (ratio under 1.4 for every orbit)', o.every((r) => r.ratio < 1.4), o.map((r) => `${r.name} ${f2(r.ratio)}`).join(', '))
   }
   if (ctl.marker) {
     const s = await srv(ctl.marker, 4466), m = await markers(s.url), w = m.widths.map((x) => x.width), sp = Math.max(...w) - Math.min(...w)

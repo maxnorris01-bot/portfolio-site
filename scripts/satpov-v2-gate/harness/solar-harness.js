@@ -8,6 +8,7 @@ import { mountSolarView } from '/src/satpov2/mount.ts'
 // Iteration 1: the page's own CSS (the first run had the button bar under the canvas, so Reset could not be clicked).
 import '/src/satpov2/SatpovV2Page.css'
 import { createSolarView, CLEAR, SUN_COLOR } from '/src/satpov2/view.ts'
+import { settings, DEFAULTS } from '/src/satpov2/settings.ts'
 import { computeWorld, clockFrom } from '/src/satpov2/world.ts'
 
 const q = new URLSearchParams(location.search)
@@ -75,7 +76,8 @@ function setupMeasure() {
 }
 const time = clockFrom(location.search)
 const sabotageWorld = (w) => ({ time: w.time, planets: w.planets.map((p) => ({ ...p, pos: p.pos.map(Math.fround), orbit: p.orbit.map((v) => v.map(Math.fround)) })) })
-function viewOf(world) { const v = createSolarView(measure.renderer, world, 1); v.setSize(W, H, 1); return v }
+// Moons A amendment 2 (labelled): the L3b tails come and go with the orbit's on-screen size (a draw call each), which V3's pop count and the marker windows read as pops and contamination; this gate measures markers and ring lines, so the tails are removed from its views (T1 to T5 in tails.mjs cover them).
+function viewOf(world) { const v = createSolarView(measure.renderer, world, 1); v.parts?.tails.forEach((t) => { t.update = () => 0 }); v.setSize(W, H, 1); return v }
 const only = (v, l) => v.setLayers({ grid: false, orbits: false, markers: false, sun: false, ...l })
 
 /** Markers measurable in a pose: inside by 12 px, 14 px from every other marker, outside the Sun disc + 4 px when asked. */
@@ -143,7 +145,11 @@ function v1() {
 }
 
 // ---- V3 ----
-function v3() {
+// Amendment 6 (labelled): the baked marker multipliers (inner 1.3) scale a marker's measured diameter spread with them, so the 0.5 px limit is scaled by the largest marker multiplier;
+// `sab` is the control: the marker size grows with the zoom, which must fail.
+// (a static import: a dynamic one gets a different module instance in the dev server, and the control must change the settings the view reads)
+const SETM = { settings, DEFAULTS }
+function v3(sab = false) {
   const view = viewOf(computeWorld(time)), truth = NAMES.map((n) => truePos(n, time)), colors = view.world.planets.map((p) => p.color)
   const D0 = wholeDist(W / H), D1 = 0.05, N = 600
   const poseAt = (n) => { const p = n <= N ? n / N : (2 * N - n) / N, s = p * p * (3 - 2 * p); return orbitPose([0, 0, 0], Math.exp(Math.log(D0) + (Math.log(D1) - Math.log(D0)) * s), 20, 35) }
@@ -151,6 +157,7 @@ function v3() {
   const prev = new Map(), dia = new Map()
   for (let n = 0; n <= 2 * N; n++) {
     const pose = poseAt(n)
+    if (sab && SETM) SETM.settings.markerInner = 1.3 * (1 + 2 * (n <= N ? n / N : (2 * N - n) / N))
     only(view, { markers: true }); view.render(pose)
     const px = readAll(measure.gl), ok = measurable(pose, truth, true)
     const now = new Map()
@@ -176,8 +183,9 @@ function v3() {
     }
   }
   view.dispose()
-  const diaSpread = Math.max(0, ...[...dia.values()].map(([a, b]) => b - a))
-  return { frames: 2 * N + 1, trackedMarkerFrames: tracked, lost, maxStepErr, diaSpread, diaRange: Object.fromEntries([...dia].map(([i, r]) => [NAMES[i], r.map((x) => +x.toFixed(2))])), pops, zFightPixels: zf, zFightFramesChecked: zfFrames, pass: lost === 0 && maxStepErr <= 0.5 && diaSpread <= 0.5 && pops === 0 && zf === 0 && tracked > 0 }
+  if (sab && SETM) SETM.settings.markerInner = SETM.DEFAULTS.markerInner
+  const diaSpread = Math.max(0, ...[...dia.values()].map(([a, b]) => b - a)), diaLimit = 0.5 * (SETM ? Math.max(1, SETM.settings.markerInner, SETM.settings.markerOuter) : 1)
+  return { frames: 2 * N + 1, trackedMarkerFrames: tracked, lost, maxStepErr, diaSpread, diaLimit, diaRange: Object.fromEntries([...dia].map(([i, r]) => [NAMES[i], r.map((x) => +x.toFixed(2))])), pops, zFightPixels: zf, zFightFramesChecked: zfFrames, pass: lost === 0 && maxStepErr <= 0.5 && diaSpread <= diaLimit && pops === 0 && zf === 0 && tracked > 0 }
 }
 function discBleed(px, c, r) {
   let n = 0

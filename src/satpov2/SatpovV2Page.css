@@ -203,6 +203,7 @@
   display: flex;
   flex-wrap: nowrap;
   gap: 2px;
+  justify-content: var(--sp2-chip-justify, flex-start);
   padding: 3px 6px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -220,14 +221,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: calc(36px * var(--sp2-chip-scale, 1));
+  padding: 0 calc(10px * var(--sp2-chip-scale, 1));
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
   color: #e8eefc;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--sp2-chip-font, 12px);
   cursor: pointer;
 }
 
@@ -257,7 +258,7 @@
 }
 
 .sp2-view.sp2-has-nav .sp2-bar {
-  top: 48px;
+  top: calc(48px + 36px * (var(--sp2-chip-scale, 1) - 1));
 }
 
 .sp2-panel {
@@ -329,4 +330,19 @@
 
 .sp2-navigate:hover {
   background: #fff;
+}
+
+/* Moons A amendment 1 (M8): the Show moons button is a full-size touch target. */
+.sp2-moons {
+  min-height: 44px;
+}
+
+/* The site's .btn sets display, which beats the hidden attribute: Show moons is out of the layout whenever it is hidden. */
+.sp2-moons[hidden] {
+  display: none;
+}
+
+/* The same for Back to solar system: the site's .btn display beat the hidden attribute, so the button showed on the whole-system view. */
+.sp2-back[hidden] {
+  display: none;
 }

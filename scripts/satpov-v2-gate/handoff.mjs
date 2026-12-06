@@ -130,6 +130,24 @@ try {
     const rd = hin.rampDots.filter((x) => x != null), fin = rd[rd.length - 1], steps = rd.slice(1).map((x, i) => Math.abs(x - rd[i])), maxStep = Math.max(0, steps.length ? Math.max(...steps) : 0, rd[0] ?? 0)
     check(`E4 dot ramp: dot-pixel count by frame ${rd.slice(0, 11).map((x) => x.toFixed(0)).join(', ')} ... final ${f2(fin)}; largest one-frame change ${f2(maxStep)} (limit final/6 = ${f2(fin / 6)}); orbit and grid line pixels in the last v2 frame ${r?.linePxLastV2}`, fin > 0 && maxStep <= fin / 6 && r?.linePxLastV2 === 0)
     check(`E5 spin at the hand-off: prime meridian ${f2(r?.spin?.spinDeg)} deg, pole ${f2(r?.spin?.poleDeg)} deg`, !!r && r.spin.spinDeg <= 0.01 && r.spin.poleDeg <= 0.01)
+    // ---- Moons A amendment 1 (M8): Show moons from the engine view, and Hide moons back into it ----
+    {
+      const o2 = await open(`t=${T}`, { ctx: { hasTouch: false } }), pg = o2.page
+      await pg.evaluate(() => window.HM.premount()); await pg.evaluate(() => window.HM.handIn())
+      const sm = await pg.evaluate(async () => {
+        const M = window.M, cam = await import('/src/satpov2/camera.ts'), wl = await import('/src/satpov2/world.ts'), w = wl.computeFocusWorld(wl.clockFrom(location.search))
+        let a = 0; for (const t of w.satellites.filter((x) => x.host === 'Earth')) for (const v of t.track) a = Math.max(a, Math.hypot(...v))
+        const fit = cam.moonFitDistance(a / (w.planets.find((x) => x.name === 'Earth').radiusKm / 149597870.7), M.size.w, M.size.h)
+        const before = M.earth.shown, btn = document.querySelector('.sp2-moons'), vis = !btn.hidden
+        const run = async (until) => { for (let i = 0; i < 1500 && !until(); i++) { window.__T += 1000 / 60; await window.HM.raf(); M.draw() } return until() }
+        btn.click(); const outOk = await run(() => !M.earth.shown && !M.flying && M.focus && M.focus.dist > 100)
+        const out = { dist: M.focus?.dist, shown: M.earth.shown, label: btn.textContent }
+        btn.click(); const inOk = await run(() => M.earth.shown && !M.flying)
+        return { before, vis, fit, outOk, out, inOk, back: { shown: M.earth.shown, label: btn.textContent, dist: M.focus?.dist } }
+      })
+      check(`M8 at Earth with the engine shown: Show moons leaves the engine and lands within 1% of the framing distance; Hide moons returns into the engine`, sm.before && sm.vis && sm.outOk && Math.abs(sm.out.dist / sm.fit - 1) <= 0.01 && !sm.out.shown && sm.out.label === 'Hide moons' && sm.inOk && sm.back.shown && sm.back.label === 'Show moons', JSON.stringify(sm))
+      await o2.ctx.close()
+    }
     // ---- E9 and E8 with the engine shown (landed at 4 R) ----
     const box = await page.locator('.sp2-engine canvas').boundingBox()
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2
@@ -218,6 +236,15 @@ const serve = async (dir, port) => {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`http://${port === 4173 ? 'localhost' : '127.0.0.1'}:${port}/`)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 250)) }
   return srv
 }
+// Moons A probe change (labelled): Earth now lands at its outermost moon orbit, outside the 25 R hand-in, so these probes wheel in as a user does until the engine is shown.
+const intoEngine = async (page) => {
+  const box = await page.locator('.sp2-canvas').boundingBox()
+  await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 8000 }).catch(() => {}) // already inside the hand-in: nothing to do
+  for (let i = 0; i < 40; i++) {
+    if (await page.evaluate(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible')) return
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel(0, -300); await page.waitForTimeout(150)
+  }
+}
 const pv = opt('--preview')
 if (pv) {
   const srv = await serve(pv, PORT)
@@ -231,7 +258,7 @@ if (pv) {
     const per = []
     for (let c = 0; c < 5; c++) {
       await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas')
-      await pickBody(page, 'Earth')
+      await pickBody(page, 'Earth'); await intoEngine(page)
       const ok = await page.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).then(() => true, () => false)
       const inV = await page.evaluate(() => ({ alive: window.__ctx.alive, created: window.__ctx.created, engines: document.querySelectorAll('.sp2-engine canvas').length }))
       await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live')
@@ -245,7 +272,7 @@ if (pv) {
     await ctx.close()
     for (const [w, h] of [[1280, 720], [390, 844]]) {
       const c2 = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: shots ? 640 / w : 1 }), pg = await c2.newPage(); watch(pg); await routeBucket(c2)
-      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth')
+      await pg.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await pg.waitForSelector('.sp2-canvas'); await pg.selectOption('.sp2-focus', 'Earth'); await intoEngine(pg)
       await pg.waitForFunction(() => document.querySelector('.sp2-engine')?.style.visibility === 'visible', null, { timeout: 30000 }).catch(() => {})
       await pg.evaluate(() => scrollTo(0, 0)); await pg.waitForFunction(() => { const y = scrollY; return new Promise((r) => setTimeout(() => r(scrollY === y), 300)) })
       const L = await pg.evaluate(() => {

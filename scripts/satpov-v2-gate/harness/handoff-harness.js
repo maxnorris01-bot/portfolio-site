@@ -115,6 +115,9 @@ async function premount(timeoutMs = 20000) {
   return true
 }
 /** Fly to Earth from the solar view (injected clock), measuring the hand-in. `control`: no camera matching. */
+// Moons A probe change (labelled): Earth now lands at its outermost moon orbit (about 137 R), outside the 25 R hand-in, so after the flight the probe
+// zooms in 4% a frame, as the wheel does, until the engine takes over. The camera and engine matching being measured are unchanged.
+const zoomIn = () => { if (!M.flying && !M.earth.shown && M.focus?.body === 'Earth' && M.focus.dist > 30) M.focusAt('Earth', M.focus.dist * 0.96) }
 async function handIn({ control = false, shots = false, timeoutMs = 60000 } = {}) {
   window.__inCalled = false
   const t0 = performance.now()
@@ -125,6 +128,7 @@ async function handIn({ control = false, shots = false, timeoutMs = 60000 } = {}
     hookEngine()
     if (control && M.earth.engine && !M.earth.engine.__noop) { M.earth.engine.setCameraPose = () => {}; M.earth.engine.__noop = true }
     if (performance.now() - t0 > timeoutMs) break
+    zoomIn()
     const wasShown = M.earth.shown
     M.draw()
     if (!M.flying && flightEnded === null) flightEnded = performance.now() - t0
@@ -242,7 +246,7 @@ if (mode === 'fps') {
   document.getElementById('earthv').onclick = async () => {
     out.textContent = 'flying to Earth...'
     if (!M.earth.engine) await premount()
-    if (!M.earth.shown) { M.focusOn('Earth'); await new Promise((done) => { const t = () => (M.earth.shown && !M.flying ? done() : requestAnimationFrame(t)); t() }) }
+    if (!M.earth.shown) { M.focusOn('Earth'); await new Promise((done) => { const t = () => { zoomIn(); return M.earth.shown && !M.flying ? done() : requestAnimationFrame(t) }; t() }) }
     await run('Earth view (engine shown)', () => M.earth.engine.setCameraPose(earthPose(), [0, 1, 0], [0, 0, 0]))
   }
   document.getElementById('bare').onclick = async () => {

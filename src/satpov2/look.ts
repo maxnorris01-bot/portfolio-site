@@ -23,7 +23,7 @@ export const GRID_DIM = 0.18
 
 /** Glow-point marker: uSize is the whole quad (CSS px times the pixel ratio); the core is a fixed fraction of it, so both stay constant at every zoom. */
 export const MARKER_VERTEX = 'uniform float uSize; void main(){ gl_PointSize=uSize; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
-export const MARKER_FRAGMENT = 'uniform float uSize; uniform vec3 uColor; void main(){ float R=uSize*0.5, d=length(gl_PointCoord-0.5)*uSize, r=uSize*0.085, c=1.0-smoothstep(r-0.75,r+0.75,d), g=d/(R*0.5), a=max(c,0.5*exp(-g*g)*(1.0-smoothstep(R*0.8,R,d))); if(a<=0.0) discard; gl_FragColor=vec4(mix(uColor,vec3(1.0),0.3*c),a); }'
+export const MARKER_FRAGMENT = 'uniform float uSize; uniform vec3 uColor; void main(){ float R=uSize*0.5, d=length(gl_PointCoord-0.5)*uSize, r=uSize*0.085, c=1.0-smoothstep(r-0.75,r+0.75,d), g=d/(R*0.5), a=max(c,0.5*exp(-g*g)*(1.0-smoothstep(R*0.8,R,d))); if(a<=0.0) discard; gl_FragColor=vec4(mix(uColor,vec3(1.0),0.55*c),a); }'
 
 /** Lighting: the ambient floor (today 0.35 made a flat band on the night side), the key light raised by the same amount so the day-side peak is unchanged,
  *  and a smooth wrap of N.L (softplus, width LIGHT_SOFT) in place of the hard clamp, so the terminator has no kink. */
