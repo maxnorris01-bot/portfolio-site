@@ -50,9 +50,10 @@ try {
     }
     await page.evaluate(async () => window.L3.showMoons('Jupiter')); await page.evaluate(() => [...document.querySelectorAll('.sp2-chip')].find((c) => c.textContent.trim().startsWith('System'))?.click()); await page.waitForTimeout(600); o.chipFlight = await vis(page); await page.waitForTimeout(4500); o.afterChip = await vis(page)
     await page.evaluate(async () => window.L3.landed('Jupiter')); await page.evaluate(() => document.querySelector('.sp2-reset').click()); await page.waitForTimeout(300); o.afterReset = await vis(page)
-    await page.evaluate(async () => window.L3.landed('Earth')); await page.evaluate(async () => window.L3.M.focusOn('Moon')); await page.waitForTimeout(6000); o.moon = await vis(page)
-    await page.evaluate(async () => window.L3.landed('Saturn')); o.saturn = await vis(page)
-    await ctx.close(); return o
+    await ctx.close()
+    const c2 = await open(url, '&nav=0'); await c2.page.evaluate(async () => window.L3.landed('Earth')); await c2.page.evaluate(async () => window.L3.M.focusOn('Moon')); await c2.page.waitForTimeout(6000); o.moon = await vis(c2.page)
+    await c2.page.evaluate(async () => window.L3.landed('Saturn')); o.saturn = await vis(c2.page)
+    await c2.ctx.close(); return o
   }
   const okBtn = (o) => o.EarthFocus && o.JupiterFocus && !o.load && !o.EarthFlightOut && !o.JupiterFlightOut && !o.EarthAfterBack && !o.JupiterAfterBack && !o.chipFlight && !o.afterChip && !o.afterReset && !o.moon && !o.saturn
   { const o = await buttonRun(B.url); check('M8 Show moons is rendered only in the focus view of Earth and Jupiter: absent at load, during the flight back out, after Back, after the System chip, after Reset, for the Moon and Saturn', okBtn(o), JSON.stringify(o)) }
