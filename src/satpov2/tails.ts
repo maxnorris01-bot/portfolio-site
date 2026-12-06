@@ -13,7 +13,7 @@ export const LINE_WHITE = 0.3
 export const TAIL_FADE = 1.6
 /** The tail's colour is the body's mixed this far towards white (the ring's is 0.3). */
 export const TAIL_WHITE = 0.7
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+export const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** A tail fades in with the orbit's on-screen radius (px, the projected path's semi-major axis: half its longest width): none under 10, full from 40. */
 export const tailRamp = (rPx: number) => sstep(10, 40, rPx)
 /** The tail's length on screen (px) for an orbit of on-screen radius `rPx`. */
@@ -22,35 +22,35 @@ export const tailLength = (rPx: number) => (6 + 0.14 * rPx) * settings.tailLengt
 type Screen = (rel: Vec3) => [number, number, number] | null // px x, px y, depth along the view axis (null: behind the near plane)
 
 /** The tail of one orbit: `pts` is the closed path, vertex 0 the body, later vertices ahead of it, so the tail walks back from vertex 0. `owner` picks its settings. */
-export function createTail(pts: Vec3[], color: number, owner: string) {
+export function createTail(pts: Vec3[], color: number, owner: string, linear = false) {
   const n = pts.length, c = new THREE.Color(color).lerp(new THREE.Color(1, 1, 1), TAIL_WHITE)
   const MAXS = 600, strips = createStrips(MAXS), obj = strips.obj, tp = new Float32Array(MAXS * 6), tc = new Float32Array(MAXS * 8)
   obj.visible = false
   const cr = (a: number, b: number, c2: number, d: number, t: number) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (-a + 3 * b - 3 * c2 + d) * t * t * t)
-  return {
-    obj, mat: strips.mat,
+  const self = {
+    obj, mat: strips.mat, level: 0,
     /** Rebuild the tail for this frame (`dev`: the drawing buffer in device px). Returns the orbit's on-screen radius (px). */
-    update(cam: Vec3, f: Vec3, screen: Screen, visible: boolean, dev: [number, number], ratio: number): number {
-      obj.visible = false
+    update(cam: Vec3, f: Vec3, screen: Screen, visible: boolean, dev: [number, number], ratio: number, fade = 1, rOverride?: number): number {
+      obj.visible = false; self.level = 0
       const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]]
       if (rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2] <= 0) return 0
       // The orbit's on-screen radius: half the longest width of its projected path (its semi-major axis on screen; an edge-on orbit keeps its long path).
+      let rPx = rOverride ?? 0
       const xs: number[] = [], ys: number[] = []
-      for (let i = 0; i < n; i += 2) { const q = screen([pts[i][0] - cam[0], pts[i][1] - cam[1], pts[i][2] - cam[2]]); if (q) { xs.push(q[0]); ys.push(q[1]) } }
-      if (xs.length < 8) return 0
-      let rPx = 0
-      for (let d = 0; d < 180; d += 2) {
+      if (rOverride === undefined) for (let i = 0; i < n; i += 2) { const q = screen([pts[i][0] - cam[0], pts[i][1] - cam[1], pts[i][2] - cam[2]]); if (q) { xs.push(q[0]); ys.push(q[1]) } }
+      if (rOverride === undefined && xs.length < 8) return 0
+      if (rOverride === undefined) for (let d = 0; d < 180; d += 2) {
         const cs = Math.cos((d * Math.PI) / 180), sn = Math.sin((d * Math.PI) / 180); let lo = Infinity, hi = -Infinity
         for (let i = 0; i < xs.length; i++) { const v = xs[i] * cs + ys[i] * sn; if (v < lo) lo = v; if (v > hi) hi = v }
         rPx = Math.max(rPx, (hi - lo) / 2)
       }
       const ts = tailOf(owner), ramp = tailRamp(rPx), size = ts.size
-      if (!visible || ramp <= 0.002 || size <= 0) return rPx
+      if (!visible || ramp * fade <= 0.002 || size <= 0) return rPx
       const L = tailLength(rPx) * size, bright = ts.bright
       let prev = screen(rel0), k = 0, s = 0
       if (!prev) return rPx
-      const alphaAt = (arc: number) => Math.pow(Math.max(0, 1 - arc / L), TAIL_FADE) * ramp
-      let last: Vec3 = rel0, lastAlpha = alphaAt(0)
+      const alphaAt = (arc: number) => Math.pow(Math.max(0, 1 - arc / L), TAIL_FADE) * ramp * fade
+      let last: Vec3 = rel0, lastAlpha = alphaAt(0), lastS = 0
       // Walk back along the path, a Catmull-Rom curve through the orbit's vertices, a point at least every 2 css px of arc, and cut at length L.
       for (let j = 1; j <= n && s < L && k < MAXS - 4; j++) {
         const i1 = (n - j + 1) % n, i2 = (n - j) % n, i0 = (i1 + 1) % n, i3 = (i2 + n - 1) % n
@@ -59,23 +59,25 @@ export function createTail(pts: Vec3[], color: number, owner: string) {
         if (!end) break
         const m = Math.max(1, Math.ceil(Math.hypot(end[0] - prev[0], end[1] - prev[1]) / 2))
         for (let u = 1; u <= m && s < L && k < MAXS - 1; u++) {
-          const t = u / m, q: Vec3 = [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t), cr(p0[2], p1[2], p2[2], p3[2], t)], sq = screen(q)
+          const t = u / m, q: Vec3 = linear ? [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t, p1[2] + (p2[2] - p1[2]) * t] : [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t), cr(p0[2], p1[2], p2[2], p3[2], t)], sq = screen(q)
           if (!sq) break
           const d = Math.hypot(sq[0] - prev[0], sq[1] - prev[1]), full = s + d <= L, w = full || d === 0 ? 1 : (L - s) / d
           const e: Vec3 = full ? q : [last[0] + (q[0] - last[0]) * w, last[1] + (q[1] - last[1]) * w, last[2] + (q[2] - last[2]) * w]
           const arc = full ? s + d : L, al = alphaAt(arc)
+          if (full && arc - lastS < 1.5) { s = arc; prev = sq; continue } // a dense run of vertices (the focused planet's track): one segment per 1.5 px
           tp.set(last, k * 6); tp.set(e, k * 6 + 3)
           tc.set([c.r, c.g, c.b, lastAlpha, c.r, c.g, c.b, al], k * 8); k++
-          last = e; lastAlpha = al; s = arc; prev = sq
+          last = e; lastAlpha = al; lastS = arc; s = arc; prev = sq
         }
       }
       if (!k) return rPx
       strips.style(TAIL_WIDTH_CSS * settings.tailWidth * size, bright, ratio, dev)
       strips.fill(tp, tc, k)
-      obj.visible = true
+      obj.visible = true; self.level = fade * ramp
       return rPx
     },
   }
+  return self
 }
 
 /** Project a camera-relative point (the camera at the origin) to px for a w x h view. */

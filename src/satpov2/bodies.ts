@@ -137,7 +137,7 @@ function engineEarth(time: Date, sunDirV2: Vec3) {
 export function createBodyPasses(world: World, frames: Frames, solarScene: THREE.Scene, markerPx: number, dim: (c: number) => number) {
   const moon = world.moon!
   const bodies = [...world.planets.map((p) => ({ name: p.name as BodyName, color: p.color, rKm: p.radiusKm, orient: p.orient!, track: p.track, trackU: p.trackU })), { name: 'Moon' as BodyName, color: moon.color, rKm: moon.radiusKm, orient: moon.orient, trackU: undefined as number[] | undefined, track: undefined as Vec3[] | undefined }]
-  const passes = new Map<BodyName, { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof stripLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh }>()
+  const passes = new Map<BodyName, { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof stripLoop>; tail?: ReturnType<typeof createTail>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh }>()
   let earthLook: ReturnType<typeof engineEarth> | null = null
   for (const b of bodies) {
     const scene = new THREE.Scene()
@@ -145,8 +145,10 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     const g = b.name === 'Earth' ? earthLook!.group : globe(b.name, b.orient)
     const light = new THREE.DirectionalLight(0xffffff, b.name === 'Earth' ? 2.6 : KEY_LIGHT)
     scene.add(g, light, light.target, new THREE.AmbientLight(0xffffff, b.name === 'Earth' ? 0.35 : AMBIENT))
-    const entry: { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof stripLoop>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh } = { scene, globe: g, light }
-    if (b.track) { entry.line = stripLoop(b.track.map((v) => mul(v, AU_KM / b.rKm)), dim(b.color), b.trackU?.map((u) => orbitAlpha(u < 0 ? -u : 1 - u))); scene.add(entry.line.obj) }
+    const entry: { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof stripLoop>; tail?: ReturnType<typeof createTail>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh } = { scene, globe: g, light }
+    if (b.track) { entry.line = stripLoop(b.track.map((v) => mul(v, AU_KM / b.rKm)), dim(b.color), b.trackU?.map((u) => orbitAlpha(u < 0 ? -u : 1 - u))); scene.add(entry.line.obj)
+      // The focused planet's own tail (the solar-pass tail cannot be drawn this near the camera): its path is the track, body first, walking back through the negative offsets.
+      const i0 = b.trackU!.indexOf(0), tr = b.track.map((v) => mul(v, AU_KM / b.rKm)); entry.tail = createTail([...tr.slice(i0), ...tr.slice(0, i0)], b.color, b.name, true); scene.add(entry.tail.obj) }
     if (b.name === 'Saturn') {
       const ring = new THREE.Mesh(new THREE.RingGeometry(RING_IN, RING_OUT, 160, 1), new THREE.MeshBasicMaterial({ color: RING_COLOR, side: THREE.DoubleSide }))
       ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...b.orient.pole))
@@ -203,6 +205,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity. */
     setDimOwn(host: string | null) { for (const [n, e] of passes) if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1 },
     sats,
+    /** The focused planet's own tail (the gate reads its level). */
+    ownTail: (n: string) => passes.get(n as BodyName)?.tail,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
       for (const a of attachments) {
@@ -220,7 +224,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
-    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean }) {
+    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
       if (frames.moon) ids.push('Moon')
@@ -259,6 +263,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         const ratio = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) { const st = isInner(id) ? settings.inner : settings.outer; e.line.style(st.thick, st.bright, ratio, dev); e.line.write(cam, f, camera.near * 1.01) } }
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+        if (e.tail) { const ti = layers.tails?.[id]; e.tail.update(cam, f, scr, layers.orbits && !!ti, dev, ratio, ti?.fade, ti?.r) }
         for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)

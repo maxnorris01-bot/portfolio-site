@@ -4,11 +4,11 @@
 // Sun, lines and markers share the one pass, so the depth test sorts them.
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
-import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
+import { AU_KM, GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
 import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors } from './look'
-import { LINE_WHITE, RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
+import { LINE_WHITE, RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf, sstep } from './tails'
 import { stripLoop } from './strips'
 import { isInner, settings } from './settings'
 
@@ -180,11 +180,15 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       su.uSize.value = SUN_MARKER_PX * ratio * settings.sunSize
       su.uColor.value.set(SUN_RGB.r * settings.sunBright, SUN_RGB.g * settings.sunBright, SUN_RGB.b * settings.sunBright)
       bodies?.applyMarkers()
+      const tailInfo: Record<string, { r: number; fade: number }> = {}
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
         if (orbits[i].obj.visible) { const st = isInner(p.name) ? settings.inner : settings.outer; orbits[i].style(st.thick, st.bright, ratio, dev); orbits[i].write(cam, f, near * 1.01) }
-        tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio)
+        // The tail fades out as the planet's disc grows on screen: 1 under 20 px across, 0 from 80 px (the focused planet's own tail is drawn in its pass, with the same fade).
+        const dist = Math.max(len(sub(p.pos, cam)), p.radiusKm / AU_KM), disc = 2 * Math.tan(Math.asin(Math.min(1, p.radiusKm / AU_KM / dist))) * (sz.y / 2 / Math.tan((fov * Math.PI) / 360))
+        const fade = 1 - sstep(20, 80, disc), r = tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio, fade)
+        if (!orbits[i].obj.visible) tailInfo[p.name] = { r, fade }
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies
       })
@@ -193,7 +197,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       renderer.autoClear = false
       renderer.clear()
       renderer.render(scene, camera)
-      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, markers: layers.markers })
+      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, markers: layers.markers, tails: tailInfo })
       renderer.autoClear = true
     },
     /** PR 3: the hand-offs of the last render, the frames and the body passes (null without `bodies`). */
