@@ -169,12 +169,12 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       grid.obj.visible = layers.grid
       if (layers.grid) clipInto(grid, cam, f, near * 1.01)
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-      const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), pxScale = sz.y / 2 / Math.tan((fov * Math.PI) / 360)
+      const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y)
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
         if (orbits[i].obj.visible) clipInto(orbits[i], cam, f, near * 1.01)
-        tails[i].update(cam, f, scr, pxScale, orbits[i].obj.visible)
+        tails[i].update(cam, f, scr, orbits[i].obj.visible)
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies
       })

@@ -281,8 +281,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.updateMatrixWorld()
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) e.line.write(cam, f, camera.near * 1.01) }
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-        const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), pxScale = sz.y / 2 / Math.tan((camera.fov * Math.PI) / 360)
-        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01); s.tail.update(cam, f, scr, pxScale, s.line.obj.visible) }
+        const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y)
+        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01); s.tail.update(cam, f, scr, s.line.obj.visible) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }

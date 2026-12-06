@@ -12,17 +12,12 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.
 export const tailRamp = (rPx: number) => sstep(10, 40, rPx)
 /** The tail's length on screen (px) for an orbit of on-screen radius `rPx`. */
 export const tailLength = (rPx: number) => 6 + 0.14 * rPx
-/** Semi-major axis of a path about the origin (the Sun, or the host body): half the sum of its nearest and farthest distances. */
-export function semiMajor(pts: Vec3[]) { let lo = Infinity, hi = 0; for (const p of pts) { const d = Math.hypot(p[0], p[1], p[2]); lo = Math.min(lo, d); hi = Math.max(hi, d) } return (lo + hi) / 2 }
 
 type Screen = (rel: Vec3) => [number, number, number] | null // px x, px y, depth along the view axis (null: behind the near plane)
 
 /** The tail of one orbit: `pts` is the closed path, vertex 0 the body, later vertices ahead of it, so the tail walks back from vertex 0. */
 export function createTail(pts: Vec3[], color: number) {
-  const n = pts.length, a = semiMajor(pts), c = new THREE.Color(color)
-  // The orbit plane's normal: its on-screen radius is the semi-major axis, foreshortened by the angle between that normal and the line of sight.
-  const q = pts[Math.floor(n / 4)], p0 = pts[0], nx = p0[1] * q[2] - p0[2] * q[1], ny = p0[2] * q[0] - p0[0] * q[2], nz = p0[0] * q[1] - p0[1] * q[0], nl = Math.hypot(nx, ny, nz) || 1
-  const normal: Vec3 = [nx / nl, ny / nl, nz / nl]
+  const n = pts.length, c = new THREE.Color(color)
   const maxSeg = n + 8
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxSeg * 6), 3))
@@ -33,13 +28,22 @@ export function createTail(pts: Vec3[], color: number) {
   obj.visible = false
   return {
     obj,
-    /** Rebuild the tail for this frame. `pxScale` = px per unit of distance at depth 1 (h / (2 tan(fov / 2))). Returns the orbit's on-screen radius. */
-    update(cam: Vec3, f: Vec3, screen: Screen, pxScale: number, visible: boolean): number {
+    /** Rebuild the tail for this frame. Returns the orbit's on-screen radius (px). */
+    update(cam: Vec3, f: Vec3, screen: Screen, visible: boolean): number {
       obj.visible = false
-      const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]], depth = rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2]
-      if (depth <= 0) return 0
-      const rl = Math.hypot(rel0[0], rel0[1], rel0[2]), cosT = Math.abs(normal[0] * rel0[0] + normal[1] * rel0[1] + normal[2] * rel0[2]) / rl
-      const rPx = ((a * pxScale) / depth) * cosT, ramp = tailRamp(rPx)
+      const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]]
+      if (rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2] <= 0) return 0
+      // The orbit's on-screen radius: half the smallest width of its projected path (the semi-minor axis of the ellipse it makes on screen).
+      const xs: number[] = [], ys: number[] = []
+      for (let i = 0; i < n; i += 2) { const q = screen([pts[i][0] - cam[0], pts[i][1] - cam[1], pts[i][2] - cam[2]]); if (q) { xs.push(q[0]); ys.push(q[1]) } }
+      if (xs.length < 8) return 0
+      let rPx = Infinity
+      for (let d = 0; d < 180; d += 2) {
+        const cs = Math.cos((d * Math.PI) / 180), sn = Math.sin((d * Math.PI) / 180); let lo = Infinity, hi = -Infinity
+        for (let i = 0; i < xs.length; i++) { const v = xs[i] * cs + ys[i] * sn; if (v < lo) lo = v; if (v > hi) hi = v }
+        rPx = Math.min(rPx, (hi - lo) / 2)
+      }
+      const ramp = tailRamp(rPx)
       if (!visible || ramp <= 0.002) return rPx
       const L = tailLength(rPx), step = L / 3
       const pos = (g.attributes.position as THREE.BufferAttribute), col = (g.attributes.color as THREE.BufferAttribute), po = pos.array as Float32Array, co = col.array as Float32Array
