@@ -8,6 +8,7 @@ import { mountSolarView } from '/src/satpov2/mount.ts'
 // Iteration 1: the page's own CSS (the first run had the button bar under the canvas, so Reset could not be clicked).
 import '/src/satpov2/SatpovV2Page.css'
 import { createSolarView, CLEAR, SUN_COLOR } from '/src/satpov2/view.ts'
+import { settings, DEFAULTS } from '/src/satpov2/settings.ts'
 import { computeWorld, clockFrom } from '/src/satpov2/world.ts'
 
 const q = new URLSearchParams(location.search)
@@ -146,9 +147,8 @@ function v1() {
 // ---- V3 ----
 // Amendment 6 (labelled): the baked marker multipliers (inner 1.3) scale a marker's measured diameter spread with them, so the 0.5 px limit is scaled by the largest marker multiplier;
 // `sab` is the control: the marker size grows with the zoom, which must fail.
-const SETTINGS_PATH = '/src/satpov2/settings.ts'
-let SETM = null
-try { SETM = await import(/* @vite-ignore */ SETTINGS_PATH) } catch { /* builds before the settings object */ }
+// (a static import: a dynamic one gets a different module instance in the dev server, and the control must change the settings the view reads)
+const SETM = { settings, DEFAULTS }
 function v3(sab = false) {
   const view = viewOf(computeWorld(time)), truth = NAMES.map((n) => truePos(n, time)), colors = view.world.planets.map((p) => p.color)
   const D0 = wholeDist(W / H), D1 = 0.05, N = 600
