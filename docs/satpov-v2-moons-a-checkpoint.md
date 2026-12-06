@@ -2,6 +2,41 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 5 (smooth tails, antialiased strips, one settings object; checkpoint before the full chain)
+
+### Part A: what changed (committed)
+- `src/satpov2/strips.ts` (new): every orbit line (planets, moons, the focused planet's own line) and every tail is a camera-facing strip with a feathered edge (about 1 css px), mitred at the joints so neighbouring segments neither overlap nor leave gaps (the first version overlapped and double-blended, which showed as a 35% ripple in the line; fixed). The grid stays a GL line. The near-plane clipping in doubles is unchanged.
+- `src/satpov2/tails.ts`: the tail fades continuously, alpha = (1 - s)^1.6 over its length, times the ramp; the path is a Catmull-Rom curve through the orbit's vertices with a point at least every 2 css px of arc, cut exactly at the length. Length formula, ramp, semi-major radius and colours are unchanged (ring 30% white, tail 70% white).
+- `src/satpov2/settings.ts` (new): one settings object, defaults = the current look, read every frame: inner and outer orbit thickness (css px, default 1.2) and brightness; inner and outer planet marker size; Sun size and brightness; per planet tail size and brightness for Jupiter, Saturn, Uranus, Neptune; global tail width and length; chip bar scale, font, alignment (CSS variables `--sp2-chip-scale`, `--sp2-chip-font`, `--sp2-chip-justify` set from the settings; the chip CSS uses them). A change calls `settingsChanged()`, which redraws.
+- Choices for the moons: the Galilean moons' rings follow the outer-orbit settings and their markers the outer marker size; the Moon's ring and marker follow the inner-orbit settings; every moon's tail (including the Moon's) uses Jupiter's tail settings. The focused planet's own line follows its inner or outer setting.
+- Deviation: the brief's tail default was 2.5 css px, but T6 needs the tail at least 2.5 times the ring's width and the ring is 1.2 css px, so the tail default is 3.6 css px (it measured 2.2 to 2.4 times the ring at 2.5, 3.6 gives 2.7 to 3.9). Max tunes it with the width sliders.
+- Visual effect: a ring is now a feathered 1.2 css px (2.4 device px at 2x) strip, so the rings look heavier than the 1 px lines of amendment 4; the ring brightness slider and the thickness slider are the dials.
+
+### Gates (committed): results at this checkpoint
+- Brightness and tail gate `bright.mjs`, 19 of 19: B1 rings 3:1 (Mercury 3.84 the thinnest, then 4.11 Neptune), B2 tail head 4.5:1, B3 marker core 7:1, T6 head against ring at least 1.8 times (3.4 to 4.7) and width at least 2.5 times (2.7 to 3.9), S1 smoothness, S2 antialiasing (planets, Jupiter moons view, Earth moons view). Controls that fail: ring opacity 0.26, every ring at 0.04, a tail at the ring width and colour (width 0.85 to 1.1 times), the old three-step tail (S1 max step 0.48 to 0.72 of the head excess), a uniform tail (ends abruptly, step 1.0 to 1.08), a hard-edged line (S2: 1 level across the ring).
+- S1: along each tail, every 3 css px at 2x, the excess over the ring beside it never rises away from the body (5% of the head excess tolerated) and the largest step between neighbours is at most 25% of the head excess; the 25% rule is for tails of 24 px and over (Uranus 0.17, Neptune 0.12, Ganymede 0.24, Callisto 0.15, the Moon 0.18); on the shorter tails (Jupiter, Saturn, Io, Europa: 0.29 to 0.46) a 3 px step is a quarter of their length, so only "never rises" applies. Labelled.
+- S2: the ring has 3 to 4 distinct levels across it (cross-section, best of three points), the tail 4 to 6.
+- `tails.mjs`, 23 of 23: M8 button visibility, T1 (path within 1 px, coverage up to the visible end of the fade, visible end within 3 px of the formula, no strays), T2 ramp, T3 clutter (29.3 px at 1222 wide, 20.6 at 390), T5 moons view (tails, own line dimmed, other orbits dimmed and restored). Controls: path shifted 3 px (24 stray pixels, 4 of 4 tails fail), tails on every orbit (T2, T3), buttons shown (M8), no dimming (T5).
+- Labelled amendments to the new gates: T1 and T5 judge the tail's end where the continuous fade drops to the visibility floor (luminance 2) instead of at the length, and coverage up to 1 px short of that; the three-step ratio checks are replaced by S1 (and by "the flux falls along the tail" in T1); the stray mask is the strip's half width wider; the T1 and T5 uniform-opacity controls moved to S1 because the three-step tree is gone (the old three-step tree, build `df3b138`, is the S1 control).
+- unit tests 936 pass, tsc, lint, build pass, flags 27 of 27 and its control 27 of 27. The full regression chain was not run, as agreed.
+
+### Chunks (over the 9,000 B cap)
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 50,749 B: **+9,437 B, 437 B over the 9,000 B cap** (amendment 4 ended at +6,686 B; this round +2,751 B: the strip module with its shader and the joiner is about 1.5 KB, the settings object and its uses about 0.6 KB, the Catmull-Rom tail builder the rest). Astronomy-engine chunk 71,355 B (+5,453 B, unchanged). v2 CSS 4,019 B to about 4.3 KB. Nothing was trimmed.
+
+### Part B: tuning panel (dev only, uncommitted)
+Files (left in the working tree, not in any commit): `src/satpov2/tunepanel.ts` (new) and one added line in `src/satpov2/SatpovV2Page.tsx` (`if (import.meta.env.DEV && ?tune=1) import('./tunepanel')`). The old hook (`devtune.ts` and its edits to `tails.ts` and `look.ts`) is gone; its query values (`ring`, `tail`, `marker`, `taillen`, `tailw`) no longer work; only `?tune=1`. Open the page at localhost with `?tune=1`: a collapsible panel, bottom right, with sliders in four groups (Orbits, Planets and Sun, Tails by planet, Chips; ranges as asked), a numeric readout each, Reset, Copy settings (clipboard plus a text area with the JSON), values saved in localStorage in a try/catch. Checked in dev: 20 sliders, the alignment select moves the chip strip (`safe center`), a slider moves the settings JSON, the values survive a reload, Reset restores `left`; 0 page errors. Production check: a build with both files in place has none of the panel's strings (`Tuning (dev)`, `sp2-tune`, `tunepanel`) in any chunk, no panel chunk is emitted, and the v2 chunk is byte-identical in size to the committed build (50,749 B). The only hit for "Copy settings" is the unrelated existing SkyTuningPanel chunk.
+
+### Older gates that measure ring pixels and will need amendments (not run this round)
+- solar.mjs and harness: V4 (line positions against the true path; the ring is now a 2.4 device px strip with a feather, V4's 1 px thresholds and 1 px line model), V3 (marker windows; the solar harness already removes tails, it must also give the strips a width it can find), V1 and V2 if they read orbit lines.
+- focus.mjs: F5 (a line's pixels against the projection) and F2 (stillness cells) read line or marker pixels.
+- moons.mjs: M2 (line through the marker within 1 px, fade samples on a 1 px line; the fade is now the tail's continuous profile), M1 (markers with orbits off: expected unchanged), M3 (compare with main with orbits and markers off: unchanged).
+- l3.mjs: O1 rendered (ring and tail luminance samples in a 3 px radius), O3 closest-pair (marker against nearest line), O4 (names against lines).
+- contrast.mjs (labels over lines), drag.mjs and nav.mjs only if they screenshot lines.
+Each amendment must be labelled with a failing control, as before.
+
+### Renders (3 of 6)
+`/tmp/satpov-v2-moons-a-shots/amend5/`: `whole-1280`, `neptune-tail-crop` (3x pixel enlargement of the 2x whole-system render), `jupiter-show-1280`; 2x, canvas only.
+
 ## Amendment 4 (Max's look: the rings are better but the tails are gone)
 
 ### Diagnosis, measured at device pixel ratio 2, 1280 px wide
