@@ -346,3 +346,15 @@
 .sp2-back[hidden] {
   display: none;
 }
+
+/* L2: the backdrop's data credit, bottom right under the texture credit. */
+.sp2-skycredit {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  z-index: 2;
+  margin: 0;
+  color: #9fb0cc;
+  font-size: 11px;
+  pointer-events: none;
+}
