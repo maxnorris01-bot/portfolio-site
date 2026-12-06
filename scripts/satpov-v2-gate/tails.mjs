@@ -163,7 +163,7 @@ try {
     await ctx.close(); return r
   }
   if (Cs) { const r = await moonCtl(Cs.url), sel = r.rows.filter((x) => x.ramp > 0.5); check('CONTROL T5: uniform tail opacity FAILS the moons steps check', !sel.every((x) => stepOk(x)), sel.map((x) => `${x.name} ${x.v.map(f2).join('/')}`).join('; ')) }
-  if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits and the planet's own line left undimmed FAIL the limits', (!r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.6 <= 0.08)) && r.ownPeak > 16, r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.6)).join(', ') + `; own line peak ${f2(r.ownPeak)}`) }
+  if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits and the focused planet own line left undimmed FAIL the limits', (!r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.6 <= 0.08)) && r.ownPeak > 16, r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.6)).join(', ') + `; own line peak ${f2(r.ownPeak)}`) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)
