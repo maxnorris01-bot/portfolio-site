@@ -1,0 +1,170 @@
+// SatPOV v2 Moons A amendment 2 gate: the Show moons button's visibility (part 1) and the L3b look, tails and brighter rings (T1 to T5, part 2).
+//   PLAYWRIGHT_DIR=<folder with node_modules/playwright> node scripts/satpov-v2-gate/tails.mjs --main <tree of main> [--ctl-steps <tree>] [--ctl-ramp <tree>] [--ctl-btn <tree>] [--json file]
+// Controls (scratch trees): uniform tail opacity (T1), tails on every orbit (T2, T3), the button shown on the whole-system view (part 1), and in-gate: a tail 3 px off the path (T1).
+import { createRequire } from 'node:module'
+import { writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+
+process.env.VITE_SHOW_SATPOV_V2 = 'true'
+const { createServer } = await import('vite')
+const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, '..', '..')
+const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? resolve(args[args.indexOf(n) + 1]) : undefined)
+const T = '2026-01-01T00:00:00Z'
+let chromium
+try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
+const results = [], errors = []
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : String(v))
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const wcag = (rgb) => { const l = rgb.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] }
+const contrast = (a, b) => { const x = wcag(a), y = wcag(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+const servers = []
+async function srv(root, port) {
+  for (const f of ['l3.html', 'l3-harness.js']) { const d = join(root, 'scripts/satpov-v2-gate/harness', f), src = join(here, 'harness', f); if (resolve(src) === resolve(d)) continue; mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d) }
+  const dev = await createServer({ root, cacheDir: join(tmpdir(), `sp2-tl-vite-${port}`), server: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
+  servers.push(dev); return { url: `http://127.0.0.1:${port}/scripts/satpov-v2-gate/harness/l3.html` }
+}
+async function open(url, query = '', w = 1280, h = 800) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
+  await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 404, body: '' }))
+  page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()) })
+  await page.goto(`${url}?t=${T}&w=${w}&h=${h}&tex=0&eh=0${query}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready && window.TG, null, { timeout: 90000 }); await page.waitForTimeout(500)
+  return { ctx, page }
+}
+try {
+  const B = await srv(repo, 4501), Mn = opt('--main') ? await srv(opt('--main'), 4502) : null
+  const Cs = opt('--ctl-steps') ? await srv(opt('--ctl-steps'), 4503) : null, Cr = opt('--ctl-ramp') ? await srv(opt('--ctl-ramp'), 4504) : null, Cb = opt('--ctl-btn') ? await srv(opt('--ctl-btn'), 4505) : null
+
+  // ---- part 1: the Show moons button is only in the focus view of Earth and Jupiter (rendered, not just the hidden attribute) ----
+  const vis = (page) => page.evaluate(() => { const b = document.querySelector('.sp2-moons'); if (!b) return false; const r = b.getBoundingClientRect(); return getComputedStyle(b).display !== 'none' && r.width > 0 && r.height > 0 })
+  async function buttonRun(url) {
+    const { ctx, page } = await open(url, '&nav=1'), o = {}
+    await page.evaluate(() => window.L3.whole()); o.load = await vis(page)
+    for (const body of ['Earth', 'Jupiter']) {
+      await page.evaluate(async (b) => window.L3.landed(b), body)
+      o[body + 'Focus'] = await vis(page)
+      await page.evaluate(() => window.L3.M.back()); await page.waitForTimeout(500); o[body + 'FlightOut'] = await vis(page)
+      await page.waitForTimeout(4500); o[body + 'AfterBack'] = await vis(page)
+    }
+    await page.evaluate(async () => window.L3.showMoons('Jupiter')); await page.evaluate(() => [...document.querySelectorAll('.sp2-chip')].find((c) => c.textContent.trim().startsWith('System'))?.click()); await page.waitForTimeout(600); o.chipFlight = await vis(page); await page.waitForTimeout(4500); o.afterChip = await vis(page)
+    await page.evaluate(async () => window.L3.landed('Jupiter')); await page.evaluate(() => document.querySelector('.sp2-reset').click()); await page.waitForTimeout(300); o.afterReset = await vis(page)
+    await page.evaluate(async () => window.L3.landed('Earth')); await page.evaluate(async () => window.L3.M.focusOn('Moon')); await page.waitForTimeout(6000); o.moon = await vis(page)
+    await page.evaluate(async () => window.L3.landed('Saturn')); o.saturn = await vis(page)
+    await ctx.close(); return o
+  }
+  const okBtn = (o) => o.EarthFocus && o.JupiterFocus && !o.load && !o.EarthFlightOut && !o.JupiterFlightOut && !o.EarthAfterBack && !o.JupiterAfterBack && !o.chipFlight && !o.afterChip && !o.afterReset && !o.moon && !o.saturn
+  { const o = await buttonRun(B.url); check('M8 Show moons is rendered only in the focus view of Earth and Jupiter: absent at load, during the flight back out, after Back, after the System chip, after Reset, for the Moon and Saturn', okBtn(o), JSON.stringify(o)) }
+  if (Cb) { const o = await buttonRun(Cb.url); check('CONTROL M8: a build where the button shows on the whole-system view FAILS these checks', !okBtn(o) && o.load, JSON.stringify(o)) }
+
+  // ---- T1 tail geometry (1280x800 whole-system view, rings off) ----
+  async function tailRun(url, shift = [0, 0]) {
+    const { ctx, page } = await open(url, '&nav=0')
+    const r = await page.evaluate((shift) => { const L = window.L3, G = window.TG; L.whole(); const trs = G.planetTruth(); G.shoot('tails'); return { rows: trs.map((t) => ({ name: t.name, ...G.measure(t, shift) })), stray: G.strays(trs), trs: trs.map((t) => ({ name: t.name, R: t.R })) } }, shift)
+    await ctx.close(); return r
+  }
+  const T1 = await tailRun(B.url)
+  const full = T1.rows.filter((r) => r.ramp >= 0.95), partial = T1.rows.filter((r) => r.ramp > 0.05 && r.ramp < 0.95), none = T1.rows.filter((r) => r.ramp <= 0.05)
+  console.log('  radii (px): ' + T1.rows.map((r) => `${r.name} ${f2(r.R)} (tail ${f2(r.len)}, ramp ${f2(r.ramp)})`).join('; '))
+  check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 1.5 px of 6 + 0.14 R', [...full, ...partial].every((r) => r.cover >= 0.97 && Math.abs(r.end - r.len) <= 1.5), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
+  check('T1 no stray tail pixels beyond 1.6 px of an expected path', T1.stray.n === 0, `${T1.stray.n} stray lit pixels ${JSON.stringify(T1.stray.ex)}`)
+  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && Math.abs(r.v[1] / r.v[0] - 0.55 / 0.9) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.2 / 0.9) <= 0.1
+  check('T1 opacity in three monotonic steps, about 0.9, 0.55, 0.2 (ratios 0.61 and 0.22 of the first within 0.15 and 0.1)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
+  { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || Math.abs(r.end - r.len) > 1.5)
+    check('CONTROL T1: a tail 3 px off the path FAILS the path check', bad.length >= 3, `${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
+  if (Cs) { const o = await tailRun(Cs.url), f = o.rows.filter((r) => r.ramp >= 0.95); check('CONTROL T1: uniform tail opacity FAILS the steps check', !(f.length >= 3 && f.every(stepOk)), f.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; ')) }
+
+  // ---- T2 ramp ----
+  async function rampRun(url) {
+    const { ctx, page } = await open(url, '&nav=0')
+    const out = await page.evaluate(() => {
+      const L = window.L3, G = window.TG, w0 = L.whole0(), rows = []
+      for (const k of [1, 0.6, 0.4, 0.3, 0.22, 0.16, 0.12, 0.09, 0.07, 0.055, 0.04, 0.03]) {
+        L.state({ ...w0, dist: w0.dist * k }); const trs = G.planetTruth(); G.shoot('tails')
+        for (const t of trs) { if (!['Mercury', 'Venus', 'Earth', 'Mars'].includes(t.name)) continue; const m = G.measure(t); let ink = 0; for (const p of t.dense) ink += Math.max(0, G.peak3(p.x, p.y)); const b = t.dense[0]; let near = 0; for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) if (G.lumAt(Math.round(b.x) + x, Math.round(b.y) + y) >= 2) near++; rows.push({ k, name: t.name, R: t.R, ramp: t.ramp, v1: m.v[0], near }) }
+      }
+      return rows
+    })
+    await ctx.close(); return out
+  }
+  const R2 = await rampRun(B.url)
+  const vmax = {}; for (const r of R2) if (r.R >= 40) vmax[r.name] = Math.max(vmax[r.name] ?? 0, r.v1)
+  const low = R2.filter((r) => r.R < 9), mid = R2.filter((r) => r.R >= 12 && r.R <= 38 && vmax[r.name]), high = R2.filter((r) => r.R >= 42 && vmax[r.name])
+  check('T2 ramp: no tail pixels on any orbit under 10 px radius; full tail from 40 px; in between the first step follows smoothstep(10, 40) within 0.15', low.length > 3 && low.every((r) => r.near === 0) && high.length > 3 && high.every((r) => Math.abs(r.v1 / vmax[r.name] - 1) <= 0.12) && mid.length > 3 && mid.every((r) => Math.abs(r.v1 / vmax[r.name] - r.ramp) <= 0.15),
+    `${low.length} cells under 9 px (lit pixels ${low.reduce((a, r) => a + r.near, 0)}); ${high.length} cells at 42 px and over (worst ${f2(Math.max(...high.map((r) => Math.abs(r.v1 / vmax[r.name] - 1))))} off full); ${mid.length} cells between (worst ${f2(Math.max(...mid.map((r) => Math.abs(r.v1 / vmax[r.name] - r.ramp))))} off the ramp)`)
+  if (Cr) { const o = await rampRun(Cr.url), lo = o.filter((r) => r.R < 9); check('CONTROL T2: tails on every orbit FAIL the no-tail-under-10-px check', lo.some((r) => r.near > 0), `${lo.filter((r) => r.near > 0).length} of ${lo.length} cells show a tail under 9 px`) }
+
+  // ---- T3 clutter at the whole-system view, 1280 and 390 px ----
+  async function clutter(url, w, h) {
+    const { ctx, page } = await open(url, '&nav=1', w, h)
+    const r = await page.evaluate(() => {
+      const L = window.L3, G = window.TG; L.whole(); const trs = G.planetTruth(); G.shoot('tails')
+      L.M.view.setLayers({ markers: true, sun: true }); // labels come from the mounted view; read them after a normal draw
+      const rects = [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden).map((e) => { const b = e.getBoundingClientRect(), hb = document.getElementById('host').getBoundingClientRect(); return { name: e.textContent, r: [b.left - hb.left, b.top - hb.top, b.right - hb.left, b.bottom - hb.top] } })
+      const nav = document.querySelector('.sp2-nav'), hb = document.getElementById('host').getBoundingClientRect(), nb = nav && nav.getBoundingClientRect(), navR = nb ? [nb.left - hb.left, nb.top - hb.top, nb.right - hb.left, nb.bottom - hb.top] : null
+      const marks = L.planets.map((p) => ({ name: p.name, p: L.projF(p.pos) })), sun = L.projF([0, 0, 0])
+      G.shoot('tails'); // draw again with tails alone for the pixel reads (the label rects above are from the DOM)
+      const mask = trs.map((t) => t.dense), W = L.W, H = L.H, res = { marker: 99, sun: 99, label: 99, nav: 99, n: 0 }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (G.lumAt(x, y) < 3) continue
+        let own = -1, bd = 1.7; trs.forEach((t, i) => { for (const p of t.dense) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; own = i } } })
+        if (own < 0) continue
+        res.n++
+        marks.forEach((m, i) => { if (i !== own && m.p) res.marker = Math.min(res.marker, Math.hypot(m.p[0] - x, m.p[1] - y)) })
+        if (sun) res.sun = Math.min(res.sun, Math.hypot(sun[0] - x, sun[1] - y))
+        for (const l of rects) if (l.name !== trs[own].name) res.label = Math.min(res.label, G.rectDist(x, y, l.r))
+        if (navR) res.nav = Math.min(res.nav, G.rectDist(x, y, navR))
+      }
+      return res
+    })
+    await ctx.close(); return r
+  }
+  for (const [w, h] of [[1280, 800], [390, 844]]) {
+    const c = await clutter(B.url, w, h)
+    check(`T3 clutter (${w} px wide whole-system view): no tail pixel within 12 px of another planet's marker, the Sun, a label or the chip bar`, c.n > 0 && c.marker >= 12 && c.sun >= 12 && c.label >= 12 && c.nav >= 12, `${c.n} tail pixels; nearest: marker ${f2(c.marker)}, Sun ${f2(c.sun)}, label ${f2(c.label)}, chip bar ${f2(c.nav)} px`)
+    if (Cr && w === 1280) { const o = await clutter(Cr.url, w, h); check('CONTROL T3: tails on every orbit FAIL the clutter check', !(o.marker >= 12 && o.sun >= 12 && o.label >= 12 && o.nav >= 12), `nearest: marker ${f2(o.marker)}, Sun ${f2(o.sun)}, label ${f2(o.label)}, chip bar ${f2(o.nav)} px`) }
+  }
+
+  // ---- T4 brightness ----
+  {
+    const { ctx, page } = await open(B.url, '&nav=0')
+    const r = await page.evaluate(() => {
+      const L = window.L3, G = window.TG, P = L.M.view.parts; L.whole(); L.M.draw()
+      const alphas = P.orbits.map((o, i) => { const a = o.obj.geometry.attributes.color.array, n = o.obj.geometry.drawRange.count * 4; let lo = 9; for (let j = 3; j < n; j += 4) lo = Math.min(lo, a[j]); return { name: L.planets[i].name, a: lo } })
+      G.shoot('both'); L.M.view.setLayers({ markers: false })
+      const bright = L.planets.map((p) => { const s = L.projF(p.pos); let best = [0, 0, 0], bl = -1; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { if (Math.hypot(x, y) > 6) continue; const c = L.rgb(Math.round(s[0]) + x, Math.round(s[1]) + y), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; if (l > bl) { bl = l; best = c } } return { name: p.name, ring: best, s } })
+      L.M.view.setLayers({ grid: true, markers: true, sun: true, bodies: true }); P.orbits.forEach((o) => { o.obj.material.opacity = 1 }); P.tails.forEach((t) => { t.obj.material.opacity = 1 }); L.M.draw(); L.snap()
+      return { alphas, bright: bright.map((b) => ({ name: b.name, ring: b.ring, core: L.rgb(Math.round(b.s[0]), Math.round(b.s[1])) })) }
+    })
+    check('T4 ring opacity: 0.26 on every orbit (at least 0.24), 0.20 on the two innermost (Mercury, Venus)', r.alphas.every((x) => (['Mercury', 'Venus'].includes(x.name) ? Math.abs(x.a - 0.2) < 0.02 : x.a >= 0.24)), r.alphas.map((x) => `${x.name} ${f2(x.a)}`).join(', '))
+    check('T4 marker core contrast against the brightest overlapping ring or tail at least 3:1', r.bright.every((b) => contrast(b.core, b.ring) >= 3), r.bright.map((b) => `${b.name} ${f2(contrast(b.core, b.ring))}`).join(', '))
+    await ctx.close()
+  }
+
+  // ---- T5 the moons' tails and the dimmed other orbits in the Show moons view ----
+  for (const [host, w, h] of [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844]]) {
+    const { ctx, page } = await open(B.url, '&nav=0', w, h)
+    const r = await page.evaluate(async (host) => {
+      const L = window.L3, G = window.TG; await L.showMoons(host); L.M.draw()
+      const P = L.M.view.parts, dimmed = P.orbits.map((o, i) => ({ name: L.planets[i].name, op: o.obj.material.opacity })), ringA = 0.26
+      const trs = G.moonTruth(host); G.shoot('tails')
+      const rows = trs.map((t) => ({ name: t.name, ...G.measure(t) })), stray = G.strays(trs)
+      const sat = L.M.view.bodies.sats.filter((s) => s.host === host).map((s) => { const a = s.line.obj.geometry.attributes.color.array, n = s.line.obj.geometry.drawRange.count * 4; let lo = 9; for (let j = 3; j < n; j += 4) lo = Math.min(lo, a[j]); return lo })
+      return { dimmed, ringA, rows, stray, sat }
+    }, host)
+    const sel = r.rows.filter((x) => x.ramp > 0.5)
+    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 1.5 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && Math.abs(x.end - x.len) <= 1.5 && x.v[0] > 0 && x.v[1] <= x.v[0] && x.v[2] <= x.v[1]) && r.stray.n === 0, r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
+    check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.26 (at least 0.24); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.24) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
+    if (w === 1280 && host === 'Jupiter') {
+      const back = await page.evaluate(async () => { const L = window.L3, P = L.M.view.parts; document.querySelector('.sp2-moons').click(); await new Promise((q) => setTimeout(q, 150)); const during = P.orbits.map((o) => o.obj.material.opacity); for (let i = 0; i < 100 && L.M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)); return { during, after: P.orbits.map((o) => o.obj.material.opacity) } })
+      check('T5 other orbits restored to full opacity at the start of the Hide moons flight and after it', back.during.every((v) => v === 1) && back.after.every((v) => v === 1), `during ${back.during.map(f2).join('/')}; after ${back.after.map(f2).join('/')}`)
+    }
+    await ctx.close()
+  }
+  check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
+} finally { await browser.close(); for (const d of servers) await d.close() }
+const failed = results.filter((r) => !r.ok)
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`)
+if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ results, errors }, null, 2))
+process.exit(failed.length ? 1 : 0)
