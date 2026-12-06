@@ -22,6 +22,8 @@ let img = null
 const lum = (i) => 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]
 // The site's .btn display rule (src/index.css, not loaded here) beats the hidden attribute; the harness carries it so a hidden button is judged as the page renders it.
 document.head.append(Object.assign(document.createElement('style'), { textContent: '.btn{display:inline-flex}' }))
+// L2: ?sky=0 keeps the star backdrop off (the gates whose detectors compare pixels against the clear colour)
+if (q.get('sky') === '0') Object.defineProperty(M.view.layers, 'sky', { get: () => null, set: () => {} })
 window.L3 = {
   M, W, H, world, dpr: DPR,
   /** L2: hide (false) or restore (true) the star backdrop; the part-isolating shots hide it. */

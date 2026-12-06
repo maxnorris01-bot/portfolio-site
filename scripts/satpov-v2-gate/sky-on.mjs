@@ -10,8 +10,9 @@ const launch = chromium.launch.bind(chromium)
 chromium.launch = async (...a) => {
   const b = await launch(...a), nc = b.newContext.bind(b)
   b.newContext = async (...x) => {
-    const ctx = await nc(...x), route = ctx.route.bind(ctx)
-    ctx.route = async (pat, h, o) => { await route(pat, h, o); if (typeof pat === 'string' && pat.includes('tigris')) await route('**/stars/v1/glow-o7.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow })) }
+    const ctx = await nc(...x), route = ctx.route.bind(ctx), serve = () => route('**/stars/v1/glow-o7.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }))
+    await serve() // gates that register no bucket route of their own
+    ctx.route = async (pat, h, o) => { await route(pat, h, o); if (typeof pat === 'string' && pat.includes('tigris')) await serve() } // and again after one that does (the later route wins)
     return ctx
   }
   return b

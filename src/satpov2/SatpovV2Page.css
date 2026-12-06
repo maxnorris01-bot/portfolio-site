@@ -358,3 +358,8 @@
   font-size: 11px;
   pointer-events: none;
 }
+
+/* L2: no sky credit while the Earth hand-off hides the canvas (the globe engine draws its own sky). */
+.sp2-canvas[style*='hidden'] ~ .sp2-skycredit {
+  display: none;
+}
