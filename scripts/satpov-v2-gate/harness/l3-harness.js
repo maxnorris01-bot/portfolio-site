@@ -87,7 +87,7 @@ window.L3 = {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2
     let last = 0, miss = 0, cover = 0, tot = 0
     for (const p of tr.dense) { if (p.s > tr.len + 1e-9) break; tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
-    const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return peakLin(b.x + shift[0], b.y + shift[1]) }
+    const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return peak3(b.x + shift[0], b.y + shift[1]) }
     return { R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
   }
   /** Lit pixels (above 3) farther than 1.6 px from every expected path: strays. Returns the count and the lit pixels' owners. */
