@@ -137,7 +137,7 @@ window.L3 = {
 window.FT = {
   /** The tail's level now (fade times ramp; 1 when the older build has no level), from whichever object draws it. */
   level(name) {
-    const v = L3.M.view, i = L3.planets.findIndex((p) => p.name === name), t = v.parts.tails[i], own = v.bodies?.ownTail?.(name)
+    const v = L3.M.view, i = L3.planets.findIndex((p) => p.name === name), t = v.parts.tails[i], own = v.frames?.planet === name ? v.bodies?.ownTail?.(name) : null // a planet's own tail is drawn only while its pass is active; the object keeps its last values after that
     const solar = t.obj.visible ? (t.level ?? 1) : 0, mine = own && own.obj.visible ? own.level : 0
     return Math.max(solar, mine)
   },
