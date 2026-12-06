@@ -141,11 +141,11 @@ try {
   if (opt('--ctl-nodispose')) { const C = await s9((await srv(opt('--ctl-nodispose'), 4705)).url); check('CONTROL S9: a build without the sky dispose FAILS (buffers and textures grow beyond main)', !ok9(C), JSON.stringify(C)) }
   // ---- S3 dim and quiet: with the sky ON, every orbit ring, tail head and marker core, and every label, keeps its contrast against the LOCAL background (the sky behind it) ----
   // Rules as bright.mjs (WCAG relative luminance, device pixel ratio 2): rings 3:1, tail heads 4.5:1, marker cores 7:1; labels 4.5:1.
-  async function s3(url, master) {
+  async function s3(url, master, extra = {}) {
     const { ctx, page } = await open(url, { w: 1280, h: 640, dpr: 2, nav: 1 })
-    const r = await page.evaluate((master) => {
+    const r = await page.evaluate(([master, extra]) => {
       const L = window.L3, G = window.TG, S = L.dpr, M = L.M, V = M.view, sky = window.__sky
-      sky.settings.backdrop.master = master
+      sky.settings.backdrop.master = master; Object.assign(sky.settings.backdrop, extra)
       const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
       const rel = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
       L.whole(); M.draw()
@@ -161,12 +161,13 @@ try {
       const cores = L.planets.map((p, i) => ({ name: p.name, c: (peak(marks[i][0], marks[i][1], 3) + 0.05) / (localBg(marks[i][0], marks[i][1]) + 0.05) }))
       const labels = [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden).map((e) => { const b = e.getBoundingClientRect(), h = document.getElementById('host').getBoundingClientRect(), col = getComputedStyle(e).color.match(/\d+/g).map(Number); let m = 0; for (let y = b.top - h.top; y < b.bottom - h.top; y += 2) for (let x = b.left - h.left; x < b.right - h.left; x += 2) m = Math.max(m, localBg(x, y, 0)); return { name: e.textContent, c: (rel(col) + 0.05) / (m + 0.05) } })
       let bgMax = 0, bgSum = 0; for (let i = 0; i < bg.a.length; i += 7) { bgMax = Math.max(bgMax, bg.a[i]); bgSum += bg.a[i] } return { rings, tails, cores, labels, bgMean: bgSum / (bg.a.length / 7), bgMax }
-    }, master)
+    }, [master, extra])
     await ctx.close(); return r
   }
   const s3ok = (r) => r.rings.filter((x) => x.n >= 10).length >= 4 && r.rings.filter((x) => x.n >= 10).every((x) => x.c >= 3) && // the four inner rings have too few samples clear of the Sun at the whole-system view (bright.mjs measures them in the inner view)
      r.tails.every((x) => x.c >= 4.5) && r.cores.every((x) => x.c >= 7) && r.labels.every((x) => x.c >= 4.5)
   const lowest = (r) => `rings ${f2(Math.min(...r.rings.filter((x) => x.n >= 10).map((x) => x.c)))}, tail heads ${f2(Math.min(...r.tails.map((x) => x.c)))}, marker cores ${f2(Math.min(...r.cores.map((x) => x.c)))}, labels ${f2(Math.min(...r.labels.map((x) => x.c)))}; sky luminance mean ${r.bgMean.toFixed(4)}, max ${r.bgMax.toFixed(4)}`
+  if (opt('--measure')) { const v = JSON.parse(args[args.indexOf('--measure') + 1]), r = await s3(B.url, v.master ?? 1, v); console.log('MEASURE at ' + JSON.stringify(v)); console.log(JSON.stringify({ rings: r.rings, tails: r.tails, cores: r.cores, labels: r.labels, bgMean: r.bgMean, bgMax: r.bgMax })); process.exit(0) }
   const lim = []
   for (const m of [1, 1.5, 2, 2.5, 3, 4, 6, 12]) { const r = await s3(B.url, m); lim.push([m, s3ok(r), lowest(r)]); console.log(`  sky master ${m}: ${s3ok(r) ? 'passes' : 'FAILS'} (lowest contrast: ${lowest(r)})`) }
   check('S3 with the sky on at the starting levels, every ring (3:1), tail head (4.5:1), marker core (7:1) and label (4.5:1) keeps its contrast against the local sky behind it (DPR 2)', lim[0][1], lim[0][2])
