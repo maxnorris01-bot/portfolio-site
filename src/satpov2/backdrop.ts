@@ -51,7 +51,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     const points = new THREE.Points(sg, sm); points.frustumCulled = false
     // glow: a longitude-latitude map built in slices
     const gdat = new Uint8Array(GW * GH * 4)
-    for (let y = 0; y < GH; y += 32) { fillGlowRows(raw, gdat, GW, GH, y, Math.min(GH, y + 32)); await new Promise((r) => setTimeout(r, 0)) }
+    for (let y = 0; y < GH; y += 32) { fillGlowRows(raw, gdat, GW, GH, y, Math.min(GH, y + 32)); await new Promise((r) => setTimeout(r, 0)); if (!host.isConnected) return }
     const tex = new THREE.DataTexture(gdat, GW, GH, THREE.RGBAFormat, THREE.UnsignedByteType)
     tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true
     const gm = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, toEq: { value: sceneToEq }, gain: { value: 1 }, cap: { value: 1 } }, vertexShader: GLOW_V, fragmentShader: GLOW_F, side: THREE.BackSide, depthTest: false, depthWrite: false })
@@ -78,6 +78,9 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     }
     if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere }
     if (!host.isConnected) { bd.dispose(); return }
+    // Leaving the page removes the host: free the sky's GPU memory then (the page's own teardown does not know about it).
+    const obs = new MutationObserver(() => { if (!host.isConnected) { obs.disconnect(); bd.dispose() } })
+    obs.observe(document.body, { childList: true, subtree: true })
     view.layers.sky = bd; redraw()
   } catch (e) {
     if (import.meta.env.DEV) console.warn('backdrop:', e)

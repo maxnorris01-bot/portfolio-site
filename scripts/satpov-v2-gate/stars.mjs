@@ -1,5 +1,6 @@
-// SatPOV v2 L2 gate: the star and Milky Way backdrop (S1 frame, S2 at infinity, S4 fallback, S6 data and counts).
-//   PLAYWRIGHT_DIR=... node scripts/satpov-v2-gate/stars.mjs [--ctl-unrot <tree>] [--ctl-attached <tree>] [--json file]
+// SatPOV v2 L2 gate: the star and Milky Way backdrop (S1 frame, S2 at infinity, S4 fallback, S6 data and counts, S9 dispose).
+//   PLAYWRIGHT_DIR=... node scripts/satpov-v2-gate/stars.mjs [--ctl-unrot <tree>] [--ctl-attached <tree>] [--ctl-atlas <tree>] [--ctl-nodispose <tree>] [--json file]
+// Sources (S6, amended): the 118,217 Hipparcos stars come from the site's own static public/data/stars/hipparcos.bin (same origin, the file the Earth view already uses); the glow comes from stars/v1/glow-o7.jpg in the bucket (read only).
 // The bucket answers only the production origin, so the gate serves the glow atlas from /tmp/glow-o7.jpg (a read of stars/v1/glow-o7.jpg; nothing is written to the bucket).
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
@@ -51,7 +52,10 @@ const s1 = async (url) => {
     const all = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) all.push([lum(x, y), x, y]); all.sort((a, b) => b[0] - a[0]); const top = all.slice(0, Math.floor(all.length * 0.01)); let cx = 0, cy = 0, cz = 0
     for (const [, x, y] of top) { const e = eq(x, y), c = Math.cos(e.dec * Math.PI / 180); cx += c * Math.cos(e.ra * Math.PI / 180); cy += c * Math.sin(e.ra * Math.PI / 180); cz += Math.sin(e.dec * Math.PI / 180) }
     const l = Math.hypot(cx, cy, cz)
-    return { gp: f(192.85948, 27.12825), gc: f(266.40499, -28.93617), worst, peak: eq(bx, by), top1: [cx / l, cy / l, cz / l], texel: eq(all[0][1], all[0][2]), n: S.cat.count } })
+    // glow within 5 degrees of the galactic plane against the mean beyond 30 degrees of it (galactic latitude from the pole's direction)
+    const sp = Math.sin(27.12825 * Math.PI / 180), cp = Math.cos(27.12825 * Math.PI / 180); let near = 0, nn = 0, far = 0, nf = 0
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const e = eq(x, y), dec = e.dec * Math.PI / 180, b = Math.asin(Math.sin(dec) * sp + Math.cos(dec) * cp * Math.cos((e.ra - 192.85948) * Math.PI / 180)) * 180 / Math.PI, v = lum(x, y); if (Math.abs(b) < 5) { near += v; nn++ } else if (Math.abs(b) > 30) { far += v; nf++ } }
+    return { gp: f(192.85948, 27.12825), gc: f(266.40499, -28.93617), worst, peak: eq(bx, by), top1: [cx / l, cy / l, cz / l], texel: eq(all[0][1], all[0][2]), plane: (near / nn) / (far / nf), n: S.cat.count } })
   await ctx.close(); return r
 }
 try {
@@ -59,8 +63,11 @@ try {
   // ---- S1 ----
   const r1 = await s1(B.url), eg = ang(r1.gc, truthScene(...GC)), ep = ang(r1.gp, truthScene(...GP)), peak = ang(dir(r1.peak.ra, r1.peak.dec), dir(...GC))
   check('S1 frame: the galactic pole and centre land within 0.1 degrees of the ecliptic-frame truth (computed here from the J2000 obliquity); the catalogue stars use the same rotation', eg <= 0.1 && ep <= 0.1 && r1.worst < 1e-3, `centre ${f2(eg)} deg, pole ${f2(ep)} deg, star buffer vs rotation ${r1.worst.toExponential(1)} units, ${r1.n} stars`)
-  check('S1 the brightest region of the glow atlas lies within 3 degrees of the galactic centre', peak <= 3, `the brightest 3-degree box is at RA ${f2(r1.peak.ra)} Dec ${f2(r1.peak.dec)}, ${f2(peak)} deg from the centre; the centroid of the brightest 1% of the map is ${f2(ang(r1.top1, dir(...GC)))} deg from it; the single brightest texel is ${f2(ang(dir(r1.texel.ra, r1.texel.dec), dir(...GC)))} deg from it`)
+  // Amendment (labelled): the old rule, the brightest region within 3 degrees of the galactic centre, was wrong. Dust hides the centre in visible light, so the atlas peak sits in the Sagittarius bulge, 7.34 degrees away.
+  const glowOk = (r) => ang(dir(r.texel.ra, r.texel.dec), dir(...GC)) <= 10 && r.plane >= 5
+  check('S1 glow (amended): the atlas\'s brightest texel lies within 10 degrees of the galactic centre and the glow within 5 degrees of the galactic plane is at least 5 times the mean beyond 30 degrees of it', glowOk(r1), `brightest texel ${f2(ang(dir(r1.texel.ra, r1.texel.dec), dir(...GC)))} deg from the centre; plane glow ${f2(r1.plane)} times the high-latitude mean`)
   if (opt('--ctl-unrot')) { const c = await s1((await srv(opt('--ctl-unrot'), 4702)).url), ce = ang(c.gc, truthScene(...GC)), cp = ang(c.gp, truthScene(...GP)); check('CONTROL S1: the unrotated backdrop FAILS the frame check', ce > 0.1 || cp > 0.1, `centre ${f2(ce)} deg, pole ${f2(cp)} deg`) }
+  if (opt('--ctl-atlas')) { const c = await s1((await srv(opt('--ctl-atlas'), 4704)).url); check('CONTROL S1 glow: an unrotated atlas (its columns shifted a quarter turn) FAILS', !glowOk(c), `brightest texel ${f2(ang(dir(c.texel.ra, c.texel.dec), dir(...GC)))} deg from the centre; plane ratio ${f2(c.plane)}`) }
   // ---- S2 ----
   const s2 = async (url) => {
     const { ctx, page } = await open(url)
@@ -100,6 +107,35 @@ try {
     check('S6 first paint of the backdrop fetches at most 2 MB (Hipparcos stars and the glow atlas only; stars/v1/ read only)', total <= 2e6 && Object.keys(bytes).length === 2, `${Object.entries(bytes).map(([k, v]) => `${k} ${v} B`).join(', ')}; total ${total} B`)
     const m = await open(B.url, { w: 390, h: 844, mobile: true }), nm = await m.page.evaluate(() => window.__sky.points.geometry.attributes.position.count); await m.ctx.close()
     check('S6 whole-system star counts: 118,217 on a desktop (cap 150,000), 50,000 on a phone (cap 50,000)', n <= 150000 && nm <= 50000, `desktop ${n}, phone ${nm}`) }
+  // ---- S9 dispose: leave /satpov-v2 and come back three times ----
+  const INIT = () => {
+    const g = (window.__gl = { buf: 0, tex: 0, ctxs: [], draws: 0 })
+    for (const P of [WebGL2RenderingContext.prototype, WebGLRenderingContext.prototype]) {
+      for (const [mk, del, key] of [['createBuffer', 'deleteBuffer', 'buf'], ['createTexture', 'deleteTexture', 'tex']]) {
+        const a = P[mk], b = P[del]; P[mk] = function (...x) { g[key]++; return a.apply(this, x) }; P[del] = function (o, ...x) { if (o) g[key]--; return b.call(this, o, ...x) }
+      }
+    }
+    const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...x) { const c = gc.call(this, t, ...x); if (c && /webgl/.test(t) && !g.ctxs.includes(c)) g.ctxs.push(c); return c }
+    const raf = window.requestAnimationFrame; window.requestAnimationFrame = (cb) => raf((t) => { if (cb.name === 'draw') g.draws++; cb(t) })
+  }
+  async function s9(url) {
+    const origin = new URL(url).origin, ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage(), cyc = []
+    await ctx.addInitScript(INIT)
+    await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => (r.request().url().includes('glow-o7') ? r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }) : r.fulfill({ status: 404, body: '' })))
+    page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|CORS/.test(m.text())) errors.push('console: ' + m.text()) })
+    await page.goto(`${origin}/?t=2026-01-01T00:00:00Z`, { waitUntil: 'load' }); await page.waitForSelector('main')
+    for (let c = 0; c < 3; c++) {
+      await page.evaluate(() => { window.__sky = undefined })
+      await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas'); await page.waitForFunction(() => window.__sky, null, { timeout: 60000 }); await page.waitForTimeout(800)
+      const d0 = await page.evaluate(() => window.__gl.draws)
+      await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live'); await page.waitForTimeout(1500)
+      cyc.push(await page.evaluate((d0) => ({ buf: window.__gl.buf, tex: window.__gl.tex, alive: window.__gl.ctxs.filter((x) => !x.isContextLost()).length, drawsAfter: window.__gl.draws - d0 }), d0))
+    }
+    await ctx.close(); return cyc
+  }
+  const S9 = await s9(B.url), grow = (k) => S9[2][k] - S9[0][k]
+  check('S9 dispose: three visits to /satpov-v2 leave no growth in live buffers or textures, no animation frame after leaving, at most 2 live WebGL contexts', grow('buf') <= 0 && grow('tex') <= 0 && S9.every((c) => c.drawsAfter === 0 && c.alive <= 2), JSON.stringify(S9))
+  if (opt('--ctl-nodispose')) { const C = await s9((await srv(opt('--ctl-nodispose'), 4705)).url); check('CONTROL S9: a build without the sky\'s dispose FAILS (buffers and textures grow)', C[2].buf - C[0].buf > 0 || C[2].tex - C[0].tex > 0, JSON.stringify(C)) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)
