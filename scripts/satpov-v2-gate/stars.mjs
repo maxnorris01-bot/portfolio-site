@@ -126,7 +126,7 @@ try {
     await page.goto(`${origin}/?t=2026-01-01T00:00:00Z`, { waitUntil: 'load' }); await page.waitForSelector('main')
     for (let c = 0; c < 3; c++) {
       await page.evaluate(() => { window.__sky = undefined })
-      await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas'); await page.waitForFunction(() => window.__sky, null, { timeout: 60000 }); await page.waitForTimeout(800)
+      await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas'); await page.waitForFunction(() => window.__sky, null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(1500) // main has no sky: only the wait
       const d0 = await page.evaluate(() => window.__gl.draws)
       await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live'); await page.waitForTimeout(1500)
       cyc.push(await page.evaluate((d0) => ({ buf: window.__gl.buf, tex: window.__gl.tex, alive: window.__gl.ctxs.filter((x) => !x.isContextLost()).length, drawsAfter: window.__gl.draws - d0 }), d0))
