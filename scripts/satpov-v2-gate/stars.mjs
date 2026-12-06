@@ -46,7 +46,12 @@ const s1 = async (url) => {
     // the glow's brightest region (3x3 texel mean of luminance) in equatorial coordinates
     const W = S.GW, H = S.GH, d = S.glow, lum = (x, y) => { const o = (((y + H) % H) * W + ((x + W) % W)) * 4; return 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] }
     let best = -1, bx = 0, by = 0; for (let y = 4; y < H - 4; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) s += lum(x + i, y + j); if (s > best) { best = s; bx = x; by = y } }
-    return { gp: f(192.85948, 27.12825), gc: f(266.40499, -28.93617), worst, peak: { ra: (((0.5 - (bx + 0.5) / W) * 360) % 360 + 360) % 360, dec: ((by + 0.5) / H) * 180 - 90 }, n: S.cat.count } })
+    const eq = (x, y) => ({ ra: (((0.5 - (x + 0.5) / W) * 360) % 360 + 360) % 360, dec: ((y + 0.5) / H) * 180 - 90 })
+    // the centroid of the brightest 1% of the map (on the sphere, weighted by cos(dec)), and the single brightest texel
+    const all = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) all.push([lum(x, y), x, y]); all.sort((a, b) => b[0] - a[0]); const top = all.slice(0, Math.floor(all.length * 0.01)); let cx = 0, cy = 0, cz = 0
+    for (const [, x, y] of top) { const e = eq(x, y), c = Math.cos(e.dec * Math.PI / 180); cx += c * Math.cos(e.ra * Math.PI / 180); cy += c * Math.sin(e.ra * Math.PI / 180); cz += Math.sin(e.dec * Math.PI / 180) }
+    const l = Math.hypot(cx, cy, cz)
+    return { gp: f(192.85948, 27.12825), gc: f(266.40499, -28.93617), worst, peak: eq(bx, by), top1: [cx / l, cy / l, cz / l], texel: eq(all[0][1], all[0][2]), n: S.cat.count } })
   await ctx.close(); return r
 }
 try {
@@ -54,7 +59,7 @@ try {
   // ---- S1 ----
   const r1 = await s1(B.url), eg = ang(r1.gc, truthScene(...GC)), ep = ang(r1.gp, truthScene(...GP)), peak = ang(dir(r1.peak.ra, r1.peak.dec), dir(...GC))
   check('S1 frame: the galactic pole and centre land within 0.1 degrees of the ecliptic-frame truth (computed here from the J2000 obliquity); the catalogue stars use the same rotation', eg <= 0.1 && ep <= 0.1 && r1.worst < 1e-3, `centre ${f2(eg)} deg, pole ${f2(ep)} deg, star buffer vs rotation ${r1.worst.toExponential(1)} units, ${r1.n} stars`)
-  check('S1 the brightest region of the glow atlas lies within 3 degrees of the galactic centre', peak <= 3, `brightest at RA ${f2(r1.peak.ra)} Dec ${f2(r1.peak.dec)}, ${f2(peak)} deg from the centre`)
+  check('S1 the brightest region of the glow atlas lies within 3 degrees of the galactic centre', peak <= 3, `the brightest 3-degree box is at RA ${f2(r1.peak.ra)} Dec ${f2(r1.peak.dec)}, ${f2(peak)} deg from the centre; the centroid of the brightest 1% of the map is ${f2(ang(r1.top1, dir(...GC)))} deg from it; the single brightest texel is ${f2(ang(dir(r1.texel.ra, r1.texel.dec), dir(...GC)))} deg from it`)
   if (opt('--ctl-unrot')) { const c = await s1((await srv(opt('--ctl-unrot'), 4702)).url), ce = ang(c.gc, truthScene(...GC)), cp = ang(c.gp, truthScene(...GP)); check('CONTROL S1: the unrotated backdrop FAILS the frame check', ce > 0.1 || cp > 0.1, `centre ${f2(ce)} deg, pole ${f2(cp)} deg`) }
   // ---- S2 ----
   const s2 = async (url) => {
@@ -62,22 +67,27 @@ try {
     const out = await page.evaluate(async () => {
       const L = window.L3, S = window.__sky, M = L.M; S.sphere.visible = false
       M.view.setLayers({ grid: false, orbits: false, markers: false, sun: false, bodies: false })
-      const star = S.points.geometry.attributes.position.array, T = 0 // star 0 (the brightest)
-      const cent = () => { L.snap(); let sx = 0, sy = 0, sw = 0; const e = L.projF([star[0], star[1], star[2]].map((v) => v * 1)); // projF projects a world point: a star at infinity is a very far point along its direction
-        for (let y = Math.max(0, Math.round(e[1]) - 8); y < Math.min(L.H, Math.round(e[1]) + 8); y++) for (let x = Math.max(0, Math.round(e[0]) - 8); x < Math.min(L.W, Math.round(e[0]) + 8); x++) { const c = L.rgb(x, y), w = Math.max(0, c[0] + c[1] + c[2] - 40); sx += x * w; sy += y * w; sw += w } return sw > 0 ? [sx / sw, sy / sw, sw] : null }
+      const P = S.points.geometry.attributes.position.array, base = L.whole0()
+      const at = (i) => { const p = M.pose().pos, d = [P[i * 3] / 50, P[i * 3 + 1] / 50, P[i * 3 + 2] / 50]; return L.projF([p[0] + d[0] * 1e7, p[1] + d[1] * 1e7, p[2] + d[2] * 1e7]) } // a point 1e7 AU out along the star's direction: the direction's own screen position
+      M.setState({ ...base, dist: 54, target: [0, 0, 0] }); M.draw()
+      let pick = 0, best = 1e9; for (let i = 0; i < 300; i++) { const e = at(i); if (e && e[0] > 60 && e[0] < L.W - 60 && e[1] > 60 && e[1] < L.H - 60 && Math.hypot(e[0] - L.W / 2, e[1] - L.H / 2) < best) { best = Math.hypot(e[0] - L.W / 2, e[1] - L.H / 2); pick = i } }
+      const cent = () => { L.snap(); const e = at(pick); let sx = 0, sy = 0, sw = 0
+        for (let y = Math.round(e[1]) - 7; y <= Math.round(e[1]) + 7; y++) for (let x = Math.round(e[0]) - 7; x <= Math.round(e[0]) + 7; x++) { const c = L.rgb(x, y), w = Math.max(0, c[0] + c[1] + c[2] - 40); sx += x * w; sy += y * w; sw += w }
+        return sw > 0 ? [sx / sw, sy / sw, e[0], e[1]] : null }
       const res = []
-      // the same view orientation (az, el) from different distances and targets, and during a flight
-      for (const [dist, tx] of [[54, 0], [12, 3], [5, -2], [30, 1]]) { const s = L.whole0(); M.setState({ ...s, dist, target: [tx, 0, tx * 0.5] }); M.draw(); res.push(cent()) }
-      return res
+      // the same view orientation (az, el) from different distances and targets: a star at infinity does not move
+      for (const [dist, tx] of [[54, 0], [30, 3], [12, -3], [6, 1]]) { M.setState({ ...base, dist, target: [tx, 0, tx * 0.5] }); M.draw(); res.push(cent()) }
+      return { res, pick }
     })
     await ctx.close(); return out
   }
   console.log('  (S2 measures the star at its rendered position under the same view orientation from four different distances and targets)')
+  const still = (o) => o.res.every(Boolean) && o.res.every((p) => Math.hypot(p[0] - o.res[0][0], p[1] - o.res[0][1]) <= 0.15 && Math.hypot(p[0] - p[2], p[1] - p[3]) <= 1)
   const o = await s2(B.url)
-  console.log('  star positions: ' + JSON.stringify(o.map((p) => p && p.slice(0, 2).map(f2))))
-  check('S2 at infinity: the same orientation from four distances and targets leaves the star pixel unmoved (0.15 px, 0.01 degrees at 60 degrees over 800 px)', o.every(Boolean) && o.every((p) => Math.hypot(p[0] - o[0][0], p[1] - o[0][1]) <= 0.15), '')
-  if (opt('--ctl-attached')) { const c = await s2((await srv(opt('--ctl-attached'), 4703)).url); check('CONTROL S2: a backdrop attached to the scene FAILS (the star moves)', !(c.every(Boolean) && c.every((p) => Math.hypot(p[0] - c[0][0], p[1] - c[0][1]) <= 0.15)), JSON.stringify(c.map((p) => p && p.slice(0, 2).map(f2)))) }
+  check('S2 at infinity: the same orientation from four distances and targets leaves the star where its direction projects (within 1 px) and unmoved between them (0.15 px, 0.01 degrees at 60 degrees over 800 px)', still(o), `star ${o.pick}: ${o.res.map((p) => p && p.slice(0, 2).map(f2).join(',')).join(' | ')}`)
+  if (opt('--ctl-attached')) { const c = await s2((await srv(opt('--ctl-attached'), 4703)).url); check('CONTROL S2: a backdrop attached to the scene FAILS (the star moves)', !still(c), c.res.map((p) => p && p.slice(0, 2).map(f2).join(',')).join(' | ')) }
   // ---- S4, S6 ----
+  seen.clear()
   { const { ctx, page } = await open(B.url, { block: true }), usable = await page.evaluate(async () => { await window.L3.landed('Jupiter'); return !!window.L3.M.focus && !window.__sky })
     check('S4 fallback: with the star data blocked the page stays usable on the plain sky, no thrown errors, a file is asked for at most twice', usable && errors.length === 0 && [...seen.values()].every((n) => n <= 2), `usable ${usable}; requests ${[...seen].map(([u, n]) => u.split('/').pop() + ' x' + n).join(', ')}; errors ${errors.length}`); await ctx.close() }
   { seen.clear(); const bytes = {}
