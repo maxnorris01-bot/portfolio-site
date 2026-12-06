@@ -178,6 +178,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (!moonsOn && flight) for (const hn of ['Earth', 'Jupiter']) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
     if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
     view.bodies?.setMoonsFor(moonsOn)
+    view.setDimOthers(moonsShown && focus && !flight && moonsOn ? focus.body : null) // Show moons: the other planets' orbit lines drop to 0.05
     view.render(pose)
     if (near && earth && dE <= HANDOFF_IN && !(flight && (flight.kind === 'out' || flight.moons === 'show'))) {
       if (earth.ready()) earth.handIn(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])

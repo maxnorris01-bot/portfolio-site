@@ -7,7 +7,8 @@ import { type Pose, VFOV_DEG } from './camera'
 import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
-import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors, orbitAlpha } from './look'
+import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors } from './look'
+import { RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
@@ -92,10 +93,12 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   sun.frustumCulled = false
   const sunMarker = marker(SUN_COLOR, SUN_MARKER_PX)
   const grid = lineSet(GRID_RINGS_AU.map(ringLoop), GRID_COLOR)
-  // Opacity by the fraction of the period behind the planet (vertex k is k periods/N ahead of it; the loop starts at the planet).
-  const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color), (i, n) => orbitAlpha((n - i) / n)))
+  // L3b: a flat ring on each orbit and a short tail behind the planet (tails.ts); the two innermost rings are a little fainter.
+  const ringOf = (n: string) => (n === 'Mercury' || n === 'Venus' ? RING_ALPHA_INNER : RING_ALPHA)
+  const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color), () => ringOf(p.name)))
+  const tails = world.planets.map((p) => createTail(p.orbit, dim(p.color)))
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
-  scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...markers)
+  scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
   const lineVerts = [grid, ...orbits]
 
@@ -120,6 +123,10 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     world,
     layers,
     setLayers(l: Partial<Layers>) { Object.assign(layers, l) },
+    /** Show moons: the other planets' orbit lines and tails drop to 0.05 opacity (null: all back to normal). */
+    setDimOthers(host: string | null) {
+      world.planets.forEach((p, i) => { const k = host && p.name !== host ? 0.05 / RING_ALPHA : 1; ;(orbits[i].obj.material as THREE.Material).opacity = k; ;(tails[i].obj.material as THREE.Material).opacity = k })
+    },
     setSize(w: number, h: number, pr = ratio) {
       ratio = pr
       renderer.setPixelRatio(pr)
@@ -161,10 +168,13 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       grid.obj.position.set(0, 0, 0)
       grid.obj.visible = layers.grid
       if (layers.grid) clipInto(grid, cam, f, near * 1.01)
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+      const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), pxScale = sz.y / 2 / Math.tan((fov * Math.PI) / 360)
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
         if (orbits[i].obj.visible) clipInto(orbits[i], cam, f, near * 1.01)
+        tails[i].update(cam, f, scr, pxScale, orbits[i].obj.visible)
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies
       })

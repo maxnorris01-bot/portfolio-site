@@ -335,3 +335,8 @@
 .sp2-moons {
   min-height: 44px;
 }
+
+/* The site's .btn sets display, which beats the hidden attribute: Show moons is out of the layout whenever it is hidden. */
+.sp2-moons[hidden] {
+  display: none;
+}

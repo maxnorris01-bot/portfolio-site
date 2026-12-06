@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import type { Frames, FrameId } from './frames'
 import { EARTH_FRAGMENT_SHADER, EARTH_VERTEX_SHADER } from '../globe/daynight'
 import { axesAt } from './earthaxes'
+import { RING_ALPHA, createTail, screenOf } from './tails'
 import { AMBIENT, KEY_LIGHT, MARKER_FRAGMENT, MARKER_VERTEX, clipColors, orbitAlpha, softLambert } from './look'
 import { AU_KM, len, mul, norm, sub, type BodyName, type Orientation, type Vec3, type World } from './world'
 
@@ -207,12 +208,12 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
 
   // Moons A: each moon's path over one period (fading, in its host's pass) and, for the Galilean moons, a glow marker; shown only while `moonsFor` is the host.
   const sats = (world.satellites ?? []).map((s) => {
-    const k = AU_KM / rKm(s.host), n = s.track.length, scene = passes.get(s.host)!.scene
-    const line = clippedLoop(s.track.map((v) => mul(v, k)), dim(s.color), s.track.map((_, i) => orbitAlpha(((n - i) % n) / n)))
+    const k = AU_KM / rKm(s.host), scene = passes.get(s.host)!.scene
+    const pts = s.track.map((v) => mul(v, k)), line = clippedLoop(pts, dim(s.color), s.track.map(() => RING_ALPHA)), tail = createTail(pts, dim(s.color))
     const marker = s.name === 'Moon' ? null : pointMarker(s.color, markerPx)
-    scene.add(line.obj)
+    scene.add(line.obj, tail.obj)
     if (marker) scene.add(marker)
-    return { host: s.host as BodyName, off: mul(s.offset, k), line, marker }
+    return { host: s.host as BodyName, off: mul(s.offset, k), line, tail, marker }
   })
   let moonsFor: string | null = null
 
@@ -278,7 +279,9 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.lookAt(f[0], f[1], f[2])
         camera.updateMatrixWorld()
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) e.line.write(cam, f, camera.near * 1.01) }
-        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01) }
+        camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+        const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), pxScale = sz.y / 2 / Math.tan((camera.fov * Math.PI) / 360)
+        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01); s.tail.update(cam, f, scr, pxScale, s.line.obj.visible) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }
