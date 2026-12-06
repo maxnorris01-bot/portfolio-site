@@ -10,7 +10,7 @@ export const LINE_WHITE = 0.3
 /** The tail's opacity in three steps from the body backwards, each a third of the tail's length; all multiplied by the ramp. */
 export const TAIL_STEPS = [1, 0.65, 0.3]
 /** The tail is a quad strip this many device px wide (the ring is a 1 px line) and its colour is the body's mixed this far towards white (the ring's is 0.3). */
-export const TAIL_WIDTH = 4
+export const TAIL_WIDTH = 5
 export const TAIL_WHITE = 0.7
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** A tail fades in with the orbit's on-screen radius (px, the projected path's semi-major axis: half its longest width): none under 10, full from 40. */
