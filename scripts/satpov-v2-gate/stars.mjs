@@ -118,25 +118,26 @@ try {
     const gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...x) { const c = gc.call(this, t, ...x); if (c && /webgl/.test(t) && !g.ctxs.includes(c)) g.ctxs.push(c); return c }
     const raf = window.requestAnimationFrame; window.requestAnimationFrame = (cb) => raf((t) => { if (cb.name === 'draw') g.draws++; cb(t) })
   }
-  async function s9(url) {
+  async function s9(url, block = false) {
     const origin = new URL(url).origin, ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage(), cyc = []
     await ctx.addInitScript(INIT)
+    if (block) await ctx.route('**/data/stars/hipparcos.bin', (r) => r.abort())
     await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => (r.request().url().includes('glow-o7') ? r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }) : r.fulfill({ status: 404, body: '' })))
     page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|CORS/.test(m.text())) errors.push('console: ' + m.text()) })
     await page.goto(`${origin}/?t=2026-01-01T00:00:00Z`, { waitUntil: 'load' }); await page.waitForSelector('main')
     for (let c = 0; c < 3; c++) {
       await page.evaluate(() => { window.__sky = undefined })
-      await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas'); await page.waitForFunction(() => window.__sky, null, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(1500) // main has no sky: only the wait
+      await page.getByRole('link', { name: 'SatPOV v2', exact: true }).first().click(); await page.waitForSelector('.sp2-canvas'); await page.waitForFunction(() => window.__sky, null, { timeout: block ? 1 : 60000 }).catch(() => {}); await page.waitForTimeout(1500)
       const d0 = await page.evaluate(() => window.__gl.draws)
       await page.getByRole('link', { name: 'Home', exact: true }).first().click(); await page.waitForSelector('.home-title, .home-slot-live'); await page.waitForTimeout(1500)
       cyc.push(await page.evaluate((d0) => ({ buf: window.__gl.buf, tex: window.__gl.tex, alive: window.__gl.ctxs.filter((x) => !x.isContextLost()).length, drawsAfter: window.__gl.draws - d0 }), d0))
     }
     await ctx.close(); return cyc
   }
-  // The page's own teardown leaves textures behind on main already (8 per visit, found by running the same visits on main); the check is that the sky adds nothing to that.
-  const M9 = opt('--main') ? await s9((await srv(opt('--main'), 4706)).url) : null, g9 = (c, k) => c[2][k] - c[0][k], base = (k) => (M9 ? g9(M9, k) : 0)
+  // The page's own teardown leaves some textures behind whether or not the sky is there (found by running the same visits on this build with the star data blocked, so no sky is made); the check is that the sky adds nothing to that.
+  const M9 = await s9(B.url, true), g9 = (c, k) => c[2][k] - c[0][k], base = (k) => g9(M9, k)
   const S9 = await s9(B.url), ok9 = (c) => g9(c, 'buf') <= base('buf') && g9(c, 'tex') <= base('tex') && c.every((q) => q.drawsAfter === 0 && q.alive <= 2)
-  check('S9 dispose: three visits to /satpov-v2 add no live buffers or textures beyond what main leaves (the sky frees its own), no animation frame after leaving, at most 2 live WebGL contexts', ok9(S9), `growth over visits 1 to 3, branch: buffers ${g9(S9, 'buf')}, textures ${g9(S9, 'tex')}; main: buffers ${base('buf')}, textures ${base('tex')}; ${JSON.stringify(S9)}`)
+  check('S9 dispose: three visits to /satpov-v2 add no live buffers or textures beyond what the same page leaves without the sky (it frees its own), no animation frame after leaving, at most 2 live WebGL contexts', ok9(S9), `growth over visits 1 to 3, with the sky: buffers ${g9(S9, 'buf')}, textures ${g9(S9, 'tex')}; without it: buffers ${base('buf')}, textures ${base('tex')}; ${JSON.stringify(S9)}`)
   if (opt('--ctl-nodispose')) { const C = await s9((await srv(opt('--ctl-nodispose'), 4705)).url); check('CONTROL S9: a build without the sky dispose FAILS (buffers and textures grow beyond main)', !ok9(C), JSON.stringify(C)) }
   // ---- S3 dim and quiet: with the sky ON, every orbit ring, tail head and marker core, and every label, keeps its contrast against the LOCAL background (the sky behind it) ----
   // Rules as bright.mjs (WCAG relative luminance, device pixel ratio 2): rings 3:1, tail heads 4.5:1, marker cores 7:1; labels 4.5:1.
