@@ -149,7 +149,7 @@ try {
   const tailMod = await import(new URL(`file://${join(repo, 'src/satpov2/tails.ts')}`).href), comp = (t, r) => 1 - (1 - t) * (1 - r)
   check('M2 opacity at the moon at least 0.5 (tail over ring), opposite the ring at 0.5 to 0.7, flat ring so no step at closure', comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA) >= 0.5 && tailMod.RING_ALPHA >= 0.5 && tailMod.RING_ALPHA <= 0.7 && tailMod.TAIL_STEPS[0] > tailMod.TAIL_STEPS[1] && tailMod.TAIL_STEPS[1] > tailMod.TAIL_STEPS[2], `${f2(comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA))} at the moon, ${f2(tailMod.RING_ALPHA)} opposite`)
   if (opt('--ctl-uniform')) { const s = await srv(opt('--ctl-uniform'), 4465), o = await orbitMeasure(s.url, [0, 0], 'Jupiter'), fs = fadeStat(o.fade)
-    check('CONTROL M2: a uniform-opacity build FAILS (ratio under 3)', fs.every((r) => r.ratio < 3), fs.map((r) => `${r.n} ${f2(r.ratio)}`).join(', ')) }
+    check('CONTROL M2: a uniform-opacity build FAILS (ratio under 1.4)', fs.every((r) => r.ratio < 1.4), fs.map((r) => `${r.n} ${f2(r.ratio)}`).join(', ')) }
 
   // ---- M3 visibility ----
   if (Mn) {
