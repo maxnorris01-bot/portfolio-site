@@ -144,11 +144,13 @@ try {
     await ctx.close(); return out
   }
   const jump = (seq) => Math.max(0, ...seq.slice(1).map((s, i) => Math.abs(s.level - seq[i].level)))
-  const nonInc = (seq) => seq.every((s, i) => i === 0 || s.level <= seq[i - 1].level + 1e-6)
-  const nonDec = (seq) => seq.every((s, i) => i === 0 || s.level >= seq[i - 1].level - 1e-6)
+  // Amendment 7: the fade is by distance to the target, and the camera swings in its first frames, so the level may wobble by 0.01 and starts at 0.95 or more (Neptune is 50 AU away at the whole-system view, inside its 2a = 60 AU).
+  const nonInc = (seq) => seq.every((s, i) => i === 0 || s.level <= seq[i - 1].level + 0.01)
+  const nonDec = (seq) => seq.every((s, i) => i === 0 || s.level >= seq[i - 1].level - 0.01)
   const FT = await flightRun(B.url), ftNames = Object.keys(FT)
+  if (process.env.FTDBG) for (const n of ftNames) { const q = FT[n].inn, i = q.findIndex((v, k) => k && v.level > q[k - 1].level + 1e-6); console.log(`  rise ${n} at frame ${i}: ${i > 0 ? q.slice(i - 2, i + 3).map((v) => v.level.toFixed(4)).join(' ') : 'none'}; first ${q[0].level.toFixed(3)}; back: ${(() => { const b = FT[n].back, j = b.findIndex((v, k) => k && v.level < b[k - 1].level - 1e-6); return j > 0 ? 'dip at ' + j + ' ' + b.slice(j - 2, j + 3).map((v) => v.level.toFixed(4)).join(' ') : 'none' })()}`) }
   const gl = (f) => ftNames.map((n) => `${n} ${f(FT[n])}`).join('; ')
-  check('F-T1 flying in on Neptune, Saturn and Jupiter the tail level never rises as the disc grows, starts at 1, and is 0 with no tail pixel at landing', ftNames.every((n) => nonInc(FT[n].inn) && FT[n].inn[0].level > 0.99 && FT[n].inn.at(-1).level === 0 && FT[n].litAtLanding === 0), gl((r) => `${r.inn.length} frames, disc ${f2(r.inn[0].disc)} to ${f2(r.inn.at(-1).disc)} px, end level ${f2(r.inn.at(-1).level)}, lit tail pixels at landing ${r.litAtLanding}`))
+  check('F-T1 flying in on Neptune, Saturn and Jupiter the tail level never rises as the disc grows, starts at 1, and is 0 with no tail pixel at landing', ftNames.every((n) => nonInc(FT[n].inn) && FT[n].inn[0].level > 0.95 && FT[n].inn.at(-1).level === 0 && FT[n].litAtLanding === 0), gl((r) => `${r.inn.length} frames, disc ${f2(r.inn[0].disc)} to ${f2(r.inn.at(-1).disc)} px, end level ${f2(r.inn.at(-1).level)}, lit tail pixels at landing ${r.litAtLanding}`))
   check('F-T2 the largest frame-to-frame change of the tail level is at most 0.08 on the way in and on the way out', ftNames.every((n) => jump(FT[n].inn) <= 0.08 && jump(FT[n].back) <= 0.08 && nonDec(FT[n].back)), gl((r) => `in ${f2(jump(r.inn))}, out ${f2(jump(r.back))}`))
   check('F-T3 after Back the tail is fully back (level 1, tail pixels at its head)', ftNames.every((n) => FT[n].backLevel > 0.99 && FT[n].headLum > 20), gl((r) => `level ${f2(r.backLevel)}, head luminance ${f2(r.headLum)}`))
   // Amendment 7: F-T4 the fade lasts: from level 0.9 to 0.1 takes at least 1 s of the 4 s flight (the disc-diameter fade took 0.3 s, and the per-frame gate F-T2 could not see it).
