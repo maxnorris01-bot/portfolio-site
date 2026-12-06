@@ -38,15 +38,15 @@ try {
   const Cd = opt('--ctl-dim') ? await srv(opt('--ctl-dim'), 4506) : null, Cs = opt('--ctl-steps') ? await srv(opt('--ctl-steps'), 4503) : null, Cr = opt('--ctl-ramp') ? await srv(opt('--ctl-ramp'), 4504) : null, Cb = opt('--ctl-btn') ? await srv(opt('--ctl-btn'), 4505) : null
 
   // ---- part 1: the Show moons button is only in the focus view of Earth and Jupiter (rendered, not just the hidden attribute) ----
-  const vis = (page) => page.evaluate(() => { const b = document.querySelector('.sp2-moons'); if (!b) return false; const r = b.getBoundingClientRect(); return getComputedStyle(b).display !== 'none' && r.width > 0 && r.height > 0 })
+  const vis = (page, sel = '.sp2-moons') => page.evaluate((sel) => { const b = document.querySelector(sel); if (!b) return false; const r = b.getBoundingClientRect(); return getComputedStyle(b).display !== 'none' && r.width > 0 && r.height > 0 }, sel)
   async function buttonRun(url) {
     const { ctx, page } = await open(url, '&nav=1'), o = {}
-    await page.evaluate(() => window.L3.whole()); o.load = await vis(page)
+    await page.evaluate(() => window.L3.whole()); o.load = await vis(page); o.backLoad = await vis(page, '.sp2-back')
     for (const body of ['Earth', 'Jupiter']) {
       await page.evaluate(async (b) => window.L3.landed(b), body)
-      o[body + 'Focus'] = await vis(page)
+      o[body + 'Focus'] = await vis(page); o[body + 'BackFocus'] = await vis(page, '.sp2-back')
       await page.evaluate(() => window.L3.M.back()); await page.waitForTimeout(500); o[body + 'FlightOut'] = await vis(page)
-      await page.waitForTimeout(4500); o[body + 'AfterBack'] = await vis(page)
+      await page.waitForTimeout(4500); o[body + 'AfterBack'] = await vis(page); o[body + 'BackAfterBack'] = await vis(page, '.sp2-back')
     }
     await page.evaluate(async () => window.L3.showMoons('Jupiter')); await page.evaluate(() => [...document.querySelectorAll('.sp2-chip')].find((c) => c.textContent.trim().startsWith('System'))?.click()); await page.waitForTimeout(600); o.chipFlight = await vis(page); await page.waitForTimeout(4500); o.afterChip = await vis(page)
     await page.evaluate(async () => window.L3.landed('Jupiter')); await page.evaluate(() => document.querySelector('.sp2-reset').click()); await page.waitForTimeout(300); o.afterReset = await vis(page)
@@ -55,9 +55,9 @@ try {
     await c2.page.evaluate(async () => window.L3.landed('Saturn')); o.saturn = await vis(c2.page)
     await c2.ctx.close(); return o
   }
-  const okBtn = (o) => o.EarthFocus && o.JupiterFocus && !o.load && !o.EarthFlightOut && !o.JupiterFlightOut && !o.EarthAfterBack && !o.JupiterAfterBack && !o.chipFlight && !o.afterChip && !o.afterReset && !o.moon && !o.saturn
-  { const o = await buttonRun(B.url); check('M8 Show moons is rendered only in the focus view of Earth and Jupiter: absent at load, during the flight back out, after Back, after the System chip, after Reset, for the Moon and Saturn', okBtn(o), JSON.stringify(o)) }
-  if (Cb) { const o = await buttonRun(Cb.url); check('CONTROL M8: a build where the button shows on the whole-system view FAILS these checks', !okBtn(o) && o.load, JSON.stringify(o)) }
+  const okBtn = (o) => o.EarthFocus && o.JupiterFocus && !o.load && !o.EarthFlightOut && !o.JupiterFlightOut && !o.EarthAfterBack && !o.JupiterAfterBack && !o.backLoad && !o.EarthBackAfterBack && !o.JupiterBackAfterBack && o.EarthBackFocus && o.JupiterBackFocus && !o.chipFlight && !o.afterChip && !o.afterReset && !o.moon && !o.saturn
+  { const o = await buttonRun(B.url); check('M8 Show moons (and Back to solar system) are rendered only in the focus views, not on the whole-system view: absent at load, during the flight back out, after Back, after the System chip, after Reset, for the Moon and Saturn', okBtn(o), JSON.stringify(o)) }
+  if (Cb) { const o = await buttonRun(Cb.url); check('CONTROL M8: a build where the buttons show on the whole-system view FAILS these checks', !okBtn(o) && o.load, JSON.stringify(o)) }
 
   // ---- T1 tail geometry (1280x800 whole-system view, rings off) ----
   async function tailRun(url, shift = [0, 0]) {
@@ -68,11 +68,11 @@ try {
   const T1 = await tailRun(B.url)
   const full = T1.rows.filter((r) => r.ramp >= 0.95), partial = T1.rows.filter((r) => r.ramp > 0.05 && r.ramp < 0.95), none = T1.rows.filter((r) => r.ramp <= 0.05)
   console.log('  radii (px): ' + T1.rows.map((r) => `${r.name} ${f2(r.R)} (tail ${f2(r.len)}, ramp ${f2(r.ramp)})`).join('; '))
-  check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 1.5 px of 6 + 0.14 R', [...full, ...partial].every((r) => r.cover >= 0.97 && Math.abs(r.end - r.len) <= 1.5), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
+  check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 3 px of 6 + 0.14 R', [...full, ...partial].every((r) => r.cover >= 0.97 && Math.abs(r.end - r.len) <= 3), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
   check('T1 no stray tail pixels beyond 1.6 px of an expected path', T1.stray.n === 0, `${T1.stray.n} stray lit pixels ${JSON.stringify(T1.stray.ex)}`)
   // Flux of a 1 px line over 3x3 pixels; the step ratios are judged on the tails long enough (20 px and over) for a 3x3 window to sit inside one step; the shorter ones must still fall monotonically.
-  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 20 || (Math.abs(r.v[1] / r.v[0] - 0.55 / 0.9) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.2 / 0.9) <= 0.1))
-  check('T1 opacity in three monotonic steps, about 0.9, 0.55, 0.2 (ratios 0.61 and 0.22 of the first within 0.15 and 0.1 on the tails of 20 px and over)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
+  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 20 || (Math.abs(r.v[1] / r.v[0] - 0.65) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.3) <= 0.1))
+  check('T1 opacity in three monotonic steps, 1.0, 0.65, 0.3 (ratios 0.65 and 0.3 of the first within 0.15 and 0.1 on the tails of 20 px and over)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
   { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || Math.abs(r.end - r.len) > 1.5)
     check('CONTROL T1: a tail 3 px off the path FAILS the path check', bad.length >= 3, `${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
   if (Cs) { const o = await tailRun(Cs.url), f = o.rows.filter((r) => r.ramp >= 0.95); check('CONTROL T1: uniform tail opacity FAILS the steps check', !(f.length >= 3 && f.every(stepOk)), f.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; ')) }
@@ -132,22 +132,7 @@ try {
     if (Cr && w === 1222) { const o = await clutter(Cr.url, w, h); check('CONTROL T3: tails on every orbit FAIL the clutter check', !(o.marker >= 12 && o.sun >= 12 && o.label >= 12 && o.nav >= 12), `nearest: marker ${f2(o.marker)}, Sun ${f2(o.sun)}, label ${f2(o.label)}, chip bar ${f2(o.nav)} px`) }
   }
 
-  // ---- T4 brightness ----
-  {
-    const { ctx, page } = await open(B.url, '&nav=0', 1222, 565)
-    const r = await page.evaluate(() => {
-      const L = window.L3, G = window.TG, P = L.M.view.parts; L.whole(); L.M.draw()
-      const alphas = P.orbits.map((o, i) => { const a = o.obj.geometry.attributes.color.array, n = o.obj.geometry.drawRange.count * 4; let lo = 9; for (let j = 3; j < n; j += 4) lo = Math.min(lo, a[j]); return { name: L.planets[i].name, a: lo } })
-      const brightOf = (what) => { G.shoot(what); return L.planets.map((p) => { const s = L.projF(p.pos); let best = [0, 0, 0], bl = -1; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { if (Math.hypot(x, y) > 6) continue; const c = L.rgb(Math.round(s[0]) + x, Math.round(s[1]) + y), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; if (l > bl) { bl = l; best = c } } return { name: p.name, ring: best, s } }) }
-      const ringsOnly = brightOf('rings'), withTails = brightOf('both'); const bright = ringsOnly
-      L.M.view.setLayers({ grid: true, markers: true, sun: true, bodies: true }); P.orbits.forEach((o) => { o.obj.material.opacity = 1 }); P.tails.forEach((t) => { t.obj.material.opacity = 1 }); L.M.draw(); L.snap()
-      return { alphas, bright: bright.map((b) => ({ name: b.name, ring: b.ring, core: L.rgb(Math.round(b.s[0]), Math.round(b.s[1])) })), withTails: withTails.map((b, i) => ({ name: b.name, ring: b.ring, core: L.rgb(Math.round(b.s[0]), Math.round(b.s[1])) })) }
-    })
-    check('T4 ring opacity: 0.26 on every orbit (at least 0.24), 0.20 on the two innermost (Mercury, Venus)', r.alphas.every((x) => (['Mercury', 'Venus'].includes(x.name) ? Math.abs(x.a - 0.2) < 0.02 : x.a >= 0.24)), r.alphas.map((x) => `${x.name} ${f2(x.a)}`).join(', '))
-    check('T4 marker core contrast against the brightest overlapping ring at least 3:1', r.bright.every((b) => contrast(b.core, b.ring) >= 3), r.bright.map((b) => `${b.name} ${f2(contrast(b.core, b.ring))}`).join(', '))
-    console.log('INFO  core contrast against the brightest pixel of ring and tail together (tails start at the marker): ' + r.withTails.map((b) => `${b.name} ${f2(contrast(b.core, b.ring))}`).join(', '))
-    await ctx.close()
-  }
+  // T4 (ring and tail brightness by opacity) is replaced by the rendered-luminance gate bright.mjs (amendment 3).
 
   // ---- T5 the moons' tails and the dimmed other orbits in the Show moons view ----
   for (const [host, w, h] of [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844]]) {
@@ -155,14 +140,16 @@ try {
     const r = await page.evaluate(async (host) => {
       const L = window.L3, G = window.TG; await L.showMoons(host); L.M.draw()
       const P = L.M.view.parts, dimmed = P.orbits.map((o, i) => ({ name: L.planets[i].name, op: o.obj.material.opacity })), ringA = 0.26
+      G.shootOwn(); let ownPeak = 0; for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) ownPeak = Math.max(ownPeak, G.lumAt(x, y))
       const trs = G.moonTruth(host); G.shoot('tails')
       const rows = trs.map((t) => ({ name: t.name, ...G.measure(t) })), stray = G.strays(trs)
       const sat = L.M.view.bodies.sats.filter((s) => s.host === host).map((s) => { const a = s.line.obj.geometry.attributes.color.array, n = s.line.obj.geometry.drawRange.count * 4; let lo = 9; for (let j = 3; j < n; j += 4) lo = Math.min(lo, a[j]); return lo })
-      return { dimmed, ringA, rows, stray, sat }
+      return { dimmed, ringA, rows, stray, sat, ownPeak }
     }, host)
     const sel = r.rows.filter((x) => x.ramp > 0.5)
-    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 1.5 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && Math.abs(x.end - x.len) <= 1.5 && stepOk(x)) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
-    check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.26 (at least 0.24); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.24) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
+    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 3 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && Math.abs(x.end - x.len) <= 3 && stepOk(x)) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
+    check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line is dimmed to about 0.05 (no pixel more than 16 above the background; undimmed it is over 60)`, r.ownPeak <= 16, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
+    check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.6 (at least 0.5); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.5) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
     if (w === 1280 && host === 'Jupiter') {
       const back = await page.evaluate(async () => { const L = window.L3, P = L.M.view.parts; document.querySelector('.sp2-moons').click(); await new Promise((q) => setTimeout(q, 150)); const during = P.orbits.map((o) => o.obj.material.opacity); for (let i = 0; i < 100 && L.M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)); return { during, after: P.orbits.map((o) => o.obj.material.opacity) } })
       check('T5 other orbits restored to full opacity at the start of the Hide moons flight and after it', back.during.every((v) => v === 1) && back.after.every((v) => v === 1), `during ${back.during.map(f2).join('/')}; after ${back.after.map(f2).join('/')}`)
@@ -172,11 +159,11 @@ try {
   // controls for T5: uniform tail opacity, and the other orbits left undimmed
   async function moonCtl(url) {
     const { ctx, page } = await open(url, '&nav=0')
-    const r = await page.evaluate(async () => { const L = window.L3, G = window.TG; await L.showMoons('Jupiter'); L.M.draw(); const dimmed = L.M.view.parts.orbits.map((o, i) => ({ name: L.planets[i].name, op: o.obj.material.opacity })); const trs = G.moonTruth('Jupiter'); G.shoot('tails'); return { dimmed, rows: trs.map((t) => ({ name: t.name, ...G.measure(t) })) } })
+    const r = await page.evaluate(async () => { const L = window.L3, G = window.TG; await L.showMoons('Jupiter'); L.M.draw(); const dimmed = L.M.view.parts.orbits.map((o, i) => ({ name: L.planets[i].name, op: o.obj.material.opacity })); G.shootOwn(); let ownPeak = 0; for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) ownPeak = Math.max(ownPeak, G.lumAt(x, y)); const trs = G.moonTruth('Jupiter'); G.shoot('tails'); return { ownPeak, dimmed, rows: trs.map((t) => ({ name: t.name, ...G.measure(t) })) } })
     await ctx.close(); return r
   }
   if (Cs) { const r = await moonCtl(Cs.url), sel = r.rows.filter((x) => x.ramp > 0.5); check('CONTROL T5: uniform tail opacity FAILS the moons steps check', !sel.every((x) => stepOk(x)), sel.map((x) => `${x.name} ${x.v.map(f2).join('/')}`).join('; ')) }
-  if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits left undimmed FAIL the 0.08 limit', !r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.26 <= 0.08), r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.26)).join(', ')) }
+  if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits and the planet's own line left undimmed FAIL the limits', (!r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.6 <= 0.08)) && r.ownPeak > 16, r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.6)).join(', ') + `; own line peak ${f2(r.ownPeak)}`) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)

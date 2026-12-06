@@ -141,13 +141,13 @@ try {
     const o = await orbitMeasure(B.url, [0, 0], host), rows = Object.entries(o.rec)
     check(`M2 ${host}: each line passes through its marker within 1 px and lies within 1 px of the astronomy-engine path`, rows.every(([, v]) => v.through != null && v.through <= 1 && v.fails === 0 && v.n > 5), rows.map(([n, v]) => `${n}: through ${v.through == null ? 'off-screen' : f2(v.through)} px, path worst ${f2(v.worst)} px over ${v.n} samples`).join('; '))
     const fs = fadeStat(o.fade)
-    check(`M2 ${host}: opacity falls monotonically from the moon (ratio near/opposite at least 3)`, fs.every((r) => r.k >= 3 && r.mono && r.ratio >= 3), fs.map((r) => `${r.n} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' NOT monotonic: ' + r.l.map(f2).join(' ')} (${r.k} samples)`).join('; '))
+    check(`M2 ${host}: opacity falls monotonically from the moon (ratio near/opposite at least 1.4: amendment 3 raised the ring, so the tail head over the ring is 1.7 in opacity; the uniform control is 1.0)`, fs.every((r) => r.k >= 3 && r.mono && r.ratio >= 1.4), fs.map((r) => `${r.n} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' NOT monotonic: ' + r.l.map(f2).join(' ')} (${r.k} samples)`).join('; '))
     if (host === 'Jupiter') { const c = await orbitMeasure(B.url, [3, 0], host), cr = Object.entries(c.rec)
       check('CONTROL M2: the line shifted 3 px FAILS (through marker or path over 1 px)', cr.every(([, v]) => v.fails > 0 || v.through > 1), cr.map(([n, v]) => `${n}: through ${f2(v.through)} px, ${v.fails} of ${v.n} off`).join('; ')) }
   }
   // Amendment 2 (labelled): the fade of L3 (0.6 to 0.1) is replaced by a flat ring (0.26) with a tail of 0.9, 0.55, 0.2 behind the moon; "opposite at most 0.12" becomes "the ring, 0.24 to 0.30".
   const tailMod = await import(new URL(`file://${join(repo, 'src/satpov2/tails.ts')}`).href), comp = (t, r) => 1 - (1 - t) * (1 - r)
-  check('M2 opacity at the moon at least 0.5 (tail over ring), opposite the ring at 0.24 to 0.30, flat ring so no step at closure', comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA) >= 0.5 && tailMod.RING_ALPHA >= 0.24 && tailMod.RING_ALPHA <= 0.3 && tailMod.TAIL_STEPS[0] > tailMod.TAIL_STEPS[1] && tailMod.TAIL_STEPS[1] > tailMod.TAIL_STEPS[2], `${f2(comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA))} at the moon, ${f2(tailMod.RING_ALPHA)} opposite`)
+  check('M2 opacity at the moon at least 0.5 (tail over ring), opposite the ring at 0.5 to 0.7, flat ring so no step at closure', comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA) >= 0.5 && tailMod.RING_ALPHA >= 0.5 && tailMod.RING_ALPHA <= 0.7 && tailMod.TAIL_STEPS[0] > tailMod.TAIL_STEPS[1] && tailMod.TAIL_STEPS[1] > tailMod.TAIL_STEPS[2], `${f2(comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA))} at the moon, ${f2(tailMod.RING_ALPHA)} opposite`)
   if (opt('--ctl-uniform')) { const s = await srv(opt('--ctl-uniform'), 4465), o = await orbitMeasure(s.url, [0, 0], 'Jupiter'), fs = fadeStat(o.fade)
     check('CONTROL M2: a uniform-opacity build FAILS (ratio under 3)', fs.every((r) => r.ratio < 3), fs.map((r) => `${r.n} ${f2(r.ratio)}`).join(', ')) }
 
