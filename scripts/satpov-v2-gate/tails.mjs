@@ -62,7 +62,7 @@ try {
   // ---- T1 tail geometry (1280x800 whole-system view, rings off) ----
   async function tailRun(url, shift = [0, 0]) {
     const { ctx, page } = await open(url, '&nav=0', 1222, 565)
-    const r = await page.evaluate((shift) => { const L = window.L3, G = window.TG; L.whole(); const trs = G.planetTruth(); G.shoot('tails'); return { rows: trs.map((t) => ({ name: t.name, ...G.measure(t, shift) })), stray: G.strays(trs), trs: trs.map((t) => ({ name: t.name, R: t.R })) } }, shift)
+    const r = await page.evaluate((shift) => { const L = window.L3, G = window.TG; L.whole(); const trs = G.planetTruth(); G.shoot('tails'); return { rows: trs.map((t) => ({ name: t.name, ...G.measure(t, shift) })), stray: G.strays(trs, 2.5, shift), trs: trs.map((t) => ({ name: t.name, R: t.R })) } }, shift)
     await ctx.close(); return r
   }
   const T1 = await tailRun(B.url)
@@ -74,7 +74,7 @@ try {
   const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 30 || (Math.abs(r.v[1] / r.v[0] - 0.65) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.3) <= 0.1))
   check('T1 opacity in three monotonic steps, 1.0, 0.65, 0.3 (ratios 0.65 and 0.3 of the first within 0.15 and 0.1 on the tails of 30 px and over: a 3x3 window on a shorter tail meets the neighbouring step or another line)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
   { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || Math.abs(r.end - r.len) > 1.5)
-    check('CONTROL T1: a tail 3 px off the path FAILS the path check', bad.length >= 3, `${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
+    check('CONTROL T1: a tail 3 px off the path FAILS the path and stray checks', bad.length >= 3 && o.stray.n > 0, `${o.stray.n} stray pixels; ${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
   if (Cs) { const o = await tailRun(Cs.url), f = o.rows.filter((r) => r.ramp >= 0.95); check('CONTROL T1: uniform tail opacity FAILS the steps check', !(f.length >= 3 && f.every(stepOk)), f.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; ')) }
 
   // ---- T2 ramp ----

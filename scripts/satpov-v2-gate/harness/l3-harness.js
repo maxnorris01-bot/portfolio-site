@@ -106,9 +106,10 @@ window.L3 = {
     return { R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
   }
   /** Lit pixels (above 3) farther than 1.6 px from every expected path: strays. Returns the count and the lit pixels' owners. */
-  const strays = (trs) => {
+  // Amendment 4: the tail is a 5 device px strip (2.5 px each side at pixel ratio 1), so the mask is that much wider; `shift` moves the expected path (the control).
+  const strays = (trs, extra = 0, shift = [0, 0]) => {
     const W2 = L.W, H2 = L.H, mask = new Uint8Array(W2 * H2)
-    for (const tr of trs) for (const p of tr.dense) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.hypot(i, j) <= 1.7) { const x = Math.round(p.x) + i, y = Math.round(p.y) + j; if (x >= 0 && y >= 0 && x < W2 && y < H2) mask[y * W2 + x] = 1 }
+    for (const tr of trs) for (const p of tr.dense) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) if (Math.hypot(i, j) <= 1.7 + extra) { const x = Math.round(p.x + shift[0]) + i, y = Math.round(p.y + shift[1]) + j; if (x >= 0 && y >= 0 && x < W2 && y < H2) mask[y * W2 + x] = 1 }
     let n = 0; const ex = []
     for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (!mask[y * W2 + x] && lumAt(x, y) >= 3) { n++; if (ex.length < 4) ex.push([x, y]) }
     return { n, ex }
