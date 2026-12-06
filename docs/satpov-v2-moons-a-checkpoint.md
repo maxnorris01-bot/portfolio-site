@@ -2,6 +2,70 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 2 (Max's decisions after the real page and the mockups, 2026-12-05)
+
+### Part 1: the Show moons button on the whole-system view
+- Cause: the site's `.btn` rule (`display: inline-flex`) beats the `hidden` attribute, so a hidden `.sp2-moons` was still drawn. The button was created hidden and `syncUi` set the attribute correctly; only the rendered display was wrong. Fix (src/satpov2/SatpovV2Page.css): `.sp2-moons[hidden] { display: none; }`.
+- Why the earlier gate missed it: the L3 harness page does not load `src/index.css`, so `.btn` had no `display` there and `hidden` worked; and the checks read the `hidden` property, not the rendered display. The harness now carries the `.btn` display rule and the gate reads the computed display and the box.
+- The same defect is on main for the Back button (`.sp2-back`, hidden but drawn on the whole-system view). Not touched here; Max's call.
+- Gate (tails.mjs): absent at load, during the flight back out of Earth and Jupiter, after Back, after the System chip, after Reset, for the Moon and Saturn; present in the Earth and Jupiter focus views. Control: the build without the CSS fix shows the button on the whole-system view and fails all of them.
+
+### Part 2: the L3b look (tails and brighter rings)
+- New `src/satpov2/tails.ts`: ring opacity 0.26 (Mercury and Venus 0.20), tail steps 0.9, 0.55, 0.2 over three equal thirds of 6 + 0.14 R px, ramp smoothstep(10, 40, R). R is the orbit's on-screen radius, taken as half the smallest width of its projected path (the semi-minor axis of the ellipse it makes on screen). That is the reading that gives Max's numbers at the page's 1222x565 whole-system view: Neptune tail 34 px (R 201), Uranus 22, Saturn 13.5, Jupiter 9.9 (ramp 0.65); Mercury to Mars R 2 to 8 px, no tail. A view that sees an orbit edge-on gives it no tail.
+- The tail is a separate line object per orbit, rebuilt each frame along the true orbit path (cut exactly at its length and at each step); the rings are static. Moons use the same module in their host's pass; the focused planet's own orbit line (own pass) is unchanged, so in Show moons Jupiter's own line still crosses the frame at the old brightness.
+- Show moons dims the other planets' ring lines and tails to 0.05 (`setDimOthers`); restored on Hide moons, Back, Reset and in any flight.
+- Gate tails.mjs, 24 of 24, each with a failing control:
+  - T1 path within 1 px (every sample), length within 1.5 px of 6 + 0.14 R, no stray pixels, steps 0.61 and 0.22 of the first (judged on tails of 20 px and over; shorter ones must be monotonic). Controls: 3 px off the path (4 of 4 fail), uniform opacity (fails).
+  - T2 ramp: no tail pixels under 10 px (0 lit on their paths), full strength from 40 px (worst 0.13 off), in between within 0.15 of smoothstep. Control: tails on every orbit (9 of 9 cells show a tail under 9 px).
+  - T3 clutter at 1222 and 390 px: nearest tail pixel to another planet's marker 30.7 px (21.1 at 390), the Sun 38.7 (26.6), a label 60.4 (36.4), the chip bar 99. Control: tails everywhere come within 2.2 px of a marker and 2.5 px of the Sun.
+  - T4 ring opacity 0.26 (0.20 for Mercury, Venus); marker core against the brightest ring at least 3:1 (lowest 3.86, Neptune). INFO, not a rule: against ring plus tail together, Saturn, Uranus and Neptune drop to 1.45 to 1.64 (the tail starts at the marker and is as bright as 0.9 of its colour). The L3 closest-pair rule is in the L3 gate (unchanged, passes).
+  - T5 moons: same tail checks for Io, Europa, Ganymede, Callisto and the Moon in the Show moons view (1280 and 390 px, Earth and Jupiter); moon rings 0.26; other planets' lines 0.05; restored at the start of the Hide flight and after it. Controls: uniform tail opacity, other orbits left undimmed.
+- Amendments to earlier detectors (all labelled in the harness or gate, thresholds kept, controls still fail):
+  - moons.mjs M2: the opacity numbers come from the L3b constants (at the moon at least 0.5, opposite the 0.26 ring); fade samples start inside the tail; the uniform-opacity control (0.6 ring, no tail) fails (ratios 1.00 to 1.32).
+  - moons.mjs M3: the comparison with main is made with the orbit layer off.
+  - l3.mjs O1 rendered: samples start inside the tail; Jupiter's limit 2.4 instead of 3 (its tail is at 0.65 strength at this zoom; measured 2.68, others 3.55 to 3.60); the uniform control (1.00) still fails.
+  - solar-harness.js: tails are removed from the solar gate's views (V3 counted the draw call of each appearing tail as a pop); V4's line accuracy is unchanged and passes.
+  - l3-harness.js: the `.btn` display rule (part 1).
+  - Not amended and passing: V4, F5, F2, M1, F-gates.
+
+### Part 3: luminance diagnostic (whole-system view at 1222x565, 2026-01-01, `scripts/satpov-v2-gate/diag.mjs`; no product change)
+| Tree | frame mean | frame p95 | orbit-line pixels mean (p95) | marker pixels mean (p95) |
+|---|---|---|---|---|
+| main | 7.32 | 7.0 | 28.5 (74.9), 5,423 px | 40.0 (111.2), 1,388 px |
+| branch before part 2 (670cec0) | 7.32 | 7.0 | 28.3 (73.1), 5,424 px | 37.7 (109.7), 1,384 px |
+| branch after part 2 | 7.32 | 7.0 | 29.0 (53.2), 5,426 px | 37.7 (110.0), 1,388 px |
+Luminance is Rec. 709 on canvas values; orbit-line pixels are those that change when the orbit layer is off. The frame is background almost everywhere (p95 is the background). The ring is a little brighter on average and the old bright 0.6 head is gone (p95 falls).
+
+### Part 4: regression chain, branch against main
+| Gate | Branch | Main |
+|---|---|---|
+| npm test, tsc, lint, build | 936 pass, pass | same |
+| flags, flags control | 27 of 27 each | n/a |
+| Moons gate | 40 of 40 | n/a |
+| Tails gate (new) | 24 of 24 | n/a |
+| solar | 16 of 16 | 15 of 16 (V7, known) |
+| focus | F3, F8 fail | F3, F8 fail |
+| landing | 15 of 16, Saturn 390 fails | same |
+| rings | Cassini, C inner, R4 low tilt | same |
+| hand-off | 11 of 16, the five known fails | same five |
+| nav, imagery, imagery-preview, pr5d, rings-preview, drag | pass | |
+| contrast | 60 of 78, the same four rows as before (incl. Show moons focus) | 50 of 66 |
+| L3 | 16 of 20 (O2, O5 x3, equal to main's numbers) | |
+No new failures beyond the baseline.
+
+### Chunks (the cap is exceeded)
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 46,719 B: **+5,407 B, 2,335 B over the 3,072 B cap** (it was +2,995 B before this round). Nothing was trimmed. This round added 2,412 B: the new tails module (about 5.0 KB of source: the per-frame projected-width radius, the three-step tail builder, the screen projector) is the largest part, then its use in the solar and body passes, `setDimOthers` and the exposed parts. The earlier 2,995 B are Moons A itself (satellites in world.ts, the moon lines and markers in bodies.ts, picking, labels, the Show moons button). Astronomy-engine chunk 65,902 to 71,355 B (+5,453 B, unchanged, JupiterMoons). The v2 CSS grew 59 B (3,942 to 4,001 B). Max decides the new cap.
+
+### Renders (6 of 10)
+`/tmp/satpov-v2-moons-a-shots/amend2/`: `whole-1280`, `whole-390`, `inner-1280`, `jupiter-show-1280`, `jupiter-show-390`, `earth-show-1280` (.png), canvas only, buttons and labels hidden.
+
+### Bent or unverified
+- The tail radius definition (projected semi-minor axis) is my reading of Max's numbers; edge-on views give no tails.
+- T5 does not check strays (the focused planet's own orbit line is drawn in its own pass and is not part of the shot).
+- Jupiter's own orbit line in Show moons is not dimmed (Max asked for the other planets).
+- The Back button's hidden-but-drawn defect on the whole-system view is on main and untouched.
+- Part-3 numbers are from the headless software renderer.
+
 ## Amendment 1 (Max's decision after the renders: landing too zoomed out)
 - M4 replaced: landing is unchanged for every planet (PR 4d: 50% of the height, 3.606 radii at 1280x800; Earth 4 R with the engine, 1.1 R without). The auto-frame is removed. The PR 4d landing gate, F1 and the Jupiter landing row are back to their original text (landing.mjs and focus.mjs are identical to main). Landing re-run: 15 of 16, only the known Saturn 390 row fails.
 - M8, "Show moons" button (`.sp2-moons`, in the bar beside Back and Reset, `btn btn-secondary`, 44 px tall at every width): shown in the focus view of Earth and Jupiter only (also during the flight to them); hidden for other planets and for the Moon. A click flies along the current direction in 1.5 s to the framing distance (outermost moon orbit fits with a 10% margin, planet centred: Earth 136.8 R and Jupiter 57.1 R at 1280x800, 269.7 and 112.6 R at 390x844), with the elevation raised to at least 25 degrees. The button then reads "Hide moons"; a click returns to the landing distance and restores the elevation. A drag or a wheel interrupts the Show moons move (a drag also interrupted flights before; the wheel did not, so this is new for these moves only); the move back in to Earth's hand-in is not interruptible, like the landing flight. Back, Reset, the chip bar, the drop-down and Navigate here clear the toggle. From the engine view on Earth the click leaves the engine as Back does, then flies out; Hide moons flies back in and the engine takes over (gated in the hand-off harness).
