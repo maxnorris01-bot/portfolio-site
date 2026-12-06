@@ -1,5 +1,5 @@
 // SatPOV v2 Moons A amendment 2 gate: the Show moons button's visibility (part 1) and the L3b look, tails and brighter rings (T1 to T5, part 2).
-//   PLAYWRIGHT_DIR=<folder with node_modules/playwright> node scripts/satpov-v2-gate/tails.mjs --main <tree of main> [--ctl-steps <tree>] [--ctl-ramp <tree>] [--ctl-btn <tree>] [--ctl-abrupt <tree>] [--json file]
+//   PLAYWRIGHT_DIR=<folder with node_modules/playwright> node scripts/satpov-v2-gate/tails.mjs --main <tree of main> [--ctl-steps <tree>] [--ctl-ramp <tree>] [--ctl-btn <tree>] [--ctl-abrupt <tree>] [--ctl-disc <tree>] [--json file]
 // Controls (scratch trees): uniform tail opacity (T1), tails on every orbit (T2, T3), the button shown on the whole-system view (part 1), and in-gate: a tail 3 px off the path (T1).
 import { createRequire } from 'node:module'
 import { writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
@@ -139,7 +139,7 @@ try {
   async function flightRun(url) {
     const { ctx, page } = await open(url, '&nav=0&clock=1', 1222, 565), out = {}
     for (const name of ['Neptune', 'Saturn', 'Jupiter']) {
-      out[name] = await page.evaluate(async (n) => { const L = window.L3, G = window.TG; L.whole(); const inn = await window.FT.fly('in', n); G.shoot('tails'); let lit = 0; for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) if (G.lumAt(x, y) >= 2) lit++; const back = await window.FT.fly('out', n); for (let i = 0; i < 30; i++) { window.__T += 1000 / 60; L.M.draw() } const t = window.FT.level(n); const tr = G.planetTruth().find((q) => q.name === n); G.shoot('tails'); const hp = tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]; return { inn, back, litAtLanding: lit, backLevel: t, headLum: hp ? G.peak3(hp.x, hp.y) : 0 } }, name)
+      out[name] = await page.evaluate(async (n) => { const L = window.L3, G = window.TG; L.whole(); const inn = await window.FT.fly('in', n); const landLevels = L.planets.map((q) => window.FT.level(q.name)); G.shoot('tails'); let lit = 0; for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) if (G.lumAt(x, y) >= 2) lit++; const back = await window.FT.fly('out', n); for (let i = 0; i < 30; i++) { window.__T += 1000 / 60; L.M.draw() } const t = window.FT.level(n), backLevels = L.planets.map((q) => window.FT.level(q.name)); const tr = G.planetTruth().find((q) => q.name === n); G.shoot('tails'); const hp = tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]; return { inn, back, landLevels, litAtLanding: lit, backLevel: t, backLevels, headLum: hp ? G.peak3(hp.x, hp.y) : 0 } }, name)
     }
     await ctx.close(); return out
   }
@@ -151,7 +151,13 @@ try {
   check('F-T1 flying in on Neptune, Saturn and Jupiter the tail level never rises as the disc grows, starts at 1, and is 0 with no tail pixel at landing', ftNames.every((n) => nonInc(FT[n].inn) && FT[n].inn[0].level > 0.99 && FT[n].inn.at(-1).level === 0 && FT[n].litAtLanding === 0), gl((r) => `${r.inn.length} frames, disc ${f2(r.inn[0].disc)} to ${f2(r.inn.at(-1).disc)} px, end level ${f2(r.inn.at(-1).level)}, lit tail pixels at landing ${r.litAtLanding}`))
   check('F-T2 the largest frame-to-frame change of the tail level is at most 0.08 on the way in and on the way out', ftNames.every((n) => jump(FT[n].inn) <= 0.08 && jump(FT[n].back) <= 0.08 && nonDec(FT[n].back)), gl((r) => `in ${f2(jump(r.inn))}, out ${f2(jump(r.back))}`))
   check('F-T3 after Back the tail is fully back (level 1, tail pixels at its head)', ftNames.every((n) => FT[n].backLevel > 0.99 && FT[n].headLum > 20), gl((r) => `level ${f2(r.backLevel)}, head luminance ${f2(r.headLum)}`))
+  // Amendment 7: F-T4 the fade lasts: from level 0.9 to 0.1 takes at least 1 s of the 4 s flight (the disc-diameter fade took 0.3 s, and the per-frame gate F-T2 could not see it).
+  const secs = (seq) => { const a = seq.findIndex((q) => q.level <= 0.9), b = seq.findIndex((q) => q.level <= 0.1); return a < 0 || b < 0 ? 0 : (b - a) / 60 }
+  check('F-T4 flying in on Neptune, Saturn and Jupiter the tail level takes at least 1.0 s to fall from 0.9 to 0.1 (fake clock, 60 fps)', ftNames.every((n) => secs(FT[n].inn) >= 1), gl((r) => `${f2(secs(r.inn))} s`))
+  // F-T5: planet tails belong to the solar-system view: landed on a planet, no planet's tail is drawn (every planet's level is 0, no tail pixel); after Back they are all at 1.
+  check('F-T5 landed on Neptune, Saturn or Jupiter no planet tail is drawn (every planet at level 0, no tail pixel); after Back every planet is at level 1', ftNames.every((n) => FT[n].landLevels.every((v) => v === 0) && FT[n].litAtLanding === 0 && FT[n].backLevels.every((v) => v > 0.99)), gl((r) => `landed levels ${r.landLevels.map(f2).join('/')}, back ${r.backLevels.map(f2).join('/')}`))
   if (opt('--ctl-abrupt')) { const o = await flightRun((await srv(opt('--ctl-abrupt'), 4507)).url), on = Object.keys(o); check('CONTROL F-T2: the abrupt build (the tail vanishes when the planet is focused) FAILS the 0.08 limit', on.some((n) => jump(o[n].inn) > 0.08), on.map((n) => `${n} in ${f2(jump(o[n].inn))}`).join('; ')) }
+  if (opt('--ctl-disc')) { const o = await flightRun((await srv(opt('--ctl-disc'), 4508)).url), on = Object.keys(o); console.log('  disc-fade build (amendment 6): ' + on.map((n) => `${n} 0.9 to 0.1 in ${f2(secs(o[n].inn))} s`).join('; ')); check('CONTROL F-T4: the disc-diameter build FAILS the 1.0 s duration', on.some((n) => secs(o[n].inn) < 1), on.map((n) => `${n} ${f2(secs(o[n].inn))} s`).join('; ')); check('CONTROL F-T5: the disc-diameter build (other planets keep their tails when one is landed on) FAILS', on.some((n) => o[n].landLevels.some((v, i) => v > 0 && i !== 0)), on.map((n) => `${n} landed levels ${o[n].landLevels.map(f2).join('/')}`).join('; ')) }
 
   // ---- T5 the moons' tails and the dimmed other orbits in the Show moons view ----
   for (const [host, w, h] of [['Jupiter', 1280, 800], ['Earth', 1280, 800], ['Jupiter', 390, 844]]) {
