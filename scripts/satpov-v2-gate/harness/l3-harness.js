@@ -64,8 +64,9 @@ window.L3 = {
   // Step ratios are read in linear light (the canvas holds sRGB): alpha is linear in it.
   const linAt = (x, y) => { const c = L.rgb(x, y), g = (v) => (v / 255) ** 2.2; return 1000 * (0.2126 * g(c[0]) + 0.7152 * g(c[1]) + 0.0722 * g(c[2]) - (0.2126 * g(5) + 0.7152 * g(7) + 0.0722 * g(13))) }
   const peakLin = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, linAt(Math.round(x) + i, Math.round(y) + j)); return m }
-  const sum3 = (x, y) => { let m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m += Math.max(0, lumAt(Math.round(x) + i, Math.round(y) + j)); return m } // a 1 px line's flux: the same at any sub-pixel offset
-  const peak3 = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, lumAt(Math.round(x) + i, Math.round(y) + j)); return m }
+  const sum3 = (x, y) => { if (!onScreen(x, y)) return 0; let m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m += Math.max(0, lumAt(Math.round(x) + i, Math.round(y) + j)); return m } // a 1 px line's flux: the same at any sub-pixel offset
+  const onScreen = (x, y) => x >= 2 && y >= 2 && x <= L.W - 3 && y <= L.H - 3
+  const peak3 = (x, y) => { if (!onScreen(x, y)) return 0; let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, lumAt(Math.round(x) + i, Math.round(y) + j)); return m }
   /** The projected orbit's on-screen radius: half its longest width over all directions (the semi-major axis; independent of the app's own code). */
   const semiMinor = (abs) => { const sp = abs.map((p) => L.projF(p)).filter(Boolean); let best = 0; for (let a = 0; a < 180; a++) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let lo = 1e9, hi = -1e9; for (const p of sp) { const v = p[0] * c + p[1] * s; lo = Math.min(lo, v); hi = Math.max(hi, v) } best = Math.max(best, (hi - lo) / 2) } return best }
   /** The tail the rules ask for: its on-screen radius, ramp, length and the path (screen px, every 0.5 px) walking back from the body along the true orbit. */
@@ -105,13 +106,15 @@ window.L3 = {
   }
   const measure = (tr, shift = [0, 0]) => {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2
+    // Amendment 6: a tail longer than what is left of the view (Neptune's, 167 px, runs off the bottom edge) is judged on its on-screen part.
+    let onMax = 0; for (const p of tr.dense) { if (!onScreen(p.x, p.y)) break; onMax = p.s }
     // Amendment 5: the tail fades continuously, so its last stretch is under the visibility floor (luminance 2); coverage is judged up to 1 px short of where the fade reaches it.
-    const h0 = (tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]), headLum = h0 ? peak3(h0.x + shift[0], h0.y + shift[1]) : 0, vis = tr.len * (1 - Math.pow(Math.min(1, 2 / Math.max(2.01, headLum)), 0.625)) - 1
+    const h0 = (tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]), headLum = h0 ? peak3(h0.x + shift[0], h0.y + shift[1]) : 0, vis = Math.min(tr.len * (1 - Math.pow(Math.min(1, 2 / Math.max(2.01, headLum)), 0.625)), onMax) - 1
     let last = 0, miss = 0, cover = 0, tot = 0
     for (const p of tr.dense) { if (p.s > Math.min(tr.len, vis) + 1e-9) break; tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
     const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return sum3(b.x + shift[0], b.y + shift[1]) }
     const hp = tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]
-    return { head: hp ? peak3(hp.x + shift[0], hp.y + shift[1]) : 0, R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
+    return { onMax, clipped: onMax < tr.len, head: hp ? peak3(hp.x + shift[0], hp.y + shift[1]) : 0, R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
   }
   /** Lit pixels (above 3) farther than 1.6 px from every expected path: strays. Returns the count and the lit pixels' owners. */
   // Amendment 4: the tail is a 5 device px strip (2.5 px each side at pixel ratio 1), so the mask is that much wider; `shift` moves the expected path (the control).

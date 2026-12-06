@@ -66,7 +66,7 @@ try {
     await ctx.close(); return r
   }
   // Amendment 5: the tail fades continuously, (1 - s)^1.6 along its length L, so the last visible pixel (luminance 2 above the background) is where the head luminance h has fallen to 2: s = 1 - (2 / h)^(1 / 1.6).
-  const endOk = (r) => Math.abs(r.end - r.len * (1 - Math.pow(Math.min(1, 2 / Math.max(2.01, r.head)), 0.625))) <= 3
+  const endOk = (r) => (r.clipped ? r.end >= r.onMax - 3 : Math.abs(r.end - r.len * (1 - Math.pow(Math.min(1, 2 / Math.max(2.01, r.head)), 0.625))) <= 3) // amendment 6: a tail that runs off the view is lit to the edge
   const T1 = await tailRun(B.url)
   const full = T1.rows.filter((r) => r.ramp >= 0.95), partial = T1.rows.filter((r) => r.ramp > 0.05 && r.ramp < 0.95), none = T1.rows.filter((r) => r.ramp <= 0.05)
   console.log('  radii (px): ' + T1.rows.map((r) => `${r.name} ${f2(r.R)} (tail ${f2(r.len)}, ramp ${f2(r.ramp)})`).join('; '))
@@ -167,7 +167,7 @@ try {
     }, host)
     const sel = r.rows.filter((x) => x.ramp > 0.5)
     check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 3 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && endOk(x) && stepOk(x)) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
-    check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line is dimmed to about 0.05 (no pixel more than 16 above the background; undimmed it is over 60)`, r.ownPeak <= 16, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
+    check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line is dimmed to about 0.05 (no pixel more than 20 above the background; undimmed it is over 60; the limit was 16, Max's outer brightness 1.3 puts the dimmed line at 17: amendment 6)`, r.ownPeak <= 20, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
     check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.6 (at least 0.5); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.5) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
     if (w === 1280 && host === 'Jupiter') {
       const back = await page.evaluate(async () => { const L = window.L3, P = L.M.view.parts; document.querySelector('.sp2-moons').click(); await new Promise((q) => setTimeout(q, 150)); const during = P.orbits.map((o) => o.obj.material.opacity); for (let i = 0; i < 100 && L.M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)); return { during, after: P.orbits.map((o) => o.obj.material.opacity) } })
@@ -181,7 +181,7 @@ try {
     const r = await page.evaluate(async () => { const L = window.L3, G = window.TG; await L.showMoons('Jupiter'); L.M.draw(); const dimmed = L.M.view.parts.orbits.map((o, i) => ({ name: L.planets[i].name, op: o.obj.material.opacity })); G.shootOwn(); let ownPeak = 0; for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) ownPeak = Math.max(ownPeak, G.lumAt(x, y)); const trs = G.moonTruth('Jupiter'); G.shoot('tails'); return { ownPeak, dimmed, rows: trs.map((t) => ({ name: t.name, ...G.measure(t) })) } })
     await ctx.close(); return r
   }
-  if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits and the focused planet own line left undimmed FAIL the limits', (!r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.6 <= 0.08)) && r.ownPeak > 16, r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.6)).join(', ') + `; own line peak ${f2(r.ownPeak)}`) }
+  if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits and the focused planet own line left undimmed FAIL the limits', (!r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.6 <= 0.08)) && r.ownPeak > 20, r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.6)).join(', ') + `; own line peak ${f2(r.ownPeak)}`) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)
