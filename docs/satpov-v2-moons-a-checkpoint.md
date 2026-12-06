@@ -46,7 +46,7 @@ R is the orbit's on-screen semi-major axis (half the longest width of its projec
 Contrast: the same focus-ring defect rows as before; the Grid focus row now measures 12.9 (it was 1.06) and Back's ring is 1.06 where it was 1.33, which is run-to-run variation of which control holds the ring in a cell; there are 20 failing cells against 18 before, all in the focus-ring rows. No new failures beyond the baseline.
 
 ### Chunks
-Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 46,821 B: **+5,509 B, 491 B under the new 6,000 B cap**. This round added 102 B. Astronomy-engine chunk 65,902 to 71,355 B (+5,453 B, unchanged). v2 CSS 3,942 to 4,044 B.
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 46,821 B: **+5,509 B, 491 B under the new 6,000 B cap**. This round added 102 B. Astronomy-engine chunk 65,902 to 71,355 B (+5,453 B, unchanged). v2 CSS 3,942 to 4019 B.
 
 ### Renders (3 of 6)
 `/tmp/satpov-v2-moons-a-shots/amend3/`: `whole-1280`, `inner-1280`, `jupiter-show-1280` (.png), 2x, canvas only, buttons and labels hidden.
