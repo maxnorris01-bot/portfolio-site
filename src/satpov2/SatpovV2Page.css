@@ -340,3 +340,8 @@
 .sp2-moons[hidden] {
   display: none;
 }
+
+/* The same for Back to solar system: the site's .btn display beat the hidden attribute, so the button showed on the whole-system view. */
+.sp2-back[hidden] {
+  display: none;
+}

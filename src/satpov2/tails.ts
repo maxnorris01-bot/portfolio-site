@@ -3,12 +3,14 @@ import type { Vec3 } from './world'
 // L3b look: a flat ring on every orbit and a short bright tail behind each body (the side it has just travelled over).
 
 /** Ring opacity of an orbit line (the two innermost planets a little lower). */
-export const RING_ALPHA = 0.26
-export const RING_ALPHA_INNER = 0.2
+export const RING_ALPHA = 0.55
+export const RING_ALPHA_INNER = 0.45
+/** Orbit lines and tails take their planet's colour times this (it was 0.55; at 2x a dim 1 px line was barely above the background). */
+export const LINE_TINT = 1
 /** The tail's opacity in three steps from the body backwards, each a third of the tail's length; all multiplied by the ramp. */
-export const TAIL_STEPS = [0.9, 0.55, 0.2]
+export const TAIL_STEPS = [1, 0.65, 0.3]
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-/** A tail fades in with the orbit's on-screen radius (px, the projected ellipse's semi-minor axis): none under 10, full from 40. */
+/** A tail fades in with the orbit's on-screen radius (px, the projected path's semi-major axis: half its longest width): none under 10, full from 40. */
 export const tailRamp = (rPx: number) => sstep(10, 40, rPx)
 /** The tail's length on screen (px) for an orbit of on-screen radius `rPx`. */
 export const tailLength = (rPx: number) => 6 + 0.14 * rPx
@@ -33,15 +35,15 @@ export function createTail(pts: Vec3[], color: number) {
       obj.visible = false
       const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]]
       if (rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2] <= 0) return 0
-      // The orbit's on-screen radius: half the smallest width of its projected path (the semi-minor axis of the ellipse it makes on screen).
+      // The orbit's on-screen radius: half the longest width of its projected path (its semi-major axis on screen; an edge-on orbit keeps its long path).
       const xs: number[] = [], ys: number[] = []
       for (let i = 0; i < n; i += 2) { const q = screen([pts[i][0] - cam[0], pts[i][1] - cam[1], pts[i][2] - cam[2]]); if (q) { xs.push(q[0]); ys.push(q[1]) } }
       if (xs.length < 8) return 0
-      let rPx = Infinity
+      let rPx = 0
       for (let d = 0; d < 180; d += 2) {
         const cs = Math.cos((d * Math.PI) / 180), sn = Math.sin((d * Math.PI) / 180); let lo = Infinity, hi = -Infinity
         for (let i = 0; i < xs.length; i++) { const v = xs[i] * cs + ys[i] * sn; if (v < lo) lo = v; if (v > hi) hi = v }
-        rPx = Math.min(rPx, (hi - lo) / 2)
+        rPx = Math.max(rPx, (hi - lo) / 2)
       }
       const ramp = tailRamp(rPx)
       if (!visible || ramp <= 0.002) return rPx

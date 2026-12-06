@@ -8,7 +8,7 @@ import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3,
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
 import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors } from './look'
-import { RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
+import { LINE_TINT, RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
@@ -86,7 +86,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   renderer.setClearColor(CLEAR, 1)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(VFOV_DEG, 1, 1e-6, 1e3)
-  const dim = (c: number) => new THREE.Color(c).multiplyScalar(0.55).getHex()
+  const dim = (c: number) => new THREE.Color(c).multiplyScalar(LINE_TINT).getHex()
 
   const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: SUN_COLOR }))
   sun.scale.setScalar(SUN_RADIUS_AU)
@@ -123,8 +123,9 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     world,
     layers,
     setLayers(l: Partial<Layers>) { Object.assign(layers, l) },
-    /** Show moons: the other planets' orbit lines and tails drop to 0.05 opacity (null: all back to normal). */
+    /** Show moons: the other planets' orbit lines and tails, and the focused planet's own line, drop to 0.05 opacity (null: all back to normal). */
     setDimOthers(host: string | null) {
+      bodies?.setDimOwn(host)
       world.planets.forEach((p, i) => { const k = host && p.name !== host ? 0.05 / RING_ALPHA : 1; ;(orbits[i].obj.material as THREE.Material).opacity = k; ;(tails[i].obj.material as THREE.Material).opacity = k })
     },
     setSize(w: number, h: number, pr = ratio) {

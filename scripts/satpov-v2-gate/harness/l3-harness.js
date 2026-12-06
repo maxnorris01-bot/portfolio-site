@@ -10,7 +10,8 @@ const q = new URLSearchParams(location.search), time = clockFrom(location.search
 const W = +q.get('w') || 1280, H = +q.get('h') || 800
 const host = document.getElementById('host'); host.style.width = W + 'px'; host.style.height = H + 'px'
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
-const M = mountSolarView(host, renderer, time, 1, { topNav: q.get('nav') === '1', textures: q.get('tex') !== '0', earthHandoff: q.get('eh') !== '0' })
+const DPR = +q.get('dpr') || 1 // amendment 3: the brightness gate renders at device pixel ratio 2; every other gate keeps 1
+const M = mountSolarView(host, renderer, time, DPR, { topNav: q.get('nav') === '1', textures: q.get('tex') !== '0', earthHandoff: q.get('eh') !== '0' })
 const world = computeFocusWorld(time)
 const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l) }
 let img = null
@@ -18,7 +19,9 @@ const lum = (i) => 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * im
 // The site's .btn display rule (src/index.css, not loaded here) beats the hidden attribute; the harness carries it so a hidden button is judged as the page renders it.
 document.head.append(Object.assign(document.createElement('style'), { textContent: '.btn{display:inline-flex}' }))
 window.L3 = {
-  M, W, H, world,
+  M, W, H, world, dpr: DPR,
+  /** One device pixel of the snapped canvas (device coordinates). */
+  devRgb(x, y) { const i = (Math.max(0, Math.min(img.height - 1, Math.round(y))) * img.width + Math.max(0, Math.min(img.width - 1, Math.round(x)))) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]] },
   planets: world.planets.map((p) => ({ name: p.name, pos: p.pos, color: p.color, orbit: p.orbit })),
   whole() { M.setState(wholeSystem(W / H)); M.draw() },
   state(s) { M.setState(s); M.draw() },
@@ -60,8 +63,8 @@ window.L3 = {
   const peakLin = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, linAt(Math.round(x) + i, Math.round(y) + j)); return m }
   const sum3 = (x, y) => { let m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m += Math.max(0, lumAt(Math.round(x) + i, Math.round(y) + j)); return m } // a 1 px line's flux: the same at any sub-pixel offset
   const peak3 = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, lumAt(Math.round(x) + i, Math.round(y) + j)); return m }
-  /** The projected orbit's semi-minor axis in px: half the smallest extent over all directions (independent of the app's own formula). */
-  const semiMinor = (abs) => { const sp = abs.map((p) => L.projF(p)).filter(Boolean); let best = 1e9; for (let a = 0; a < 180; a++) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let lo = 1e9, hi = -1e9; for (const p of sp) { const v = p[0] * c + p[1] * s; lo = Math.min(lo, v); hi = Math.max(hi, v) } best = Math.min(best, (hi - lo) / 2) } return best }
+  /** The projected orbit's on-screen radius: half its longest width over all directions (the semi-major axis; independent of the app's own code). */
+  const semiMinor = (abs) => { const sp = abs.map((p) => L.projF(p)).filter(Boolean); let best = 0; for (let a = 0; a < 180; a++) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let lo = 1e9, hi = -1e9; for (const p of sp) { const v = p[0] * c + p[1] * s; lo = Math.min(lo, v); hi = Math.max(hi, v) } best = Math.max(best, (hi - lo) / 2) } return best }
   /** The tail the rules ask for: its on-screen radius, ramp, length and the path (screen px, every 0.5 px) walking back from the body along the true orbit. */
   const truth = (abs) => {
     const R = semiMinor(abs), ramp = sstep(10, 40, R), len = 6 + 0.14 * R, n = abs.length, dense = []
@@ -86,6 +89,15 @@ window.L3 = {
     const keep = v.setDimOthers; v.setDimOthers = () => {} // the mount re-applies the dimming on every draw; the shot sets its own opacities
     L.M.draw(); L.snap(); v.setDimOthers = keep
   }
+  /** Markers alone (rings, tails, Sun, grid, globes hidden). */
+  const shootMarkers = () => { const v = L.M.view; v.setLayers({ grid: false, markers: true, sun: false, bodies: false, orbits: false }); L.M.draw(); L.snap(); v.setLayers({ orbits: true }) }
+  /** Only the focused planet's own orbit line (as the Show moons dimming leaves it): every other part at 0, the real dimming applied. */
+  const shootOwn = () => {
+    const v = L.M.view, P = v.parts, keep = v.setDimOthers
+    v.setLayers({ grid: false, markers: false, sun: false, bodies: false, orbits: true })
+    v.setDimOthers = (h) => { keep(h); P.orbits.forEach((o) => { o.obj.material.opacity = 0 }); P.tails.forEach((t) => { t.obj.material.opacity = 0 }); v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = 0; s.tail.obj.material.opacity = 0 }) }
+    L.M.draw(); L.snap(); v.setDimOthers = keep
+  }
   const measure = (tr, shift = [0, 0]) => {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2
     let last = 0, miss = 0, cover = 0, tot = 0
@@ -102,7 +114,7 @@ window.L3 = {
     return { n, ex }
   }
   const rectDist = (x, y, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]))
-  window.TG = { sstep, truth, shoot, measure, strays, peak3, sum3, lumAt, rectDist, semiMinor,
+  window.TG = { sstep, truth, shoot, shootMarkers, shootOwn, measure, strays, peak3, sum3, lumAt, rectDist, semiMinor,
     planetTruth: () => L.planets.map((p) => ({ name: p.name, ...truth(p.orbit) })),
     moonTruth: (host) => { const h = L.planets.find((p) => p.name === host).pos; return L.sats.filter((s) => s.host === host).map((s) => ({ name: s.name, ...truth(s.track.map((o) => [h[0] + o[0], h[1] + o[1], h[2] + o[2]])) })) },
   }

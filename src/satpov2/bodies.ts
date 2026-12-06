@@ -226,6 +226,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     setMarkerSize(px: number) { for (const a of attachments) for (const p of a.copies.values()) (p.material as THREE.ShaderMaterial).uniforms.uSize.value = px; for (const s of sats) if (s.marker) (s.marker.material as THREE.ShaderMaterial).uniforms.uSize.value = px },
     /** The host whose moons are shown (null: none). */
     setMoonsFor(host: string | null) { moonsFor = host },
+    /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity. */
+    setDimOwn(host: string | null) { for (const [n, e] of passes) if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1 },
     sats,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
