@@ -193,6 +193,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     setFov(deg: number) { fov = deg },
     frames,
     bodies,
+    /** The orbit lines and their tails (the gate reads and dims them). */
+    parts: { orbits, tails },
     attach: (body: BodyName, color: number, px: number, offset?: Vec3) => bodies!.attach(body, color, px * ratio, offset),
     /** The grid's normal in world axes (its local +Y). */
     gridNormal(): Vec3 {
