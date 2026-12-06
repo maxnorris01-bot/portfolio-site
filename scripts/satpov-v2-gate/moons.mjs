@@ -155,7 +155,7 @@ try {
   if (Mn) {
     const grab = async (url, fn, arg) => { const { ctx, page } = await open(url, '&tex=0'); const r = await page.evaluate(fn, arg); await ctx.close(); return r }
     const same = (a, b, skip) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && !(skip && skip(i))) d++; return d }
-    const view = async (body) => { const L = window.L3; L.M.view.setLayers({ orbits: false }); /* amendment 2: the L3b look changes every orbit line (ring opacity, tails), so the unchanged-view comparison with main is made without them */ if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
+    const view = async (body) => { const L = window.L3; L.M.view.setLayers({ orbits: false, markers: false }); /* amendment 3: the marker core is whiter (7:1 rule), so markers are compared in B3 and M1, not against main here; amendment 2: the L3b look changes every orbit line (ring opacity, tails), so the unchanged-view comparison with main is made without them */ if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
     for (const body of ['Saturn', 'Mars']) {
       const m = await grab(Mn.url, view, body), b = await grab(B.url, view, body), d = same(m, b)
       check(`M3 ${body} focus: the view is unchanged from main (other planets unchanged, no moons)`, d === 0, `${d} of ${m.length} sampled channel values differ`)
