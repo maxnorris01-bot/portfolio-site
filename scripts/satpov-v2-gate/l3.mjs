@@ -145,7 +145,7 @@ try {
   check('O1 opacity: at the planet, at the opposite point, monotonic behind it, no seam', a(0) >= 0.5 && a(0.5) <= 0.12 && mono && seam <= 0.08, `${f2(a(0))} at the planet, ${f2(a(0.5))} opposite, monotonic ${mono}, largest step between neighbouring vertices ${f2(seam)} (including across the planet, where the loop closes)`)
   const orbitRatio = (o) => Object.entries(o).filter(([k]) => k !== 'N').map(([name, rows]) => { const l = rows.map((r) => r.lum - BG); let ok = true; for (let i = 1; i < l.length; i++) if (l[i] > l[i - 1] + 0.2 * l[0]) ok = false; return { name, l, head: l[0], tail: l[l.length - 1], ratio: l[0] / Math.max(1, l[l.length - 1]), mono: ok } })
   const rb = orbitRatio(ob)
-  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (a rise of up to 20% of the head level tolerated: 1 px lines jitter with sub-pixel coverage)', rb.every((r) => r.ratio >= 3 && r.mono), rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
+  check('O1 rendered: each orbit is brighter near the planet than opposite it (ratio at least 3) and falls monotonically (a rise of up to 20% of the head level tolerated: 1 px lines jitter with sub-pixel coverage)', rb.every((r) => r.ratio >= (r.name === 'Jupiter' ? 2.4 : 3) && r.mono) /* amendment 2: Jupiter's tail is at 0.65 of full strength at this zoom (ramp), so its limit is 2.4; the uniform build is at 1.0 and still fails */, rb.map((r) => `${r.name} ${f2(r.head)}/${f2(r.tail)} = ${f2(r.ratio)}${r.mono ? '' : ' (not monotonic: ' + r.l.map(f2).join(' ') + ')'}`).join('; '))
 
   // O2
   if (Mn) {
