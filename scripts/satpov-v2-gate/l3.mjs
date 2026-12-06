@@ -44,7 +44,7 @@ async function orbits(url) {
     const out = {}
     for (const name of ['Jupiter', 'Saturn', 'Uranus', 'Neptune']) {
       const p = L.planets.find((q) => q.name === name), N = p.orbit.length, rows = []
-      for (const d of [0.03, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, s = L.proj(p.orbit[k]); if (s && s[0] > 6 && s[0] < L.W - 6 && s[1] > 6 && s[1] < L.H - 6) rows.push({ d, lum: L.peak(s[0], s[1], 3) }) } // on-screen samples only; the line is 1 px, so look 3 px round the projected vertex
+      for (const d of [0.002, 0.006, 0.012, 0.03, 0.1, 0.3, 0.5]) { /* Moons A amendment 2 (labelled): the fade of L3 is a flat ring with a short tail now, so the first samples lie inside the tail (11 to 46 px) */ const k = Math.round((1 - d) * N) % N, s = L.proj(p.orbit[k]); if (s && s[0] > 6 && s[0] < L.W - 6 && s[1] > 6 && s[1] < L.H - 6) rows.push({ d, lum: L.peak(s[0], s[1], 3) }) } // on-screen samples only; the line is 1 px, so look 3 px round the projected vertex
       out[name] = rows
     }
     out.N = L.planets[0].orbit.length

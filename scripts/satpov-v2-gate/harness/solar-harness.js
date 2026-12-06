@@ -75,7 +75,8 @@ function setupMeasure() {
 }
 const time = clockFrom(location.search)
 const sabotageWorld = (w) => ({ time: w.time, planets: w.planets.map((p) => ({ ...p, pos: p.pos.map(Math.fround), orbit: p.orbit.map((v) => v.map(Math.fround)) })) })
-function viewOf(world) { const v = createSolarView(measure.renderer, world, 1); v.setSize(W, H, 1); return v }
+// Moons A amendment 2 (labelled): the L3b tails come and go with the orbit's on-screen size (a draw call each), which V3's pop count and the marker windows read as pops and contamination; this gate measures markers and ring lines, so the tails are removed from its views (T1 to T5 in tails.mjs cover them).
+function viewOf(world) { const v = createSolarView(measure.renderer, world, 1); v.parts?.tails.forEach((t) => { t.update = () => 0 }); v.setSize(W, H, 1); return v }
 const only = (v, l) => v.setLayers({ grid: false, orbits: false, markers: false, sun: false, ...l })
 
 /** Markers measurable in a pose: inside by 12 px, 14 px from every other marker, outside the Sun disc + 4 px when asked. */
