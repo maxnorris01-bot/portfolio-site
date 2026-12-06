@@ -96,7 +96,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   // L3b: a flat ring on each orbit and a short tail behind the planet (tails.ts); the two innermost rings are a little fainter.
   const ringOf = (n: string) => (n === 'Mercury' || n === 'Venus' ? RING_ALPHA_INNER : RING_ALPHA)
   const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color), () => ringOf(p.name)))
-  const tails = world.planets.map((p) => createTail(p.orbit, dim(p.color)))
+  const tails = world.planets.map((p) => createTail(p.orbit, p.color))
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
   scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
@@ -170,12 +170,12 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       grid.obj.visible = layers.grid
       if (layers.grid) clipInto(grid, cam, f, near * 1.01)
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-      const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y)
+      const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
         if (orbits[i].obj.visible) clipInto(orbits[i], cam, f, near * 1.01)
-        tails[i].update(cam, f, scr, orbits[i].obj.visible)
+        tails[i].update(cam, f, scr, orbits[i].obj.visible, dev)
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies
       })

@@ -209,7 +209,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
   // Moons A: each moon's path over one period (fading, in its host's pass) and, for the Galilean moons, a glow marker; shown only while `moonsFor` is the host.
   const sats = (world.satellites ?? []).map((s) => {
     const k = AU_KM / rKm(s.host), scene = passes.get(s.host)!.scene
-    const pts = s.track.map((v) => mul(v, k)), line = clippedLoop(pts, dim(s.color), s.track.map(() => RING_ALPHA)), tail = createTail(pts, dim(s.color))
+    const pts = s.track.map((v) => mul(v, k)), line = clippedLoop(pts, dim(s.color), s.track.map(() => RING_ALPHA)), tail = createTail(pts, s.color)
     const marker = s.name === 'Moon' ? null : pointMarker(s.color, markerPx)
     scene.add(line.obj, tail.obj)
     if (marker) scene.add(marker)
@@ -283,8 +283,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.updateMatrixWorld()
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) e.line.write(cam, f, camera.near * 1.01) }
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-        const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y)
-        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01); s.tail.update(cam, f, scr, s.line.obj.visible) }
+        const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * renderer.getPixelRatio(), sz.y * renderer.getPixelRatio()]
+        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) s.line.write(cam, f, camera.near * 1.01); s.tail.update(cam, f, scr, s.line.obj.visible, dev) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }
