@@ -117,6 +117,7 @@ try {
   for (const host of ['Jupiter', 'Earth']) sets.push([`${host} moons view`, (await tailMetrics(B.url, host)).filter((r) => r.ramp >= 0.95)])
   for (const [nm, rows] of sets) {
     console.log(`  ${nm}: ` + t6line(rows))
+    if (process.env.BRDBG) for (const r of rows) console.log('    profile ' + r.name + ' both ' + r.prof.map((v) => (v * 1000).toFixed(0)).join(' ') + ' | ring ' + r.rprof.map((v) => (v * 1000).toFixed(0)).join(' '))
     check(`T6 ${nm}: tail head at least 1.8x the ring beside it (relative luminance) and tail width at least 2.5x the ring`, t6ok(rows), '')
     check(`S1 ${nm}: the luminance along each tail never rises away from the body and no 3 px step is over 25% of the head excess (tails of 24 px and over)`, rows.length > 0 && rows.every((r) => s1(r).ok), '')
     check(`S2 ${nm}: across a ring and across a tail there are at least 3 distinct luminance levels (antialiased edges)`, rows.length > 0 && rows.every(s2), '')
