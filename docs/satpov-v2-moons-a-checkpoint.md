@@ -2,6 +2,64 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 3 (Max's look in Safari at 2x: still too dark)
+
+### Brightness by rendered luminance (replaces T4)
+- Why the old rule missed it: T4 measured opacity (0.26), not rendered luminance, and the gate rendered at 1x in a software renderer. A 1 device px line is half as thick at 2x, and the dim colour (0.55 of the planet's) with alpha 0.26 on a near-black background was close to invisible. WCAG 1.4.11's 3:1 against this background needs a relative luminance of about 0.105, which Neptune's blue only reaches near full colour.
+- New gate `scripts/satpov-v2-gate/bright.mjs` (6 of 6), device pixel ratio 2, 1280 px wide view, WCAG relative luminance against the clear colour: ring, median over each orbit's samples of the brightest pixel across the line, every orbit at least 3:1 (the four inner orbits are measured in the inner view, ten times closer, because at the whole-system view they sit inside the Sun's glow); tail head 1 to 4 px from the body at least 4.5:1; marker core at least 7:1. Controls: ring opacity 0.26 fails (1.5 to 1.9:1), every ring at 0.04 fails (1.05:1).
+- Final values (src/satpov2/tails.ts, look.ts): ring opacity 0.6 (Mercury and Venus 0.5); line colour = the planet's colour mixed 30% towards white (was 0.55 of the colour: the colour had to change too, since Neptune's blue cannot reach 3:1 dimmed); tail steps 1.0, 0.65, 0.3 times the ramp; marker core mixed 55% towards white (was 30%; Neptune's core was 5.2:1). Started at ring 0.75 / 0.6 inner (5.1 to 8.6:1) and came down to the lowest that keeps margin.
+- Measured: ring contrast Mercury 3.84, Venus 4.09, Earth 4.54, Mars 4.45, Jupiter 5.05, Saturn 5.74, Uranus 5.75, Neptune 4.11 (the lowest margin is Mercury, 28% over 3). Tail head at full strength: Jupiter 13.1, Saturn 15.1, Uranus 15.2, Neptune 10.1. Marker core: 8.8 (Neptune) to 13.8.
+- Labels and Sun glow: T3 clutter passes (nearest tail pixel to another planet's marker 30.7 px at 1222 wide, 21.1 at 390; the Sun 38.7 and 26.6; a label 57.2 and 34.4), the L3 gate is at its baseline (16 of 20), and the nav and contrast gates (label contrast) are at theirs. Max's judgement of "too bright" is still his; the tuning hook below is for that.
+
+### Tail length reading
+R is the orbit's on-screen semi-major axis (half the longest width of its projected path). At 1222x565: Mercury 3.5 px, Venus 6.6, Earth 9.1, Mars 13.8 (ramp 0.04, no visible tail), Jupiter 47.4 (tail 12.6 px), Saturn 88 (18.3), Uranus 185 (31.9), Neptune 307 (49.0). T1 length tolerance is 3 px (measured ends 12.5, 18.0, 31.5, 48.5 against 12.6, 18.3, 31.9, 49.0), T2 and T3 follow with the same definition. T3 counts tail pixels above 10 in luminance (Mars's tail at ramp 0.04 is about 4 and is not a tail the eye sees); the control's full tails are over 60 and still fail. T1/T5 step ratios (0.65 and 0.3) are judged on tails of 30 px and over. Controls: 3 px off the path, uniform opacity, tails on every orbit, all fail.
+
+### Show moons also dims the focused planet's own line
+`bodies.setDimOwn` drops the line through Jupiter or Earth to opacity 0.08 of its 0.6 head, about 0.05; restored with the other dimming on Hide moons, Back, Reset and any flight. T5 (25 of 25 in tails.mjs with the rest): brightest pixel of that line 9 above the background (limit 16; undimmed 120), measured with every other part switched off, which also covers stray pixels of that line. Control: the build without the dimming fails (peak 120, other orbits at 0.6).
+
+### Back button
+`.sp2-back[hidden] { display: none; }` (the same `.btn` display defect). The gate (tails.mjs) now reads the computed display of Back as well: absent at load and after Back, present in the Earth and Jupiter focus views. Control: the build without both CSS rules shows both buttons on the whole-system view and fails.
+
+### Detector amendments (labelled in the gate or harness; none loosened without a failing control)
+- moons.mjs M2: ring and tail numbers from the constants (opposite the ring 0.5 to 0.7); near/opposite ratio at least 1.4 (the 0.6 ring makes the head over ring 1.7 in opacity; it was 3 against the 0.26 ring); control, uniform opacity (1.0 to 1.33), fails.
+- l3.mjs O1 rendered: ratio at least 1.4 for every orbit (was 3, Jupiter 2.4); control, uniform orbits (1.00), fails.
+- moons.mjs M3: compares with main with the orbit lines and the markers off (the markers' whiter core is gated in B3 and M1). M3 is a comparison with main and has no failing control of its own.
+- tails.mjs: T4 removed (replaced by bright.mjs); T3 tail pixel threshold 10; step ratios judged on tails of 30 px and over.
+- harness: `dpr` query (device pixel ratio), `devRgb`, `shootMarkers`, `shootOwn`, semi-major truth.
+
+### Regression chain, branch against main
+| Gate | Branch | Main |
+|---|---|---|
+| npm test, tsc, lint, build | 936 pass, pass | same |
+| flags, flags control | 27 of 27 each | n/a |
+| Moons gate | 40 of 40 | n/a |
+| Tails gate | 25 of 25 | n/a |
+| Brightness gate (new) | 6 of 6 | n/a |
+| solar | 16 of 16 | 15 of 16 (V7, known) |
+| focus | F3, F8 fail | F3, F8 fail |
+| landing | 15 of 16, Saturn 390 fails | same |
+| rings | Cassini, C inner, R4 low tilt | same |
+| hand-off | 11 of 16, the five known fails | same five |
+| nav, imagery, imagery-preview, pr5d, rings-preview, drag | pass | |
+| contrast | 58 of 78; failing rows: drop-down, Back, Show moons (focus ring only) | 50 of 66 |
+| L3 | 16 of 20 (O2, O5 x3, equal to main's numbers) | |
+Contrast: the same focus-ring defect rows as before; the Grid focus row now measures 12.9 (it was 1.06) and Back's ring is 1.06 where it was 1.33, which is run-to-run variation of which control holds the ring in a cell; there are 20 failing cells against 18 before, all in the focus-ring rows. No new failures beyond the baseline.
+
+### Chunks
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 46,821 B: **+5,509 B, 491 B under the new 6,000 B cap**. This round added 102 B. Astronomy-engine chunk 65,902 to 71,355 B (+5,453 B, unchanged). v2 CSS 3,942 to 4,044 B.
+
+### Renders (3 of 6)
+`/tmp/satpov-v2-moons-a-shots/amend3/`: `whole-1280`, `inner-1280`, `jupiter-show-1280` (.png), 2x, canvas only, buttons and labels hidden.
+
+### Tuning hook (not committed)
+For Max's Safari tuning at localhost, left uncommitted in the working tree: new `src/satpov2/devtune.ts`, edits to `src/satpov2/tails.ts` and `src/satpov2/look.ts`. URL query `?ring=&tail=&marker=&taillen=` (multipliers, default 1; for example `?ring=1.3&marker=1.5`). Active only when `import.meta.env.DEV` is true. A production build with the hook in place has no `taillen`, `tuneRing` or reader code in any chunk (checked) and the v2 chunk is 46,839 B, 18 B above the committed 46,821 B (the clamps). To remove it later: delete `devtune.ts` and `git checkout src/satpov2/tails.ts src/satpov2/look.ts` (after the final values are baked in).
+
+### Bent or unverified
+- The ring rule uses the median over each orbit's samples, not the single brightest pixel; the minimum samples are lower (1.4 to 4.6) where a 1 px line falls between device pixels.
+- The Mercury ring margin is the thinnest (3.84 against 3).
+- M3 has no failing control (it compares with main).
+- Brightness numbers are from the headless software renderer at deviceScaleFactor 2, not Safari.
+
 ## Amendment 2 (Max's decisions after the real page and the mockups, 2026-12-05)
 
 ### Part 1: the Show moons button on the whole-system view
