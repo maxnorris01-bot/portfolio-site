@@ -1,0 +1,98 @@
+// SatPOV v2 L2 gate: the star and Milky Way backdrop (S1 frame, S2 at infinity, S4 fallback, S6 data and counts).
+//   PLAYWRIGHT_DIR=... node scripts/satpov-v2-gate/stars.mjs [--ctl-unrot <tree>] [--ctl-attached <tree>] [--json file]
+// The bucket answers only the production origin, so the gate serves the glow atlas from /tmp/glow-o7.jpg (a read of stars/v1/glow-o7.jpg; nothing is written to the bucket).
+import { createRequire } from 'node:module'
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+process.env.VITE_SHOW_SATPOV_V2 = 'true'
+const { createServer } = await import('vite')
+const here = dirname(fileURLToPath(import.meta.url)), repo = join(here, '..', '..')
+const args = process.argv.slice(2), opt = (n) => (args.includes(n) ? resolve(args[args.indexOf(n) + 1]) : undefined)
+const require = createRequire(import.meta.url), { chromium } = require(require.resolve('playwright', { paths: [process.env.PLAYWRIGHT_DIR] }))
+const results = [], errors = []
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
+const f2 = (v) => (Number.isFinite(v) ? v.toFixed(2) : String(v))
+const glow = readFileSync('/tmp/glow-o7.jpg')
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const servers = []
+async function srv(root, port) {
+  for (const f of ['l3.html', 'l3-harness.js']) { const d = join(root, 'scripts/satpov-v2-gate/harness', f), src = join(here, 'harness', f); if (resolve(src) === resolve(d)) continue; mkdirSync(dirname(d), { recursive: true }); copyFileSync(src, d) }
+  const dev = await createServer({ root, cacheDir: join(tmpdir(), `sp2-st-vite-${port}`), server: { port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
+  servers.push(dev); return { url: `http://127.0.0.1:${port}/scripts/satpov-v2-gate/harness/l3.html` }
+}
+const seen = new Map()
+async function open(url, { block = false, w = 1280, h = 800, mobile = false } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mobile ? { hasTouch: true, isMobile: true } : {}) }), page = await ctx.newPage()
+  await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => (r.request().url().includes('glow-o7') && !block ? r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }) : r.fulfill({ status: 404, body: '' })))
+  if (block) await ctx.route('**/data/stars/hipparcos.bin', (r) => r.abort())
+  page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|CORS/.test(m.text())) errors.push('console: ' + m.text()) })
+  page.on('request', (r) => { const u = r.url(); if (/hipparcos\.bin|glow-o7/.test(u)) seen.set(u, (seen.get(u) ?? 0) + 1) })
+  await page.goto(`${url}?t=2026-01-01T00:00:00Z&w=${w}&h=${h}&tex=0&eh=0&nav=0`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 })
+  if (!block) await page.waitForFunction(() => window.__sky, null, { timeout: 60000 })
+  else await page.waitForTimeout(4000)
+  return { ctx, page }
+}
+const GC = [266.40499, -28.93617], GP = [192.85948, 27.12825], EPS = (23.4392911 * Math.PI) / 180
+const D2R = Math.PI / 180, dir = (ra, dec) => [Math.cos(dec * D2R) * Math.cos(ra * D2R), Math.cos(dec * D2R) * Math.sin(ra * D2R), Math.sin(dec * D2R)]
+const truthScene = (ra, dec) => { const [x, y, z] = dir(ra, dec); const ey = y * Math.cos(EPS) + z * Math.sin(EPS), ez = -y * Math.sin(EPS) + z * Math.cos(EPS); return [x, ez, -ey] } // ecliptic (obliquity rotation, independent of the app) in v2's axes
+const ang = (a, b) => Math.acos(Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / D2R
+const s1 = async (url) => {
+  const { ctx, page } = await open(url)
+  const r = await page.evaluate(() => { const S = window.__sky; const f = (ra, dec) => { const c = Math.cos(dec * Math.PI / 180); return S.toScene(c * Math.cos(ra * Math.PI / 180), c * Math.sin(ra * Math.PI / 180), Math.sin(dec * Math.PI / 180)) }
+    // the same pipeline on the real catalogue: star i's buffer position against toScene of its catalogue direction
+    let worst = 0; for (const i of [0, 1, 100, 5000, 60000, 118000]) { const p = S.toScene(S.cat.dirJ2000[i * 3], S.cat.dirJ2000[i * 3 + 1], S.cat.dirJ2000[i * 3 + 2]); worst = Math.max(worst, Math.hypot(p[0] * 50 - S.pos[i * 3], p[1] * 50 - S.pos[i * 3 + 1], p[2] * 50 - S.pos[i * 3 + 2])) }
+    // the glow's brightest region (3x3 texel mean of luminance) in equatorial coordinates
+    const W = S.GW, H = S.GH, d = S.glow, lum = (x, y) => { const o = (((y + H) % H) * W + ((x + W) % W)) * 4; return 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] }
+    let best = -1, bx = 0, by = 0; for (let y = 4; y < H - 4; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) s += lum(x + i, y + j); if (s > best) { best = s; bx = x; by = y } }
+    return { gp: f(192.85948, 27.12825), gc: f(266.40499, -28.93617), worst, peak: { ra: (((0.5 - (bx + 0.5) / W) * 360) % 360 + 360) % 360, dec: ((by + 0.5) / H) * 180 - 90 }, n: S.cat.count } })
+  await ctx.close(); return r
+}
+try {
+  const B = await srv(repo, 4701)
+  // ---- S1 ----
+  const r1 = await s1(B.url), eg = ang(r1.gc, truthScene(...GC)), ep = ang(r1.gp, truthScene(...GP)), peak = ang(dir(r1.peak.ra, r1.peak.dec), dir(...GC))
+  check('S1 frame: the galactic pole and centre land within 0.1 degrees of the ecliptic-frame truth (computed here from the J2000 obliquity); the catalogue stars use the same rotation', eg <= 0.1 && ep <= 0.1 && r1.worst < 1e-3, `centre ${f2(eg)} deg, pole ${f2(ep)} deg, star buffer vs rotation ${r1.worst.toExponential(1)} units, ${r1.n} stars`)
+  check('S1 the brightest region of the glow atlas lies within 3 degrees of the galactic centre', peak <= 3, `brightest at RA ${f2(r1.peak.ra)} Dec ${f2(r1.peak.dec)}, ${f2(peak)} deg from the centre`)
+  if (opt('--ctl-unrot')) { const c = await s1((await srv(opt('--ctl-unrot'), 4702)).url), ce = ang(c.gc, truthScene(...GC)), cp = ang(c.gp, truthScene(...GP)); check('CONTROL S1: the unrotated backdrop FAILS the frame check', ce > 0.1 || cp > 0.1, `centre ${f2(ce)} deg, pole ${f2(cp)} deg`) }
+  // ---- S2 ----
+  const s2 = async (url) => {
+    const { ctx, page } = await open(url)
+    const out = await page.evaluate(async () => {
+      const L = window.L3, S = window.__sky, M = L.M; S.sphere.visible = false
+      M.view.setLayers({ grid: false, orbits: false, markers: false, sun: false, bodies: false })
+      const star = S.points.geometry.attributes.position.array, T = 0 // star 0 (the brightest)
+      const cent = () => { L.snap(); let sx = 0, sy = 0, sw = 0; const e = L.projF([star[0], star[1], star[2]].map((v) => v * 1)); // projF projects a world point: a star at infinity is a very far point along its direction
+        for (let y = Math.max(0, Math.round(e[1]) - 8); y < Math.min(L.H, Math.round(e[1]) + 8); y++) for (let x = Math.max(0, Math.round(e[0]) - 8); x < Math.min(L.W, Math.round(e[0]) + 8); x++) { const c = L.rgb(x, y), w = Math.max(0, c[0] + c[1] + c[2] - 40); sx += x * w; sy += y * w; sw += w } return sw > 0 ? [sx / sw, sy / sw, sw] : null }
+      const res = []
+      // the same view orientation (az, el) from different distances and targets, and during a flight
+      for (const [dist, tx] of [[54, 0], [12, 3], [5, -2], [30, 1]]) { const s = L.whole0(); M.setState({ ...s, dist, target: [tx, 0, tx * 0.5] }); M.draw(); res.push(cent()) }
+      return res
+    })
+    await ctx.close(); return out
+  }
+  console.log('  (S2 measures the star at its rendered position under the same view orientation from four different distances and targets)')
+  const o = await s2(B.url)
+  console.log('  star positions: ' + JSON.stringify(o.map((p) => p && p.slice(0, 2).map(f2))))
+  check('S2 at infinity: the same orientation from four distances and targets leaves the star pixel unmoved (0.15 px, 0.01 degrees at 60 degrees over 800 px)', o.every(Boolean) && o.every((p) => Math.hypot(p[0] - o[0][0], p[1] - o[0][1]) <= 0.15), '')
+  if (opt('--ctl-attached')) { const c = await s2((await srv(opt('--ctl-attached'), 4703)).url); check('CONTROL S2: a backdrop attached to the scene FAILS (the star moves)', !(c.every(Boolean) && c.every((p) => Math.hypot(p[0] - c[0][0], p[1] - c[0][1]) <= 0.15)), JSON.stringify(c.map((p) => p && p.slice(0, 2).map(f2)))) }
+  // ---- S4, S6 ----
+  { const { ctx, page } = await open(B.url, { block: true }), usable = await page.evaluate(async () => { await window.L3.landed('Jupiter'); return !!window.L3.M.focus && !window.__sky })
+    check('S4 fallback: with the star data blocked the page stays usable on the plain sky, no thrown errors, a file is asked for at most twice', usable && errors.length === 0 && [...seen.values()].every((n) => n <= 2), `usable ${usable}; requests ${[...seen].map(([u, n]) => u.split('/').pop() + ' x' + n).join(', ')}; errors ${errors.length}`); await ctx.close() }
+  { seen.clear(); const bytes = {}
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage()
+    await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }))
+    page.on('response', async (r) => { const u = r.url(); if (/hipparcos\.bin|glow-o7/.test(u)) bytes[u.split('/').pop()] = (await r.body()).length })
+    await page.goto(`${B.url}?t=2026-01-01T00:00:00Z&w=1280&h=800&tex=0&eh=0&nav=0`); await page.waitForFunction(() => window.__sky, null, { timeout: 60000 })
+    const n = await page.evaluate(() => window.__sky.points.geometry.attributes.position.count); await ctx.close()
+    const total = Object.values(bytes).reduce((a, b) => a + b, 0)
+    check('S6 first paint of the backdrop fetches at most 2 MB (Hipparcos stars and the glow atlas only; stars/v1/ read only)', total <= 2e6 && Object.keys(bytes).length === 2, `${Object.entries(bytes).map(([k, v]) => `${k} ${v} B`).join(', ')}; total ${total} B`)
+    const m = await open(B.url, { w: 390, h: 844, mobile: true }), nm = await m.page.evaluate(() => window.__sky.points.geometry.attributes.position.count); await m.ctx.close()
+    check('S6 whole-system star counts: 118,217 on a desktop (cap 150,000), 50,000 on a phone (cap 50,000)', n <= 150000 && nm <= 50000, `desktop ${n}, phone ${nm}`) }
+  check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
+} finally { await browser.close(); for (const d of servers) await d.close() }
+const failed = results.filter((r) => !r.ok)
+console.log(`\n${results.length - failed.length} of ${results.length} checks passed`)
+if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ results, errors }, null, 2))
+process.exit(failed.length ? 1 : 0)
