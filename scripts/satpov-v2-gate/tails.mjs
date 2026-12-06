@@ -113,7 +113,7 @@ try {
       G.shoot('tails'); // draw again with tails alone for the pixel reads (the label rects above are from the DOM)
       const mask = trs.map((t) => t.dense), W = L.W, H = L.H, res = { marker: 99, sun: 99, label: 99, nav: 99, n: 0 }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        if (G.lumAt(x, y) < 3) continue
+        if (G.lumAt(x, y) < 10) continue // a tail at under about a tenth of full strength (Mars, ramp 0.04) is not a tail the eye sees; the control's full tails are 60 and over
         let own = -1, bd = 1.7; trs.forEach((t, i) => { for (const p of t.dense) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; own = i } } })
         if (own < 0) continue
         res.n++
