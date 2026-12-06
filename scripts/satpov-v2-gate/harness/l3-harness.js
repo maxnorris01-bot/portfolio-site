@@ -100,8 +100,10 @@ window.L3 = {
   }
   const measure = (tr, shift = [0, 0]) => {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2
+    // Amendment 5: the tail fades continuously, so its last stretch is under the visibility floor (luminance 2); coverage is judged up to 1 px short of where the fade reaches it.
+    const h0 = (tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]), headLum = h0 ? peak3(h0.x + shift[0], h0.y + shift[1]) : 0, vis = tr.len * (1 - Math.pow(Math.min(1, 2 / Math.max(2.01, headLum)), 0.625)) - 1
     let last = 0, miss = 0, cover = 0, tot = 0
-    for (const p of tr.dense) { if (p.s > tr.len + 1e-9) break; tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
+    for (const p of tr.dense) { if (p.s > Math.min(tr.len, vis) + 1e-9) break; tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
     const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return sum3(b.x + shift[0], b.y + shift[1]) }
     const hp = tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]
     return { head: hp ? peak3(hp.x + shift[0], hp.y + shift[1]) : 0, R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
