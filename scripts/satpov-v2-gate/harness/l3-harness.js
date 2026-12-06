@@ -48,3 +48,53 @@ window.L3 = {
   labels() { return [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden).map((e) => { const b = e.getBoundingClientRect(), h = host.getBoundingClientRect(); return { name: e.textContent, r: [b.left - h.left, b.top - h.top, b.right - h.left, b.bottom - h.top] } }) },
   ready: true,
 }
+
+// ---- Moons A amendment 2 (L3b tails): measurement helpers for tails.mjs (gate only) ----
+{
+  const L = window.L3, sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+  const BG = 7, lumAt = (x, y) => { const c = L.rgb(x, y); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] - BG }
+  const peak3 = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, lumAt(Math.round(x) + i, Math.round(y) + j)); return m }
+  /** The projected orbit's semi-minor axis in px: half the smallest extent over all directions (independent of the app's own formula). */
+  const semiMinor = (abs) => { const sp = abs.map((p) => L.projF(p)).filter(Boolean); let best = 1e9; for (let a = 0; a < 180; a++) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let lo = 1e9, hi = -1e9; for (const p of sp) { const v = p[0] * c + p[1] * s; lo = Math.min(lo, v); hi = Math.max(hi, v) } best = Math.min(best, (hi - lo) / 2) } return best }
+  /** The tail the rules ask for: its on-screen radius, ramp, length and the path (screen px, every 0.5 px) walking back from the body along the true orbit. */
+  const truth = (abs) => {
+    const R = semiMinor(abs), ramp = sstep(10, 40, R), len = 6 + 0.14 * R, n = abs.length, dense = []
+    let prev = L.projF(abs[0]), s = 0; dense.push({ x: prev[0], y: prev[1], s: 0 })
+    for (let j = 1; j <= n && s < len; j++) {
+      const cur = L.projF(abs[(n - j) % n]); if (!cur) break
+      const d = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]), end = Math.min(len, s + d)
+      for (let t = Math.floor(s * 2) / 2 + 0.5; t <= end + 1e-9; t += 0.5) { const u = d ? (t - s) / d : 0; dense.push({ x: prev[0] + (cur[0] - prev[0]) * u, y: prev[1] + (cur[1] - prev[1]) * u, s: t }) }
+      s = end; prev = cur
+    }
+    return { R, ramp, len, dense }
+  }
+  /** Shoot the tails alone (rings off) or the rings alone; markers, Sun, grid and globes hidden. */
+  const shoot = (what) => {
+    const v = L.M.view, P = v.parts
+    v.setLayers({ grid: false, markers: false, sun: false, bodies: false, orbits: true })
+    const ring = what === 'rings' || what === 'both' ? 1 : 0, tail = what === 'tails' || what === 'both' ? 1 : 0
+    P.orbits.forEach((o) => { o.obj.material.opacity = ring }); P.tails.forEach((t) => { t.obj.material.opacity = tail })
+    v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = ring; s.tail.obj.material.opacity = tail })
+    L.M.draw(); L.snap()
+  }
+  const measure = (tr, shift = [0, 0]) => {
+    const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2
+    let last = 0, miss = 0, cover = 0, tot = 0
+    for (const p of tr.dense) { tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
+    const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return peak3(b.x + shift[0], b.y + shift[1]) }
+    return { R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
+  }
+  /** Lit pixels (above 3) farther than 1.6 px from every expected path: strays. Returns the count and the lit pixels' owners. */
+  const strays = (trs) => {
+    const W2 = L.W, H2 = L.H, mask = new Uint8Array(W2 * H2)
+    for (const tr of trs) for (const p of tr.dense) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.hypot(i, j) <= 1.7) { const x = Math.round(p.x) + i, y = Math.round(p.y) + j; if (x >= 0 && y >= 0 && x < W2 && y < H2) mask[y * W2 + x] = 1 }
+    let n = 0; const ex = []
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) if (!mask[y * W2 + x] && lumAt(x, y) >= 3) { n++; if (ex.length < 4) ex.push([x, y]) }
+    return { n, ex }
+  }
+  const rectDist = (x, y, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]))
+  window.TG = { sstep, truth, shoot, measure, strays, peak3, lumAt, rectDist, semiMinor,
+    planetTruth: () => L.planets.map((p) => ({ name: p.name, ...truth(p.orbit) })),
+    moonTruth: (host) => { const h = L.planets.find((p) => p.name === host).pos; return L.sats.filter((s) => s.host === host).map((s) => ({ name: s.name, ...truth(s.track.map((o) => [h[0] + o[0], h[1] + o[1], h[2] + o[2]])) })) },
+  }
+}
