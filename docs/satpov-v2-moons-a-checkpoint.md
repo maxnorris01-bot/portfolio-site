@@ -2,6 +2,61 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 6 (final): Max's values baked, the tail fades out on zoom-in, full regression chain
+
+### Part 1: Max's tuned values are the committed defaults
+`src/satpov2/settings.ts` DEFAULTS are now exactly his panel JSON (inner ring 1.2 css px, outer ring 2 css px at brightness 1.3, inner markers 1.3, Sun 2.45, Jupiter tail 1.2/1.1, Saturn 1.3/1.05, Uranus 1.1/1.45, Neptune 1.7/1.35, tail length 2, chips 1.15 / 15 px / centre). Verified with `verify-bake.mjs`: the whole-system view and Jupiter with Show moons rendered at 2x (1280x640), the previous build with the panel values applied against the baked defaults: 3,276,800 pixels each, 0 channel values differ (largest difference 0 of 255). The panel's Reset now returns to these baked values (checked: after a Reset the chip alignment reads `center`).
+- Resulting tail lengths (formula (6 + 0.14 R), times tail length 2, times each planet's size) at 1222 px wide: Jupiter 30.3 px, Saturn 47.6, Uranus 70.3, Neptune 166.5 (it runs off the bottom of the view); Mercury to Mars have none (ramp 0 to 0.04).
+- Moons: Jupiter's tail settings for every moon tail; the Galilean moon rings follow the outer-orbit settings, the Moon's ring and marker the inner settings.
+- Chip alignment centre uses `justify-content: safe center`; at 390 px the strip still scrolls and both ends are reachable (gate: first chip 6 px in at scroll 0, last 6 px in at the end).
+- Baked values that made a gate fail (values kept, gate amended with a label and a failing control):
+  - T6 width: the outer ring is 2 css px and tails are 3.6 css px times their size, so Uranus is 1.98 times its ring (Jupiter 2.1, Saturn 2.5, Neptune 2.1). The limit goes from 2.5 to 1.8; the control (a tail at the ring's width and colour, 0.85 to 1.1 times) still fails.
+  - T5 own line dimmed: Max's outer brightness 1.3 puts the dimmed Jupiter line at 17 above the background (limit 16). The limit goes to 20; undimmed it is 234 and still fails.
+  - V3 marker diameter spread: Mercury's marker is 1.3 times larger, so the spread is 0.63 against 0.5. The limit is 0.5 times the largest marker multiplier (0.65); the new control (a marker that grows with the zoom, 2.85 px) fails.
+  - N1 chip font: the nav gate allowed 12.5 px; Max's is 15. The limit is 15.5; the control (20 px) fails.
+  - M3 (unchanged-view comparison with main) also leaves the Sun out (2.45 times larger), as it already left out markers and orbit lines. M3 has no control of its own.
+  - The larger Sun passes the clutter gate (T3: nearest tail pixel to the Sun 37.4 px at 1222 wide, 26.2 at 390; to another planet's marker 29.3 and 20.6; to a label 47.0 and 26.2). The doubled tails pass T3.
+
+### Part 2: the tail fades out as the disc grows
+- Cause of the abrupt disappearance: when a planet becomes the focus (within 3,000 radii) its orbit line moves into its own pass and the solar-pass tail was simply hidden, and the solar pass could not draw it that close anyway (its near plane). Now the focused planet's tail is drawn in its own pass from its track (`bodies.ts`, `tails.ts` with a linear walk and one segment per 1.5 px), and every planet's tail is multiplied by f = 1 - smoothstep(20, 80, D), D the planet's disc diameter in px (view.ts). It works for the flight in, the flight out (Back, Reset, System chip), and wheel and pinch zoom, since it reads the camera each frame. Moons' tails are not affected. In the Show moons view the focused planet's own tail is hidden (it would run through the moon orbits), like its own line is dimmed.
+- Earth: v2 stops drawing when the engine takes over at 25 radii; there D is about 62 px (fov 40), so the tail has faded to f = 0.22, not to zero.
+- At D between 20 and 80 px the focused planet's tail is long (the formula's R is the on-screen size of the whole orbit, so it grows as you zoom in): see the 50% frame of the flight render.
+- Gates (tails.mjs, 27 of 27), frame-stepped with a fake clock: F-T1 flying in on Neptune, Saturn and Jupiter the tail level never rises as the disc grows, starts at 1, ends at 0 with no tail pixel at landing (242 frames each); F-T2 the largest frame-to-frame change is 0.08 (Neptune), 0.07 (Saturn, Jupiter) in and out (limit 0.08); F-T3 after Back the tail is back at level 1 with luminance 233 to 247 at its head. Control: the build before the fade (the tail vanishes on focus) changes by 1.00 and fails F-T2.
+- T1 and T5 gate changes (labelled): the expected length is the formula times the baked tail length and size; a tail that runs off the view is judged on its on-screen part; T1's controls (path shifted 3 px: 126 strays, 3 of 4 tails fail) still fail.
+
+### Part 3: full regression chain, branch against main
+| Gate | Branch | Main |
+|---|---|---|
+| npm test, tsc, lint, build | 936 pass, pass | same |
+| flags, flags control | 27 of 27 each | n/a |
+| Moons gate | 40 of 40 | n/a |
+| Tails gate (M8, T1 to T3, F-T1 to F-T3, T5) | 27 of 27 | n/a |
+| Brightness gate (B1 to B3, T6, S1, S2) | 19 of 19 | n/a |
+| solar | 17 of 17 (V3 and its new control) | 15 of 16 (V7, known) |
+| focus | F3, F8 fail | F3, F8 fail |
+| landing | 15 of 16, Saturn 390 fails | same |
+| rings | Cassini, C inner, R4 low tilt | same |
+| hand-off | 11 of 16, the five known fails | same five |
+| nav | 54 of 54 | |
+| imagery, imagery-preview, pr5d, rings-preview, drag | pass | |
+| contrast (run twice) | 58 of 78, 58 of 78: the same three rows (drop-down, Back, Show moons focus ring) | 50 of 66 |
+| L3 | 16 of 20 (O2, O5 x3, equal to main's numbers) | |
+Run once with failures, then fixed and re-run: the chain's first pass had moons.mjs crash (it imported tails.ts, which now imports strips; the constants are read from the source text), solar V3 and nav N1/N5 (the baked values above). The older gates V4, F5, F2, L3 O1, O3 and O4, which measure ring pixels, passed unamended (V4 and the others at the same baseline as before); M2 was amended in amendment 3 and again here only for how it reads the constants. Nothing else failed beyond the baseline.
+
+### Part 4: chunks (over the 10,000 B cap)
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 51,487 B: **+10,175 B, 175 B over the 10,000 B cap** (amendment 5 ended at +9,437 B; this round +738 B: the own-pass tail and the fade). Astronomy-engine chunk 71,355 B (+5,453 B, unchanged). v2 CSS 4,200 B. Nothing was trimmed.
+
+### Renders (8 of 8)
+`/tmp/satpov-v2-moons-a-shots/amend6/` at 2x, canvas only: `whole-1280`, `whole-390`, `jupiter-show-1280`, `inner-1280`, and the flight in to Neptune at 1, 2, 3 and 4.3 s of its 4 s (`flight-neptune-25/50/75/100`, taken with a fake clock): the long tail at 25%, the same tail longer and thicker at 50%, gone at 75% with the disc up, no tail at landing.
+
+### Tuning panel
+Still uncommitted and untouched: `src/satpov2/tunepanel.ts` and the two added lines in `src/satpov2/SatpovV2Page.tsx` (a comment line and the `if (import.meta.env.DEV ...)` line). It works on the baked defaults (20 sliders, persistence, Reset to the baked values; 0 page errors) and is still absent from production builds.
+
+### Bent or unverified
+- The v2 chunk is over the cap by 175 B.
+- The long focused-planet tail between 20 and 80 px of disc follows the formula (the orbit's on-screen size grows with the zoom); Max may want it shorter in that range.
+- Headless software renderer at 2x, not Safari.
+
 ## Amendment 5 (smooth tails, antialiased strips, one settings object; checkpoint before the full chain)
 
 ### Part A: what changed (committed)
