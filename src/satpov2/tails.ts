@@ -8,7 +8,7 @@ export const RING_ALPHA_INNER = 0.2
 /** The tail's opacity in three steps from the body backwards, each a third of the tail's length; all multiplied by the ramp. */
 export const TAIL_STEPS = [0.9, 0.55, 0.2]
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-/** A tail fades in with the orbit's on-screen radius (px): none under 10, full from 40. */
+/** A tail fades in with the orbit's on-screen radius (px, the projected ellipse's semi-minor axis): none under 10, full from 40. */
 export const tailRamp = (rPx: number) => sstep(10, 40, rPx)
 /** The tail's length on screen (px) for an orbit of on-screen radius `rPx`. */
 export const tailLength = (rPx: number) => 6 + 0.14 * rPx
@@ -20,6 +20,9 @@ type Screen = (rel: Vec3) => [number, number, number] | null // px x, px y, dept
 /** The tail of one orbit: `pts` is the closed path, vertex 0 the body, later vertices ahead of it, so the tail walks back from vertex 0. */
 export function createTail(pts: Vec3[], color: number) {
   const n = pts.length, a = semiMajor(pts), c = new THREE.Color(color)
+  // The orbit plane's normal: its on-screen radius is the semi-major axis, foreshortened by the angle between that normal and the line of sight.
+  const q = pts[Math.floor(n / 4)], p0 = pts[0], nx = p0[1] * q[2] - p0[2] * q[1], ny = p0[2] * q[0] - p0[0] * q[2], nz = p0[0] * q[1] - p0[1] * q[0], nl = Math.hypot(nx, ny, nz) || 1
+  const normal: Vec3 = [nx / nl, ny / nl, nz / nl]
   const maxSeg = n + 8
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxSeg * 6), 3))
@@ -35,7 +38,8 @@ export function createTail(pts: Vec3[], color: number) {
       obj.visible = false
       const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]], depth = rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2]
       if (depth <= 0) return 0
-      const rPx = (a * pxScale) / depth, ramp = tailRamp(rPx)
+      const rl = Math.hypot(rel0[0], rel0[1], rel0[2]), cosT = Math.abs(normal[0] * rel0[0] + normal[1] * rel0[1] + normal[2] * rel0[2]) / rl
+      const rPx = ((a * pxScale) / depth) * cosT, ramp = tailRamp(rPx)
       if (!visible || ramp <= 0.002) return rPx
       const L = tailLength(rPx), step = L / 3
       const pos = (g.attributes.position as THREE.BufferAttribute), col = (g.attributes.color as THREE.BufferAttribute), po = pos.array as Float32Array, co = col.array as Float32Array
