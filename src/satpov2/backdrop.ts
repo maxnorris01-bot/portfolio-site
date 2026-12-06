@@ -21,7 +21,7 @@ const sceneToEq = new THREE.Matrix3().set(E[0][0], E[0][1], E[0][2], E[1][0], E[
 const STAR_V = 'uniform float uScale; attribute float aSize; attribute float aAlpha; attribute vec3 aCol; varying vec4 vC;\nvoid main(){ vC=vec4(aCol,aAlpha); gl_PointSize=aSize*uScale; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
 const STAR_F = 'uniform float uGain; varying vec4 vC;\nvoid main(){ float d=length(gl_PointCoord-0.5)*2.0; float a=vC.a*uGain*(1.0-smoothstep(0.35,1.0,d)); if(a<=0.002) discard; gl_FragColor=vec4(vC.rgb,a);\n#include <colorspace_fragment>\n}'
 const GLOW_V = 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
-const GLOW_F = 'uniform sampler2D map; uniform mat3 toEq; uniform float gain; uniform float cap; varying vec3 vDir;\nvoid main(){ vec3 d=normalize(toEq*normalize(vDir)); float u=fract(0.5-atan(d.y,d.x)/6.28318530718), v=0.5+asin(clamp(d.z,-1.0,1.0))/3.14159265359; vec3 c=pow(texture2D(map,vec2(u,v)).rgb,vec3(1.35)); c=mix(vec3(dot(c,vec3(0.299,0.587,0.114))),c,0.6)*gain; float m=max(c.r,max(c.g,c.b)); if(m>cap) c*=cap/m; gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}'
+const GLOW_F = 'uniform sampler2D map; uniform mat3 toEq; uniform float gain; uniform float cap; uniform float gam; uniform float sat; varying vec3 vDir;\nvoid main(){ vec3 d=normalize(toEq*normalize(vDir)); float u=fract(0.5-atan(d.y,d.x)/6.28318530718), v=0.5+asin(clamp(d.z,-1.0,1.0))/3.14159265359; vec3 c=pow(texture2D(map,vec2(u,v)).rgb,vec3(gam)); c=mix(vec3(dot(c,vec3(0.299,0.587,0.114))),c,sat)*gain; float m=max(c.r,max(c.g,c.b)); if(m>cap) c*=cap/m; gl_FragColor=vec4(c,1.0);\n#include <colorspace_fragment>\n}'
 
 async function get(url: string, init?: RequestInit) { // at most two attempts per file
   for (let i = 0; ; i++) { try { const r = await fetch(url, init); if (r.ok) return r; if (i) throw new Error(String(r.status)) } catch (e) { if (i) throw e } }
@@ -33,7 +33,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
       get('/data/stars/hipparcos.bin').then((r) => r.arrayBuffer()),
       get(`${BUCKET}/stars/v1/glow-o7.jpg`).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })),
     ])
-    const cat = readStarCatalog(hip), cap = Math.min(cat.count, matchMedia('(pointer: coarse)').matches || innerWidth < 700 ? STAR_CAP.phone : STAR_CAP.desktop)
+    const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700, cat = readStarCatalog(hip), cap = Math.min(cat.count, phone ? STAR_CAP.phone : STAR_CAP.desktop)
     const c2 = document.createElement('canvas'); c2.width = atlas.width; c2.height = atlas.height
     const g2 = c2.getContext('2d', { willReadFrequently: true })!; g2.drawImage(atlas, 0, 0)
     const raw = g2.getImageData(0, 0, atlas.width, atlas.height).data
@@ -54,7 +54,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     for (let y = 0; y < GH; y += 32) { fillGlowRows(raw, gdat, GW, GH, y, Math.min(GH, y + 32)); await new Promise((r) => setTimeout(r, 0)); if (!host.isConnected) return }
     const tex = new THREE.DataTexture(gdat, GW, GH, THREE.RGBAFormat, THREE.UnsignedByteType)
     tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true
-    const gm = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, toEq: { value: sceneToEq }, gain: { value: 1 }, cap: { value: 1 } }, vertexShader: GLOW_V, fragmentShader: GLOW_F, side: THREE.BackSide, depthTest: false, depthWrite: false })
+    const gm = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, toEq: { value: sceneToEq }, gain: { value: 1 }, cap: { value: 1 }, gam: { value: 1.35 }, sat: { value: 0.6 } }, vertexShader: GLOW_V, fragmentShader: GLOW_F, side: THREE.BackSide, depthTest: false, depthWrite: false })
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(R * 1.2, 48, 24), gm); sphere.frustumCulled = false; sphere.renderOrder = -1
     const scene = new THREE.Scene(); scene.add(sphere, points)
     const bcam = new THREE.PerspectiveCamera(60, 1, 1, 200)
@@ -68,15 +68,16 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         credit.hidden = off
         if (off) return
         bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion); bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
-        const dim = 1 - (1 - g) * (1 - b.dim)
+        // Tuning-only levels (the dev panel adds them; settings.ts does not carry them): master brightness, glow gamma and saturation, phone dim.
+        const x = b as unknown as Record<string, number | undefined>, m = (x.master ?? 1) * (phone ? x.phoneDim ?? 1 : 1), dim = (1 - (1 - g) * (1 - b.dim)) * m
         sm.uniforms.uScale.value = b.size * renderer.getPixelRatio(); sm.uniforms.uGain.value = b.bright * dim
-        gm.uniforms.gain.value = b.glow * dim; gm.uniforms.cap.value = b.cap * dim
+        gm.uniforms.gain.value = b.glow * dim; gm.uniforms.cap.value = b.cap * dim; gm.uniforms.gam.value = x.gamma ?? 1.35; gm.uniforms.sat.value = x.sat ?? 0.6
         sphere.position.copy(bcam.position); points.visible = true
         renderer.render(scene, bcam)
       },
       dispose() { sg.dispose(); sm.dispose(); sphere.geometry.dispose(); gm.dispose(); tex.dispose(); credit.remove() },
     }
-    if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere }
+    if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere, settings }
     if (!host.isConnected) { bd.dispose(); return }
     // Leaving the page removes the host: free the sky's GPU memory then (the page's own teardown does not know about it).
     const obs = new MutationObserver(() => { if (!host.isConnected) { obs.disconnect(); bd.dispose() } })

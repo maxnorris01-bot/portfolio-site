@@ -24,13 +24,13 @@ async function srv(root, port) {
   servers.push(dev); return { url: `http://127.0.0.1:${port}/scripts/satpov-v2-gate/harness/l3.html` }
 }
 const seen = new Map()
-async function open(url, { block = false, w = 1280, h = 800, mobile = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(mobile ? { hasTouch: true, isMobile: true } : {}) }), page = await ctx.newPage()
+async function open(url, { block = false, w = 1280, h = 800, mobile = false, dpr = 1, nav = 0 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, ...(mobile ? { hasTouch: true, isMobile: true } : {}) }), page = await ctx.newPage()
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => (r.request().url().includes('glow-o7') && !block ? r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }) : r.fulfill({ status: 404, body: '' })))
   if (block) await ctx.route('**/data/stars/hipparcos.bin', (r) => r.abort())
   page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|CORS/.test(m.text())) errors.push('console: ' + m.text()) })
   page.on('request', (r) => { const u = r.url(); if (/hipparcos\.bin|glow-o7/.test(u)) seen.set(u, (seen.get(u) ?? 0) + 1) })
-  await page.goto(`${url}?t=2026-01-01T00:00:00Z&w=${w}&h=${h}&tex=0&eh=0&nav=0`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 })
+  await page.goto(`${url}?t=2026-01-01T00:00:00Z&w=${w}&h=${h}&tex=0&eh=0&nav=${nav}&dpr=${dpr}`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 })
   if (!block) await page.waitForFunction(() => window.__sky, null, { timeout: 60000 })
   else await page.waitForTimeout(4000)
   return { ctx, page }
@@ -138,6 +138,39 @@ try {
   const S9 = await s9(B.url), ok9 = (c) => g9(c, 'buf') <= base('buf') && g9(c, 'tex') <= base('tex') && c.every((q) => q.drawsAfter === 0 && q.alive <= 2)
   check('S9 dispose: three visits to /satpov-v2 add no live buffers or textures beyond what main leaves (the sky frees its own), no animation frame after leaving, at most 2 live WebGL contexts', ok9(S9), `growth over visits 1 to 3, branch: buffers ${g9(S9, 'buf')}, textures ${g9(S9, 'tex')}; main: buffers ${base('buf')}, textures ${base('tex')}; ${JSON.stringify(S9)}`)
   if (opt('--ctl-nodispose')) { const C = await s9((await srv(opt('--ctl-nodispose'), 4705)).url); check('CONTROL S9: a build without the sky dispose FAILS (buffers and textures grow beyond main)', !ok9(C), JSON.stringify(C)) }
+  // ---- S3 dim and quiet: with the sky ON, every orbit ring, tail head and marker core, and every label, keeps its contrast against the LOCAL background (the sky behind it) ----
+  // Rules as bright.mjs (WCAG relative luminance, device pixel ratio 2): rings 3:1, tail heads 4.5:1, marker cores 7:1; labels 4.5:1.
+  async function s3(url, master) {
+    const { ctx, page } = await open(url, { w: 1280, h: 640, dpr: 2, nav: 1 })
+    const r = await page.evaluate((master) => {
+      const L = window.L3, G = window.TG, S = L.dpr, M = L.M, V = M.view, sky = window.__sky
+      sky.settings.backdrop.master = master
+      const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
+      const rel = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+      L.whole(); M.draw()
+      const grab = () => { L.snap(); const W = L.W * S, H = L.H * S, a = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) a[y * W + x] = rel(L.devRgb(x, y)); return { a, W, H } }
+      // the sky alone
+      const keep = V.layers.sky; const only = { grid: false, orbits: false, markers: false, sun: false, bodies: false }; V.setLayers(only); M.draw(); const bg = grab()
+      V.setLayers({ grid: true, orbits: true, markers: true, sun: true, bodies: true }); M.draw(); const full = grab(), full0 = full
+      const localBg = (x, y, r = 6) => { let m = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = Math.round(x * S) + i, Y = Math.round(y * S) + j; if (X >= 0 && Y >= 0 && X < bg.W && Y < bg.H) m = Math.max(m, bg.a[Y * bg.W + X]) } return m }
+      const peak = (x, y, r = 2) => { let m = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = Math.round(x * S) + i, Y = Math.round(y * S) + j; if (X >= 0 && Y >= 0 && X < full.W && Y < full.H) m = Math.max(m, full.a[Y * full.W + X]) } return m }
+      const marks = L.planets.map((p) => L.projF(p.pos)), sun = L.projF([0, 0, 0]), trs = G.planetTruth()
+      const rings = L.planets.map((p) => { const v = []; for (let k = 0; k < p.orbit.length; k += 1) { const q = L.projF(p.orbit[k]); if (!q || q[0] < 4 || q[1] < 4 || q[0] > L.W - 4 || q[1] > L.H - 4) continue; if (marks.some((m) => m && Math.hypot(m[0] - q[0], m[1] - q[1]) < 10) || Math.hypot(sun[0] - q[0], sun[1] - q[1]) < 10) continue; v.push((peak(q[0], q[1]) + 0.05) / (localBg(q[0], q[1]) + 0.05)) } v.sort((a, b) => a - b); return { name: p.name, c: v[v.length >> 1] ?? 99, n: v.length } })
+      const tails = trs.filter((t) => t.ramp >= 0.95).map((t) => { const pts = t.dense.filter((p) => p.s >= 1 && p.s <= 4); return { name: t.name, c: pts.length ? Math.min(...pts.map((p) => (peak(p.x, p.y, 1) + 0.05) / (localBg(p.x, p.y) + 0.05))) : 99 } })
+      const cores = L.planets.map((p, i) => ({ name: p.name, c: (peak(marks[i][0], marks[i][1], 3) + 0.05) / (localBg(marks[i][0], marks[i][1]) + 0.05) }))
+      const labels = [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden).map((e) => { const b = e.getBoundingClientRect(), h = document.getElementById('host').getBoundingClientRect(), col = getComputedStyle(e).color.match(/\d+/g).map(Number); let m = 0; for (let y = b.top - h.top; y < b.bottom - h.top; y += 2) for (let x = b.left - h.left; x < b.right - h.left; x += 2) m = Math.max(m, localBg(x, y, 0)); return { name: e.textContent, c: (rel(col) + 0.05) / (m + 0.05) } })
+      let bgMax = 0, bgSum = 0; for (let i = 0; i < bg.a.length; i += 7) { bgMax = Math.max(bgMax, bg.a[i]); bgSum += bg.a[i] } return { rings, tails, cores, labels, bgMean: bgSum / (bg.a.length / 7), bgMax }
+    }, master)
+    await ctx.close(); return r
+  }
+  const s3ok = (r) => r.rings.every((x) => x.n >= 10 && x.c >= 3) && r.tails.every((x) => x.c >= 4.5) && r.cores.every((x) => x.c >= 7) && r.labels.every((x) => x.c >= 4.5)
+  const lowest = (r) => `rings ${f2(Math.min(...r.rings.map((x) => x.c)))}, tail heads ${f2(Math.min(...r.tails.map((x) => x.c)))}, marker cores ${f2(Math.min(...r.cores.map((x) => x.c)))}, labels ${f2(Math.min(...r.labels.map((x) => x.c)))}; sky luminance mean ${r.bgMean.toFixed(4)}, max ${r.bgMax.toFixed(4)}`
+  const lim = []
+  for (const m of [1, 2, 3, 4, 6, 12]) { const r = await s3(B.url, m); lim.push([m, s3ok(r), lowest(r)]); console.log(`  sky master ${m}: ${s3ok(r) ? 'passes' : 'FAILS'} (lowest contrast: ${lowest(r)})`) }
+  check('S3 with the sky on at the starting levels, every ring (3:1), tail head (4.5:1), marker core (7:1) and label (4.5:1) keeps its contrast against the local sky behind it (DPR 2)', lim[0][1], lim[0][2])
+  const maxOk = Math.max(...lim.filter((l) => l[1]).map((l) => l[0]), 0)
+  console.log(`  brightness limit: the highest sky master level tried that still passes is ${maxOk} (levels tried 1, 2, 3, 4, 6, 12)`)
+  check('CONTROL S3: a sky at master 12 FAILS the contrast rules', !lim[lim.length - 1][1], lim[lim.length - 1][2])
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)
