@@ -2,6 +2,49 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 7: the tail fade by distance, and planet tails only in the solar-system view
+
+### Why amendment 6 failed in Safari, measured
+Measured on the amendment 6 build with the fake clock at 60 fps, the focused tail takes **0.22 s (Neptune), 0.22 s (Saturn) and 0.23 s (Jupiter) to fall from 0.9 to 0.1** in the 4 s flight in. The disc grows from 20 to 80 px in the last few percent of an exponential approach, so the fade was smooth per frame and too short to read as a fade. The amendment 6 gate (F-T2) checked only the largest change per frame (0.07 to 0.08, within its limit), never how long the fade lasts, so a very short smooth fade passed. It also only looked at the focused planet, so the other planets' tails staying on screen (level 1.00 for every other outer planet while landed on Neptune) was not tested.
+
+### The fix (committed)
+- `src/satpov2/view.ts`, `src/satpov2/mount.ts`: one factor g multiplies every planet's tail. With no target (whole-system and inner-system zoom) g = 1. With a target (a flight to a body, from a body, or a focus; a flight between two bodies uses both, taking the smaller g; Back uses the body it leaves) g falls linearly in log d, then smoothstep, from 1 at d = 2a to 0 at d = TAIL_NEAR * a, d the camera's distance to the target and a its orbit radius ((nearest + farthest distance from the Sun) / 2; for the Moon it is Earth's, 1 AU). In a focus view g = 0, so no planet tail is drawn, the focused planet's own and every other's; the moons' tails in the Show moons view are separate and unaffected; the orbit rings are unchanged. The focused planet's own-pass tail still exists but receives the same g (it is 0 once landed; the pass takes over from the solar pass at 3,000 radii, where g is small for the outer planets and about 0.45 for Earth under the earlier 0.01 rule, so it is kept for continuity).
+- Deviation: the specified end of the range, 0.01 a, gave a 0.9 to 0.1 fade of 0.92 s (Neptune), 0.78 s (Saturn) and 0.78 s (Jupiter), under the 1.0 s gate. The end is now 0.0005 a. Landing is at 3.6 radii, which is inside that for every planet (Jupiter 1.7e-3 AU against 2.6e-3 AU), so g is 0 on landing. Earth's hand-off at 25 radii is at g about 0.02 and v2 stops drawing there anyway; the Earth hand-off gate is unchanged (11 of 16, the same five fails).
+- Result: 0.9 to 0.1 takes **1.18 s (Neptune), 1.20 s (Saturn), 1.23 s (Jupiter)**; the largest change per frame is 0.01.
+- Reset has no flight (the camera jumps to the whole-system view), so the tails come back at once there; Back and the System chip fly out and fade them in over the flight.
+- Whole-system start of a flight: Neptune is about 50 AU from the camera, inside its 2a = 60 AU, so its tail starts at 0.99 and wobbles by 0.01 in the first frames.
+
+### Gates (tails.mjs, 31 of 31), each with a failing control
+- F-T4: the level falls from 0.9 to 0.1 in at least 1.0 s (1.18 to 1.23 s). Control: the amendment 6 build, 0.22 to 0.23 s, fails.
+- F-T5: landed on Neptune, Saturn or Jupiter every planet's tail level is 0 and no tail pixel is drawn; after Back every planet is back at its whole-system level (1 for the outer four, the inner four have no tail there). Control: the amendment 6 build (other planets at level 1.00 when landed) fails.
+- F-T1 (never rises, starts near 1, is 0 at landing with no tail pixel), F-T2 (largest change per frame 0.01, limit 0.08) and F-T3 (back at 1 after Back) pass. Labelled amendment: F-T1 and F-T2 tolerate a 0.01 wobble and a start of 0.95 or more, because the fade is by distance and the camera swings in the first frames. Control for F-T2 (the pre-amendment 6 build, a change of 1.00) still fails.
+- The gate reads a planet's own-pass tail only while that pass is active (the object keeps stale values after).
+- T3 clutter, T5 moons, S1, S2, T6 and the amended baked values: pass unchanged (brightness gate 19 of 19).
+
+### Regression (the gates that the changed files touch)
+| Gate | Branch |
+|---|---|
+| npm test, tsc, lint, build | 936 pass, pass |
+| flags, flags control | 27 of 27 each |
+| Moons gate | 40 of 40 |
+| Tails gate | 31 of 31 |
+| Brightness gate | 19 of 19 |
+| solar | 17 of 17 |
+| focus | F3, F8 fail (baseline) |
+| landing | 15 of 16, Saturn 390 fails (baseline) |
+| hand-off | 11 of 16, the same five known fails |
+| nav | 54 of 54 |
+The rings, imagery, contrast, drag and L3 gates were not re-run (no changed file affects them).
+
+### Chunks
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 51,810 B: **+10,498 B, 2 B under the 10,500 B cap** (amendment 6 ended at +10,175 B). Astronomy-engine chunk 71,355 B (+5,453 B, unchanged).
+
+### Renders
+`/tmp/satpov-v2-moons-a-shots/amend7/` at 2x, canvas only: the flight in to Neptune at 1, 2, 3 and 4.3 s (`flight-neptune-25/50/75/100`) and `jupiter-show-1280` (five in all, as the list asked for four frames and one more). With this fade the Neptune tail is already gone by the 2 s frame: it fades over roughly 0.7 s to 2 s of the flight.
+
+### Tuning panel
+Untouched and uncommitted (`src/satpov2/tunepanel.ts` and the two added lines in `src/satpov2/SatpovV2Page.tsx`); every commit used explicit paths.
+
 ## Amendment 6 (final): Max's values baked, the tail fades out on zoom-in, full regression chain
 
 ### Part 1: Max's tuned values are the committed defaults
