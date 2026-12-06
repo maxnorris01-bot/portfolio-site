@@ -26,5 +26,5 @@ export const settingsChanged = () => { for (const f of listeners) f() }
 export const isInner = (name: string) => name === 'Mercury' || name === 'Venus' || name === 'Earth' || name === 'Mars' || name === 'Moon'
 /** Tail settings by owner: the four outer planets have their own; every moon follows Jupiter's. */
 export const tailOf = (owner: string) => settings.tail[owner as keyof Settings['tail']] ?? settings.tail.Jupiter
-/** Tail width in css px at size 1 (the ring is 1.2). */
-export const TAIL_WIDTH_CSS = 3
+/** Tail width in css px at size 1 (the ring is 1.2; the brief's 2.5 measured 2.2 to 2.4 times the ring, so it is 3.6 for the gate's 2.5). */
+export const TAIL_WIDTH_CSS = 3.6

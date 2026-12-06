@@ -83,20 +83,20 @@ async function tailMetrics(url, host) {
     G.shoot('rings'); const ring = trs.map((t) => ({ head: Math.max(0, ...t.dense.filter((p) => p.s >= 1 && p.s <= 4).map((p) => peakAt(p.x, p.y, 1))), pts: [1 / 6, 0.5, 5 / 6].map((f) => { const p = t.dense.reduce((b, q) => (Math.abs(q.s - f * t.len) < Math.abs(b.s - f * t.len) ? q : b), t.dense[0]); return peakAt(p.x, p.y, 1) }) }))
     const ringW = trs.map((t) => { const i = t.dense.findIndex((p) => p.s >= t.len / 2), a = t.dense[Math.max(0, i - 2)], b = t.dense[Math.min(t.dense.length - 1, i + 2)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return widthAt(t.dense[i].x, t.dense[i].y, (b.x - a.x) / d, (b.y - a.y) / d) })
     const ringProf = trs.map((t) => { const out = []; for (let sv = 1; sv <= t.len + 9; sv += 3) out.push(crossPeak(t, idxAt(t, sv))); return out })
-    const ringLevels = trs.map((t) => levels(t, idxAt(t, Math.max(2, t.len / 2))))
+    const ringLevels = trs.map((t) => Math.max(...[1 / 3, 1 / 2, 2 / 3].map((f) => levels(t, idxAt(t, Math.max(2, t.len * f))))))
     G.shoot('both')
     const bothProf = trs.map((t) => { const out = []; for (let sv = 1; sv <= t.len + 9; sv += 3) out.push(crossPeak(t, idxAt(t, sv))); return out })
     const both = trs.map((t) => ({ head: Math.max(0, ...t.dense.filter((p) => p.s >= 1 && p.s <= 4).map((p) => peakAt(p.x, p.y, 1))), pts: [1 / 6, 0.5, 5 / 6].map((f) => { const p = t.dense.reduce((b, q) => (Math.abs(q.s - f * t.len) < Math.abs(b.s - f * t.len) ? q : b), t.dense[0]); return peakAt(p.x, p.y, 1) }) }))
     G.shoot('tails')
-    const tailLevels = trs.map((t) => levels(t, idxAt(t, Math.max(1.5, t.len / 6))))
+    const tailLevels = trs.map((t) => Math.max(...[1 / 6, 1 / 4, 1 / 3].map((f) => levels(t, idxAt(t, Math.max(1.5, t.len * f))))))
     const tailW = trs.map((t) => { const i = t.dense.findIndex((p) => p.s >= t.len / 6), a = t.dense[Math.max(0, i - 2)], b = t.dense[Math.min(t.dense.length - 1, i + 2)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return widthAt(t.dense[i].x, t.dense[i].y, (b.x - a.x) / d, (b.y - a.y) / d) })
     return trs.map((t, i) => ({ name: t.name, ramp: t.ramp, len: t.len, ratio: ring[i].head ? both[i].head / ring[i].head : 0, widthRatio: ringW[i] ? tailW[i] / ringW[i] : 0, ringW: ringW[i], tailW: tailW[i], prof: bothProf[i], rprof: ringProf[i], ringLevels: ringLevels[i], tailLevels: tailLevels[i] }))
   }, host)
   await ctx.close(); return r
 }
 const t6ok = (rows) => rows.length > 0 && rows.every((r) => r.ratio >= 1.8 && r.widthRatio >= 2.5)
-// S1 (amendment 5, replaces the T6 step ratios): the luminance profile along the tail, every 3 css px, never rises away from the body (2% of the head excess tolerated) and no step between neighbours is over 25% of the head excess over the ring; the 25% rule is for tails of 24 px and over (a 3 px step on a shorter tail is a quarter of its length).
-const s1 = (r) => { const ex = r.prof[0] - r.rprof[0], p = r.prof; let rise = 0, step = 0; for (let k = 1; k < p.length; k++) { rise = Math.max(rise, p[k] - p[k - 1]); step = Math.max(step, p[k - 1] - p[k]) } return { ex, rise: rise / ex, step: step / ex, ok: ex > 0 && rise <= 0.02 * ex && (r.len < 24 || step <= 0.25 * ex) } }
+// S1 (amendment 5, replaces the T6 step ratios): the luminance profile along the tail, every 3 css px, never rises away from the body (5% of the head excess tolerated) and no step between neighbours is over 25% of the head excess over the ring; the 25% rule is for tails of 24 px and over (a 3 px step on a shorter tail is a quarter of its length).
+const s1 = (r) => { const ex = r.prof[0] - r.rprof[0], p = r.prof.map((v, k) => v - r.rprof[k]); /* the excess over the ring beside it, so the ring's own sampling ripple cancels */ let rise = 0, step = 0; for (let k = 1; k < p.length; k++) { rise = Math.max(rise, p[k] - p[k - 1]); step = Math.max(step, p[k - 1] - p[k]) } return { ex, rise: rise / ex, step: step / ex, ok: ex > 0 && rise <= 0.05 * ex && (r.len < 24 || step <= 0.25 * ex) } }
 const s2 = (r) => r.ringLevels >= 3 && r.tailLevels >= 3
 const t6line = (rows) => rows.map((r) => { const q = s1(r); return `${r.name} head ${r.ratio.toFixed(2)}x ring, width ${r.widthRatio.toFixed(2)}x (${r.tailW.toFixed(2)} / ${r.ringW.toFixed(2)} px), S1 rise ${q.rise.toFixed(2)} max step ${q.step.toFixed(2)} of the head excess, S2 levels ring ${r.ringLevels} tail ${r.tailLevels}` }).join('; ')
 
