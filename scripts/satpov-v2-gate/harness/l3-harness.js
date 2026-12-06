@@ -10,8 +10,9 @@ const q = new URLSearchParams(location.search), time = clockFrom(location.search
 const W = +q.get('w') || 1280, H = +q.get('h') || 800
 const host = document.getElementById('host'); host.style.width = W + 'px'; host.style.height = H + 'px'
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+window.__T = 0 // the flight clock, stepped by the gate when ?clock=1
 const DPR = +q.get('dpr') || 1 // amendment 3: the brightness gate renders at device pixel ratio 2; every other gate keeps 1
-const M = mountSolarView(host, renderer, time, DPR, { topNav: q.get('nav') === '1', textures: q.get('tex') !== '0', earthHandoff: q.get('eh') !== '0' })
+const M = mountSolarView(host, renderer, time, DPR, { topNav: q.get('nav') === '1', textures: q.get('tex') !== '0', earthHandoff: q.get('eh') !== '0', ...(q.get('clock') ? { now: () => window.__T } : {}) })
 const world = computeFocusWorld(time)
 const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l) }
 let img = null
@@ -122,4 +123,27 @@ window.L3 = {
     planetTruth: () => L.planets.map((p) => ({ name: p.name, ...truth(p.orbit) })),
     moonTruth: (host) => { const h = L.planets.find((p) => p.name === host).pos; return L.sats.filter((s) => s.host === host).map((s) => ({ name: s.name, ...truth(s.track.map((o) => [h[0] + o[0], h[1] + o[1], h[2] + o[2]])) })) },
   }
+}
+
+// ---- Amendment 6: the planet's tail while the camera flies in and out (F-T gates) ----
+window.FT = {
+  /** The tail's level now (fade times ramp; 1 when the older build has no level), from whichever object draws it. */
+  level(name) {
+    const v = L3.M.view, i = L3.planets.findIndex((p) => p.name === name), t = v.parts.tails[i], own = v.bodies?.ownTail?.(name)
+    const solar = t.obj.visible ? (t.level ?? 1) : 0, mine = own && own.obj.visible ? own.level : 0
+    return Math.max(solar, mine)
+  },
+  /** The planet's disc diameter on screen (px), independently of the app. */
+  disc(name) {
+    const p = L3.world.planets.find((q) => q.name === name), pose = L3.M.pose(), d = Math.hypot(p.pos[0] - pose.pos[0], p.pos[1] - pose.pos[1], p.pos[2] - pose.pos[2]), r = p.radiusKm / 149597870.7
+    return 2 * Math.tan(Math.asin(Math.min(1, r / Math.max(d, r)))) * (L3.H / 2 / Math.tan((L3.M.view.fov * Math.PI) / 360))
+  },
+  /** Step the flight clock frame by frame until it ends; one sample per frame. */
+  async fly(kind, name) {
+    const out = []
+    if (kind === 'in') L3.M.focusOn(name); else L3.M.back()
+    for (let i = 0; i < 600; i++) { window.__T += 1000 / 60; L3.M.draw(); out.push({ level: this.level(name), disc: this.disc(name) }); if (!L3.M.flying && i > 5) break }
+    L3.M.draw(); out.push({ level: this.level(name), disc: this.disc(name) })
+    return out
+  },
 }
