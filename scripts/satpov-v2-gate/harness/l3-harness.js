@@ -58,6 +58,7 @@ window.L3 = {
   // Step ratios are read in linear light (the canvas holds sRGB): alpha is linear in it.
   const linAt = (x, y) => { const c = L.rgb(x, y), g = (v) => (v / 255) ** 2.2; return 1000 * (0.2126 * g(c[0]) + 0.7152 * g(c[1]) + 0.0722 * g(c[2]) - (0.2126 * g(5) + 0.7152 * g(7) + 0.0722 * g(13))) }
   const peakLin = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, linAt(Math.round(x) + i, Math.round(y) + j)); return m }
+  const sum3 = (x, y) => { let m = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m += Math.max(0, lumAt(Math.round(x) + i, Math.round(y) + j)); return m } // a 1 px line's flux: the same at any sub-pixel offset
   const peak3 = (x, y) => { let m = -99; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) m = Math.max(m, lumAt(Math.round(x) + i, Math.round(y) + j)); return m }
   /** The projected orbit's semi-minor axis in px: half the smallest extent over all directions (independent of the app's own formula). */
   const semiMinor = (abs) => { const sp = abs.map((p) => L.projF(p)).filter(Boolean); let best = 1e9; for (let a = 0; a < 180; a++) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let lo = 1e9, hi = -1e9; for (const p of sp) { const v = p[0] * c + p[1] * s; lo = Math.min(lo, v); hi = Math.max(hi, v) } best = Math.min(best, (hi - lo) / 2) } return best }
@@ -87,7 +88,7 @@ window.L3 = {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2
     let last = 0, miss = 0, cover = 0, tot = 0
     for (const p of tr.dense) { if (p.s > tr.len + 1e-9) break; tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
-    const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return peak3(b.x + shift[0], b.y + shift[1]) }
+    const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return sum3(b.x + shift[0], b.y + shift[1]) }
     return { R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
   }
   /** Lit pixels (above 3) farther than 1.6 px from every expected path: strays. Returns the count and the lit pixels' owners. */
