@@ -13,10 +13,11 @@ export type Settings = {
   tailLength: number
   chip: { scale: number; font: number; align: 'left' | 'center' | 'right' }
 }
+// Baked from Max's tuning-panel values (amendment 6). Thickness is in css px; the other numbers are multipliers on the built-in look.
 export const DEFAULTS: Settings = {
-  inner: { thick: 1.2, bright: 1 }, outer: { thick: 1.2, bright: 1 }, markerInner: 1, markerOuter: 1, sunSize: 1, sunBright: 1,
-  tail: { Jupiter: { size: 1, bright: 1 }, Saturn: { size: 1, bright: 1 }, Uranus: { size: 1, bright: 1 }, Neptune: { size: 1, bright: 1 } },
-  tailWidth: 1, tailLength: 1, chip: { scale: 1, font: 12, align: 'left' },
+  inner: { thick: 1.2, bright: 1 }, outer: { thick: 2, bright: 1.3 }, markerInner: 1.3, markerOuter: 1, sunSize: 2.45, sunBright: 1,
+  tail: { Jupiter: { size: 1.2, bright: 1.1 }, Saturn: { size: 1.3, bright: 1.05 }, Uranus: { size: 1.1, bright: 1.45 }, Neptune: { size: 1.7, bright: 1.35 } },
+  tailWidth: 1, tailLength: 2, chip: { scale: 1.15, font: 15, align: 'center' },
 }
 export const settings: Settings = JSON.parse(JSON.stringify(DEFAULTS))
 const listeners = new Set<() => void>()
