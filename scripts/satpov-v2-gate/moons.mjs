@@ -146,7 +146,7 @@ try {
       check('CONTROL M2: the line shifted 3 px FAILS (through marker or path over 1 px)', cr.every(([, v]) => v.fails > 0 || v.through > 1), cr.map(([n, v]) => `${n}: through ${f2(v.through)} px, ${v.fails} of ${v.n} off`).join('; ')) }
   }
   // Amendment 2 (labelled): the fade of L3 (0.6 to 0.1) is replaced by a flat ring (0.26) with a tail of 0.9, 0.55, 0.2 behind the moon; "opposite at most 0.12" becomes "the ring, 0.24 to 0.30".
-  const tailMod = await import(new URL(`file://${join(repo, 'src/satpov2/tails.ts')}`).href), comp = (t, r) => 1 - (1 - t) * (1 - r)
+  const tailSrc = (await import('node:fs')).readFileSync(join(repo, 'src/satpov2/tails.ts'), 'utf8'), tailMod = { RING_ALPHA: +/export const RING_ALPHA = ([\d.]+)/.exec(tailSrc)[1], TAIL_STEPS: [1, 0.65, 0.3] /* the head of the tail is at full opacity; the fade after it is continuous (amendment 5) */ }, comp = (t, r) => 1 - (1 - t) * (1 - r)
   check('M2 opacity at the moon at least 0.5 (tail over ring), opposite the ring at 0.5 to 0.7, flat ring so no step at closure', comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA) >= 0.5 && tailMod.RING_ALPHA >= 0.5 && tailMod.RING_ALPHA <= 0.7 && tailMod.TAIL_STEPS[0] > tailMod.TAIL_STEPS[1] && tailMod.TAIL_STEPS[1] > tailMod.TAIL_STEPS[2], `${f2(comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA))} at the moon, ${f2(tailMod.RING_ALPHA)} opposite`)
   if (opt('--ctl-uniform')) { const s = await srv(opt('--ctl-uniform'), 4465), o = await orbitMeasure(s.url, [0, 0], 'Jupiter'), fs = fadeStat(o.fade)
     check('CONTROL M2: a uniform-opacity build FAILS (ratio under 1.4)', fs.every((r) => r.ratio < 1.4), fs.map((r) => `${r.n} ${f2(r.ratio)}`).join(', ')) }

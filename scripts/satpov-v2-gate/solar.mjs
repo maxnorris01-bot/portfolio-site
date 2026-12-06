@@ -68,7 +68,8 @@ try {
     console.log(table(r2))
     check(`V2 stillness: ${r2.filter((r) => r.pass).length} of ${r2.length} cells (8 product + 2 close); worst drift ${f2(Math.max(...r2.map((r) => r.drift ?? 0)))} px, worst err ${f2(Math.max(...r2.map((r) => r.err ?? 0)))} px`, r2.every((r) => r.pass))
     const r3 = await page.evaluate(() => window.H.v3()); report.v3 = r3
-    check(`V3 zoom ${r3.frames} frames: ${r3.lost} lost of ${r3.trackedMarkerFrames} marker-frames; max step beyond motion ${f2(r3.maxStepErr)} px; diameter spread ${f2(r3.diaSpread)} px; pops ${r3.pops}; z-fight pixels ${r3.zFightPixels} over ${r3.zFightFramesChecked} frames`, r3.pass)
+    check(`V3 zoom ${r3.frames} frames: ${r3.lost} lost of ${r3.trackedMarkerFrames} marker-frames; max step beyond motion ${f2(r3.maxStepErr)} px; diameter spread ${f2(r3.diaSpread)} px (limit ${f2(r3.diaLimit ?? 0.5)}); pops ${r3.pops}; z-fight pixels ${r3.zFightPixels} over ${r3.zFightFramesChecked} frames`, r3.pass)
+    { const c3 = await page.evaluate(() => window.H.v3(true)); check(`CONTROL V3: a marker that grows with the zoom FAILS (diameter spread ${f2(c3.diaSpread)} px against ${f2(c3.diaLimit ?? 0.5)})`, !c3.pass) }
     const r4 = await page.evaluate(() => window.H.v4()); report.v4 = r4
     for (const v of ['whole', 'inner']) {
       const rows = r4.rows.filter((r) => r.view === v)
