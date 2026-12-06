@@ -5,6 +5,8 @@ import { mountSolarView } from '/src/satpov2/mount.ts'
 import { clockFrom, computeFocusWorld } from '/src/satpov2/world.ts'
 import { project, poseOf, wholeSystem } from '/src/satpov2/camera.ts'
 import '/src/satpov2/SatpovV2Page.css'
+let SET = null
+try { SET = await import('/src/satpov2/settings.ts') } catch { /* builds before the settings object */ }
 
 const q = new URLSearchParams(location.search), time = clockFrom(location.search)
 const W = +q.get('w') || 1280, H = +q.get('h') || 800
@@ -67,8 +69,9 @@ window.L3 = {
   /** The projected orbit's on-screen radius: half its longest width over all directions (the semi-major axis; independent of the app's own code). */
   const semiMinor = (abs) => { const sp = abs.map((p) => L.projF(p)).filter(Boolean); let best = 0; for (let a = 0; a < 180; a++) { const c = Math.cos((a * Math.PI) / 180), s = Math.sin((a * Math.PI) / 180); let lo = 1e9, hi = -1e9; for (const p of sp) { const v = p[0] * c + p[1] * s; lo = Math.min(lo, v); hi = Math.max(hi, v) } best = Math.max(best, (hi - lo) / 2) } return best }
   /** The tail the rules ask for: its on-screen radius, ramp, length and the path (screen px, every 0.5 px) walking back from the body along the true orbit. */
-  const truth = (abs) => {
-    const R = semiMinor(abs), ramp = sstep(10, 40, R), len = 6 + 0.14 * R, n = abs.length, dense = []
+  // Amendment 6: the tail's length is the formula times the tail-length setting and the owner's tail size (Max's baked values).
+  const truth = (abs, owner = 'Jupiter') => {
+    const R = semiMinor(abs), ramp = sstep(10, 40, R), len = (6 + 0.14 * R) * (SET ? SET.settings.tailLength * SET.tailOf(owner).size : 1), n = abs.length, dense = []
     let prev = L.projF(abs[0]), s = 0
     if (!prev) return { R: 0, ramp: 0, len: 6, dense: [] } // the body is off screen or behind the camera
     dense.push({ x: prev[0], y: prev[1], s: 0 })
@@ -87,6 +90,7 @@ window.L3 = {
     const ring = what === 'rings' || what === 'both' ? 1 : 0, tail = what === 'tails' || what === 'both' ? 1 : 0
     P.orbits.forEach((o) => { o.obj.material.opacity = ring }); P.tails.forEach((t) => { t.obj.material.opacity = tail })
     v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = ring; s.tail.obj.material.opacity = tail })
+    for (const p of L.planets) { const ol = v.bodies?.ownLine?.(p.name), ot = v.bodies?.ownTail?.(p.name); if (ol) ol.obj.material.opacity = ring; if (ot) ot.mat.opacity = tail }
     const keep = v.setDimOthers; v.setDimOthers = () => {} // the mount re-applies the dimming on every draw; the shot sets its own opacities
     L.M.draw(); L.snap(); v.setDimOthers = keep
   }
@@ -120,7 +124,7 @@ window.L3 = {
   }
   const rectDist = (x, y, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]))
   window.TG = { sstep, truth, shoot, shootMarkers, shootOwn, measure, strays, peak3, sum3, lumAt, rectDist, semiMinor,
-    planetTruth: () => L.planets.map((p) => ({ name: p.name, ...truth(p.orbit) })),
+    planetTruth: () => L.planets.map((p) => ({ name: p.name, ...truth(p.orbit, p.name) })),
     moonTruth: (host) => { const h = L.planets.find((p) => p.name === host).pos; return L.sats.filter((s) => s.host === host).map((s) => ({ name: s.name, ...truth(s.track.map((o) => [h[0] + o[0], h[1] + o[1], h[2] + o[2]])) })) },
   }
 }

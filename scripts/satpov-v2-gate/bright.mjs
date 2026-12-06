@@ -94,7 +94,8 @@ async function tailMetrics(url, host) {
   }, host)
   await ctx.close(); return r
 }
-const t6ok = (rows) => rows.length > 0 && rows.every((r) => r.ratio >= 1.8 && r.widthRatio >= 2.5)
+// Amendment 6 (labelled): the width limit is 1.8 times the ring (it was 2.5). Max's baked values make the outer ring 2 css px and the tails 3.6 css px times their size (1.1 to 1.7): Uranus is 1.98 times its ring. A tail at the ring's width and colour is 0.85 to 1.1 times and still fails.
+const t6ok = (rows) => rows.length > 0 && rows.every((r) => r.ratio >= 1.8 && r.widthRatio >= 1.8)
 // S1 (amendment 5, replaces the T6 step ratios): the luminance profile along the tail, every 3 css px, never rises away from the body (5% of the head excess tolerated) and no step between neighbours is over 25% of the head excess over the ring; the 25% rule is for tails of 24 px and over (a 3 px step on a shorter tail is a quarter of its length).
 const s1 = (r) => { const ex = r.prof[0] - r.rprof[0], p = r.prof.map((v, k) => v - r.rprof[k]); /* the excess over the ring beside it, so the ring's own sampling ripple cancels */ let rise = 0, step = 0; for (let k = 1; k < p.length; k++) { rise = Math.max(rise, p[k] - p[k - 1]); step = Math.max(step, p[k - 1] - p[k]) } return { ex, rise: rise / ex, step: step / ex, ok: ex > 0 && rise <= 0.05 * ex && (r.len < 24 || step <= 0.25 * ex) } }
 const s2 = (r) => r.ringLevels >= 3 && r.tailLevels >= 3
@@ -118,7 +119,7 @@ try {
   for (const [nm, rows] of sets) {
     console.log(`  ${nm}: ` + t6line(rows))
     if (process.env.BRDBG) for (const r of rows) console.log('    profile ' + r.name + ' both ' + r.prof.map((v) => (v * 1000).toFixed(0)).join(' ') + ' | ring ' + r.rprof.map((v) => (v * 1000).toFixed(0)).join(' '))
-    check(`T6 ${nm}: tail head at least 1.8x the ring beside it (relative luminance) and tail width at least 2.5x the ring`, t6ok(rows), '')
+    check(`T6 ${nm}: tail head at least 1.8x the ring beside it (relative luminance) and tail width at least 1.8x the ring (amendment 6)`, t6ok(rows), '')
     check(`S1 ${nm}: the luminance along each tail never rises away from the body and no 3 px step is over 25% of the head excess (tails of 24 px and over)`, rows.length > 0 && rows.every((r) => s1(r).ok), '')
     check(`S2 ${nm}: across a ring and across a tail there are at least 3 distinct luminance levels (antialiased edges)`, rows.length > 0 && rows.every(s2), '')
   }

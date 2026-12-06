@@ -202,11 +202,12 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     },
     /** The host whose moons are shown (null: none). */
     setMoonsFor(host: string | null) { moonsFor = host },
-    /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity. */
-    setDimOwn(host: string | null) { for (const [n, e] of passes) if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1 },
+    /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity and its own tail is hidden. */
+    setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
     sats,
     /** The focused planet's own tail (the gate reads its level). */
     ownTail: (n: string) => passes.get(n as BodyName)?.tail,
+    ownLine: (n: string) => passes.get(n as BodyName)?.line,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
       for (const a of attachments) {
