@@ -129,7 +129,7 @@ try {
         const polys = others.map((tr) => tr.map((o) => L.projF([host.pos[0] + o[0], host.pos[1] + o[1], host.pos[2] + o[2]])))
         const segD = (q, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / l2)); return Math.hypot(q[0] - a[0] - t * vx, q[1] - a[1] - t * vy) }
         const clean = (q) => polys.every((pl) => { for (let i = 0; i < pl.length; i++) { const a = pl[i], b = pl[(i + 1) % pl.length]; if (a && b && segD(q, a, b) < 4) return false } return true })
-        for (const d of [0.04, 0.1, 0.2, 0.3, 0.4, 0.5]) { const k = Math.round((1 - d) * N) % N, p = [host.pos[0] + s.track[k][0], host.pos[1] + s.track[k][1], host.pos[2] + s.track[k][2]], q = L.projF(p); if (q && q[0] > 4 && q[1] > 4 && q[0] < L.W - 4 && q[1] < L.H - 4 && clean(q)) rows.push({ d, lum: L.peak(q[0], q[1], 2) }) }
+        for (const d of [0.003, 0.009, 0.015, 0.03, 0.1, 0.3, 0.5]) { /* amendment 2: the first samples lie inside the 11 to 35 px tail */ const k = Math.round((1 - d) * N) % N, p = [host.pos[0] + s.track[k][0], host.pos[1] + s.track[k][1], host.pos[2] + s.track[k][2]], q = L.projF(p); if (q && q[0] > 4 && q[1] > 4 && q[0] < L.W - 4 && q[1] < L.H - 4 && clean(q)) rows.push({ d, lum: L.peak(q[0], q[1], 2) }) }
         out[s.name] = rows
       }
       return out
@@ -145,9 +145,9 @@ try {
     if (host === 'Jupiter') { const c = await orbitMeasure(B.url, [3, 0], host), cr = Object.entries(c.rec)
       check('CONTROL M2: the line shifted 3 px FAILS (through marker or path over 1 px)', cr.every(([, v]) => v.fails > 0 || v.through > 1), cr.map(([n, v]) => `${n}: through ${f2(v.through)} px, ${v.fails} of ${v.n} off`).join('; ')) }
   }
-  const lookMod = await import(new URL(`file://${join(repo, 'src/satpov2/look.ts')}`).href)
-  const a = lookMod.orbitAlpha; let seam = 0; for (let i = 0; i < 180; i++) seam = Math.max(seam, Math.abs(a(((180 - i) % 180) / 180) - a(((180 - i - 1 + 180) % 180) / 180)))
-  check('M2 opacity at the moon at least 0.5, opposite at most 0.12, no step at closure', a(0) >= 0.5 && a(0.5) <= 0.12 && seam <= 0.08, `${f2(a(0))} at the moon, ${f2(a(0.5))} opposite, largest step between neighbouring vertices ${f2(seam)}`)
+  // Amendment 2 (labelled): the fade of L3 (0.6 to 0.1) is replaced by a flat ring (0.26) with a tail of 0.9, 0.55, 0.2 behind the moon; "opposite at most 0.12" becomes "the ring, 0.24 to 0.30".
+  const tailMod = await import(new URL(`file://${join(repo, 'src/satpov2/tails.ts')}`).href), comp = (t, r) => 1 - (1 - t) * (1 - r)
+  check('M2 opacity at the moon at least 0.5 (tail over ring), opposite the ring at 0.24 to 0.30, flat ring so no step at closure', comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA) >= 0.5 && tailMod.RING_ALPHA >= 0.24 && tailMod.RING_ALPHA <= 0.3 && tailMod.TAIL_STEPS[0] > tailMod.TAIL_STEPS[1] && tailMod.TAIL_STEPS[1] > tailMod.TAIL_STEPS[2], `${f2(comp(tailMod.TAIL_STEPS[0], tailMod.RING_ALPHA))} at the moon, ${f2(tailMod.RING_ALPHA)} opposite`)
   if (opt('--ctl-uniform')) { const s = await srv(opt('--ctl-uniform'), 4465), o = await orbitMeasure(s.url, [0, 0], 'Jupiter'), fs = fadeStat(o.fade)
     check('CONTROL M2: a uniform-opacity build FAILS (ratio under 3)', fs.every((r) => r.ratio < 3), fs.map((r) => `${r.n} ${f2(r.ratio)}`).join(', ')) }
 
@@ -155,7 +155,7 @@ try {
   if (Mn) {
     const grab = async (url, fn, arg) => { const { ctx, page } = await open(url, '&tex=0'); const r = await page.evaluate(fn, arg); await ctx.close(); return r }
     const same = (a, b, skip) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && !(skip && skip(i))) d++; return d }
-    const view = async (body) => { const L = window.L3; if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
+    const view = async (body) => { const L = window.L3; L.M.view.setLayers({ orbits: false }); /* amendment 2: the L3b look changes every orbit line (ring opacity, tails), so the unchanged-view comparison with main is made without them */ if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
     for (const body of ['Saturn', 'Mars']) {
       const m = await grab(Mn.url, view, body), b = await grab(B.url, view, body), d = same(m, b)
       check(`M3 ${body} focus: the view is unchanged from main (other planets unchanged, no moons)`, d === 0, `${d} of ${m.length} sampled channel values differ`)
