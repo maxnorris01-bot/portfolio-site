@@ -45,7 +45,7 @@ const s1 = async (url) => {
     // the same pipeline on the real catalogue: star i's buffer position against toScene of its catalogue direction
     let worst = 0; for (const i of [0, 1, 100, 5000, 60000, 118000]) { const p = S.toScene(S.cat.dirJ2000[i * 3], S.cat.dirJ2000[i * 3 + 1], S.cat.dirJ2000[i * 3 + 2]); worst = Math.max(worst, Math.hypot(p[0] * 50 - S.pos[i * 3], p[1] * 50 - S.pos[i * 3 + 1], p[2] * 50 - S.pos[i * 3 + 2])) }
     // the glow's brightest region (3x3 texel mean of luminance) in equatorial coordinates
-    const W = S.GW, H = S.GH, d = S.glow, lum = (x, y) => { const o = (((y + H) % H) * W + ((x + W) % W)) * 4; return 0.299 * d[o] + 0.587 * d[o + 1] + 0.114 * d[o + 2] }
+    const W = S.GW, H = S.GH, d = S.glow, lin = (v) => (v / 255) ** 2.2, lum = (x, y) => { const o = (((y + H) % H) * W + ((x + W) % W)) * 4; return 0.299 * lin(d[o]) + 0.587 * lin(d[o + 1]) + 0.114 * lin(d[o + 2]) } // linear light: the atlas is sRGB-encoded
     let best = -1, bx = 0, by = 0; for (let y = 4; y < H - 4; y++) for (let x = 0; x < W; x++) { let s = 0; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) s += lum(x + i, y + j); if (s > best) { best = s; bx = x; by = y } }
     const eq = (x, y) => ({ ra: (((0.5 - (x + 0.5) / W) * 360) % 360 + 360) % 360, dec: ((y + 0.5) / H) * 180 - 90 })
     // the centroid of the brightest 1% of the map (on the sphere, weighted by cos(dec)), and the single brightest texel
@@ -65,7 +65,7 @@ try {
   check('S1 frame: the galactic pole and centre land within 0.1 degrees of the ecliptic-frame truth (computed here from the J2000 obliquity); the catalogue stars use the same rotation', eg <= 0.1 && ep <= 0.1 && r1.worst < 1e-3, `centre ${f2(eg)} deg, pole ${f2(ep)} deg, star buffer vs rotation ${r1.worst.toExponential(1)} units, ${r1.n} stars`)
   // Amendment (labelled): the old rule, the brightest region within 3 degrees of the galactic centre, was wrong. Dust hides the centre in visible light, so the atlas peak sits in the Sagittarius bulge, 7.34 degrees away.
   const glowOk = (r) => ang(dir(r.texel.ra, r.texel.dec), dir(...GC)) <= 10 && r.plane >= 5
-  check('S1 glow (amended): the atlas\'s brightest texel lies within 10 degrees of the galactic centre and the glow within 5 degrees of the galactic plane is at least 5 times the mean beyond 30 degrees of it', glowOk(r1), `brightest texel ${f2(ang(dir(r1.texel.ra, r1.texel.dec), dir(...GC)))} deg from the centre; plane glow ${f2(r1.plane)} times the high-latitude mean`)
+  check('S1 glow (amended): the atlas\'s brightest texel lies within 10 degrees of the galactic centre and the glow within 5 degrees of the galactic plane is at least 5 times the mean beyond 30 degrees of it', glowOk(r1), `brightest texel ${f2(ang(dir(r1.texel.ra, r1.texel.dec), dir(...GC)))} deg from the centre; plane glow ${f2(r1.plane)} times the high-latitude mean (linear light)`)
   if (opt('--ctl-unrot')) { const c = await s1((await srv(opt('--ctl-unrot'), 4702)).url), ce = ang(c.gc, truthScene(...GC)), cp = ang(c.gp, truthScene(...GP)); check('CONTROL S1: the unrotated backdrop FAILS the frame check', ce > 0.1 || cp > 0.1, `centre ${f2(ce)} deg, pole ${f2(cp)} deg`) }
   if (opt('--ctl-atlas')) { const c = await s1((await srv(opt('--ctl-atlas'), 4704)).url); check('CONTROL S1 glow: an unrotated atlas (its columns shifted a quarter turn) FAILS', !glowOk(c), `brightest texel ${f2(ang(dir(c.texel.ra, c.texel.dec), dir(...GC)))} deg from the centre; plane ratio ${f2(c.plane)}`) }
   // ---- S2 ----
@@ -133,9 +133,11 @@ try {
     }
     await ctx.close(); return cyc
   }
-  const S9 = await s9(B.url), grow = (k) => S9[2][k] - S9[0][k]
-  check('S9 dispose: three visits to /satpov-v2 leave no growth in live buffers or textures, no animation frame after leaving, at most 2 live WebGL contexts', grow('buf') <= 0 && grow('tex') <= 0 && S9.every((c) => c.drawsAfter === 0 && c.alive <= 2), JSON.stringify(S9))
-  if (opt('--ctl-nodispose')) { const C = await s9((await srv(opt('--ctl-nodispose'), 4705)).url); check('CONTROL S9: a build without the sky\'s dispose FAILS (buffers and textures grow)', C[2].buf - C[0].buf > 0 || C[2].tex - C[0].tex > 0, JSON.stringify(C)) }
+  // The page's own teardown leaves textures behind on main already (8 per visit, found by running the same visits on main); the check is that the sky adds nothing to that.
+  const M9 = opt('--main') ? await s9((await srv(opt('--main'), 4706)).url) : null, g9 = (c, k) => c[2][k] - c[0][k], base = (k) => (M9 ? g9(M9, k) : 0)
+  const S9 = await s9(B.url), ok9 = (c) => g9(c, 'buf') <= base('buf') && g9(c, 'tex') <= base('tex') && c.every((q) => q.drawsAfter === 0 && q.alive <= 2)
+  check('S9 dispose: three visits to /satpov-v2 add no live buffers or textures beyond what main leaves (the sky frees its own), no animation frame after leaving, at most 2 live WebGL contexts', ok9(S9), `growth over visits 1 to 3, branch: buffers ${g9(S9, 'buf')}, textures ${g9(S9, 'tex')}; main: buffers ${base('buf')}, textures ${base('tex')}; ${JSON.stringify(S9)}`)
+  if (opt('--ctl-nodispose')) { const C = await s9((await srv(opt('--ctl-nodispose'), 4705)).url); check('CONTROL S9: a build without the sky dispose FAILS (buffers and textures grow beyond main)', !ok9(C), JSON.stringify(C)) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)
