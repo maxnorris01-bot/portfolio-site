@@ -2,6 +2,53 @@
 
 Branch `feat/satpov-v2-moons-a`. Gates run headless (Playwright, SwiftShader); the scratch main is an archive of main's tip.
 
+## Amendment 4 (Max's look: the rings are better but the tails are gone)
+
+### Diagnosis, measured at device pixel ratio 2, 1280 px wide
+The "1.7 times" was the opacity ratio (tail head 1.0 over ring 0.6). In rendered relative luminance the head was already 2.4 to 3.0 times the ring beside it (Jupiter 2.98, Saturn 2.44, Uranus 3.00, Neptune 2.92; moons 2.87 to 2.98). What made the tail vanish was its width and colour: tail and ring were both 1 device px wide (width ratio 0.5 to 2.0 by the measure, mean about 1.0) and nearly the same colour, so at 2x a tail just looked like a slightly brighter piece of the ring.
+
+### Fix
+- Tails are quad strips, not GL lines: 5 device px wide (the ring stays a 1 px line), `TAIL_WIDTH` in `src/satpov2/tails.ts`; centred on the true orbit path (the vertex shader offsets each segment's ends perpendicular to its projected direction, so the path stays within 1 px); colour = the body's colour mixed 70% towards white (the ring keeps 30%). Steps 1.0, 0.65, 0.3, ramp, formula, lengths, ring opacity and ring colour are unchanged. Implementation: one ShaderMaterial per tail with an `opacity` accessor so the dimming and the gate still work; 6 vertices per piece, rebuilt each frame as before. This round added 1,177 B to the v2 chunk.
+- 4 px first measured 2.36 to 2.42 times the ring on three orbits (the ring itself measures 1.0 to 1.6 px wide by area over peak, because of antialiasing), so it is 5.
+- T6 (bright.mjs, 11 of 11): tail head luminance against the ring beside it, tail width against the ring's, three decreasing steps above the ring (each at least 1.2 times the next on tails of 30 px and over). Measured: head 2.9 to 4.8 times the ring (planets), 3.6 to 6.7 (moons); width 3.1 to 5.0 times the ring (planets), 3.1 to 4.4 (moons); steps about 620/360/140 (relative luminance units times 1000) on every orbit. Controls: a tail at the ring width and colour fails (width 0.5 to 2.0 times), and the amendment 3 build fails (width 0.5 to 2.0 times).
+- The control "the current build (tail 1.7 times)" fails on width, not on head luminance: in luminance the old head was already over 1.8 times the ring.
+- B2 (tail head against the background) is now 15.9 to 18.0:1 (was 10.1 to 15.2); B1 and B3 unchanged.
+- Detector amendments (labelled in the harness or gate): the stray-pixel mask in tails.mjs grows by the strip's half width (2.5 px at ratio 1), with a new control (the path shifted 3 px must show stray pixels, and does); the T3 visible-tail threshold goes from 10 to 20 in luminance, because Mars's tail (ramp 0.04) is now a wider, whiter strip at luminance 10 to 15, about 4% opacity; the control's full tails are over 60 and still fail. T1, T2, T3 (nearest tail pixel to another planet's marker 29.3 px at 1222 wide, 20.6 at 390; the Sun 37.4 and 26.2; a label 57.2 and 34.4), T5, the L3 gate (16 of 20) and the label contrast gates pass as before.
+- Mars: its tail is at ramp 0.04 (4% opacity), a faint white strip beside the ring; the ramp was not to be changed, so it stays. Max can see it in the whole-system render at 2x (near Venus's marker the gate counts it only above luminance 20).
+
+### Regression chain, branch against main
+| Gate | Branch | Main |
+|---|---|---|
+| npm test, tsc, lint, build | 936 pass, pass | same |
+| flags, flags control | 27 of 27 each | n/a |
+| Moons gate | 40 of 40 | n/a |
+| Tails gate | 25 of 25 | n/a |
+| Brightness gate (B1 to B3, T6) | 11 of 11 | n/a |
+| solar | 16 of 16 | 15 of 16 (V7, known) |
+| focus | F3, F8 fail | F3, F8 fail |
+| landing | 15 of 16, Saturn 390 fails | same |
+| rings | Cassini, C inner, R4 low tilt | same |
+| hand-off | 11 of 16, the five known fails | same five |
+| nav, imagery, imagery-preview, pr5d, rings-preview, drag | pass | |
+| contrast (two runs) | 58 of 78 both times | 50 of 66 |
+| L3 | 16 of 20 (O2, O5 x3, equal to main's numbers) | |
+Contrast, 58 against the earlier 60: not run-to-run variation. Two runs on this build gave 58 and 58, with the same three failing rows (drop-down, Back, Show moons focus ring), but they differ in which viewport carries the worst Back ring value (jupiter 390 against earth 390), so cell values do move a little. The earlier 60 was measured before the Back button fix; with Back hidden on the whole-system view the cells that used to pass on a drawn Back are gone, which accounts for the two cells. My amendment 3 note called it run-to-run variation; that was wrong.
+
+### Chunks (over the cap)
+Main chunk 244,772 B, +0 B. v2 chunk 41,312 to 47,998 B: **+6,686 B, 186 B over the 6,500 B cap** (amendment 3 ended at +5,509 B; this round +1,177 B). The biggest contributor to this round is the strip shader and its per-frame quad builder in tails.ts; the whole of the tails module is now about 6.3 KB of source. Astronomy-engine chunk 65,902 to 71,355 B (+5,453 B, unchanged). v2 CSS 4,019 B. Stopped here as instructed.
+
+### Renders (4 of 4)
+`/tmp/satpov-v2-moons-a-shots/amend4/`: `whole-1280`, `inner-1280`, `jupiter-show-1280` (2x, canvas only, buttons and labels hidden) and `neptune-tail-crop` (3x pixel enlargement of the 2x whole-system render around Neptune: the bright head, the two dimmer steps, the thin ring).
+
+### Tuning hook (not committed), now with `tailw`
+Uncommitted in the working tree: `src/satpov2/devtune.ts` (new), edits to `src/satpov2/tails.ts` and `src/satpov2/look.ts`. Query values, all multipliers (default 1): `ring`, `tail` (opacity), `marker` (core size), `taillen` (length), `tailw` (width, on the 5 px strip). Dev only (`import.meta.env.DEV`); a production build with the hook has none of the names in any chunk and the v2 chunk is 48,010 B, 12 B above the committed 47,998 B.
+
+### Bent or unverified
+- The v2 chunk is over the amendment's cap by 186 B; nothing was trimmed.
+- The tail width is 5 device px at any pixel ratio (2.5 css px at 2x; at ratio 1 it is 5 css px, thick); Max can judge, and `tailw` tunes it.
+- T6's width uses area over peak, which is noisy on 1 px lines (ring 1.0 to 1.6 px).
+- Numbers are from the headless software renderer at 2x, not Safari.
+
 ## Amendment 3 (Max's look in Safari at 2x: still too dark)
 
 ### Brightness by rendered luminance (replaces T4)
