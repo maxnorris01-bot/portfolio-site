@@ -75,7 +75,8 @@ window.L3 = {
     const ring = what === 'rings' || what === 'both' ? 1 : 0, tail = what === 'tails' || what === 'both' ? 1 : 0
     P.orbits.forEach((o) => { o.obj.material.opacity = ring }); P.tails.forEach((t) => { t.obj.material.opacity = tail })
     v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = ring; s.tail.obj.material.opacity = tail })
-    L.M.draw(); L.snap()
+    const keep = v.setDimOthers; v.setDimOthers = () => {} // the mount re-applies the dimming on every draw; the shot sets its own opacities
+    L.M.draw(); L.snap(); v.setDimOthers = keep
   }
   const measure = (tr, shift = [0, 0]) => {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2

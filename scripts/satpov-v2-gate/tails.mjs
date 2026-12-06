@@ -61,7 +61,7 @@ try {
 
   // ---- T1 tail geometry (1280x800 whole-system view, rings off) ----
   async function tailRun(url, shift = [0, 0]) {
-    const { ctx, page } = await open(url, '&nav=0')
+    const { ctx, page } = await open(url, '&nav=0', 1222, 565)
     const r = await page.evaluate((shift) => { const L = window.L3, G = window.TG; L.whole(); const trs = G.planetTruth(); G.shoot('tails'); return { rows: trs.map((t) => ({ name: t.name, ...G.measure(t, shift) })), stray: G.strays(trs), trs: trs.map((t) => ({ name: t.name, R: t.R })) } }, shift)
     await ctx.close(); return r
   }
@@ -78,7 +78,7 @@ try {
 
   // ---- T2 ramp ----
   async function rampRun(url) {
-    const { ctx, page } = await open(url, '&nav=0')
+    const { ctx, page } = await open(url, '&nav=0', 1222, 565)
     const out = await page.evaluate(() => {
       const L = window.L3, G = window.TG, w0 = L.whole0(), rows = []
       for (const k of [1, 0.6, 0.4, 0.3, 0.22, 0.16, 0.12, 0.09, 0.07, 0.055, 0.04, 0.03]) {
@@ -121,15 +121,15 @@ try {
     })
     await ctx.close(); return r
   }
-  for (const [w, h] of [[1280, 800], [390, 844]]) {
+  for (const [w, h] of [[1222, 565], [390, 501]]) {
     const c = await clutter(B.url, w, h)
     check(`T3 clutter (${w} px wide whole-system view): no tail pixel within 12 px of another planet's marker, the Sun, a label or the chip bar`, c.n > 0 && c.marker >= 12 && c.sun >= 12 && c.label >= 12 && c.nav >= 12, `${c.n} tail pixels; nearest: marker ${f2(c.marker)}, Sun ${f2(c.sun)}, label ${f2(c.label)}, chip bar ${f2(c.nav)} px`)
-    if (Cr && w === 1280) { const o = await clutter(Cr.url, w, h); check('CONTROL T3: tails on every orbit FAIL the clutter check', !(o.marker >= 12 && o.sun >= 12 && o.label >= 12 && o.nav >= 12), `nearest: marker ${f2(o.marker)}, Sun ${f2(o.sun)}, label ${f2(o.label)}, chip bar ${f2(o.nav)} px`) }
+    if (Cr && w === 1222) { const o = await clutter(Cr.url, w, h); check('CONTROL T3: tails on every orbit FAIL the clutter check', !(o.marker >= 12 && o.sun >= 12 && o.label >= 12 && o.nav >= 12), `nearest: marker ${f2(o.marker)}, Sun ${f2(o.sun)}, label ${f2(o.label)}, chip bar ${f2(o.nav)} px`) }
   }
 
   // ---- T4 brightness ----
   {
-    const { ctx, page } = await open(B.url, '&nav=0')
+    const { ctx, page } = await open(B.url, '&nav=0', 1222, 565)
     const r = await page.evaluate(() => {
       const L = window.L3, G = window.TG, P = L.M.view.parts; L.whole(); L.M.draw()
       const alphas = P.orbits.map((o, i) => { const a = o.obj.geometry.attributes.color.array, n = o.obj.geometry.drawRange.count * 4; let lo = 9; for (let j = 3; j < n; j += 4) lo = Math.min(lo, a[j]); return { name: L.planets[i].name, a: lo } })
