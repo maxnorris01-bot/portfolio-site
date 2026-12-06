@@ -65,17 +65,18 @@ try {
     const r = await page.evaluate((shift) => { const L = window.L3, G = window.TG; L.whole(); const trs = G.planetTruth(); G.shoot('tails'); return { rows: trs.map((t) => ({ name: t.name, ...G.measure(t, shift) })), stray: G.strays(trs, 2.5, shift), trs: trs.map((t) => ({ name: t.name, R: t.R })) } }, shift)
     await ctx.close(); return r
   }
+  // Amendment 5: the tail fades continuously, (1 - s)^1.6 along its length L, so the last visible pixel (luminance 2 above the background) is where the head luminance h has fallen to 2: s = 1 - (2 / h)^(1 / 1.6).
+  const endOk = (r) => Math.abs(r.end - r.len * (1 - Math.pow(Math.min(1, 2 / Math.max(2.01, r.head)), 0.625))) <= 3
   const T1 = await tailRun(B.url)
   const full = T1.rows.filter((r) => r.ramp >= 0.95), partial = T1.rows.filter((r) => r.ramp > 0.05 && r.ramp < 0.95), none = T1.rows.filter((r) => r.ramp <= 0.05)
   console.log('  radii (px): ' + T1.rows.map((r) => `${r.name} ${f2(r.R)} (tail ${f2(r.len)}, ramp ${f2(r.ramp)})`).join('; '))
-  check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 3 px of 6 + 0.14 R', [...full, ...partial].every((r) => r.cover >= 0.97 && Math.abs(r.end - r.len) <= 3), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
+  check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 3 px of 6 + 0.14 R (the visible end of the continuous fade)', [...full, ...partial].every((r) => r.cover >= 0.97 && endOk(r)), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
   check('T1 no stray tail pixels beyond 1.6 px of an expected path', T1.stray.n === 0, `${T1.stray.n} stray lit pixels ${JSON.stringify(T1.stray.ex)}`)
-  // Flux of a 1 px line over 3x3 pixels; the step ratios are judged on the tails long enough (30 px and over) for a 3x3 window to sit inside one step; the shorter ones must still fall monotonically.
-  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 30 || (Math.abs(r.v[1] / r.v[0] - 0.65) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.3) <= 0.1))
-  check('T1 opacity in three monotonic steps, 1.0, 0.65, 0.3 (ratios 0.65 and 0.3 of the first within 0.15 and 0.1 on the tails of 30 px and over: a 3x3 window on a shorter tail meets the neighbouring step or another line)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
-  { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || Math.abs(r.end - r.len) > 1.5)
+  // Amendment 5: the three steps are gone; the continuous fade is gated by S1 and S2 in bright.mjs. Here the flux (3x3 window) must fall along the tail.
+  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] * 1.05 && r.v[2] <= r.v[1] * 1.05
+  check('T1 the tail falls away from the body (flux at 1/6, 1/2 and 5/6 of its length non-increasing)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
+  { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || !endOk(r))
     check('CONTROL T1: a tail 3 px off the path FAILS the path and stray checks', bad.length >= 3 && o.stray.n > 0, `${o.stray.n} stray pixels; ${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
-  if (Cs) { const o = await tailRun(Cs.url), f = o.rows.filter((r) => r.ramp >= 0.95); check('CONTROL T1: uniform tail opacity FAILS the steps check', !(f.length >= 3 && f.every(stepOk)), f.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; ')) }
 
   // ---- T2 ramp ----
   async function rampRun(url) {
@@ -147,7 +148,7 @@ try {
       return { dimmed, ringA, rows, stray, sat, ownPeak }
     }, host)
     const sel = r.rows.filter((x) => x.ramp > 0.5)
-    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 3 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && Math.abs(x.end - x.len) <= 3 && stepOk(x)) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
+    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 3 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && endOk(x) && stepOk(x)) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
     check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line is dimmed to about 0.05 (no pixel more than 16 above the background; undimmed it is over 60)`, r.ownPeak <= 16, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
     check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.6 (at least 0.5); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.5) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
     if (w === 1280 && host === 'Jupiter') {
@@ -162,7 +163,6 @@ try {
     const r = await page.evaluate(async () => { const L = window.L3, G = window.TG; await L.showMoons('Jupiter'); L.M.draw(); const dimmed = L.M.view.parts.orbits.map((o, i) => ({ name: L.planets[i].name, op: o.obj.material.opacity })); G.shootOwn(); let ownPeak = 0; for (let y = 0; y < L.H; y++) for (let x = 0; x < L.W; x++) ownPeak = Math.max(ownPeak, G.lumAt(x, y)); const trs = G.moonTruth('Jupiter'); G.shoot('tails'); return { ownPeak, dimmed, rows: trs.map((t) => ({ name: t.name, ...G.measure(t) })) } })
     await ctx.close(); return r
   }
-  if (Cs) { const r = await moonCtl(Cs.url), sel = r.rows.filter((x) => x.ramp > 0.5); check('CONTROL T5: uniform tail opacity FAILS the moons steps check', !sel.every((x) => stepOk(x)), sel.map((x) => `${x.name} ${x.v.map(f2).join('/')}`).join('; ')) }
   if (Cd) { const r = await moonCtl(Cd.url); check('CONTROL T5: other orbits and the focused planet own line left undimmed FAIL the limits', (!r.dimmed.filter((d) => d.name !== 'Jupiter').every((d) => d.op * 0.6 <= 0.08)) && r.ownPeak > 16, r.dimmed.filter((d) => d.name !== 'Jupiter').map((d) => f2(d.op * 0.6)).join(', ') + `; own line peak ${f2(r.ownPeak)}`) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }

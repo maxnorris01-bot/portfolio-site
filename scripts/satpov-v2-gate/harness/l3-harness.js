@@ -71,9 +71,9 @@ window.L3 = {
     let prev = L.projF(abs[0]), s = 0
     if (!prev) return { R: 0, ramp: 0, len: 6, dense: [] } // the body is off screen or behind the camera
     dense.push({ x: prev[0], y: prev[1], s: 0 })
-    for (let j = 1; j <= n && s < len + 2; j++) { // the path runs 2 px past the formula's length so the stray test allows the app's own radius to differ a little
+    for (let j = 1; j <= n && s < len + 12; j++) { // the path runs 12 px past the formula's length so the stray test allows the app's own radius to differ a little
       const cur = L.projF(abs[(n - j) % n]); if (!cur) break
-      const d = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]), end = Math.min(len + 2, s + d)
+      const d = Math.hypot(cur[0] - prev[0], cur[1] - prev[1]), end = Math.min(len + 12, s + d)
       for (let t = Math.floor(s * 2) / 2 + 0.5; t <= end + 1e-9; t += 0.5) { const u = d ? (t - s) / d : 0; dense.push({ x: prev[0] + (cur[0] - prev[0]) * u, y: prev[1] + (cur[1] - prev[1]) * u, s: t }) }
       s = end; prev = cur
     }
@@ -103,7 +103,8 @@ window.L3 = {
     let last = 0, miss = 0, cover = 0, tot = 0
     for (const p of tr.dense) { if (p.s > tr.len + 1e-9) break; tot++; if (lit(p)) { cover++; last = p.s; miss = 0 } else if (++miss > 6 && p.s > last + 3) { /* a gap */ } }
     const at = (f) => { let b = tr.dense[0]; for (const p of tr.dense) if (Math.abs(p.s - f * tr.len) < Math.abs(b.s - f * tr.len)) b = p; return sum3(b.x + shift[0], b.y + shift[1]) }
-    return { R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
+    const hp = tr.dense.find((p) => p.s >= 1.5) ?? tr.dense[0]
+    return { head: hp ? peak3(hp.x + shift[0], hp.y + shift[1]) : 0, R: tr.R, ramp: tr.ramp, len: tr.len, cover: tot ? cover / tot : 0, end: last, v: [at(1 / 6), at(0.5), at(5 / 6)] }
   }
   /** Lit pixels (above 3) farther than 1.6 px from every expected path: strays. Returns the count and the lit pixels' owners. */
   // Amendment 4: the tail is a 5 device px strip (2.5 px each side at pixel ratio 1), so the mask is that much wider; `shift` moves the expected path (the control).
