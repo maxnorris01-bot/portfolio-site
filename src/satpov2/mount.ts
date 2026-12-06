@@ -9,6 +9,7 @@ import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } fro
 import { loadObjects } from '../globe/data'
 import { createTopNav } from './topnav'
 import { createLabels } from './labels'
+import { onSettings, settings } from './settings'
 
 const PICK_PX = 12
 const TAP_PX = 6
@@ -155,6 +156,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
 
   let frame = 0
   const draw = () => {
+    applyChip()
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     let more = false
@@ -197,6 +199,16 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     } else label.hidden = true
   }
   const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
+  const offSettings = onSettings(request)
+  // The chip bar's size, font and alignment are CSS variables set from the settings (changes redraw through `request`).
+  let chipKey = ''
+  const applyChip = () => {
+    const c = settings.chip, key = `${c.scale}|${c.font}|${c.align}`
+    if (key === chipKey) return
+    chipKey = key
+    host.style.setProperty('--sp2-chip-scale', String(c.scale)); host.style.setProperty('--sp2-chip-font', c.font + 'px')
+    host.style.setProperty('--sp2-chip-justify', c.align === 'center' ? 'safe center' : c.align === 'right' ? 'flex-end' : 'flex-start')
+  }
   const set = (s: CameraState) => { state = s; request() }
   const landOf = (n: string) => (n === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h)) // PR 4d, unchanged
   /** Fly to a body and stay focused on it, 1.1 radii from its centre (0.1 radii above the surface), on the side the camera comes from. */
@@ -412,6 +424,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     draw,
     setState: set,
     dispose() {
+      offSettings()
       if (frame) cancelAnimationFrame(frame)
       earth?.dispose()
       nav?.dispose()

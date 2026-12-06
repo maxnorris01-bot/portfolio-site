@@ -9,9 +9,12 @@ import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
 import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors } from './look'
 import { LINE_WHITE, RING_ALPHA, RING_ALPHA_INNER, createTail, screenOf } from './tails'
+import { stripLoop } from './strips'
+import { isInner, settings } from './settings'
 
 export const CLEAR = 0x05070d
 export const SUN_COLOR = 0xffd24a
+const SUN_RGB = new THREE.Color(SUN_COLOR)
 export const GRID_COLOR = new THREE.Color(0x2a4466).multiplyScalar(GRID_DIM).getHex()
 export const MARKER_PX = 18 // the glow quad; the core is a fixed fraction of it (look.ts)
 export const SUN_MARKER_PX = 24
@@ -95,8 +98,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const grid = lineSet(GRID_RINGS_AU.map(ringLoop), GRID_COLOR)
   // L3b: a flat ring on each orbit and a short tail behind the planet (tails.ts); the two innermost rings are a little fainter.
   const ringOf = (n: string) => (n === 'Mercury' || n === 'Venus' ? RING_ALPHA_INNER : RING_ALPHA)
-  const orbits = world.planets.map((p) => lineSet([p.orbit], dim(p.color), () => ringOf(p.name)))
-  const tails = world.planets.map((p) => createTail(p.orbit, p.color))
+  const orbits = world.planets.map((p) => stripLoop(p.orbit, dim(p.color), ringOf(p.name)))
+  const tails = world.planets.map((p) => createTail(p.orbit, p.color, p.name))
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
   scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
@@ -148,7 +151,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       let dLine = Infinity
       for (const s of lineVerts) {
         if ((s === grid && !layers.grid) || (s !== grid && !layers.orbits)) continue
-        if (s !== grid && frames && frames.planet === world.planets[orbits.indexOf(s)].name) continue
+        if (s !== grid && frames && frames.planet === world.planets[orbits.indexOf(s as (typeof orbits)[number])].name) continue
         const a = s.pts
         for (let i = 0; i < a.length; i += 6) dLine = Math.min(dLine, Math.hypot(a[i] - cam[0], a[i + 1] - cam[1], a[i + 2] - cam[2]))
       }
@@ -171,11 +174,17 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       if (layers.grid) clipInto(grid, cam, f, near * 1.01)
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
       const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
+      // Settings, every frame: the planet markers by inner or outer, the Sun's size and brightness.
+      world.planets.forEach((p, i) => { ;(markers[i].material as THREE.ShaderMaterial).uniforms.uSize.value = MARKER_PX * ratio * (isInner(p.name) ? settings.markerInner : settings.markerOuter) })
+      const su = (sunMarker.material as THREE.ShaderMaterial).uniforms
+      su.uSize.value = SUN_MARKER_PX * ratio * settings.sunSize
+      su.uColor.value.set(SUN_RGB.r * settings.sunBright, SUN_RGB.g * settings.sunBright, SUN_RGB.b * settings.sunBright)
+      bodies?.applyMarkers()
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
-        if (orbits[i].obj.visible) clipInto(orbits[i], cam, f, near * 1.01)
-        tails[i].update(cam, f, scr, orbits[i].obj.visible, dev)
+        if (orbits[i].obj.visible) { const st = isInner(p.name) ? settings.inner : settings.outer; orbits[i].style(st.thick, st.bright, ratio, dev); orbits[i].write(cam, f, near * 1.01) }
+        tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio)
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies
       })
