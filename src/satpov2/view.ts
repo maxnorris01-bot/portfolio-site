@@ -4,7 +4,7 @@
 // Sun, lines and markers share the one pass, so the depth test sorts them.
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
-import { AU_KM, GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
+import { GRID_RINGS_AU, SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
 import { createBodyPasses } from './bodies'
 import { createFrames, type HandOff } from './frames'
 import { GRID_DIM, MARKER_FRAGMENT, MARKER_VERTEX, clipColors } from './look'
@@ -101,6 +101,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const orbits = world.planets.map((p) => stripLoop(p.orbit, dim(p.color), ringOf(p.name)))
   const tails = world.planets.map((p) => createTail(p.orbit, p.color, p.name))
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
+  const orbitA: Record<string, number> = {}, tailTargets: string[] = []
+  for (const p of world.planets) { let lo = Infinity, hi = 0; for (const v of p.orbit) { const d = len(v); lo = Math.min(lo, d); hi = Math.max(hi, d) } orbitA[p.name] = (lo + hi) / 2 }
   scene.add(sun, sunMarker, grid.obj, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
   const lineVerts = [grid, ...orbits]
@@ -126,6 +128,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     world,
     layers,
     setLayers(l: Partial<Layers>) { Object.assign(layers, l) },
+    /** The planets the camera is flying to, from or focused on (none: the solar-system view): their distance sets the fade of every planet tail. */
+    setTailTargets(names: string[]) { tailTargets.length = 0; tailTargets.push(...names) },
     /** Show moons: the other planets' orbit lines and tails, and the focused planet's own line, drop to 0.05 opacity (null: all back to normal). */
     setDimOthers(host: string | null) {
       bodies?.setDimOwn(host)
@@ -181,14 +185,20 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       su.uColor.value.set(SUN_RGB.r * settings.sunBright, SUN_RGB.g * settings.sunBright, SUN_RGB.b * settings.sunBright)
       bodies?.applyMarkers()
       const tailInfo: Record<string, { r: number; fade: number }> = {}
+      // g: 1 with no target (whole-system and inner-system zoom), falling with the log of the camera's distance d to the flight or focus target, from 1 at d = 2a to 0 at d = 0.01a
+      // (a: the target planet's orbit radius; for the Moon, Earth's), then smoothstep.
+      let g = 1
+      for (const n of tailTargets) {
+        const tp = n === 'Moon' ? world.moon?.pos : world.planets.find((q) => q.name === n)?.pos, a = orbitA[n === 'Moon' ? 'Earth' : n]
+        if (tp && a) g = Math.min(g, sstep(0, 1, Math.log(len(sub(tp, cam)) / (0.01 * a)) / Math.log(200)))
+      }
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         orbits[i].obj.visible = layers.orbits && !(frames && frames.planet === p.name)
         if (orbits[i].obj.visible) { const st = isInner(p.name) ? settings.inner : settings.outer; orbits[i].style(st.thick, st.bright, ratio, dev); orbits[i].write(cam, f, near * 1.01) }
-        // The tail fades out as the planet's disc grows on screen: 1 under 20 px across, 0 from 80 px (the focused planet's own tail is drawn in its pass, with the same fade).
-        const dist = Math.max(len(sub(p.pos, cam)), p.radiusKm / AU_KM), disc = 2 * Math.tan(Math.asin(Math.min(1, p.radiusKm / AU_KM / dist))) * (sz.y / 2 / Math.tan((fov * Math.PI) / 360))
-        const fade = 1 - sstep(20, 80, disc), r = tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio, fade)
-        if (!orbits[i].obj.visible) tailInfo[p.name] = { r, fade }
+        // Planet tails belong to the solar-system view: every planet's tail is multiplied by `g` (below), which is 0 in a focus view.
+        const r = tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio, g)
+        if (!orbits[i].obj.visible) tailInfo[p.name] = { r, fade: g }
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies
       })

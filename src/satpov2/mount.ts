@@ -180,6 +180,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (!moonsOn && flight) for (const hn of ['Earth', 'Jupiter']) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
     if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
     view.bodies?.setMoonsFor(moonsOn)
+    // Planet tails fade by the distance to the body being flown to or focused on (a flight between two bodies uses both; Back uses the one it leaves).
+    view.setTailTargets(flight ? [flight.body, flight.kind === 'out' ? undefined : flight.fromBody].filter((x): x is string => !!x) : focus ? [focus.body] : [])
     view.setDimOthers(moonsShown && focus && !flight && moonsOn ? focus.body : null) // Show moons: the other planets' orbit lines drop to 0.05
     view.render(pose)
     if (near && earth && dE <= HANDOFF_IN && !(flight && (flight.kind === 'out' || flight.moons === 'show'))) {
