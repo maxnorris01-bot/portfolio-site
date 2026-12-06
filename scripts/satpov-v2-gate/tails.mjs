@@ -70,9 +70,9 @@ try {
   console.log('  radii (px): ' + T1.rows.map((r) => `${r.name} ${f2(r.R)} (tail ${f2(r.len)}, ramp ${f2(r.ramp)})`).join('; '))
   check('T1 tail geometry: each tail follows the true path (every sample within 1 px), starts at the body, length within 3 px of 6 + 0.14 R', [...full, ...partial].every((r) => r.cover >= 0.97 && Math.abs(r.end - r.len) <= 3), [...full, ...partial].map((r) => `${r.name} cover ${f2(r.cover)} end ${f2(r.end)} of ${f2(r.len)}`).join('; '))
   check('T1 no stray tail pixels beyond 1.6 px of an expected path', T1.stray.n === 0, `${T1.stray.n} stray lit pixels ${JSON.stringify(T1.stray.ex)}`)
-  // Flux of a 1 px line over 3x3 pixels; the step ratios are judged on the tails long enough (20 px and over) for a 3x3 window to sit inside one step; the shorter ones must still fall monotonically.
-  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 20 || (Math.abs(r.v[1] / r.v[0] - 0.65) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.3) <= 0.1))
-  check('T1 opacity in three monotonic steps, 1.0, 0.65, 0.3 (ratios 0.65 and 0.3 of the first within 0.15 and 0.1 on the tails of 20 px and over)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
+  // Flux of a 1 px line over 3x3 pixels; the step ratios are judged on the tails long enough (30 px and over) for a 3x3 window to sit inside one step; the shorter ones must still fall monotonically.
+  const stepOk = (r) => r.v[0] > 0 && r.v[1] <= r.v[0] && r.v[2] <= r.v[1] && (r.len < 30 || (Math.abs(r.v[1] / r.v[0] - 0.65) <= 0.15 && Math.abs(r.v[2] / r.v[0] - 0.3) <= 0.1))
+  check('T1 opacity in three monotonic steps, 1.0, 0.65, 0.3 (ratios 0.65 and 0.3 of the first within 0.15 and 0.1 on the tails of 30 px and over: a 3x3 window on a shorter tail meets the neighbouring step or another line)', full.length >= 3 && full.every(stepOk), full.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; '))
   { const o = await tailRun(B.url, [3, 0]); const bad = [...full, ...partial].map((r) => o.rows.find((x) => x.name === r.name)).filter((r) => r.cover < 0.97 || Math.abs(r.end - r.len) > 1.5)
     check('CONTROL T1: a tail 3 px off the path FAILS the path check', bad.length >= 3, `${bad.length} of ${full.length + partial.length} tails fail (cover ${bad.map((r) => f2(r.cover)).join(', ')})`) }
   if (Cs) { const o = await tailRun(Cs.url), f = o.rows.filter((r) => r.ramp >= 0.95); check('CONTROL T1: uniform tail opacity FAILS the steps check', !(f.length >= 3 && f.every(stepOk)), f.map((r) => `${r.name} ${r.v.map(f2).join('/')}`).join('; ')) }
@@ -117,7 +117,7 @@ try {
         let own = -1, bd = 1.7; trs.forEach((t, i) => { for (const p of t.dense) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; own = i } } })
         if (own < 0) continue
         res.n++
-        marks.forEach((m, i) => { if (i !== own && m.p) res.marker = Math.min(res.marker, Math.hypot(m.p[0] - x, m.p[1] - y)) })
+        marks.forEach((m, i) => { if (i !== own && m.p) { const d = Math.hypot(m.p[0] - x, m.p[1] - y); if (d < res.marker) { res.marker = d; res.pair = trs[own].name + ' tail / ' + m.name + ' marker' } } })
         if (sun) res.sun = Math.min(res.sun, Math.hypot(sun[0] - x, sun[1] - y))
         for (const l of rects) if (l.name !== trs[own].name) res.label = Math.min(res.label, G.rectDist(x, y, l.r))
         if (navR) res.nav = Math.min(res.nav, G.rectDist(x, y, navR))
@@ -128,7 +128,7 @@ try {
   }
   for (const [w, h] of [[1222, 565], [390, 501]]) {
     const c = await clutter(B.url, w, h)
-    check(`T3 clutter (${w} px wide whole-system view): no tail pixel within 12 px of another planet's marker, the Sun, a label or the chip bar`, c.n > 0 && c.marker >= 12 && c.sun >= 12 && c.label >= 12 && c.nav >= 12, `${c.n} tail pixels; nearest: marker ${f2(c.marker)}, Sun ${f2(c.sun)}, label ${f2(c.label)}, chip bar ${f2(c.nav)} px`)
+    check(`T3 clutter (${w} px wide whole-system view): no tail pixel within 12 px of another planet's marker, the Sun, a label or the chip bar`, c.n > 0 && c.marker >= 12 && c.sun >= 12 && c.label >= 12 && c.nav >= 12, `${c.n} tail pixels; nearest: marker ${f2(c.marker)} (${c.pair}), Sun ${f2(c.sun)}, label ${f2(c.label)}, chip bar ${f2(c.nav)} px`)
     if (Cr && w === 1222) { const o = await clutter(Cr.url, w, h); check('CONTROL T3: tails on every orbit FAIL the clutter check', !(o.marker >= 12 && o.sun >= 12 && o.label >= 12 && o.nav >= 12), `nearest: marker ${f2(o.marker)}, Sun ${f2(o.sun)}, label ${f2(o.label)}, chip bar ${f2(o.nav)} px`) }
   }
 
