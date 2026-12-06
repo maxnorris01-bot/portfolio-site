@@ -13,6 +13,8 @@ import { stripLoop } from './strips'
 import { isInner, settings } from './settings'
 
 export const CLEAR = 0x05070d
+/** The planet tails' fade ends at this fraction of the target's orbit radius (0.01 gave a 0.8 s fade, the gate asks for 1 s). */
+const TAIL_NEAR = 0.0005
 export const SUN_COLOR = 0xffd24a
 const SUN_RGB = new THREE.Color(SUN_COLOR)
 export const GRID_COLOR = new THREE.Color(0x2a4466).multiplyScalar(GRID_DIM).getHex()
@@ -185,12 +187,12 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       su.uColor.value.set(SUN_RGB.r * settings.sunBright, SUN_RGB.g * settings.sunBright, SUN_RGB.b * settings.sunBright)
       bodies?.applyMarkers()
       const tailInfo: Record<string, { r: number; fade: number }> = {}
-      // g: 1 with no target (whole-system and inner-system zoom), falling with the log of the camera's distance d to the flight or focus target, from 1 at d = 2a to 0 at d = 0.01a
+      // g: 1 with no target (whole-system and inner-system zoom), falling with the log of the camera's distance d to the flight or focus target, from 1 at d = 2a to 0 at d = TAIL_NEAR * a
       // (a: the target planet's orbit radius; for the Moon, Earth's), then smoothstep.
       let g = 1
       for (const n of tailTargets) {
         const tp = n === 'Moon' ? world.moon?.pos : world.planets.find((q) => q.name === n)?.pos, a = orbitA[n === 'Moon' ? 'Earth' : n]
-        if (tp && a) g = Math.min(g, sstep(0, 1, Math.log(len(sub(tp, cam)) / (0.01 * a)) / Math.log(200)))
+        if (tp && a) g = Math.min(g, sstep(0, 1, Math.log(len(sub(tp, cam)) / (TAIL_NEAR * a)) / Math.log(2 / TAIL_NEAR)))
       }
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
