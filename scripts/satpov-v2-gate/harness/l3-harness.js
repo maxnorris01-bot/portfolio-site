@@ -102,7 +102,7 @@ window.L3 = {
     return { n, ex }
   }
   const rectDist = (x, y, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]))
-  window.TG = { sstep, truth, shoot, measure, strays, peak3, lumAt, rectDist, semiMinor,
+  window.TG = { sstep, truth, shoot, measure, strays, peak3, sum3, lumAt, rectDist, semiMinor,
     planetTruth: () => L.planets.map((p) => ({ name: p.name, ...truth(p.orbit) })),
     moonTruth: (host) => { const h = L.planets.find((p) => p.name === host).pos; return L.sats.filter((s) => s.host === host).map((s) => ({ name: s.name, ...truth(s.track.map((o) => [h[0] + o[0], h[1] + o[1], h[2] + o[2]])) })) },
   }

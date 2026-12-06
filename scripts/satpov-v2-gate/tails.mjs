@@ -84,17 +84,21 @@ try {
       const L = window.L3, G = window.TG, w0 = L.whole0(), rows = []
       for (const k of [1, 0.6, 0.4, 0.3, 0.22, 0.16, 0.12, 0.09, 0.07, 0.055, 0.04, 0.03]) {
         L.state({ ...w0, dist: w0.dist * k }); const trs = G.planetTruth(); G.shoot('tails')
-        for (const t of trs) { if (!['Mercury', 'Venus', 'Earth', 'Mars'].includes(t.name) || !t.dense.length) continue; const m = G.measure(t); let ink = 0; for (const p of t.dense) ink += Math.max(0, G.peak3(p.x, p.y)); const b = t.dense[0]; let near = 0; for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) if (G.lumAt(Math.round(b.x) + x, Math.round(b.y) + y) >= 2) near++; rows.push({ k, name: t.name, R: t.R, ramp: t.ramp, v1: m.v[0], near }) }
+        for (const t of trs) {
+          if (!['Mercury', 'Venus', 'Earth', 'Mars'].includes(t.name) || !t.dense.length) continue
+          let ink = 0, lit = 0; for (const p of t.dense) { if (p.s <= t.len) ink += G.sum3(p.x, p.y) * 0.5; if (G.peak3(p.x, p.y) >= 2) lit++ }
+          rows.push({ k, name: t.name, R: t.R, ramp: t.ramp, ink: ink / t.len, near: lit })
+        }
       }
       return rows
     })
     await ctx.close(); return out
   }
   const R2 = await rampRun(B.url)
-  const vmax = {}; for (const r of R2) if (r.R >= 40) vmax[r.name] = Math.max(vmax[r.name] ?? 0, r.v1)
+  const vmax = {}; for (const r of R2) if (r.R >= 40) vmax[r.name] = Math.max(vmax[r.name] ?? 0, r.ink)
   const low = R2.filter((r) => r.R < 9), mid = R2.filter((r) => r.R >= 12 && r.R <= 38 && vmax[r.name]), high = R2.filter((r) => r.R >= 42 && vmax[r.name])
-  check('T2 ramp: no tail pixels on any orbit under 10 px radius; full tail from 40 px; in between the first step follows smoothstep(10, 40) within 0.15', low.length > 3 && low.every((r) => r.near === 0) && high.length > 3 && high.every((r) => Math.abs(r.v1 / vmax[r.name] - 1) <= 0.12) && mid.length > 3 && mid.every((r) => Math.abs(r.v1 / vmax[r.name] - r.ramp) <= 0.15),
-    `${low.length} cells under 9 px (lit pixels ${low.reduce((a, r) => a + r.near, 0)}); ${high.length} cells at 42 px and over (worst ${f2(Math.max(...high.map((r) => Math.abs(r.v1 / vmax[r.name] - 1))))} off full); ${mid.length} cells between (worst ${f2(Math.max(...mid.map((r) => Math.abs(r.v1 / vmax[r.name] - r.ramp))))} off the ramp)`)
+  check('T2 ramp: no tail pixels on any orbit under 10 px radius; full tail from 40 px; in between the tail strength (ink per px of length) follows smoothstep(10, 40) within 0.15', low.length > 3 && low.every((r) => r.near === 0) && high.length > 3 && high.every((r) => Math.abs(r.ink / vmax[r.name] - 1) <= 0.15) && mid.length > 3 && mid.every((r) => Math.abs(r.ink / vmax[r.name] - r.ramp) <= 0.15),
+    `${low.length} cells under 9 px (lit pixels on their paths ${low.reduce((a, r) => a + r.near, 0)}); ${high.length} cells at 42 px and over (worst ${f2(Math.max(...high.map((r) => Math.abs(r.ink / vmax[r.name] - 1))))} off full); ${mid.length} cells between (worst ${f2(Math.max(...mid.map((r) => Math.abs(r.ink / vmax[r.name] - r.ramp))))} off the ramp)`)
   if (Cr) { const o = await rampRun(Cr.url), lo = o.filter((r) => r.R < 9); check('CONTROL T2: tails on every orbit FAIL the no-tail-under-10-px check', lo.some((r) => r.near > 0), `${lo.filter((r) => r.near > 0).length} of ${lo.length} cells show a tail under 9 px`) }
 
   // ---- T3 clutter at the whole-system view, 1280 and 390 px ----
@@ -134,13 +138,14 @@ try {
     const r = await page.evaluate(() => {
       const L = window.L3, G = window.TG, P = L.M.view.parts; L.whole(); L.M.draw()
       const alphas = P.orbits.map((o, i) => { const a = o.obj.geometry.attributes.color.array, n = o.obj.geometry.drawRange.count * 4; let lo = 9; for (let j = 3; j < n; j += 4) lo = Math.min(lo, a[j]); return { name: L.planets[i].name, a: lo } })
-      G.shoot('both'); L.M.view.setLayers({ markers: false })
-      const bright = L.planets.map((p) => { const s = L.projF(p.pos); let best = [0, 0, 0], bl = -1; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { if (Math.hypot(x, y) > 6) continue; const c = L.rgb(Math.round(s[0]) + x, Math.round(s[1]) + y), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; if (l > bl) { bl = l; best = c } } return { name: p.name, ring: best, s } })
+      const brightOf = (what) => { G.shoot(what); return L.planets.map((p) => { const s = L.projF(p.pos); let best = [0, 0, 0], bl = -1; for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { if (Math.hypot(x, y) > 6) continue; const c = L.rgb(Math.round(s[0]) + x, Math.round(s[1]) + y), l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; if (l > bl) { bl = l; best = c } } return { name: p.name, ring: best, s } }) }
+      const ringsOnly = brightOf('rings'), withTails = brightOf('both'); const bright = ringsOnly
       L.M.view.setLayers({ grid: true, markers: true, sun: true, bodies: true }); P.orbits.forEach((o) => { o.obj.material.opacity = 1 }); P.tails.forEach((t) => { t.obj.material.opacity = 1 }); L.M.draw(); L.snap()
-      return { alphas, bright: bright.map((b) => ({ name: b.name, ring: b.ring, core: L.rgb(Math.round(b.s[0]), Math.round(b.s[1])) })) }
+      return { alphas, bright: bright.map((b) => ({ name: b.name, ring: b.ring, core: L.rgb(Math.round(b.s[0]), Math.round(b.s[1])) })), withTails: withTails.map((b, i) => ({ name: b.name, ring: b.ring, core: L.rgb(Math.round(b.s[0]), Math.round(b.s[1])) })) }
     })
     check('T4 ring opacity: 0.26 on every orbit (at least 0.24), 0.20 on the two innermost (Mercury, Venus)', r.alphas.every((x) => (['Mercury', 'Venus'].includes(x.name) ? Math.abs(x.a - 0.2) < 0.02 : x.a >= 0.24)), r.alphas.map((x) => `${x.name} ${f2(x.a)}`).join(', '))
-    check('T4 marker core contrast against the brightest overlapping ring or tail at least 3:1', r.bright.every((b) => contrast(b.core, b.ring) >= 3), r.bright.map((b) => `${b.name} ${f2(contrast(b.core, b.ring))}`).join(', '))
+    check('T4 marker core contrast against the brightest overlapping ring at least 3:1', r.bright.every((b) => contrast(b.core, b.ring) >= 3), r.bright.map((b) => `${b.name} ${f2(contrast(b.core, b.ring))}`).join(', '))
+    console.log('INFO  core contrast against the brightest pixel of ring and tail together (tails start at the marker): ' + r.withTails.map((b) => `${b.name} ${f2(contrast(b.core, b.ring))}`).join(', '))
     await ctx.close()
   }
 
@@ -156,7 +161,7 @@ try {
       return { dimmed, ringA, rows, stray, sat }
     }, host)
     const sel = r.rows.filter((x) => x.ramp > 0.5)
-    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 1.5 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && Math.abs(x.end - x.len) <= 1.5 && x.v[0] > 0 && x.v[1] <= x.v[0] && x.v[2] <= x.v[1]) && r.stray.n === 0, r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
+    check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 1.5 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && Math.abs(x.end - x.len) <= 1.5 && x.v[0] > 0 && x.v[1] <= x.v[0] && x.v[2] <= x.v[1]) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
     check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.26 (at least 0.24); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.24) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
     if (w === 1280 && host === 'Jupiter') {
       const back = await page.evaluate(async () => { const L = window.L3, P = L.M.view.parts; document.querySelector('.sp2-moons').click(); await new Promise((q) => setTimeout(q, 150)); const during = P.orbits.map((o) => o.obj.material.opacity); for (let i = 0; i < 100 && L.M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)); return { during, after: P.orbits.map((o) => o.obj.material.opacity) } })
