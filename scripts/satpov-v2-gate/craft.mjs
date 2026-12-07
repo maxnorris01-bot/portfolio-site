@@ -293,7 +293,7 @@ async function run() {
     await page.locator('.sp2-ccard-x').click(); await settle(page)
     out.deselect = await page.evaluate(() => ({ sel: window.__craft.selected?.e.slug ?? null, card: document.querySelector('.sp2-ccard').hidden })); out.ring3 = await ring(); out.camSame = camBefore === (await page.evaluate(() => JSON.stringify(window.M.pose())))
     // collisions with the texture credit showing: focus textured Jupiter, select Juno, measure the card against everything
-    await page.evaluate(() => { window.M.focusAt('Jupiter', 30); window.CH.fly() })
+    await page.evaluate(() => { window.M.focusOn('Jupiter'); window.CH.fly() })
     await page.waitForFunction(() => !document.querySelector('.sp2-credit').hidden, null, { timeout: 30000 }).catch(() => {})
     await page.evaluate(() => { window.__craft.select('juno'); window.CH.fly() })
     // collisions: the card against everything else in the view
