@@ -78,6 +78,8 @@ export function craft(api: CraftApi) {
         live.push({ e, tb, centred: !!planet, planet, pos: [base[0] + r[0], base[1] + r[1], base[2] + r[2]], speed: Math.hypot(...h.v), chip: chipOf(e.home) })
       } catch { /* this craft stays absent */ }
     }))
+    const order = new Map(m.craft.map((e, i) => [e, i]))
+    live.sort((a, b) => order.get(a.e)! - order.get(b.e)!) // the manifest's order, whatever order the tables arrived in
     return skipped
   }
 
@@ -175,7 +177,7 @@ export function craft(api: CraftApi) {
     host.append(list, card)
     findBtn = el('button', 'btn btn-secondary sp2-find', 'Find spacecraft'); findBtn.type = 'button'
     findBtn.setAttribute('aria-expanded', 'false'); findBtn.setAttribute('aria-controls', 'sp2-clist')
-    findBtn.addEventListener('click', () => { if (!listOpen) closePanel(); listOpen = !listOpen; sync() })
+    findBtn.addEventListener('click', (ev) => { if (!listOpen) closePanel(); listOpen = !listOpen; sync(); if (listOpen && ev.detail === 0) list?.querySelector<HTMLElement>('.sp2-crow')?.focus() }) // a keyboard open moves focus to the first row
     bar?.append(findBtn)
     // Chip counts (a badge from CSS: the chip's text is unchanged) and each panel's craft.
     const counts = new Map<string, number>()
@@ -238,7 +240,7 @@ export function craft(api: CraftApi) {
   }
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return
+    if (e.key !== 'Escape' || e.defaultPrevented) return // the nav panel's own Esc (it prevents default) is not also a Deselect
     if (card && !card.hidden) { e.preventDefault(); select(null, true) } else if (listOpen) { e.preventDefault(); listOpen = false; sync(); findBtn?.focus() }
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync())
