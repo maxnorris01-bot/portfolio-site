@@ -44,7 +44,7 @@ async function open(url, query = '', w = 1280, h = 800) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
   await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.fulfill({ status: 404, body: '' }))
   page.on('pageerror', (e) => errors.push('page: ' + e)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text()) })
-  await page.goto(`${url}?t=${T}&w=${w}&h=${h}${query}&eh=0`, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 }); await page.waitForTimeout(500)
+  await page.goto(`${url}?t=${T}&w=${w}&h=${h}${query}&eh=0&sky=0` /* L2 amendment: this gate compares pixels with the clear colour and with main (M3), so the star backdrop is off here; the sky is gated by stars.mjs and by the gates that run on the real page */, { waitUntil: 'load' }); await page.waitForFunction(() => window.L3?.ready, null, { timeout: 90000 }); await page.waitForTimeout(500)
   return { ctx, page }
 }
 const servers = []

@@ -148,6 +148,23 @@ try {
       check(`M8 at Earth with the engine shown: Show moons leaves the engine and lands within 1% of the framing distance; Hide moons returns into the engine`, sm.before && sm.vis && sm.outOk && Math.abs(sm.out.dist / sm.fit - 1) <= 0.01 && !sm.out.shown && sm.out.label === 'Hide moons' && sm.inOk && sm.back.shown && sm.back.label === 'Show moons', JSON.stringify(sm))
       await o2.ctx.close()
     }
+    // ---- L2 S5: the star backdrop is not drawn while the globe engine shows, its credit is hidden, and both return on Back ----
+    {
+      const o3 = await open(`t=${T}`, { ctx: { hasTouch: false } }), pg = o3.page
+      await pg.waitForFunction(() => window.M?.view?.layers?.sky, null, { timeout: 60000 }).catch(() => {})
+      const r = await pg.evaluate(async () => {
+        const M = window.M, s = M.view.layers.sky; if (!s) return { none: true }
+        let n = 0; const d = s.draw; s.draw = (...a) => { n++; return d.apply(s, a) }
+        await window.HM.premount(); await window.HM.handIn()
+        const atIn = n, shown = M.earth.shown; for (let i = 0; i < 20; i++) await window.HM.raf()
+        const during = n - atIn, creditIn = getComputedStyle(document.querySelector('.sp2-skycredit')).display
+        M.back(); while (M.flying || M.earth.shown) { window.__T += 1000 / 60; M.draw(); await window.HM.raf() }
+        for (let i = 0; i < 5; i++) { window.__T += 1000 / 60; M.draw() }
+        return { shown, during, creditIn, after: n - atIn - during, creditBack: getComputedStyle(document.querySelector('.sp2-skycredit')).display }
+      })
+      check('S5 the sky is not drawn while the globe engine shows (0 draws over 20 frames), its credit is hidden then, and both are back after Back', !r.none && r.shown && r.during === 0 && r.creditIn === 'none' && r.after > 0 && r.creditBack !== 'none', JSON.stringify(r))
+      await o3.ctx.close()
+    }
     // ---- E9 and E8 with the engine shown (landed at 4 R) ----
     const box = await page.locator('.sp2-engine canvas').boundingBox()
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2

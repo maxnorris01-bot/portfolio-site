@@ -22,8 +22,12 @@ let img = null
 const lum = (i) => 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]
 // The site's .btn display rule (src/index.css, not loaded here) beats the hidden attribute; the harness carries it so a hidden button is judged as the page renders it.
 document.head.append(Object.assign(document.createElement('style'), { textContent: '.btn{display:inline-flex}' }))
+// L2: ?sky=0 keeps the star backdrop off (the gates whose detectors compare pixels against the clear colour)
+if (q.get('sky') === '0') Object.defineProperty(M.view.layers, 'sky', { get: () => null, set: () => {} })
 window.L3 = {
   M, W, H, world, dpr: DPR,
+  /** L2: hide (false) or restore (true) the star backdrop; the part-isolating shots hide it. */
+  sky(on) { const l = M.view.layers; if (!on && l.sky) { window.__skyKept = l.sky; l.sky = null } else if (on && window.__skyKept) { l.sky = window.__skyKept; window.__skyKept = null } },
   /** One device pixel of the snapped canvas (device coordinates). */
   devRgb(x, y) { const i = (Math.max(0, Math.min(img.height - 1, Math.round(y))) * img.width + Math.max(0, Math.min(img.width - 1, Math.round(x)))) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]] },
   planets: world.planets.map((p) => ({ name: p.name, pos: p.pos, color: p.color, orbit: p.orbit })),
@@ -94,16 +98,16 @@ window.L3 = {
     v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = ring; s.tail.obj.material.opacity = tail })
     for (const p of L.planets) { const ol = v.bodies?.ownLine?.(p.name), ot = v.bodies?.ownTail?.(p.name); if (ol) ol.obj.material.opacity = ring; if (ot) ot.mat.opacity = tail }
     const keep = v.setDimOthers; v.setDimOthers = () => {} // the mount re-applies the dimming on every draw; the shot sets its own opacities
-    L.M.draw(); L.snap(); v.setDimOthers = keep
+    L.sky(false); L.M.draw(); L.snap(); v.setDimOthers = keep; L.sky(true)
   }
   /** Markers alone (rings, tails, Sun, grid, globes hidden). */
-  const shootMarkers = () => { const v = L.M.view; v.setLayers({ grid: false, markers: true, sun: false, bodies: false, orbits: false }); L.M.draw(); L.snap(); v.setLayers({ orbits: true }) }
+  const shootMarkers = () => { const v = L.M.view; v.setLayers({ grid: false, markers: true, sun: false, bodies: false, orbits: false }); L.sky(false); L.M.draw(); L.snap(); L.sky(true); v.setLayers({ orbits: true }) }
   /** Only the focused planet's own orbit line (as the Show moons dimming leaves it): every other part at 0, the real dimming applied. */
   const shootOwn = () => {
     const v = L.M.view, P = v.parts, keep = v.setDimOthers
     v.setLayers({ grid: false, markers: false, sun: false, bodies: false, orbits: true })
     v.setDimOthers = (h) => { keep(h); P.orbits.forEach((o) => { o.obj.material.opacity = 0 }); P.tails.forEach((t) => { t.obj.material.opacity = 0 }); v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = 0; s.tail.obj.material.opacity = 0 }) }
-    L.M.draw(); L.snap(); v.setDimOthers = keep
+    L.sky(false); L.M.draw(); L.snap(); v.setDimOthers = keep; L.sky(true)
   }
   const measure = (tr, shift = [0, 0]) => {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2

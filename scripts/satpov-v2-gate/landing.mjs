@@ -54,9 +54,10 @@ try {
   for (let i = 0; i < 80; i++) { try { if ((await fetch(`${base}/`)).ok) break } catch { /* not up */ } await new Promise((r) => setTimeout(r, 250)) }
   for (const [vw, vh] of [[1280, 800], [390, 800]]) {
     const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, hasTouch: true }), page = await ctx.newPage()
-    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
+    page.on('console', (m) => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) errors.push(m.text()) }); /* L2 amendment: the star backdrop asks for its data twice and the gate answers 404, which the browser logs as a resource failure; any other console error still counts (the control below) */ page.on('pageerror', (e) => errors.push(String(e)))
     await ctx.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => r.request().url().endsWith('/objects/current.json') ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: fx }) : r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }))
     await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+    if (vw === 1280) { await page.evaluate(() => console.error('L2 control: a console error')); await page.waitForTimeout(100); const k = errors.findIndex((e) => e.includes('L2 control')); console.log(`CONTROL landing error filter: a console error is still counted: ${k >= 0}`); if (k >= 0) errors.splice(k, 1) }
     for (const b of BODIES) {
       await page.selectOption('.sp2-focus', b); await settled(page)
       const m = await disc(page), fh = m.run / m.h, fw = m.run / m.w

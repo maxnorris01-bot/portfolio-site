@@ -22,7 +22,9 @@ export const MARKER_PX = 18 // the glow quad; the core is a fixed fraction of it
 export const SUN_MARKER_PX = 24
 const RING_SEGMENTS = 256
 
-export type Layers = { grid: boolean; orbits: boolean; markers: boolean; sun: boolean; bodies?: boolean }
+export type Layers = { grid: boolean; orbits: boolean; markers: boolean; sun: boolean; bodies?: boolean; sky?: Backdrop | null }
+/** The L2 star backdrop (a lazy module, backdrop.ts): drawn first, from the view's orientation only. */
+type Backdrop = { draw(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera, g: number): void }
 /** PR 3: `bodies` adds the per-body frames and passes (globes, rings, the planet's own orbit line, the Moon). */
 export type ViewOptions = { bodies?: boolean }
 
@@ -208,6 +210,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       bodies.placeAttachments(cam, layers.markers)
       renderer.autoClear = false
       renderer.clear()
+      layers.sky?.draw(renderer, camera, g)
       renderer.render(scene, camera)
       bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, markers: layers.markers, tails: tailInfo })
       renderer.autoClear = true

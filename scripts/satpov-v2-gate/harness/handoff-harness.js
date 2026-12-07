@@ -86,7 +86,10 @@ function v2Side() {
   const pose = M.pose(), E = M.view.world.planets.find((p) => p.name === 'Earth').pos, rE = 6378.137 / AU_KM
   const rel = pose.pos.map((x, i) => (x - E[i]) / rE), f = pose.target.map((x, i) => x - pose.pos[i])
   const cam = new THREE.PerspectiveCamera(M.view.fov, 1280 / 720); cam.position.set(...rel); cam.up.set(0, 1, 0); cam.lookAt(rel[0] + f[0], rel[1] + f[1], rel[2] + f[2])
+  // L2: the disc and line measurements need the plain background, so the frame is drawn once more without the star backdrop
+  const sk = M.view.layers.sky; if (sk) { M.view.layers.sky = null; M.view.render(M.pose()) }
   const gl = renderer.getContext(), fr = readGL(gl)
+  if (sk) M.view.layers.sky = sk
   const cols = [...M.view.world.planets.map((p) => new THREE.Color(p.color).multiplyScalar(0.55).getHex()), 0x2a4466].map((c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255])
   let linePx = 0
   for (let i = 0; i < fr.buf.length; i += 4) { const r = fr.buf[i], g = fr.buf[i + 1], b = fr.buf[i + 2]; if (cols.some((c) => Math.abs(c[0] - r) <= 4 && Math.abs(c[1] - g) <= 4 && Math.abs(c[2] - b) <= 4)) linePx++ }

@@ -202,6 +202,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   }
   const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
   const offSettings = onSettings(request)
+  import('./backdrop').then((m) => m.sky(view, host, request, settings)) // L2: the star backdrop, after the page is up
   // The chip bar's size, font and alignment are CSS variables set from the settings (changes redraw through `request`).
   let chipKey = ''
   const applyChip = () => {

@@ -12,12 +12,15 @@ export type Settings = {
   tailWidth: number // global multipliers on top of the per-planet size
   tailLength: number
   chip: { scale: number; font: number; align: 'left' | 'center' | 'right' }
+  /** L2 backdrop (stars and Milky Way glow): glow gain and its linear cap; star size and brightness multipliers; `dim`: the factor the sky dims to while a planet is focused. */
+  backdrop: { glow: number; cap: number; size: number; bright: number; dim: number }
 }
 // Baked from Max's tuning-panel values (amendment 6). Thickness is in css px; the other numbers are multipliers on the built-in look.
 export const DEFAULTS: Settings = {
   inner: { thick: 1.2, bright: 1 }, outer: { thick: 2, bright: 1.3 }, markerInner: 1.3, markerOuter: 1, sunSize: 2.45, sunBright: 1,
   tail: { Jupiter: { size: 1.2, bright: 1.1 }, Saturn: { size: 1.3, bright: 1.05 }, Uranus: { size: 1.1, bright: 1.45 }, Neptune: { size: 1.7, bright: 1.35 } },
   tailWidth: 1, tailLength: 2, chip: { scale: 1.15, font: 15, align: 'center' },
+  backdrop: { glow: 0.07, cap: 0.03, size: 1.35, bright: 1, dim: 0.35 },
 }
 export const settings: Settings = JSON.parse(JSON.stringify(DEFAULTS))
 const listeners = new Set<() => void>()
