@@ -1,6 +1,6 @@
 // Mounts the v2 solar view into a host element: the canvas, the controller (mouse and touch through pointer events), the name label,
 // the Reset and Grid buttons and the time caption. Framework-free so the page and the gate's harness mount exactly the same thing.
-import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, clampFocus, flightPose, landingDistance, moonFitDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
+import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, clampFocus, clampState, flightPose, landingDistance, moonFitDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
 import type { WebGLRenderer } from 'three'
 import { createSolarView, MARKER_PX, SUN_MARKER_PX } from './view'
 import { AU_KM, BODY_NAMES, SUN_RADIUS_AU, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
@@ -166,6 +166,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const rE = rAU('Earth'), dE = len(sub(pose.pos, centre('Earth'))) / rE, near = earthBound()
     const k = near ? Math.min(1, Math.max(0, (Math.log(100) - Math.log(dE)) / (Math.log(100) - Math.log(30)))) : 0
     view.setFov(60 - 20 * k * k * (3 - 2 * k))
+    craft?.draw(pose, w, h)
     if (near && dE < 100) { if (!linesOff) { view.setLayers({ orbits: false, grid: false }); linesOff = true } } else if (linesOff) { view.setLayers({ orbits: true, grid: gridOn }); linesOff = false }
     if (earth?.shown) {
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
@@ -203,6 +204,14 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
   const offSettings = onSettings(request)
   import('./backdrop').then((m) => m.sky(view, host, request, settings)) // L2: the star backdrop, after the page is up
+  // PR 6 Stage B: the craft layer (its own lazy chunk): markers, find list and info card. `fly` is a flight to a free-camera state (the planets' flight, ending in that state).
+  let craft: { draw(pose: Pose, w: number, h: number): void; tap(x: number, y: number, type: string): boolean } | null = null
+  const fly = (s: CameraState): void => {
+    if (earth?.shown) return leaveEngine(false, () => fly(s))
+    const from = currentPose(); const kind = focus || (flight && flight.kind !== 'out') ? 'across' : 'in'
+    focus = null; flight = { from, to: poseOf(s), kind, t0: now(), end: () => { state = s } }; syncUi(); request()
+  }
+  void import('./craft').then((m) => { craft = m.craft({ host, view, fly, focusOn, request, project, clampState }) })
   // The chip bar's size, font and alignment are CSS variables set from the settings (changes redraw through `request`).
   let chipKey = ''
   const applyChip = () => {
@@ -348,7 +357,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     pointers.delete(e.pointerId)
     if (p && down && down.moved < TAP_PX) {
       // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
-      const t = pick(p.x, p.y)
+      const t = craft?.tap(p.x, p.y, p.type) ? null : pick(p.x, p.y)
       if (p.type !== 'mouse') labelFor = t
       if (t && t.name !== 'Sun') focusOn(t.name)
       request()
