@@ -166,10 +166,11 @@ try {
       const labelRects = [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden).map((e) => { const b = e.getBoundingClientRect(), h = document.getElementById('host').getBoundingClientRect(); return { name: e.textContent, x0: b.left - h.left, y0: b.top - h.top, x1: b.right - h.left, y1: b.bottom - h.top, col: getComputedStyle(e).color.match(/\d+/g).map(Number) } })
       const labelOf = (r) => { let m = 0; for (let y = r.y0; y < r.y1; y += 2) for (let x = r.x0; x < r.x1; x += 2) m = Math.max(m, maxBg(x, y, 0)); return { name: r.name, c: (rel(r.col) + 0.05) / (meanBox(r.x0, r.y0, r.x1, r.y1) + 0.05), old: (rel(r.col) + 0.05) / (m + 0.05) } }
       const labels = labelRects.map(labelOf)
-      let bgMax = 0, bgSum = 0; for (let i = 0; i < bg.a.length; i += 7) { bgMax = Math.max(bgMax, bg.a[i]); bgSum += bg.a[i] } return { rings, tails, cores, labels, patch, bgMean: bgSum / (bg.a.length / 7), bgMax }
+      let bgMax = 0, bgSum = 0; for (let i = 0; i < bg.a.length; i += 7) { bgMax = Math.max(bgMax, bg.a[i]); bgSum += bg.a[i] }
       // control: a synthetic bright patch (luminance 0.9) behind the first label, a little larger than it
       const r0 = labelRects[0]; for (let Y = Math.max(0, Math.round((r0.y0 - 8) * S)); Y < Math.min(bg.H, Math.round((r0.y1 + 8) * S)); Y++) for (let X = Math.max(0, Math.round((r0.x0 - 8) * S)); X < Math.min(bg.W, Math.round((r0.x1 + 8) * S)); X++) bg.a[Y * bg.W + X] = 0.9
       const patch = labelOf(r0)
+      return { rings, tails, cores, labels, patch, bgMean: bgSum / (bg.a.length / 7), bgMax }
     }, [master, extra])
     await ctx.close(); return r
   }
