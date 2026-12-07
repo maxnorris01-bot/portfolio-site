@@ -69,9 +69,9 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         if (off) return
         bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion); bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
         // Tuning-only levels (the dev panel adds them; settings.ts does not carry them): master brightness, glow gamma and saturation, phone dim.
-        const x = b as unknown as Record<string, number | undefined>, m = (x.master ?? 1) * (phone ? x.phoneDim ?? 1 : 1), dim = (1 - (1 - g) * (1 - b.dim)) * m
+        const x = b as unknown as Record<string, number | undefined>, m = (x.master ?? 4.5) * (phone ? x.phoneDim ?? 1 : 1), dim = (1 - (1 - g) * (1 - b.dim)) * m
         sm.uniforms.uScale.value = b.size * renderer.getPixelRatio(); sm.uniforms.uGain.value = b.bright * dim
-        gm.uniforms.gain.value = b.glow * dim; gm.uniforms.cap.value = b.cap * dim; gm.uniforms.gam.value = x.gamma ?? 1.35; gm.uniforms.sat.value = x.sat ?? 0.6
+        gm.uniforms.gain.value = b.glow * dim; gm.uniforms.cap.value = b.cap * dim; gm.uniforms.gam.value = x.gamma ?? 1.35; gm.uniforms.sat.value = x.sat ?? 0.5
         sphere.position.copy(bcam.position); points.visible = true
         renderer.render(scene, bcam)
       },

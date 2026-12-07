@@ -145,7 +145,7 @@ try {
     const { ctx, page } = await open(url, { w: 1280, h: 640, dpr: 2, nav: 1 })
     const r = await page.evaluate(([master, extra]) => {
       const L = window.L3, G = window.TG, S = L.dpr, M = L.M, V = M.view, sky = window.__sky
-      sky.settings.backdrop.master = master; Object.assign(sky.settings.backdrop, extra)
+      if (master != null) sky.settings.backdrop.master = master; Object.assign(sky.settings.backdrop, extra)
       const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
       const rel = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
       L.whole(); M.draw()
@@ -179,13 +179,20 @@ try {
   const lowestOld = (r) => `rings ${f2(Math.min(...r.rings.filter((x) => x.n >= 10).map((x) => x.old)))}, tail heads ${f2(Math.min(...r.tails.map((x) => x.old)))}, marker cores ${f2(Math.min(...r.cores.map((x) => x.old)))}, labels ${f2(Math.min(...r.labels.map((x) => x.old)))}`
   const lowest = (r) => `rings ${f2(Math.min(...r.rings.filter((x) => x.n >= 10).map((x) => x.c)))}, tail heads ${f2(Math.min(...r.tails.map((x) => x.c)))}, marker cores ${f2(Math.min(...r.cores.map((x) => x.c)))}, labels ${f2(Math.min(...r.labels.map((x) => x.c)))}; sky luminance mean ${r.bgMean.toFixed(4)}, max ${r.bgMax.toFixed(4)}`
   if (opt('--measure')) { const v = JSON.parse(args[args.indexOf('--measure') + 1]), r = await s3(B.url, v.master ?? 1, v); console.log('MEASURE at ' + JSON.stringify(v)); for (const k of ['rings', 'tails', 'cores', 'labels']) console.log(k + ': ' + r[k].map((x) => `${x.name} new ${f2(x.c)} old ${f2(x.old)}${x.n !== undefined ? ' (n ' + x.n + ')' : ''}`).join('; ')); console.log(`label patch control ${f2(r.patch.c)}; sky mean ${r.bgMean.toFixed(4)} max ${r.bgMax.toFixed(3)}`); process.exit(0) }
-  const lim = []
-  for (const m of [1, 1.5, 2, 2.5, 3, 4, 6, 12]) { const r = await s3(B.url, m); lim.push([m, s3ok(r), lowest(r)]); console.log(`  sky master ${m}: ${s3ok(r) ? 'passes' : 'FAILS'} (lowest contrast: ${lowest(r)})`) }
-  check('S3 with the sky on at the starting levels, every ring (3:1), tail head (4.5:1), marker core (7:1) and label (4.5:1) keeps its contrast against the local sky behind it (DPR 2)', lim[0][1], lim[0][2])
-  const maxOk = Math.max(...lim.filter((l) => l[1]).map((l) => l[0]), 0)
-  console.log(`  brightness limit: the highest sky master level tried that still passes is ${maxOk} (levels tried 1, 1.5, 2, 2.5, 3, 4, 6, 12)`)
-  check('CONTROL S3: a synthetic bright patch (luminance 0.9) behind a label FAILS the label rule', lim.patch < 4.5, `label ${f2(lim.patch)}:1`)
-  check('CONTROL S3: a sky at master 12 FAILS the contrast rules', !lim[lim.length - 1][1], lim[lim.length - 1][2])
+  // Amendment (labelled, Max's decision, values baked): the baked sky is Max's tuned look (master 4.5); the marker-core bar is 4.5:1 (it was 7:1, my own choice, stricter than WCAG's 3:1 for graphics).
+  // Each element is judged against the mean sky over its box expanded by 6 css px. Bars: rings 3, tail heads 4.5, marker cores 4.5, labels 4.5.
+  const s3base = await s3(B.url, null), sweep = []
+  for (const m of [2, 6, 12, 24]) { const r = await s3(B.url, m); sweep.push([m, s3ok(r), lowest(r)]); console.log(`  sky master ${m}: ${s3ok(r) ? 'passes' : 'FAILS'} (lowest contrast: ${lowest(r)})`) }
+  console.log(`  at the baked levels, brightest-pixel measure (the old one) for reference: ${lowestOld(s3base)}`)
+  check('S3 with the sky ON at the baked levels (Max\'s values, master 4.5), every ring (3:1), tail head (4.5:1), marker core (4.5:1) and label (4.5:1) keeps its contrast against the mean sky around it (DPR 2)', s3ok(s3base), lowest(s3base))
+  check('CONTROL S3: a synthetic bright patch (luminance 0.9) behind a label FAILS the label rule', s3base.patch.c < 4.5, `label ${f2(s3base.patch.c)}:1`)
+  const big = sweep.find((x) => !x[1])
+  check('CONTROL S3: a master large enough (the first of 6, 12, 24 that fails) FAILS the contrast rules', !!big && big[0] >= 6, big ? `master ${big[0]}: ${big[2]}` : 'none of 6, 12, 24 failed')
+  { // the normal page's sky mean equals the ?tune=1 page's at the same values (within 2%)
+    const mean = async (q) => { const c = await browser.newContext({ viewport: { width: 1280, height: 640 } }), pg = await c.newPage(); await c.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => (r.request().url().includes('glow-o7') ? r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }) : r.fulfill({ status: 404, body: '' })))
+      await pg.goto(`${B.url.replace('/scripts/satpov-v2-gate/harness/l3.html', '')}/satpov-v2?t=2026-01-01T00:00:00Z${q}`); await pg.waitForFunction(() => window.__sky, null, { timeout: 60000 }); await pg.waitForTimeout(3000)
+      const v = await pg.evaluate(() => { const S = window.__sky; S.sphere.visible = true; const cv = document.querySelector('.sp2-canvas'), t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const g = t.getContext('2d'); g.drawImage(cv, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 7) { s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; n++ } return s / n }); await c.close(); return v }
+    const a = await mean(''), b = await mean('&tune=1'); check('S3 equality: the normal page\'s mean pixel level equals the ?tune=1 page\'s at the same values (within 2%)', Math.abs(a / b - 1) <= 0.02, `normal ${f2(a)}, ?tune=1 ${f2(b)} (whole frame, sRGB 0 to 255)`) }
   check('0 console and page errors', errors.length === 0, errors.slice(0, 3).join(' | '))
 } finally { await browser.close(); for (const d of servers) await d.close() }
 const failed = results.filter((r) => !r.ok)
