@@ -12,6 +12,7 @@ window.__T = 0
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
 const M = mountSolarView(host, r, clockFrom(location.search), dpr, { now: () => window.__T, topNav: true, earthHandoff: false, textures: q.get('tex') === '1' })
 window.M = M
+window.THREE = THREE // for the sky comparison script (skycompare.mjs)
 const cv = r.domElement
 const overlayData = () => { const o = host.querySelector('.sp2-craft'); return o ? o.getContext('2d').getImageData(0, 0, o.width, o.height) : null }
 const grab = (overlay) => {
