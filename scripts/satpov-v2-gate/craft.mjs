@@ -295,7 +295,7 @@ async function run() {
   {
     const check2 = async (label, setup, slug) => {
       await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(setup); await settle(hp)
-      const r = await hp.evaluate((sl) => { const c = window.__craft.live.find((x) => x.e.slug === sl), pts = window.__craft.pathOf(c); return { pts: pts.map((q) => [q.t, q.p[0], q.p[1], q.p[2], q.a]), win: c.win, relKm: c.relKm, speed: c.speed, card: null } }, slug)
+      const r = await hp.evaluate((sl) => { const c = window.__craft.live.find((x) => x.e.slug === sl), pts = window.__craft.tablePathOf(c); return { pts: pts.map((q) => [q.t, q.p[0], q.p[1], q.p[2], q.a]), win: c.win, relKm: c.relKm, speed: c.speed, card: null } }, slug)
       const cm = await cam(hp), t = tabs[slug]; let worst = 0, vis = 0
       for (const [tt, x, y, z] of r.pts) {
         const it = bez(t, tt * 1000).p, base = t.centred ? planetAU(t.centre, date0) : [0, 0, 0], tp = [base[0] + it[0] / AU, base[1] + it[2] / AU, base[2] - it[1] / AU]
@@ -308,13 +308,10 @@ async function run() {
       const behind = r.pts.filter((q) => q[0] <= now).map((q) => q[4]), mono = behind.every((x, i) => i === 0 || x >= behind[i - 1] - 1e-9), atNow = r.pts.reduce((m, q) => (Math.abs(q[0] - now) < Math.abs(m[0] - now) ? q : m))[4]
       return { label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
     }
-    const A = await check2('Parker selected, whole-system pose pulled in', `() => { window.__craft.select('parker-solar-probe'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos, dist: 0.6, az: 1, el: 0.9, far: true }) }`, 'parker-solar-probe')
-    const B = await check2('Juno at the Jupiter focus (150 R)', `() => { window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }`, 'juno')
-    const C = await check2('BepiColombo at the Mercury focus (10 R)', `() => { window.__craft.select('bepicolombo'); window.M.focusAt('Mercury', 10) }`, 'bepicolombo')
     const D = await check2('Voyager 1 selected', `() => { window.__craft.select('voyager-1'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos, dist: 9, az: 4, el: 0.2, far: true }) }`, 'voyager-1')
-    for (const r of [A, B, C]) check(`V2 ${r.label}: ${r.n} path points within 1 px of the independent evaluation (${r.vis} in view), worst ${r.worst.toFixed(4)} px`, r.vis >= 5 && r.worst <= 1, '')
-    check('V2 the stretch is one osculating period each way (GM: Sun 1.32712e20, Jupiter 1.26687e17, Mars 4.2828e13, Mercury 2.2032e13 m^3/s^2) clipped to the table; unbound or long paths show the whole table', [A, B, C, D].every((r) => r.winOk), [A, B, C, D].map((r) => `${r.label.split(' ')[0]}: T ${Number.isFinite(r.T) ? (r.T / 86400).toFixed(2) + ' d' : 'unbound'} ${r.clipped ? 'window' : 'orbit'}`).join('; '))
-    check('V2 comet fade: bright at the craft (>= 0.85) and falling smoothly behind it', [A, B, C, D].every((r) => r.atNow >= 0.85 && r.mono), [A, B, C, D].map((r) => r.atNow.toFixed(2)).join(', '))
+    check(`V2/O4 Voyager 1 keeps the tabulated path: ${D.n} path points within 1 px of the independent evaluation (${D.vis} in view), worst ${D.worst.toFixed(4)} px`, D.vis >= 5 && D.worst <= 1, '')
+    check('V2/O4 the unbound path shows the whole table (one osculating period each way would be unbound: the whole table is drawn)', D.winOk && !Number.isFinite(D.T), `T ${Number.isFinite(D.T) ? D.T : 'unbound'}`)
+    check('V2 comet fade on the path: bright at the craft (>= 0.85) and falling smoothly behind it', D.atNow >= 0.85 && D.mono, D.atNow.toFixed(2))
     // other craft of the focused planet: fainter; Europa Clipper selected while Jupiter is focused
     await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.setShowAll(true); window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp) // the real manifest has one craft per focused planet, so the others are forced on for this check
     const ln = await hp.evaluate(() => window.__craft.lines)
@@ -325,6 +322,143 @@ async function run() {
     const px = await hp.evaluate(() => { const l = window.__craft.last; return { n: window.CH.count(0, 0, l.w, l.h) } })
     check('V2 the selected line renders (overlay pixels beyond the diamond)', px.n > 600, `${px.n} opaque overlay pixels`)
     await hp.evaluate(() => { window.__craft.select(null); window.__craft.setShowAll(true) })
+  }
+  // ============ B3: O (orbits), N (navigation), L (leftovers) ============
+  {
+    const front = async (fn) => { await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(fn); await settle(hp) }
+    await hp.evaluate(() => { window.__craft.setShowAll(false); window.__craft.setMerge(true); window.__craft.select(null); window.__craft.pin(null); window.__craft.setNudge(true) })
+    // ---- O1 the other planets' orbit lines are hidden in a focus (faded like the tails), back on the whole-system view
+    const orbits = () => hp.evaluate(() => window.M.view.parts.orbits.map((o, i) => ({ n: window.M.view.world.planets[i].name, vis: o.obj.visible, op: o.obj.material.opacity })))
+    await front(() => window.M.setState(window.M.state))
+    const w0 = await orbits()
+    await hp.evaluate(() => { window.M.focusAt('Jupiter', 3); window.CH.fly() })
+    const f0 = await orbits()
+    check('O1 whole-system view: every orbit line is drawn at full opacity', w0.every((o) => o.vis && o.op === 1), w0.map((o) => `${o.n} ${o.op}`).join(' '))
+    const hiddenOk = (o) => o.filter((x) => x.n !== 'Jupiter').every((x) => !x.vis)
+    check('O1 Jupiter focus: the other seven planets\' orbit lines are hidden (not dimmed)', hiddenOk(f0), f0.map((o) => `${o.n} ${o.vis ? o.op.toFixed(2) : 'hidden'}`).join(' '))
+    await hp.evaluate(() => { window.M.view.setTailTargets([]); window.M.view.render(window.M.pose()) })
+    const ctl1 = await orbits()
+    check('CONTROL O1 (B2 behaviour: no fade-out, other orbits still drawn in a focus): the same detector FAILS', !hiddenOk(ctl1), ctl1.filter((o) => o.vis).length + ' of 8 lines still drawn')
+    const fade = async (go) => hp.evaluate((g) => { const ops = []; (0, eval)(g); for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 30); ops.push(window.M.view.parts.orbits[3].obj.visible ? window.M.view.parts.orbits[3].obj.material.opacity : 0) } return ops }, go)
+    await front(() => window.M.setState(window.M.state))
+    const down = await fade('window.M.focusOn("Jupiter")')
+    const up = await fade('window.M.back()')
+    const mono = (a, dir) => a.every((x, i) => i === 0 || (dir < 0 ? x <= a[i - 1] + 1e-9 : x >= a[i - 1] - 1e-9))
+    check('O1 the fade is smooth: over the flight in, Mars\'s orbit falls monotonically through intermediate values to hidden; over the flight back it rises to full', mono(down, -1) && mono(up, 1) && down.filter((x) => x > 0.03 && x < 0.97).length >= 3 && down.at(-1) === 0 && up.at(-1) === 1, `in: ${down.filter((x) => x > 0.03 && x < 0.97).length} mid frames of ${down.length}; out: ${up.filter((x) => x > 0.03 && x < 0.97).length} of ${up.length}`)
+
+    // ---- O2/O3/O4/O5 osculating ellipses
+    const ell = async (page, label, slug, tbl = false) => {
+      const r = await page.evaluate(([sl, tb]) => { const c = window.__craft.live.find((x) => x.e.slug === sl), pts = tb ? window.__craft.tablePathOf(c) : window.__craft.pathOf(c); return { pts: pts.map((q) => q.p), ell: c.ellipse } }, [slug, tbl])
+      const cm = await cam(page), t = tabs[slug], now = date0.getTime(), b = bez(t, now), M = (a) => [a[0], a[2], -a[1]]
+      const gm = { Sun: 1.32712e11, Jupiter: 1.26687e8, Mars: 4.2828e4, Mercury: 2.2032e4 }[t.centred ? t.centre : 'Sun'], rr = M(b.p), vv = M(b.v), rl = L(rr)
+      const hv = crossP(rr, vv), hl = L(hv), hh = hv.map((x) => x / hl), vxh = crossP(vv, hv), ev = [0, 1, 2].map((k) => vxh[k] / gm - rr[k] / rl), e = L(ev), p = (hl * hl) / gm, eh = ev.map((x) => x / e)
+      const base = t.centred ? planetAU(t.centre, date0) : [0, 0, 0], rel = r.pts.map((q) => [0, 1, 2].map((k) => (q[k] - base[k]) * AU))
+      let step = 0, plane = 0, conic = 0, minCraft = 1e99, worstPx = 0
+      for (let i = 0; i < rel.length; i++) {
+        const P = rel[i], d = L(P)
+        if (i) step = Math.max(step, (Math.acos(Math.min(1, dot(P, rel[i - 1]) / (d * L(rel[i - 1])))) * 180) / Math.PI)
+        plane = Math.max(plane, Math.abs(dot(P, hh)) / d)
+        const want = p - e * dot(P, eh)
+        conic = Math.max(conic, Math.abs(d - want) / d)
+        minCraft = Math.min(minCraft, L(sub(P, rr)))
+        const exp = P.map((x) => (x * want) / d), a = proj(cm.pose, r.pts[i], cm.w, cm.h, cm.fov), c2 = proj(cm.pose, [0, 1, 2].map((k) => base[k] + exp[k] / AU), cm.w, cm.h, cm.fov)
+        if (a && c2) worstPx = Math.max(worstPx, Math.hypot(a[0] - c2[0], a[1] - c2[1]))
+      }
+      let turn = 0; const sp = r.pts.map((q) => proj(cm.pose, q, cm.w, cm.h, cm.fov))
+      for (let i = 2; i < sp.length; i++) { const a = sp[i - 2], bq = sp[i - 1], c = sp[i]; if (!a || !bq || !c) continue; const u = [bq[0] - a[0], bq[1] - a[1]], v = [c[0] - bq[0], c[1] - bq[1]]; if (L(u) > 0.2 && L(v) > 0.2) turn = Math.max(turn, (Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (L(u) * L(v))))) * 180) / Math.PI) }
+      return { label, n: r.pts.length, step, plane, conic, minCraft, worstPx, turn, e, isEll: r.ell }
+    }
+    const okO2 = (r) => r.n >= 360 && r.step <= 1 && r.plane < 1e-6 && r.conic < 1e-6 && r.minCraft < 1 && r.worstPx <= 1
+    const line = (r) => `${r.label}: ${r.n} points, max step ${r.step.toFixed(3)} deg, e ${r.e.toFixed(3)}, off-conic ${r.conic.toExponential(1)}, craft ${r.minCraft.toFixed(3)} km from the line, ${r.worstPx.toFixed(3)} px, max screen turn ${r.turn.toFixed(2)} deg`
+    const sel = (slug, body, dist) => `() => { window.__craft.select('${slug}'); ${body ? `window.M.focusAt('${body}', ${dist})` : `window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === '${slug}').pos, dist: ${dist}, az: 1, el: 0.9, far: true })`} }`
+    const rowsE = []
+    for (const [label, slug, body, dist] of [['Parker (free camera 0.6 AU)', 'parker-solar-probe', null, 0.6], ['Solar Orbiter (free camera 1.5 AU)', 'solar-orbiter', null, 1.5], ['Juno at Jupiter 150 R', 'juno', 'Jupiter', 150], ['BepiColombo at Mercury 10 R', 'bepicolombo', 'Mercury', 10]]) { await front(eval(sel(slug, body, dist))); rowsE.push(await ell(hp, label, slug)) }
+    check('O2 bound craft (Parker, Solar Orbiter, Juno, BepiColombo) show a smooth full osculating ellipse: at least 360 points, steps at most 1 degree, on the conic, the craft on the line, within 1 px', rowsE.every(okO2) && rowsE.every((r) => r.isEll), rowsE.map(line).join(' | '))
+    const M6 = await open(`?t=${T0}`, { w: 640, h: 360, hw: 640, hh: 360, dpr: 2 }); const mp = M6.page
+    await mp.evaluate(() => { window.__craft.setShowAll(false); window.__craft.select('mro'); window.M.focusAt('Mars', 3); window.CH.fly() }); await settle(mp)
+    const mro = await ell(mp, 'MRO at Mars focus, 640 px wide', 'mro'), mroOld = await ell(mp, 'MRO B2 table-node line', 'mro', true)
+    check('O2 MRO at the Mars focus at 640 px: a smooth ellipse (no octagon): 720+ points, 0.5 degree steps, on the conic, craft on the line, no screen turn over 5 degrees', okO2(mro) && mro.turn < 5, line(mro))
+    check('CONTROL O6: the B2 table-node orbit line for MRO FAILS O2 (too few points, steps of tens of degrees)', !okO2(mroOld), line(mroOld))
+    await M6.ctx.close()
+    const txt = {}
+    for (const sl of ['parker-solar-probe', 'solar-orbiter', 'juno', 'mro', 'bepicolombo', 'voyager-1', 'voyager-2', 'new-horizons', 'jwst', 'europa-clipper']) { await hp.evaluate((s) => { window.__craft.select(s) }, sl); txt[sl] = await hp.evaluate(() => document.querySelector('.sp2-ccard-path')?.textContent ?? '') }
+    check('O3 the card of each bound orbiter says "Osculating orbit at this moment"', ['parker-solar-probe', 'solar-orbiter', 'juno', 'mro', 'bepicolombo'].every((s) => txt[s] === 'Osculating orbit at this moment'), JSON.stringify(Object.fromEntries(['parker-solar-probe', 'juno'].map((s) => [s, txt[s]]))))
+    check('O4 Voyager 1, Voyager 2, New Horizons, JWST and Clipper keep the tabulated path, labelled "path", never "orbit"', ['voyager-1', 'voyager-2', 'new-horizons', 'jwst', 'europa-clipper'].every((s) => /^Path shown: \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d$/.test(txt[s]) && !/orbit/i.test(txt[s])), JSON.stringify(Object.fromEntries(['voyager-1', 'jwst', 'europa-clipper'].map((s) => [s, txt[s]]))))
+    await hp.evaluate(() => { window.__craft.select(null) }); await front(() => window.M.setState(window.M.state))
+    const l0 = await hp.evaluate(() => window.CH.alphaCount())
+    await hp.evaluate(() => { window.M.focusAt('Jupiter', 150); window.CH.fly() }); const l1 = await hp.evaluate(() => window.CH.alphaCount())
+    await front(() => { window.__craft.select('voyager-1'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos, dist: 9, az: 4, el: 0.2, far: true }) }); const l2 = await hp.evaluate(() => window.CH.alphaCount())
+    check('O5 orbit and path lines follow the marker rules: none in the whole-system view with nothing selected (0 overlay pixels), drawn for a focused planet and for a selected craft', l0 === 0 && l1 > 200 && l2 > 200, `${l0}, ${l1}, ${l2} overlay pixels`)
+    await hp.evaluate(() => window.__craft.select(null))
+
+    // ---- N1 straight flights
+    const flightRun = async (start, go, dest) => {
+      await front(start)
+      const A = await hp.evaluate(() => JSON.parse(JSON.stringify(window.M.pose())))
+      await go()
+      const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 500 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); const p = window.M.pose(); o.push([p.pos[0], p.pos[1], p.pos[2]]) } return o })
+      const D = await hp.evaluate(dest), ds = poses.map((p) => L(sub(p, D)))
+      let rise = 0; for (let i = 1; i < ds.length; i++) rise = Math.max(rise, ds[i] / ds[i - 1] - 1)
+      const B = await hp.evaluate(() => JSON.parse(JSON.stringify(window.M.pose())))
+      const old = await hp.evaluate(async ([a, b, d]) => { const { flightPose } = await import('/src/satpov2/camera.ts'); let r = 0, prev = null; for (let i = 0; i <= 240; i++) { const q = flightPose(a, b, i / 240, 'across'), x = Math.hypot(q.pos[0] - d[0], q.pos[1] - d[1], q.pos[2] - d[2]); if (prev !== null) r = Math.max(r, x / prev - 1); prev = x } return r }, [A, B, D])
+      return { rise, seconds: (poses.length * 1000) / 60 / 1000, old, n: poses.length }
+    }
+    const f1 = await flightRun(() => { window.M.focusAt('Jupiter', 3) }, () => hp.evaluate(() => window.M.focusOn('Mars')), () => window.M.view.world.planets.find((p) => p.name === 'Mars').pos)
+    const f2 = await flightRun(() => { window.M.focusAt('Mars', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-crow[data-craft="parker-solar-probe"]').click() }, () => window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos)
+    const f3 = await flightRun(() => { window.M.focusAt('Mercury', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-crow[data-craft="juno"]').click() }, () => window.M.view.world.planets.find((p) => p.name === 'Jupiter').pos)
+    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), duration ${f.seconds.toFixed(2)} s (at most 4)`, f.rise <= 0.02 && f.seconds <= 4.02, `${f.n} frames`)
+    check('CONTROL N1 (B2 zoom-out-then-in flight): the old "across" flight FAILS the 2% rule on the same legs', [f1, f2, f3].every((f) => f.old > 0.02), [f1, f2, f3].map((f) => (f.old * 100).toFixed(1) + '%').join(', '))
+
+    // ---- N3 the System chip flies like Back
+    const seq = async (act) => { await hp.evaluate(() => { window.M.focusAt('Jupiter', 3); window.CH.fly() }); const p0 = await hp.evaluate(() => JSON.stringify(window.M.pose())); await act(); const p1 = await hp.evaluate(() => JSON.stringify(window.M.pose())); const fl = await hp.evaluate(() => window.M.flying); const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }); return { p0, p1, fl, poses } }
+    const sb = await seq(() => hp.locator('.sp2-back').click()), sc = await seq(() => hp.locator('.sp2-chip[data-chip="System"]').click())
+    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, identical poses frame by frame)', sc.fl && sc.p0 === sc.p1 && sb.poses.length === sc.poses.length && sb.poses.every((x, i) => x === sc.poses[i]), `${sc.poses.length} frames each`)
+    // ---- N4 the System panel
+    await hp.keyboard.press('Escape'); await hp.evaluate(() => { window.M.back(); window.CH.fly() }); await hp.locator('.sp2-chip[data-chip="System"]').click(); await hp.evaluate(() => window.CH.fly())
+    const sp = await hp.evaluate(() => { const p = document.querySelector('.sp2-panel'); return { hidden: p.hidden, title: p.querySelector('.sp2-panel-title')?.textContent, tracked: p.querySelector('.sp2-pcraft-sum')?.dataset.tracked, text: p.querySelector('.sp2-panel-note')?.textContent, rows: [...p.querySelectorAll('.sp2-crow')].map((r) => [r.querySelector('.sp2-crow-name').textContent, r.querySelector('.sp2-crow-go')?.textContent]) } })
+    check('N4 the System chip opens a System panel: a short summary, the count of spacecraft tracked (10, from the manifest) and the four in-transit craft each with a Fly there button', !sp.hidden && sp.title === 'System' && +sp.tracked === manifest.craft.length && /Sun and 8 planets/.test(sp.text) && JSON.stringify(sp.rows) === JSON.stringify([['Voyager 2', 'Fly there'], ['Europa Clipper', 'Fly there'], ['New Horizons', 'Fly there'], ['Voyager 1', 'Fly there']]), JSON.stringify(sp))
+    await hp.locator('.sp2-crow[data-craft="europa-clipper"]').click(); await hp.evaluate(() => window.CH.fly())
+    const fy = await hp.evaluate(() => ({ sel: window.__craft.selected?.e.slug, card: !document.querySelector('.sp2-ccard').hidden, panel: !document.querySelector('.sp2-panel').hidden }))
+    check('N4 a Fly there row flies to that craft and opens its card (the panel closes)', fy.sel === 'europa-clipper' && fy.card && !fy.panel, JSON.stringify(fy))
+    // ---- N5 the Sun
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() })
+    await hp.locator('.sp2-chip[data-chip="Sun"]').click(); await hp.locator('.sp2-navigate').click(); await hp.evaluate(() => window.CH.fly())
+    const sun = await hp.evaluate(() => ({ body: window.M.focus?.body, dist: window.M.focus?.dist, w: window.M.size.w, h: window.M.size.h, btn: !document.querySelector('.sp2-sunsc').hidden }))
+    const want = Math.sqrt(1 + (1 / (Math.min(0.5, (0.8 * sun.w) / sun.h) * Math.tan(Math.PI / 6))) ** 2)
+    check('N5 the Sun has Navigate here: a plain Sun at the standard landing distance (the disc fills half the view height), with a Show spacecraft button', sun.body === 'Sun' && Math.abs(sun.dist - want) < 1e-6 && sun.btn, JSON.stringify({ ...sun, want }))
+    await hp.locator('.sp2-sunsc').click(); await hp.evaluate(() => window.CH.fly()); await settle(hp)
+    const ss = await hp.evaluate(() => { const l = window.__craft.last; return { drawn: window.__craft.drawn.map((d) => [d.m.map((c) => c.e.slug), d.x, d.y]), w: l.w, h: l.h } })
+    const inView = ss.drawn.flatMap((d) => d[0].map((s) => [s, d[1], d[2]])).filter((x) => x[1] > 0 && x[1] < ss.w && x[2] > 0 && x[2] < ss.h).map((x) => x[0])
+    check('N5 Show spacecraft frames Parker and Solar Orbiter (both drawn, inside the view)', inView.includes('parker-solar-probe') && inView.includes('solar-orbiter'), JSON.stringify(ss.drawn.map((d) => d[0])))
+    await hp.locator('.sp2-chip[data-chip="System"]').click(); await hp.evaluate(() => window.CH.fly()); await hp.keyboard.press('Escape'); await settle(hp)
+    const after = await hp.evaluate(() => window.__craft.drawn.length)
+    check('N5 back at the whole-system view the Sun\'s craft are hidden again (0 diamonds)', after === 0, `${after}`)
+    await hp.evaluate(() => { window.M.focusAt('Jupiter', 20); window.CH.fly() })
+    check('N5 the Show spacecraft button exists only in the Sun view', (await hp.evaluate(() => document.querySelector('.sp2-sunsc').hidden)) === true)
+    // ---- N6
+    check('N6 no Reset view button anywhere; Back to solar system stays', (await hp.locator('button', { hasText: 'Reset view' }).count()) === 0 && (await hp.locator('.sp2-back').count()) === 1)
+
+    // ---- L1 no clipped text in the card at 640 and 1080 px
+    for (const wd of [640, 1080]) {
+      const P = await open(`?t=${T0}`, { w: wd, h: 720, hw: wd, hh: 496, dpr: 2 }), pp = P.page
+      const res = []
+      for (const sl of ['parker-solar-probe', 'voyager-1', 'mro']) {
+        await pp.evaluate((s) => { window.__craft.select(s) }, sl)
+        res.push(await pp.evaluate(() => { const c = document.querySelector('.sp2-ccard'), bad = []; for (const g of c.querySelectorAll('svg')) for (const t of g.querySelectorAll('text')) { const b = t.getBBox(); if (b.x < -0.5 || b.x + b.width > 300.5) bad.push(t.textContent) } const over = [...c.querySelectorAll('*')].filter((e) => !(e instanceof SVGElement) && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').length + (c.scrollWidth > c.clientWidth + 1 ? 1 : 0); return { bad, over } }))
+      }
+      const moonCtl = await pp.evaluate(() => { const g = document.querySelector('.sp2-ccard svg[aria-label^="Light time"]'), t = [...g.querySelectorAll('text')].find((x) => /Moon/.test(x.textContent)), keep = [t.getAttribute('x'), t.getAttribute('text-anchor')]; t.setAttribute('x', 12.1); t.setAttribute('text-anchor', 'middle'); const b = t.getBBox(), clipped = b.x < -0.5; t.setAttribute('x', keep[0]); t.setAttribute('text-anchor', keep[1]); return clipped })
+      check(`L1 card at ${wd} px: no clipped text (every ruler label inside its graphic, no horizontal overflow) for Parker, Voyager 1 and MRO`, res.every((r) => r.bad.length === 0 && r.over === 0), JSON.stringify(res))
+      check(`CONTROL L1 (${wd} px): the B2 centred "Moon 1.3 s" label is detected as clipped by the same bounding-box test`, moonCtl === true)
+      await P.ctx.close()
+    }
+    // ---- L2 the selected craft's name vs planet names
+    await front(() => { window.M.setState(window.M.state); window.__craft.select('parker-solar-probe') })
+    const lap = () => hp.evaluate(() => { const nr = window.__craft.nameRect; if (!nr) return -1; const hr = document.getElementById('host').getBoundingClientRect(); return [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden && e.style.visibility !== 'hidden').filter((e) => { const r = e.getBoundingClientRect(), x0 = r.left - hr.left, x1 = r.right - hr.left, y0 = r.top - hr.top, y1 = r.bottom - hr.top; return x0 < nr[2] && x1 > nr[0] && y0 < nr[3] && y1 > nr[1] }).length })
+    const lapOn = await lap()
+    await hp.evaluate(() => window.__craft.setNudge(false)); await settle(hp); const lapOff = await lap(); await hp.evaluate(() => { window.__craft.setNudge(true) }); await settle(hp)
+    check('L2 the selected craft\'s name overlaps no planet name (the planet name under it is hidden; the planet and its marker stay)', lapOn === 0, `${lapOn} overlapping names`)
+    check('CONTROL L2 (the B2 case, nudge off): the same detector FAILS, a planet name sits under the craft name', lapOff > 0, `${lapOff} overlapping names`)
+    await hp.evaluate(() => window.__craft.select(null))
   }
   // ============ C6 chips and panels ============
   {

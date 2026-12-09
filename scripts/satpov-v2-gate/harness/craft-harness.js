@@ -63,5 +63,7 @@ window.CH = {
     let core = 0; for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) core += lum(full.data, (y * full.width + x) * 4) / 9
     return { slug: d.m[0].e.slug, ratio: (core + 0.05) / (s / n + 0.05), core, sky: s / n }
   },
+  /** Overlay pixels with any alpha (orbit lines included). */
+  alphaCount() { const o = overlayData(); if (!o) return 0; let n = 0; for (let i = 3; i < o.data.length; i += 4) if (o.data[i] > 10) n++; return n },
   ready: true,
 }
