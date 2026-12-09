@@ -155,7 +155,7 @@ try {
   if (Mn) {
     const grab = async (url, fn, arg) => { const { ctx, page } = await open(url, '&tex=0'); const r = await page.evaluate(fn, arg); await ctx.close(); return r }
     const same = (a, b, skip) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && !(skip && skip(i))) d++; return d }
-    const view = async (body) => { const L = window.L3; L.M.view.setLayers({ orbits: false, markers: false, sun: false }); /* amendment 6: Max's Sun is 2.45 times the size, so the Sun is compared in the L3 gate, not against main here; amendment 3: the marker core is whiter (7:1 rule), so markers are compared in B3 and M1, not against main here; amendment 2: the L3b look changes every orbit line (ring opacity, tails), so the unchanged-view comparison with main is made without them */ if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
+    const view = async (body) => { const L = window.L3; L.M.view.setLayers({ grid: false, orbits: false, markers: false, sun: false }); /* B3 L3 amendment: main's ecliptic grid is switched off here (this build has none: Max removed it), so the comparison is of everything else */ /* amendment 6: Max's Sun is 2.45 times the size, so the Sun is compared in the L3 gate, not against main here; amendment 3: the marker core is whiter (7:1 rule), so markers are compared in B3 and M1, not against main here; amendment 2: the L3b look changes every orbit line (ring opacity, tails), so the unchanged-view comparison with main is made without them */ if (body) await L.focusView(body, 40, 3.2); else L.whole(); L.snap(); const o = []; for (let y = 0; y < L.H; y += 4) for (let x = 0; x < L.W; x += 4) o.push(...L.rgb(x, y)); return o }
     for (const body of ['Saturn', 'Mars']) {
       const m = await grab(Mn.url, view, body), b = await grab(B.url, view, body), d = same(m, b)
       check(`M3 ${body} focus: the view is unchanged from main (other planets unchanged, no moons)`, d === 0, `${d} of ${m.length} sampled channel values differ`)
@@ -163,7 +163,10 @@ try {
     const m = await grab(Mn.url, view, null), b = await grab(B.url, view, null), earth = await grab(B.url, async () => { const p = window.L3.planets.find((q) => q.name === 'Earth'); const s = window.L3.proj(p.pos); return s })
     const skip = (i) => { const idx = Math.floor(i / 3), px = (idx % 320) * 4, py = Math.floor(idx / 320) * 4; return Math.hypot(px - earth[0], py - earth[1]) < 14 }
     const d = same(m, b, skip)
-    check('M3 whole-system view: unchanged from main except the Moon marker beside Earth (hidden now)', d === 0, `${d} sampled values differ outside a 14 px window round Earth`)
+    check('M3 whole-system view: unchanged from main except the Moon marker beside Earth (hidden now) (B3 amendment: main\'s grid off)', d === 0, `${d} sampled values differ outside a 14 px window round Earth`)
+    // CONTROL (B3 amendment): with main's grid left ON the same comparison FAILS, so it can see the removed grid
+    const viewGrid = view.toString().replace('{ grid: false, orbits: false', '{ orbits: false'), mg = await grab(Mn.url, `(${viewGrid})`, null), bg = await grab(B.url, `(${viewGrid})`, null)
+    check('CONTROL M3 (B3 amendment): main with its grid on differs from this build (the detector sees the grid)', same(mg, bg, skip) > 0, `${same(mg, bg, skip)} values differ`)
   }
 
   // ---- M4 (amendment 1): landing is unchanged (PR 4d: 50% of the height, 3.606 radii) ----

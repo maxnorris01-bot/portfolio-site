@@ -49,7 +49,7 @@ try {
       await page.waitForTimeout(4500); o[body + 'AfterBack'] = await vis(page); o[body + 'BackAfterBack'] = await vis(page, '.sp2-back')
     }
     await page.evaluate(async () => window.L3.showMoons('Jupiter')); await page.evaluate(() => [...document.querySelectorAll('.sp2-chip')].find((c) => c.textContent.trim().startsWith('System'))?.click()); await page.waitForTimeout(600); o.chipFlight = await vis(page); await page.waitForTimeout(4500); o.afterChip = await vis(page)
-    await page.evaluate(async () => window.L3.landed('Jupiter')); await page.evaluate(() => document.querySelector('.sp2-reset').click()); await page.waitForTimeout(300); o.afterReset = await vis(page)
+    await page.evaluate(async () => window.L3.landed('Jupiter')); await page.evaluate(() => window.L3.M.reset()); await page.waitForTimeout(300); o.afterReset = await vis(page) // B3 L3 amendment: the Reset view button is gone; M.reset() is the System chip's reset (control: the same visibility check after Back is the earlier row, and the buttons-on-whole-system control build fails these checks)
     await ctx.close()
     const c2 = await open(url, '&nav=0'); await c2.page.evaluate(async () => window.L3.landed('Earth')); await c2.page.evaluate(async () => window.L3.M.focusOn('Moon')); await c2.page.waitForTimeout(6000); o.moon = await vis(c2.page)
     await c2.page.evaluate(async () => window.L3.landed('Saturn')); o.saturn = await vis(c2.page)
