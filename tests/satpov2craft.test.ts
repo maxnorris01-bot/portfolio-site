@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chipOf, cluster, covers, groupCraft, hermite, parseTable, rank, tEnd, type Entry } from '../src/satpov2/crafttable.ts'
+import { GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, tEnd, type Entry } from '../src/satpov2/crafttable.ts'
 
 // SatPOV v2 PR 6 Stage B: the CRFT v1 reader, the cubic Hermite rule, the find-list order, the chip mapping and the screen merge (src/satpov2/crafttable.ts).
 function pack(t0: number, step: number, cols: number[][], version = 1): ArrayBuffer {
@@ -37,19 +37,32 @@ test('hermite is exact on a cubic, at nodes and between, with the velocity from 
   assert.ok(covers(t, 1008 * 1000) && !covers(t, 1008.001 * 1000))
 })
 
-const e = (name: string, home: string, status: string, ok = true): Entry => ({ name, slug: name, agency: '', class: '', launch: '', home, description: '', status, status_date: '', status_confirmed: ok, checked: '' })
-test('find list: grouped by home in chip order, active first, then carrier-only and unconfirmed', () => {
-  const list = [e('Voyager 1', 'outer solar system', 'carrier-only'), e('Voyager 2', 'outer solar system', 'operating'), e('Juno', 'Jupiter', 'operating', false), e('Clipper', 'Jupiter', 'cruising'),
-    e('Bepi', 'Mercury', 'arriving'), e('Parker', 'Sun orbit', 'operating'), e('NH', 'outer solar system', 'cruising'), e('JWST', 'Sun-Earth L2', 'operating'), e('A-arriving', 'Jupiter', 'arriving')]
+const e = (name: string, home: string, status: string, ok = true, centre?: string): Entry => ({ name, slug: name, agency: '', class: '', launch: '', home, description: '', status, status_date: '', status_confirmed: ok, checked: '', ...(centre ? { table_centred: { file: '', count: 0, step_s: 0, start: '', coverage_end: '', centre }, centre: { id: '', name: centre } } : { table: { file: '', count: 0, step_s: 0, start: '', coverage_end: '' } }) })
+test('find list: grouped by home in chip order, active first (operating, cruising, arriving, then carrier-only and unconfirmed)', () => {
+  const list = [e('Voyager 1', 'outer solar system', 'carrier-only'), e('Voyager 2', 'outer solar system', 'operating'), e('Juno', 'Jupiter', 'operating', false, 'Jupiter'), e('Clipper', 'Jupiter', 'cruising'),
+    e('Bepi', 'Mercury', 'arriving', true, 'Mercury'), e('Parker', 'Sun orbit', 'operating'), e('NH', 'outer solar system', 'cruising'), e('JWST', 'Sun-Earth L2', 'operating'), e('Wisp', 'Jupiter', 'arriving', true, 'Jupiter')]
   const g = groupCraft(list)
   assert.deepEqual(g.map((x) => x.home), ['Sun orbit', 'Mercury', 'Sun-Earth L2', 'Jupiter', 'outer solar system'])
-  assert.deepEqual(g.find((x) => x.home === 'Jupiter')!.items.map((x) => x.name), ['Clipper', 'A-arriving', 'Juno'])
+  assert.deepEqual(g.find((x) => x.home === 'Jupiter')!.items.map((x) => x.name), ['Clipper', 'Wisp', 'Juno'])
   assert.deepEqual(g.find((x) => x.home === 'outer solar system')!.items.map((x) => x.name), ['Voyager 2', 'NH', 'Voyager 1'])
   assert.deepEqual([rank(e('a', 'x', 'operating')), rank(e('a', 'x', 'cruising')), rank(e('a', 'x', 'arriving')), rank(e('a', 'x', 'carrier-only')), rank(e('a', 'x', 'operating', false))], [0, 1, 2, 3, 3])
 })
 
-test('home labels map to chips: the three non-planet labels, planets as themselves', () => {
-  assert.deepEqual(['Sun orbit', 'Sun-Earth L2', 'outer solar system', 'Jupiter', 'Mars', 'Mercury'].map(chipOf), ['Sun', 'Earth', 'Neptune', 'Jupiter', 'Mars', 'Mercury'])
+test('chips come from the manifest fields: orbiters on their planet; cruising and the outer solar system on System; Sun orbit on the Sun; L2 on Earth', () => {
+  const m = [e('Parker', 'Sun orbit', 'operating'), e('JWST', 'Sun-Earth L2', 'operating'), e('Juno', 'Jupiter', 'operating', false, 'Jupiter'), e('MRO', 'Mars', 'operating', true, 'Mars'), e('Bepi', 'Mercury', 'arriving', true, 'Mercury'),
+    e('Clipper', 'Jupiter', 'cruising'), e('V1', 'outer solar system', 'carrier-only'), e('V2', 'outer solar system', 'operating'), e('NH', 'outer solar system', 'cruising'), e('Odd', 'Somewhere new', 'operating')]
+  assert.deepEqual(m.map(chipOf), ['Sun', 'Earth', 'Jupiter', 'Mars', 'Mercury', 'System', 'System', 'System', 'System', 'System'])
+  const counts: Record<string, number> = {}; for (const c of m.slice(0, 9)) counts[chipOf(c)] = (counts[chipOf(c)] ?? 0) + 1
+  assert.deepEqual(counts, { Sun: 1, Earth: 1, Jupiter: 1, Mars: 1, Mercury: 1, System: 4 })
+})
+
+test('osculating period and the stretch drawn: a circular orbit, an unbound one, the clip to the table', () => {
+  const r = 7000, v = Math.sqrt(GM.Mars / r), T = period(r, v, GM.Mars)
+  assert.ok(Math.abs(T - 2 * Math.PI * Math.sqrt(r ** 3 / GM.Mars)) < 1e-6, 'circular: 2 pi sqrt(r^3 / GM)')
+  assert.equal(period(1.5e8, 42.2, GM.Sun), Infinity, 'above solar escape speed at 1 AU')
+  assert.equal(period(1e6, 1, undefined), Infinity, 'unknown body')
+  const t = table(), a = stretch(t, 1004, 1), b = stretch(t, 1004, 10), c = stretch(t, 1004, Infinity)
+  assert.deepEqual([a.from, a.to, a.clipped], [1003, 1005, false]); assert.deepEqual([b.from, b.to, b.clipped], [1000, 1008, true]); assert.deepEqual([c.from, c.to, c.clipped], [1000, 1008, true])
 })
 
 test('cluster merges points closer than the limit (chained) and keeps the others apart', () => {

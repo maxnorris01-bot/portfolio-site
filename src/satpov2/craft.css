@@ -200,3 +200,24 @@
 .sp2-satlabel:not([hidden]) ~ .sp2-cnote {
   display: none;
 }
+
+/* The card's three small graphics: a log ruler for the distance, a log bar for the speed, a log ruler for the light time. */
+.sp2-cg {
+  margin: 6px 0 0;
+}
+
+.sp2-ccard .sp2-cg-cap {
+  margin: 0;
+  color: #9fb0cc;
+  font-size: 11px;
+}
+
+.sp2-cg-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sp2-ccard-path {
+  color: #e8eefc;
+}

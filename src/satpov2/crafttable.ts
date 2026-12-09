@@ -43,17 +43,41 @@ export type Manifest = { retrieved: string; attribution: { credit: string; terms
 const ORDER = ['operating', 'cruising', 'arriving']
 export const rank = (e: Entry) => { const i = ORDER.indexOf(e.status); return !e.status_confirmed || i < 0 ? ORDER.length : i }
 
-/** The chip each manifest home label belongs to (docs/checkpoint): a planet's own name maps to its chip; the three non-planet labels are mapped here. */
-export const HOME_CHIP: Record<string, string> = { 'Sun orbit': 'Sun', 'Sun-Earth L2': 'Earth', 'outer solar system': 'Neptune' }
-export const chipOf = (home: string) => HOME_CHIP[home] ?? home
-/** Chip order for the groups of the find list (Sun, then the planets outward). */
-export const CHIP_ORDER = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
-export const homeOrder = (home: string) => { const i = CHIP_ORDER.indexOf(chipOf(home)); return i < 0 ? CHIP_ORDER.length : i }
+/** The chips a craft can count on (the planets and the Sun), then System for everything that is not at one of them. */
+export const CHIP_ORDER = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'System']
+/**
+ * The chip a craft counts on, from the manifest's own fields (no craft list): an orbiter with a planet-centred table counts on that planet; a craft whose status is
+ * cruising, or whose home is the outer solar system, counts on System (badge only: the System chip is still the reset); a Sun-Earth point on Earth; a Sun orbit on the
+ * Sun; a home that is a planet's name on that planet; anything else on System.
+ */
+export function chipOf(e: Entry): string {
+  const centre = e.table_centred && (e.centre?.name ?? e.table_centred.centre)
+  if (centre) return centre
+  if (e.status === 'cruising' || /outer solar system/i.test(e.home)) return 'System'
+  if (/^sun-earth/i.test(e.home)) return 'Earth'
+  if (/^sun\b/i.test(e.home)) return 'Sun'
+  return CHIP_ORDER.includes(e.home) ? e.home : 'System'
+}
 
 /** Craft grouped by manifest home (groups in chip order, then by label), each group active first, then by name. */
 export function groupCraft<T extends Entry>(list: T[]): { home: string; items: T[] }[] {
-  const homes = [...new Set(list.map((c) => c.home))].sort((a, b) => homeOrder(a) - homeOrder(b) || a.localeCompare(b))
+  const order = (home: string) => Math.min(...list.filter((c) => c.home === home).map((c) => CHIP_ORDER.indexOf(chipOf(c)))) // a group sits at its first chip
+  const homes = [...new Set(list.map((c) => c.home))].sort((a, b) => order(a) - order(b) || a.localeCompare(b))
   return homes.map((home) => ({ home, items: list.filter((c) => c.home === home).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)) }))
+}
+
+/** GM (km^3/s^2) of the central bodies: the Sun, and the planets that have an orbiter table. */
+export const GM: Record<string, number> = { Sun: 1.32712e11, Jupiter: 1.26687e8, Mars: 4.2828e4, Mercury: 2.2032e4 }
+/** Osculating period (s) from the distance r (km) and speed v (km/s) about a body of GM; Infinity when the orbit is unbound (or the body is unknown). */
+export function period(r: number, v: number, gm: number | undefined): number {
+  if (!gm) return Infinity
+  const a = 1 / (2 / r - (v * v) / gm)
+  return a > 0 ? 2 * Math.PI * Math.sqrt((a * a * a) / gm) : Infinity
+}
+/** The stretch of a table that is drawn: one period each way from `nowS` (unix s), clipped to the table. `clipped` is false when the whole period each way fits. */
+export function stretch(t: Table, nowS: number, T: number): { from: number; to: number; clipped: boolean } {
+  const from = Math.max(t.t0, nowS - T), to = Math.min(tEnd(t), nowS + T)
+  return { from, to, clipped: from > nowS - T || to < nowS + T }
 }
 
 /** Screen clusters: craft whose diamonds are closer than `px` (chained) merge. Returns member index lists in input order. */
