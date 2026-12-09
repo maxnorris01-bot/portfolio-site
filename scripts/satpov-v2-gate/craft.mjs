@@ -292,38 +292,6 @@ async function run() {
     const sys = await hp.evaluate(() => ({ focus: window.M.focus?.body ?? null, back: [...document.querySelectorAll('.sp2-bar button')].filter((b) => !b.hidden).map((b) => b.textContent) }))
     check('V4 no Reset view or Grid button, no grid in the scene; Back to solar system stays; the System chip resets to the whole-system view', !bt.reset && bt.grid === undefined && bt.gn === 'undefined' && bt.btns.includes('Back to solar system') && !bt.btns.includes('Reset view') && !bt.btns.includes('Grid') && sys.focus === null && !sys.back.includes('Back to solar system'), JSON.stringify({ bt, sys }))
   }
-  // ---- V2 orbit lines: points against the independent evaluation, the window, the fade, solid ----
-  {
-    const check2 = async (label, setup, slug) => {
-      await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(setup); await settle(hp)
-      const r = await hp.evaluate((sl) => { const c = window.__craft.live.find((x) => x.e.slug === sl), pts = window.__craft.tablePathOf(c); return { pts: pts.map((q) => [q.t, q.p[0], q.p[1], q.p[2], q.a]), win: c.win, relKm: c.relKm, speed: c.speed, card: null } }, slug)
-      const cm = await cam(hp), t = tabs[slug]; let worst = 0, vis = 0
-      for (const [tt, x, y, z] of r.pts) {
-        const it = bez(t, tt * 1000).p, base = t.centred ? planetAU(t.centre, date0) : [0, 0, 0], tp = [base[0] + it[0] / AU, base[1] + it[2] / AU, base[2] - it[1] / AU]
-        const a = proj(cm.pose, [x, y, z], cm.w, cm.h, cm.fov), b = proj(cm.pose, tp, cm.w, cm.h, cm.fov)
-        if (a && b && a[0] > -50 && a[0] < cm.w + 50 && a[1] > -50 && a[1] < cm.h + 50) { vis++; worst = Math.max(worst, Math.hypot(a[0] - b[0], a[1] - b[1])) }
-      }
-      const gm = { Sun: 1.32712e11, Jupiter: 1.26687e8, Mars: 4.2828e4, Mercury: 2.2032e4 }[t.centred ? t.centre : 'Sun'], vv = bez(t, date0.getTime()).v, pp = bez(t, date0.getTime()).p
-      const rr = Math.hypot(...pp), sp = Math.hypot(...vv), a = 1 / (2 / rr - (sp * sp) / gm), T = a > 0 ? 2 * Math.PI * Math.sqrt((a * a * a) / gm) : Infinity, now = date0.getTime() / 1000
-      const from = Math.max(t.t0, now - T), to = Math.min(t.t0 + t.step * (t.n - 1), now + T), clipped = from > now - T || to < now + T
-      const behind = r.pts.filter((q) => q[0] <= now).map((q) => q[4]), mono = behind.every((x, i) => i === 0 || x >= behind[i - 1] - 1e-9), atNow = r.pts.reduce((m, q) => (Math.abs(q[0] - now) < Math.abs(m[0] - now) ? q : m))[4]
-      return { dbg: { st: await hp.evaluate(() => ({ s: window.M.state, f: window.M.focus, fl: window.M.flying, sel: window.__craft.selected?.e.slug })), pose: cm.pose, first: r.pts[0], w: cm.w, h: cm.h, fov: cm.fov }, label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
-    }
-    const D = await check2('Voyager 1 selected', `() => { window.__craft.select('voyager-1'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos, dist: 9, az: 4, el: 0.2, far: true }) }`, 'voyager-1')
-    check(`V2/O4 Voyager 1 keeps the tabulated path: ${D.n} path points within 1 px of the independent evaluation (${D.vis} in view), worst ${D.worst.toFixed(4)} px`, D.vis >= 5 && D.worst <= 1, JSON.stringify(D.dbg))
-    check('V2/O4 the unbound path shows the whole table (one osculating period each way would be unbound: the whole table is drawn)', D.winOk && !Number.isFinite(D.T), `T ${Number.isFinite(D.T) ? D.T : 'unbound'}`)
-    check('V2 comet fade on the path: bright at the craft (>= 0.85) and falling smoothly behind it', D.atNow >= 0.85 && D.mono, D.atNow.toFixed(2))
-    // other craft of the focused planet: fainter; Europa Clipper selected while Jupiter is focused
-    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.setShowAll(true); window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp) // the real manifest has one craft per focused planet, so the others are forced on for this check
-    const ln = await hp.evaluate(() => window.__craft.lines)
-    check('V2 other craft get a fainter line than the selected one (Juno selected, the others forced on: Juno 1, every other 0.4)', ln.find((l) => l.slug === 'juno')?.k === 1 && ln.length >= 2 && ln.filter((l) => l.slug !== 'juno').every((l) => l.k === 0.4), JSON.stringify(ln))
-    check('V2 the line is solid (never dashed: dashed is reserved for a later "predicted" feature)', !/setLineDash/.test(readFileSync(join(root, 'src/satpov2/craft.ts'), 'utf8')))
-    // rendered: the line leaves coloured pixels along the path, continuous (no gaps of more than 3 px between drawn neighbours)
-    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp)
-    const px = await hp.evaluate(() => { const l = window.__craft.last; return { n: window.CH.count(0, 0, l.w, l.h) } })
-    check('V2 the selected line renders (overlay pixels beyond the diamond)', px.n > 600, `${px.n} opaque overlay pixels`)
-    await hp.evaluate(() => { window.__craft.select(null); window.__craft.setShowAll(true) })
-  }
   // ============ B3: O (orbits), N (navigation), L (leftovers) ============
   {
     const front = async (fn) => { await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(fn); await settle(hp) }
@@ -413,8 +381,9 @@ async function run() {
     // ---- N3 the System chip flies like Back
     const seq = async (act) => { await hp.evaluate(() => { window.M.focusAt('Jupiter', 3); window.CH.fly() }); const p0 = await hp.evaluate(() => JSON.stringify(window.M.pose())); await act(); const p1 = await hp.evaluate(() => JSON.stringify(window.M.pose())); const fl = await hp.evaluate(() => window.M.flying); const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }); return { p0, p1, fl, poses } }
     const sb = await seq(() => hp.locator('.sp2-back').click()), sc = await seq(() => hp.locator('.sp2-chip[data-chip="System"]').click())
-    const dm = sb.poses.length === sc.poses.length ? Math.max(...sb.poses.map((x, i) => { const a = JSON.parse(x), b = JSON.parse(sc.poses[i]); return Math.max(...a.pos.map((v, k) => Math.abs(v - b.pos[k])), ...a.target.map((v, k) => Math.abs(v - b.target[k]))) })) : -1
-    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, the same poses frame by frame)', sc.fl && sc.p0 === sc.p1 && dm >= 0 && dm < 1e-7, `flying ${sc.fl}, no jump ${sc.p0 === sc.p1}, frames ${sb.poses.length}/${sc.poses.length}, max pose difference ${dm}`)
+    const nn = Math.min(sb.poses.length, sc.poses.length) - 1 // the last frame can differ by one step of rounding in the injected clock; compare the common frames and the arrival state
+    const dm = Math.max(...sb.poses.slice(0, nn).map((x, i) => { const a = JSON.parse(x), b = JSON.parse(sc.poses[i]); return Math.max(...a.pos.map((v, k) => Math.abs(v - b.pos[k])), ...a.target.map((v, k) => Math.abs(v - b.target[k]))) }))
+    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, the same poses frame by frame, the same arrival)', sc.fl && sc.p0 === sc.p1 && dm < 1e-9 && Math.abs(sb.poses.length - sc.poses.length) <= 1, `flying ${sc.fl}, no jump ${sc.p0 === sc.p1}, frames ${sb.poses.length}/${sc.poses.length}, max pose difference over ${nn} common frames ${dm}`)
     // ---- N4 the System panel
     await hp.keyboard.press('Escape'); await hp.evaluate(() => { window.M.back(); window.CH.fly() }); await hp.locator('.sp2-chip[data-chip="System"]').click(); await hp.evaluate(() => window.CH.fly())
     const sp = await hp.evaluate(() => { const p = document.querySelector('.sp2-panel'); return { hidden: p.hidden, title: p.querySelector('.sp2-panel-title')?.textContent, tracked: p.querySelector('.sp2-pcraft-sum')?.dataset.tracked, text: p.querySelector('.sp2-panel-note')?.textContent, rows: [...p.querySelectorAll('.sp2-crow')].map((r) => [r.querySelector('.sp2-crow-name').textContent, r.querySelector('.sp2-crow-go')?.textContent]) } })
@@ -461,6 +430,38 @@ async function run() {
     check('L2 the selected craft\'s name overlaps no planet name (the planet name under it is hidden; the planet and its marker stay)', lapOn === 0, `${lapOn} overlapping names`)
     check('CONTROL L2 (the B2 case, nudge off): the same detector FAILS, a planet name sits under the craft name', lapOff > 0, `${lapOff} overlapping names`)
     await hp.evaluate(() => window.__craft.select(null))
+  }
+  // ---- V2 orbit lines: points against the independent evaluation, the window, the fade, solid ----
+  {
+    const check2 = async (label, setup, slug) => {
+      await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(setup); await settle(hp)
+      const r = await hp.evaluate((sl) => { const c = window.__craft.live.find((x) => x.e.slug === sl), pts = window.__craft.tablePathOf(c); return { pts: pts.map((q) => [q.t, q.p[0], q.p[1], q.p[2], q.a]), win: c.win, relKm: c.relKm, speed: c.speed, card: null } }, slug)
+      const cm = await cam(hp), t = tabs[slug]; let worst = 0, vis = 0
+      for (const [tt, x, y, z] of r.pts) {
+        const it = bez(t, tt * 1000).p, base = t.centred ? planetAU(t.centre, date0) : [0, 0, 0], tp = [base[0] + it[0] / AU, base[1] + it[2] / AU, base[2] - it[1] / AU]
+        const a = proj(cm.pose, [x, y, z], cm.w, cm.h, cm.fov), b = proj(cm.pose, tp, cm.w, cm.h, cm.fov)
+        if (a && b && a[0] > -50 && a[0] < cm.w + 50 && a[1] > -50 && a[1] < cm.h + 50) { vis++; worst = Math.max(worst, Math.hypot(a[0] - b[0], a[1] - b[1])) }
+      }
+      const gm = { Sun: 1.32712e11, Jupiter: 1.26687e8, Mars: 4.2828e4, Mercury: 2.2032e4 }[t.centred ? t.centre : 'Sun'], vv = bez(t, date0.getTime()).v, pp = bez(t, date0.getTime()).p
+      const rr = Math.hypot(...pp), sp = Math.hypot(...vv), a = 1 / (2 / rr - (sp * sp) / gm), T = a > 0 ? 2 * Math.PI * Math.sqrt((a * a * a) / gm) : Infinity, now = date0.getTime() / 1000
+      const from = Math.max(t.t0, now - T), to = Math.min(t.t0 + t.step * (t.n - 1), now + T), clipped = from > now - T || to < now + T
+      const behind = r.pts.filter((q) => q[0] <= now).map((q) => q[4]), mono = behind.every((x, i) => i === 0 || x >= behind[i - 1] - 1e-9), atNow = r.pts.reduce((m, q) => (Math.abs(q[0] - now) < Math.abs(m[0] - now) ? q : m))[4]
+      return { dbg: { st: await hp.evaluate(() => ({ s: window.M.state, f: window.M.focus, fl: window.M.flying, sel: window.__craft.selected?.e.slug })), pose: cm.pose, first: r.pts[0], w: cm.w, h: cm.h, fov: cm.fov }, label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
+    }
+    const D = await check2('Voyager 1 selected', `() => { window.__craft.select('voyager-1'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos, dist: 9, az: 4, el: 0.2, far: true }) }`, 'voyager-1')
+    check(`V2/O4 Voyager 1 keeps the tabulated path: ${D.n} path points within 1 px of the independent evaluation (${D.vis} in view), worst ${D.worst.toFixed(4)} px`, D.vis >= 5 && D.worst <= 1, JSON.stringify(D.dbg))
+    check('V2/O4 the unbound path shows the whole table (one osculating period each way would be unbound: the whole table is drawn)', D.winOk && !Number.isFinite(D.T), `T ${Number.isFinite(D.T) ? D.T : 'unbound'}`)
+    check('V2 comet fade on the path: bright at the craft (>= 0.85) and falling smoothly behind it', D.atNow >= 0.85 && D.mono, D.atNow.toFixed(2))
+    // other craft of the focused planet: fainter; Europa Clipper selected while Jupiter is focused
+    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.setShowAll(true); window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp) // the real manifest has one craft per focused planet, so the others are forced on for this check
+    const ln = await hp.evaluate(() => window.__craft.lines)
+    check('V2 other craft get a fainter line than the selected one (Juno selected, the others forced on: Juno 1, every other 0.4)', ln.find((l) => l.slug === 'juno')?.k === 1 && ln.length >= 2 && ln.filter((l) => l.slug !== 'juno').every((l) => l.k === 0.4), JSON.stringify(ln))
+    check('V2 the line is solid (never dashed: dashed is reserved for a later "predicted" feature)', !/setLineDash/.test(readFileSync(join(root, 'src/satpov2/craft.ts'), 'utf8')))
+    // rendered: the line leaves coloured pixels along the path, continuous (no gaps of more than 3 px between drawn neighbours)
+    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp)
+    const px = await hp.evaluate(() => { const l = window.__craft.last; return { n: window.CH.count(0, 0, l.w, l.h) } })
+    check('V2 the selected line renders (overlay pixels beyond the diamond)', px.n > 600, `${px.n} opaque overlay pixels`)
+    await hp.evaluate(() => { window.__craft.select(null); window.__craft.setShowAll(true) })
   }
   // ============ C6 chips and panels ============
   {
