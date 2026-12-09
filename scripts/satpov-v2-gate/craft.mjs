@@ -379,7 +379,7 @@ async function run() {
     check('CONTROL N1 (B2 zoom-out-then-in flight): the old "across" flight FAILS the 2% rule on the same legs', [f1, f2, f3].every((f) => f.old > 0.02), [f1, f2, f3].map((f) => (f.old * 100).toFixed(1) + '%').join(', '))
 
     // ---- N3 the System chip flies like Back
-    const seq = async (act) => { await hp.evaluate(() => { window.M.focusAt('Jupiter', 3); window.CH.fly() }); const p0 = await hp.evaluate(() => JSON.stringify(window.M.pose())); await act(); const p1 = await hp.evaluate(() => JSON.stringify(window.M.pose())); const fl = await hp.evaluate(() => window.M.flying); const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }); return { p0, p1, fl, poses } }
+    const seq = async (act) => { await hp.evaluate(() => { window.M.back(); window.CH.fly(); window.M.focusAt('Jupiter', 3); window.CH.fly() }); /* the same start pose for both runs */ const p0 = await hp.evaluate(() => JSON.stringify(window.M.pose())); await act(); const p1 = await hp.evaluate(() => JSON.stringify(window.M.pose())); const fl = await hp.evaluate(() => window.M.flying); const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }); return { p0, p1, fl, poses } }
     const sb = await seq(() => hp.locator('.sp2-back').click()), sc = await seq(() => hp.locator('.sp2-chip[data-chip="System"]').click())
     const nn = Math.min(sb.poses.length, sc.poses.length) - 1 // the last frame can differ by one step of rounding in the injected clock; compare the common frames and the arrival state
     const dm = Math.max(...sb.poses.slice(0, nn).map((x, i) => { const a = JSON.parse(x), b = JSON.parse(sc.poses[i]); return Math.max(...a.pos.map((v, k) => Math.abs(v - b.pos[k])), ...a.target.map((v, k) => Math.abs(v - b.target[k]))) }))
@@ -434,7 +434,7 @@ async function run() {
   // ---- V2 orbit lines: points against the independent evaluation, the window, the fade, solid ----
   {
     const check2 = async (label, setup, slug) => {
-      await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(setup); await settle(hp)
+      await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(eval(setup)); await settle(hp) // (B3: the setup is a function source string; it was passed to evaluate as a string in B2, which does not call it)
       const r = await hp.evaluate((sl) => { const c = window.__craft.live.find((x) => x.e.slug === sl), pts = window.__craft.tablePathOf(c); return { pts: pts.map((q) => [q.t, q.p[0], q.p[1], q.p[2], q.a]), win: c.win, relKm: c.relKm, speed: c.speed, card: null } }, slug)
       const cm = await cam(hp), t = tabs[slug]; let worst = 0, vis = 0
       for (const [tt, x, y, z] of r.pts) {
