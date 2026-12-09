@@ -63,7 +63,8 @@ try {
     // ---- V1 to V5 on the measuring view ----
     const { ctx, page } = await open(`t=${T}`)
     const r1 = await page.evaluate(() => window.H.v1()); report.v1 = r1
-    check(`V1 positions: worst ${r1.worstAU.toExponential(2)} AU; grid normal ${r1.gridPoleDeg.toFixed(6)} deg from the ecliptic pole`, r1.pass)
+    check(`V1 positions: worst ${r1.worstAU.toExponential(2)} AU; the grid is removed (B2 V4 amendment: no grid normal to compare with the pole; gridRemoved ${r1.gridRemoved})`, r1.pass)
+    check('CONTROL V1 (B2 V4 amendment): a view that still has a grid (gridNormal present) FAILS the grid-removed check', (await page.evaluate(() => window.H.gridGone({ gridNormal: () => [0, 1, 0] }))) === false)
     const r2 = await page.evaluate(() => window.H.v2(false)); report.v2 = r2
     console.log(table(r2))
     check(`V2 stillness: ${r2.filter((r) => r.pass).length} of ${r2.length} cells (8 product + 2 close); worst drift ${f2(Math.max(...r2.map((r) => r.drift ?? 0)))} px, worst err ${f2(Math.max(...r2.map((r) => r.err ?? 0)))} px`, r2.every((r) => r.pass))
@@ -88,7 +89,9 @@ try {
     check(`V4 combined control: every one of the ${allLines.length} lines fails under at least one of the sideways, up and normal shifts`, allLines.every((l) => Object.values(shifts).some((m) => m.some((r) => key(r) === l && !r.pass))))
     check(`V4 depth: ${r4.depthBleedPixels} pixels behind the Sun bleed through (disc ${f2(r4.sunDiscPx)} px)`, r4.depthBleedPixels === 0)
     const r5 = await page.evaluate(() => window.H.v5()); report.v5 = r5
-    check(`V5 grid stray pixels: ${r5.rows.map((r) => `${r.dist}AU/${r.el}deg ${r.stray} of ${r.lit}`).join(', ')}`, r5.pass)
+    check(`V5 (B2 V4 amendment, was grid stray pixels) no grid: every other layer off, 12 whole-system views are dark: ${r5.rows.map((r) => `${r.dist}AU/${r.el}deg ${r.lit} lit`).join(', ')}`, r5.pass)
+    const r5c = await page.evaluate(() => window.H.v5({ orbits: true }))
+    check(`CONTROL V5 (B2 V4 amendment): with the orbit lines on the same detector finds lit pixels in every view and FAILS (${r5c.rows.map((r) => r.lit).join(', ')})`, !r5c.pass && r5c.rows.every((r) => r.lit > 0))
     await ctx.close()
 
     // ---- V5 toggle, V6, V7 on the shipped mount ----
@@ -96,11 +99,10 @@ try {
     const p = m.page, cdp = await m.ctx.newCDPSession(p)
     const state = () => p.evaluate(() => JSON.parse(JSON.stringify(window.M.state)))
     const touch = async (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })
-    const pressed0 = await p.getAttribute('.sp2-grid', 'aria-pressed')
-    const g0 = await p.evaluate(() => window.HM.gridLit())
-    await p.click('.sp2-grid'); const g1 = await p.evaluate(() => window.HM.gridLit()), pressed1 = await p.getAttribute('.sp2-grid', 'aria-pressed')
-    await p.click('.sp2-grid'); const g2 = await p.evaluate(() => window.HM.gridLit())
-    check(`V5 toggle: on at mount (aria-pressed ${pressed0}), ${g0} lit -> off ${g1} (aria-pressed ${pressed1}) -> on ${g2}`, pressed0 === 'true' && g0 > 0 && g1 === 0 && pressed1 === 'false' && g2 === g0)
+    // B2 V4 amendment (was: the Grid toggle): there is no Grid button and no pressed toolbar button; the control is the same query finding the Back button
+    const noGrid = (await p.locator('.sp2-grid, .sp2-reset').count()) === 0 && (await p.locator('.sp2-bar [aria-pressed]').count()) === 0, hasBack = (await p.locator('.sp2-back').count()) === 1
+    check('V5 (B2 V4 amendment) no Grid or Reset view button on the toolbar', noGrid)
+    check('CONTROL V5 (B2 V4 amendment): the same toolbar query finds the Back button (the detector can see a button)', hasBack)
 
     const s0 = await state()
     await p.mouse.move(320, 180); await p.mouse.down(); await p.mouse.move(420, 150, { steps: 5 }); await p.mouse.up()
@@ -128,7 +130,10 @@ try {
     await p.keyboard.down('Shift'); await p.mouse.move(320, 180); await p.mouse.down(); for (let i = 1; i <= 100; i++) await p.mouse.move(320 + i * 200, 180); await p.mouse.up(); await p.keyboard.up('Shift')
     s = await state(); lims.push(['pan 20000 px', Math.hypot(...s.target), inLimits(s)])
     check(`V6 limits: ${lims.map(([n, v, ok]) => `${n} ${v.toFixed(3)}${ok ? '' : ' OUT'}`).join(', ')} (distance [0.02, ${(3 * D).toFixed(1)}] AU, elevation +-85 deg, target <= 45 AU)`, lims.every((l) => l[2]))
-    await p.click('.sp2-reset')
+    // B2 V4 amendment: the Reset view button is gone; the System chip calls the mount's reset, which the harness reaches as M.reset(). Control: before it is called the view is NOT the whole-system view.
+    const before = await state(), want0 = await p.evaluate(() => window.HM.whole())
+    check('CONTROL V6 (B2 V4 amendment): before reset the view is not the whole-system view (the reset check can fail)', Math.abs(before.dist - want0.dist) > 1e-6 || before.target.some((v) => v !== 0))
+    await p.evaluate(() => window.M.reset())
     const sr = await state(), want = await p.evaluate(() => window.HM.whole())
     const resetOk = Math.abs(sr.dist - want.dist) < 1e-12 && Math.abs(sr.az - want.az) < 1e-12 && Math.abs(sr.el - want.el) < 1e-12 && sr.target.every((v) => v === 0)
     check(`V6 reset returns to the whole-system view (distance ${sr.dist.toFixed(3)} AU, az ${((sr.az * 180) / Math.PI).toFixed(1)}, el ${((sr.el * 180) / Math.PI).toFixed(1)})`, resetOk)
@@ -197,7 +202,7 @@ if (dist && !args.includes('--control')) {
     await settle()
     const ty1 = await page.evaluate(() => scrollY)
     const canvases = await page.locator('canvas').count(), contexts = await page.evaluate(() => window.__ctx)
-    await page.click('.sp2-reset'); await page.mouse.move(640, 30)
+    await page.locator('.sp2-chip[data-chip="System"]').click(); await page.mouse.move(640, 30) // B2 V4 amendment: the System chip is the reset
     const afterReset = await shot()
     check(`V6 ownership (shipped page): canvas wheel changes the view ${afterCanvasWheel !== a} and scrollY ${y0}->${y1}; header wheel leaves the view ${afterHeaderWheel === a}; drag selection "${sel}"; touch drag scrollY ${ty0}->${ty1}; ${canvases} canvas, ${contexts} WebGL context; reset gives the first frame ${afterReset === a}`, afterCanvasWheel !== a && y0 === y1 && afterHeaderWheel === a && sel === '' && ty0 === ty1 && canvases === 1 && contexts === 1 && afterReset === a)
     await ctx.close()

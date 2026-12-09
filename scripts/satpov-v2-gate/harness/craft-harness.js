@@ -32,7 +32,7 @@ window.CH = {
   /** The bounding box (device px) and count of the overlay's opaque pixels within `r` device px of (x, y). */
   bbox(x, y, r) {
     const o = overlayData(), cx = Math.round(x), cy = Math.round(y); let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = 0
-    for (let j = cy - r; j <= cy + r; j++) for (let i = cx - r; i <= cx + r; i++) if (i >= 0 && j >= 0 && i < o.width && j < o.height && o.data[(j * o.width + i) * 4 + 3] > 128) { n++; x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j) }
+    for (let j = cy - r; j <= cy + r; j++) for (let i = cx - r; i <= cx + r; i++) if (i >= 0 && j >= 0 && i < o.width && j < o.height && o.data[(j * o.width + i) * 4 + 3] > 230) { n++ // opaque diamond pixels only (an orbit line is at most 0.9 alpha, fainter for other craft); x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j) }
     return { x0, x1, y0, y1, n }
   },
   /** Opaque overlay pixels inside a CSS-px box. */

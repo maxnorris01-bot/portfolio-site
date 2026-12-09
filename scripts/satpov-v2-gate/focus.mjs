@@ -145,7 +145,9 @@ try {
     check(`F9 focus list ${opts.length} names (${opts.join(' ')}), keyboard-reachable ${kb}; list -> ${sMars.focus?.body}; Back -> ${sBack.focus ? 'still focused' : 'solar'}; marker click -> ${sJ.focus?.body}`, focusOk)
     const ctl = { drag: fDrag.az !== f0.az || fDrag.el !== f0.el, touch: fTouch.az !== fDrag.az || fTouch.el !== fDrag.el, wheel: fWheel.dist > fTouch.dist, pinch: fPinch.dist < fWheel.dist, min: fMin.dist, max: fMax.dist }
     check(`F9 in focus: drag ${ctl.drag}, touch drag ${ctl.touch}, wheel ${ctl.wheel}, pinch ${ctl.pinch}; 400 wheel in -> ${ctl.min.toFixed(4)} R, out -> ${ctl.max.toFixed(1)} R`, ctl.drag && ctl.touch && ctl.wheel && ctl.pinch && ctl.min >= 1.05 && Math.abs(ctl.min - ZMIN) < 1e-9 && ctl.max <= 2500)
-    await p.click('.sp2-reset'); const sR = await st()
+    const b4 = await st() // B2 V4 amendment: no Reset view button; the System chip's reset is M.reset(). Control: before it is called the view is NOT the whole-system view
+    check('CONTROL F9 (B2 V4 amendment): before the reset the view is a focus or not at the whole-system distance (the reset check can fail)', !!b4.focus || Math.abs(b4.state.dist - whole) > 1e-9)
+    await p.evaluate(() => window.M.reset()); const sR = await st()
     await p.evaluate(() => { window.M.setState({ target: [0, 0, 0], dist: 3, az: (20 * Math.PI) / 180, el: (35 * Math.PI) / 180 }); window.M.draw() })
     const ep = await p.evaluate(() => window.HM.proj(window.HM.truePos('Earth'))); await p.mouse.move(ep[0], ep[1])
     await p.waitForFunction(() => !document.querySelector('.sp2-label').hidden, null, { timeout: 3000 }).catch(() => {})

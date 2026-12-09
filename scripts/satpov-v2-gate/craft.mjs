@@ -274,7 +274,7 @@ async function run() {
       const l = window.__craft.last, p = l.pose, f = [p.target[0] - p.pos[0], p.target[1] - p.pos[1], p.target[2] - p.pos[2]], n = Math.hypot(...f), F = f.map((x) => x / n)
       const r0 = [F[2], 0, -F[0]], rn = Math.hypot(...r0), R = r0.map((x) => x / rn), U = [R[1] * F[2] - R[2] * F[1], R[2] * F[0] - R[0] * F[2], R[0] * F[1] - R[1] * F[0]], k = 0.46 * 2 * Math.tan(Math.PI / 6) * 9
       const v = window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos
-      window.M.setState({ target: [v[0] - U[0] * k, v[1] - U[1] * k, v[2] - U[2] * k], dist: 9, az: 4, el: 0.2, far: true }); window.CH.fly()
+      window.M.setState({ target: [v[0] + U[0] * k, v[1] + U[1] * k, v[2] + U[2] * k], dist: 9, az: 4, el: 0.2, far: true }); window.CH.fly()
       const nav = document.querySelector('.sp2-nav'), navB = nav.offsetTop + nav.offsetHeight, S = window.CH.dpr, o = window.CH.count(0, 0, l.w, navB), d = window.__craft.drawn.find((x) => x.m[0].e.slug === 'voyager-1')
       return { navB, y: d?.y, under: o }
     })
@@ -311,9 +311,9 @@ async function run() {
     check('V2 the stretch is one osculating period each way (GM: Sun 1.32712e20, Jupiter 1.26687e17, Mars 4.2828e13, Mercury 2.2032e13 m^3/s^2) clipped to the table; unbound or long paths show the whole table', [A, B, C, D].every((r) => r.winOk), [A, B, C, D].map((r) => `${r.label.split(' ')[0]}: T ${Number.isFinite(r.T) ? (r.T / 86400).toFixed(2) + ' d' : 'unbound'} ${r.clipped ? 'window' : 'orbit'}`).join('; '))
     check('V2 comet fade: bright at the craft (>= 0.85) and falling smoothly behind it', [A, B, C, D].every((r) => r.atNow >= 0.85 && r.mono), [A, B, C, D].map((r) => r.atNow.toFixed(2)).join(', '))
     // other craft of the focused planet: fainter; Europa Clipper selected while Jupiter is focused
-    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.select('europa-clipper'); window.M.focusAt('Jupiter', 150) }); await settle(hp)
+    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.setShowAll(true); window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp) // the real manifest has one craft per focused planet, so the others are forced on for this check
     const ln = await hp.evaluate(() => window.__craft.lines)
-    check('V2 other craft of the focused planet get a fainter line (Clipper selected at Jupiter: Clipper 1, Juno 0.4)', ln.find((l) => l.slug === 'europa-clipper')?.k === 1 && ln.find((l) => l.slug === 'juno')?.k === 0.4, JSON.stringify(ln))
+    check('V2 other craft get a fainter line than the selected one (Juno selected, the others forced on: Juno 1, every other 0.4)', ln.find((l) => l.slug === 'juno')?.k === 1 && ln.length >= 2 && ln.filter((l) => l.slug !== 'juno').every((l) => l.k === 0.4), JSON.stringify(ln))
     check('V2 the line is solid (never dashed: dashed is reserved for a later "predicted" feature)', !/setLineDash/.test(readFileSync(join(root, 'src/satpov2/craft.ts'), 'utf8')))
     // rendered: the line leaves coloured pixels along the path, continuous (no gaps of more than 3 px between drawn neighbours)
     await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.select('juno'); window.M.focusAt('Jupiter', 150) }); await settle(hp)

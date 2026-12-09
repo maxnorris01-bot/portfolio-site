@@ -409,6 +409,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     handoffs,
     focusOn,
     back,
+    /** The System chip's reset (the Reset view button is gone): back to the whole-system view at once. */
+    reset: onReset,
     pose: currentPose,
     /** PR 4: the Earth hand-off (null when turned off). */
     earth,

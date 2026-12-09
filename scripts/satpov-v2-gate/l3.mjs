@@ -150,7 +150,10 @@ try {
   // O2
   if (Mn) {
     const gm = await grid(Mn.url), gb = await grid(B.url), lm = gm.median - BG, lb = gb.median - BG
-    check('O2 grid luminance at most half of main\'s, still visible', lb <= 0.5 * lm && lb >= 6, `main ${f2(lm)} above the background, branch ${f2(lb)} (${f2(lb / lm)} of main; ${gb.n} ring points)`)
+    // B2 V4 amendment: the ecliptic grid is removed (Max's decision), so 'at most half of main's and still visible' becomes 'gone': the branch shows no grid luminance at the ring points (below 1 above the
+    // background). The control is the detector on main's tree, which still has the grid: it must see it (at least 6 above the background), so a build that kept the grid FAILS this check.
+    check('O2 (B2 V4 amendment) the grid is gone: no grid luminance at the ring points', lb < 1, `branch ${f2(lb)} above the background (${gb.n} ring points)`)
+    check('CONTROL O2 (B2 V4 amendment): the same detector sees main\'s grid (a build that kept it would fail)', lm >= 6, `main ${f2(lm)} above the background`)
   }
 
   // O3
