@@ -284,6 +284,7 @@ async function run() {
       return { navB, y: d?.y, under: o }
     })
     check('V5 the craft overlay is clipped below the chip bar: a diamond centred under the bar draws 0 pixels there', lift.y !== undefined && lift.y < lift.navB && lift.under === 0, JSON.stringify(lift))
+    await hp.keyboard.press('Escape')
     // ---- V4 buttons
     await hp.evaluate(() => { window.__craft.setShowAll(false); window.M.focusAt('Jupiter', 20); window.CH.fly() })
     const bt = await hp.evaluate(() => ({ btns: [...document.querySelectorAll('.sp2-bar button')].filter((b) => !b.hidden).map((b) => b.textContent), reset: !!document.querySelector('.sp2-reset, .sp2-grid'), grid: window.M.view.layers.grid, gn: typeof window.M.view.gridNormal }))
@@ -306,7 +307,7 @@ async function run() {
       const rr = Math.hypot(...pp), sp = Math.hypot(...vv), a = 1 / (2 / rr - (sp * sp) / gm), T = a > 0 ? 2 * Math.PI * Math.sqrt((a * a * a) / gm) : Infinity, now = date0.getTime() / 1000
       const from = Math.max(t.t0, now - T), to = Math.min(t.t0 + t.step * (t.n - 1), now + T), clipped = from > now - T || to < now + T
       const behind = r.pts.filter((q) => q[0] <= now).map((q) => q[4]), mono = behind.every((x, i) => i === 0 || x >= behind[i - 1] - 1e-9), atNow = r.pts.reduce((m, q) => (Math.abs(q[0] - now) < Math.abs(m[0] - now) ? q : m))[4]
-      return { dbg: { pose: cm.pose, first: r.pts[0], w: cm.w, h: cm.h, fov: cm.fov }, label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
+      return { dbg: { st: await hp.evaluate(() => ({ s: window.M.state, f: window.M.focus, fl: window.M.flying, sel: window.__craft.selected?.e.slug })), pose: cm.pose, first: r.pts[0], w: cm.w, h: cm.h, fov: cm.fov }, label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
     }
     const D = await check2('Voyager 1 selected', `() => { window.__craft.select('voyager-1'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos, dist: 9, az: 4, el: 0.2, far: true }) }`, 'voyager-1')
     check(`V2/O4 Voyager 1 keeps the tabulated path: ${D.n} path points within 1 px of the independent evaluation (${D.vis} in view), worst ${D.worst.toFixed(4)} px`, D.vis >= 5 && D.worst <= 1, JSON.stringify(D.dbg))
@@ -412,7 +413,8 @@ async function run() {
     // ---- N3 the System chip flies like Back
     const seq = async (act) => { await hp.evaluate(() => { window.M.focusAt('Jupiter', 3); window.CH.fly() }); const p0 = await hp.evaluate(() => JSON.stringify(window.M.pose())); await act(); const p1 = await hp.evaluate(() => JSON.stringify(window.M.pose())); const fl = await hp.evaluate(() => window.M.flying); const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }); return { p0, p1, fl, poses } }
     const sb = await seq(() => hp.locator('.sp2-back').click()), sc = await seq(() => hp.locator('.sp2-chip[data-chip="System"]').click())
-    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, identical poses frame by frame)', sc.fl && sc.p0 === sc.p1 && sb.poses.length === sc.poses.length && sb.poses.every((x, i) => JSON.parse(x).pos.every((v, k) => Math.abs(v - JSON.parse(sc.poses[i]).pos[k]) < 1e-7) && JSON.parse(x).target.every((v, k) => Math.abs(v - JSON.parse(sc.poses[i]).target[k]) < 1e-7)), `${sc.poses.length} frames each`)
+    const dm = sb.poses.length === sc.poses.length ? Math.max(...sb.poses.map((x, i) => { const a = JSON.parse(x), b = JSON.parse(sc.poses[i]); return Math.max(...a.pos.map((v, k) => Math.abs(v - b.pos[k])), ...a.target.map((v, k) => Math.abs(v - b.target[k]))) })) : -1
+    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, the same poses frame by frame)', sc.fl && sc.p0 === sc.p1 && dm >= 0 && dm < 1e-7, `flying ${sc.fl}, no jump ${sc.p0 === sc.p1}, frames ${sb.poses.length}/${sc.poses.length}, max pose difference ${dm}`)
     // ---- N4 the System panel
     await hp.keyboard.press('Escape'); await hp.evaluate(() => { window.M.back(); window.CH.fly() }); await hp.locator('.sp2-chip[data-chip="System"]').click(); await hp.evaluate(() => window.CH.fly())
     const sp = await hp.evaluate(() => { const p = document.querySelector('.sp2-panel'); return { hidden: p.hidden, title: p.querySelector('.sp2-panel-title')?.textContent, tracked: p.querySelector('.sp2-pcraft-sum')?.dataset.tracked, text: p.querySelector('.sp2-panel-note')?.textContent, rows: [...p.querySelectorAll('.sp2-crow')].map((r) => [r.querySelector('.sp2-crow-name').textContent, r.querySelector('.sp2-crow-go')?.textContent]) } })
