@@ -186,7 +186,11 @@ async function run() {
     check('C3 contrast: every craft core is at least 4.5:1 against the MEAN local sky (sky-only render, box + 6 px), DPR 2', rows.length >= 6 && min.ratio >= 4.5, `${rows.length} craft over 6 views; min ${min.ratio.toFixed(1)}:1 (${min.slug} in ${min.label}; core ${min.core.toFixed(2)}, sky ${min.sky.toFixed(3)}); max ${Math.max(...rows.map((r) => r.ratio)).toFixed(1)}:1`)
     // control: a bright patch (luminance 0.9) behind the core must FAIL the same measure
     const patched = (0.92 + 0.05) / (0.9 + 0.05)
-    check('CONTROL C3 contrast: a bright sky (mean luminance 0.9) behind a core FAILS the 4.5:1 measure', patched < 4.5, `${patched.toFixed(2)}:1`)
+    void patched
+    // V7b: a RENDERED control (replaces the arithmetic one): a bright patch painted behind a diamond, measured by the same code, must fail the 4.5:1 test
+    await hp.evaluate('window.M.back(); window.CH.fly()'); await hp.evaluate(() => { window.__craft.setShowAll(true); window.M.setState(window.M.state) }); await settle(hp)
+    const pr = await hp.evaluate(() => window.CH.contrastPatch())
+    check('CONTROL C3 contrast (rendered, V7b): a bright patch (luminance ~0.9) painted behind a diamond FAILS the 4.5:1 core test', pr.ratio < 4.5, `${pr.slug}: ${pr.ratio.toFixed(2)}:1 (core ${pr.core.toFixed(2)}, local sky ${pr.sky.toFixed(2)})`)
     // merging
     await hp.evaluate(() => { window.M.back(); window.CH.fly(); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'jwst').pos, dist: 1.2, az: 0.9, el: 0.5 }) }); await settle(hp)
     const mergeOk = async () => {
@@ -428,6 +432,37 @@ async function run() {
     check('C3 a click on a merged diamond (JWST + Europa Clipper, both shown for this check) flies to the home planet (Earth) and opens its panel', mm.body === 'Earth' && mm.panel && mm.title === 'Earth' && mm.sel === null, JSON.stringify(mm))
   }
   await H.ctx.close()
+  // ============ V7c accuracy at the finer near-side scale ============
+  {
+    const R = { juno: 71492, mro: 3390, bepicolombo: 2440 }, err = { juno: 25.0, mro: 4.95, bepicolombo: 1.96 }, rows = []
+    for (const s of Object.keys(R)) {
+      const t = tabs[s]; let rmin = 1e99; for (let i = 0; i < t.n; i++) rmin = Math.min(rmin, Math.hypot(t.col(0, i), t.col(1, i), t.col(2, i)))
+      const km = (H) => (2 * Math.tan(Math.PI / 6) * 0.9 * R[s]) / H // closest zoom 2 R, the craft on the camera side at 1.1 R from the centre: depth 0.9 R
+      rows.push({ s, rOverR: rmin / R[s], px640: err[s] / km(640), px1080: err[s] / km(1080), scale640: km(640) })
+    }
+    console.log('INFO V7c near-side scale (camera 2 R from the planet, craft on the camera side at depth 0.9 R): ' + rows.map((r) => `${r.s} ${r.scale640.toFixed(2)} km/px at 640 (R/${(R[r.s] / r.scale640).toFixed(0)}), pipeline max error ${err[r.s]} km = ${r.px640.toFixed(3)} px at 640, ${r.px1080.toFixed(3)} px at 1080; table min distance ${r.rOverR.toFixed(2)} R`).join(' | '))
+    check('V7c pipeline max errors at the near-side scale: at most 0.95 px at a 640 px view (Juno 25.0 km, MRO 4.95 km, BepiColombo 1.96 km)', rows.every((r) => r.px640 <= 0.95), rows.map((r) => `${r.s} ${r.px640.toFixed(3)} px at 640, ${r.px1080.toFixed(3)} at 1080${r.px640 > 0.95 ? ' FLAG' : ''}`).join('; '))
+  }
+  // ============ V7d the real Earth hand-off through the engine with a craft selected ============
+  {
+    const fx = JSON.parse(readFileSync(join(root, 'tests/fixtures/objects-stations-2026-10-10.json'), 'utf8')), objects = []
+    fx.objects.forEach((o, i) => { for (let k = 0; k < 20; k++) { const ma = (parseFloat(o.tle_line2.slice(43, 51)) + k * 18) % 360; objects.push({ ...o, norad_id: 900000 + i * 100 + k, name: `${o.name} #${k}`, tle_line2: o.tle_line2.slice(0, 43) + ma.toFixed(4).padStart(8, ' ') + o.tle_line2.slice(51) }) } })
+    const FIX = JSON.stringify({ ...fx, objects })
+    const E = await open(`?t=${T0}`, { w: 1280, h: 720, dpr: 1, page: true, route: (c) => c.route('**/objects/current.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: FIX })) }), p = E.page
+    const st = () => p.evaluate(() => ({ canvasHidden: document.querySelector('.sp2-canvas').style.visibility === 'hidden', overlay: getComputedStyle(document.querySelector('.sp2-craft')).visibility, sel: window.__craft.selected?.e.slug ?? null, drawn: window.__craft.drawn.flatMap((d) => d.m.map((c) => c.e.slug)), engine: !!document.querySelector('.sp2-engine canvas') && document.querySelector('.sp2-engine').style.visibility !== 'hidden' }))
+    await p.locator('.sp2-find').click(); await p.locator('.sp2-crow[data-craft="jwst"]').click(); await p.waitForTimeout(6500)
+    const before = await st()
+    await p.locator('.sp2-chip[data-chip="Earth"]').click(); await p.locator('.sp2-navigate').click()
+    await p.waitForFunction(() => document.querySelector('.sp2-canvas').style.visibility === 'hidden', null, { timeout: 90000 }).catch(() => {})
+    await p.waitForTimeout(500)
+    const during = await st()
+    await p.locator('.sp2-back').click()
+    await p.waitForFunction(() => document.querySelector('.sp2-canvas').style.visibility !== 'hidden', null, { timeout: 90000 }).catch(() => {})
+    await p.waitForTimeout(9000)
+    const after = await st()
+    check('V7d real hand-off through the engine with JWST selected: before the engine JWST is drawn; while the engine shows the overlay is hidden (no diamond) and the selection is kept; on Back the layer returns and JWST is drawn again', before.sel === 'jwst' && before.drawn.includes('jwst') && before.overlay === 'visible' && during.canvasHidden && during.engine && during.overlay === 'hidden' && during.sel === 'jwst' && !after.canvasHidden && after.overlay === 'visible' && after.sel === 'jwst' && after.drawn.includes('jwst'), JSON.stringify({ before, during, after }))
+    await E.ctx.close()
+  }
   // ============ C9 clock ============
   {
     const c1 = await open('?t=2026-01-01T00:00:00Z', { wait: false }); await c1.page.waitForTimeout(2500)

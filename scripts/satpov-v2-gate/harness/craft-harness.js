@@ -51,5 +51,17 @@ window.CH = {
       return { slug: d.m[0].e.slug, ratio: (core + 0.05) / (s / n + 0.05), core, sky: s / n }
     })
   },
+  /** V7b rendered contrast control: a bright patch (luminance about 0.9) painted BEHIND the first single diamond, in both the sky-only and the composed render; its core ratio is measured as contrast() does. */
+  contrastPatch() {
+    const d = window.__craft.drawn.find((x) => x.m.length === 1), S = dpr, saved = { ...M.view.layers }
+    M.view.setLayers({ orbits: false, markers: false, sun: false, bodies: false }); M.draw()
+    const mk = (overlay) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); g.fillStyle = 'rgb(243,243,243)'; g.fillRect((d.x - 24) * S, (d.y - 24) * S, 48 * S, 48 * S); if (overlay) g.drawImage(host.querySelector('.sp2-craft'), 0, 0); return g.getImageData(0, 0, c.width, c.height) }
+    const sky = mk(false), full = mk(true)
+    M.view.setLayers({ orbits: saved.orbits, markers: saved.markers, sun: saved.sun, bodies: saved.bodies }); M.draw()
+    const cx = Math.round(d.x * S), cy = Math.round(d.y * S), E = Math.round(6 * S), half = Math.round(8.5 * S); let s = 0, n = 0
+    for (let y = cy - half - E; y <= cy + half + E; y++) for (let x = cx - half - E; x <= cx + half + E; x++) if (x >= 0 && y >= 0 && x < sky.width && y < sky.height) { s += lum(sky.data, (y * sky.width + x) * 4); n++ }
+    let core = 0; for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) core += lum(full.data, (y * full.width + x) * 4) / 9
+    return { slug: d.m[0].e.slug, ratio: (core + 0.05) / (s / n + 0.05), core, sky: s / n }
+  },
   ready: true,
 }
