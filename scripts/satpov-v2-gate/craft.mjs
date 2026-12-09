@@ -93,6 +93,7 @@ const lum = (d, i) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin
 
 async function run() {
   if (part === 'live') return live()
+  if (opt('--cards')) { await cardRun('1280', { w: 1280, h: 720, hw: 1280, hh: 496 }, true); await cardRun('390', { w: 390, h: 844, hw: 390, hh: 620 }, true); await browser.close(); await dev.close(); return } // only the two card renders
   // ============ B1 build numbers ============
   const dist = opt('--dist')
   if (dist) {
@@ -396,7 +397,7 @@ async function run() {
     })
     // select a craft with the open list (a diamond tap): click the drawn diamond of the selected-by-flight craft
     out.vw = vw
-    if (shots && tag) { await page.evaluate(() => { window.__craft.select('parker-solar-probe'); window.CH.fly() }); await settle(page); await page.screenshot({ path: join(shots, `card-${vw}.png`) }) }
+    if (shots && tag) { await page.evaluate(() => { window.M.back(); window.CH.fly(); window.__craft.select('parker-solar-probe'); window.CH.fly() }); await settle(page); await page.waitForTimeout(500); await page.locator('#host').screenshot({ path: join(shots, `card-${vw}.png`) }) } // plain render of the view with the open card (a new focus planet would clear the selection, so Back first)
     await ctx.close()
     return out
   }
