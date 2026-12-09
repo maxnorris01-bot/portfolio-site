@@ -36,8 +36,13 @@
   pointer-events: none;
 }
 
-.sp2-find {
+.sp2-find,
+.sp2-sunsc {
   min-height: 44px;
+}
+
+.sp2-sunsc[hidden] {
+  display: none;
 }
 
 .sp2-find[aria-expanded='true'] {
@@ -220,4 +225,16 @@
 
 .sp2-ccard-path {
   color: #e8eefc;
+}
+
+/* The System panel: how many craft are tracked, and the in-transit craft, each with a Fly there cue. */
+.sp2-pcraft-sum {
+  margin: 4px 0 2px;
+  color: #e8eefc;
+}
+
+.sp2-crow-go {
+  color: #ffd24a;
+  font-size: 12px;
+  font-weight: 600;
 }

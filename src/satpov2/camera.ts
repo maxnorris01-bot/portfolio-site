@@ -72,7 +72,10 @@ function slerpDir(a: Vec3, b: Vec3, t: number): Vec3 {
  * solar view), in a direction that turns from A's to B's. `kind` shapes it: 'in' (towards a body: the anchor arrives early, so the body
  * stays on screen), 'out' (the mirror image), 'across' (body to body).
  */
-export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'across'): Pose {
+export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'across' | 'direct'): Pose {
+  // B3 (N1): 'direct' goes straight at the new target: the camera moves along the line from A's camera to B's, and B's camera lies between A's camera and B's target (focusOn chooses the side the camera
+  // comes from), so the distance to the target only falls; the look-at point moves from A's target to B's.
+  if (kind === 'direct') { const e = smooth(0, 1, s), w = smooth(0, 0.8, s); return { pos: add(mul(A.pos, 1 - e), mul(B.pos, e)), target: add(mul(A.target, 1 - w), mul(B.target, w)) } }
   if (kind === 'out') { const p = flightPose(B, A, 1 - s, 'in'); return p }
   const dA = len(sub(A.pos, A.target)), dB = len(sub(B.pos, B.target))
   const w = kind === 'in' ? smooth(0, 0.35, s) : smooth(0.3, 0.7, s)
