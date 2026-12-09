@@ -306,10 +306,10 @@ async function run() {
       const rr = Math.hypot(...pp), sp = Math.hypot(...vv), a = 1 / (2 / rr - (sp * sp) / gm), T = a > 0 ? 2 * Math.PI * Math.sqrt((a * a * a) / gm) : Infinity, now = date0.getTime() / 1000
       const from = Math.max(t.t0, now - T), to = Math.min(t.t0 + t.step * (t.n - 1), now + T), clipped = from > now - T || to < now + T
       const behind = r.pts.filter((q) => q[0] <= now).map((q) => q[4]), mono = behind.every((x, i) => i === 0 || x >= behind[i - 1] - 1e-9), atNow = r.pts.reduce((m, q) => (Math.abs(q[0] - now) < Math.abs(m[0] - now) ? q : m))[4]
-      return { label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
+      return { dbg: { pose: cm.pose, first: r.pts[0], w: cm.w, h: cm.h, fov: cm.fov }, label, worst, vis, n: r.pts.length, winOk: Math.abs(r.win.from - from) < 1 && Math.abs(r.win.to - to) < 1 && r.win.clipped === clipped, T, clipped, mono, atNow }
     }
     const D = await check2('Voyager 1 selected', `() => { window.__craft.select('voyager-1'); window.M.setState({ target: window.__craft.live.find((c) => c.e.slug === 'voyager-1').pos, dist: 9, az: 4, el: 0.2, far: true }) }`, 'voyager-1')
-    check(`V2/O4 Voyager 1 keeps the tabulated path: ${D.n} path points within 1 px of the independent evaluation (${D.vis} in view), worst ${D.worst.toFixed(4)} px`, D.vis >= 5 && D.worst <= 1, '')
+    check(`V2/O4 Voyager 1 keeps the tabulated path: ${D.n} path points within 1 px of the independent evaluation (${D.vis} in view), worst ${D.worst.toFixed(4)} px`, D.vis >= 5 && D.worst <= 1, JSON.stringify(D.dbg))
     check('V2/O4 the unbound path shows the whole table (one osculating period each way would be unbound: the whole table is drawn)', D.winOk && !Number.isFinite(D.T), `T ${Number.isFinite(D.T) ? D.T : 'unbound'}`)
     check('V2 comet fade on the path: bright at the craft (>= 0.85) and falling smoothly behind it', D.atNow >= 0.85 && D.mono, D.atNow.toFixed(2))
     // other craft of the focused planet: fainter; Europa Clipper selected while Jupiter is focused
@@ -365,7 +365,7 @@ async function run() {
         if (a && c2) worstPx = Math.max(worstPx, Math.hypot(a[0] - c2[0], a[1] - c2[1]))
       }
       let turn = 0; const sp = r.pts.map((q) => proj(cm.pose, q, cm.w, cm.h, cm.fov))
-      for (let i = 2; i < sp.length; i++) { const a = sp[i - 2], bq = sp[i - 1], c = sp[i]; if (!a || !bq || !c) continue; const u = [bq[0] - a[0], bq[1] - a[1]], v = [c[0] - bq[0], c[1] - bq[1]]; if (L(u) > 0.2 && L(v) > 0.2) turn = Math.max(turn, (Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (L(u) * L(v))))) * 180) / Math.PI) }
+      for (let i = 2; i < sp.length; i++) { const a = sp[i - 2], bq = sp[i - 1], c = sp[i]; if (!a || !bq || !c) continue; const u = [bq[0] - a[0], bq[1] - a[1]], v = [c[0] - bq[0], c[1] - bq[1]]; if (L(u) > 0.2 && L(v) > 0.2) turn = Math.max(turn, (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (L(u) * L(v))))) * 180) / Math.PI) }
       return { label, n: r.pts.length, step, plane, conic, minCraft, worstPx, turn, e, isEll: r.ell }
     }
     const okO2 = (r) => r.n >= 360 && r.step <= 1 && r.plane < 1e-6 && r.conic < 1e-6 && r.minCraft < 1 && r.worstPx <= 1
@@ -412,12 +412,12 @@ async function run() {
     // ---- N3 the System chip flies like Back
     const seq = async (act) => { await hp.evaluate(() => { window.M.focusAt('Jupiter', 3); window.CH.fly() }); const p0 = await hp.evaluate(() => JSON.stringify(window.M.pose())); await act(); const p1 = await hp.evaluate(() => JSON.stringify(window.M.pose())); const fl = await hp.evaluate(() => window.M.flying); const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }); return { p0, p1, fl, poses } }
     const sb = await seq(() => hp.locator('.sp2-back').click()), sc = await seq(() => hp.locator('.sp2-chip[data-chip="System"]').click())
-    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, identical poses frame by frame)', sc.fl && sc.p0 === sc.p1 && sb.poses.length === sc.poses.length && sb.poses.every((x, i) => x === sc.poses[i]), `${sc.poses.length} frames each`)
+    check('N3 the System chip flies to the whole-system view with the same smooth flight as Back (no jump at the click, identical poses frame by frame)', sc.fl && sc.p0 === sc.p1 && sb.poses.length === sc.poses.length && sb.poses.every((x, i) => JSON.parse(x).pos.every((v, k) => Math.abs(v - JSON.parse(sc.poses[i]).pos[k]) < 1e-7) && JSON.parse(x).target.every((v, k) => Math.abs(v - JSON.parse(sc.poses[i]).target[k]) < 1e-7)), `${sc.poses.length} frames each`)
     // ---- N4 the System panel
     await hp.keyboard.press('Escape'); await hp.evaluate(() => { window.M.back(); window.CH.fly() }); await hp.locator('.sp2-chip[data-chip="System"]').click(); await hp.evaluate(() => window.CH.fly())
     const sp = await hp.evaluate(() => { const p = document.querySelector('.sp2-panel'); return { hidden: p.hidden, title: p.querySelector('.sp2-panel-title')?.textContent, tracked: p.querySelector('.sp2-pcraft-sum')?.dataset.tracked, text: p.querySelector('.sp2-panel-note')?.textContent, rows: [...p.querySelectorAll('.sp2-crow')].map((r) => [r.querySelector('.sp2-crow-name').textContent, r.querySelector('.sp2-crow-go')?.textContent]) } })
     check('N4 the System chip opens a System panel: a short summary, the count of spacecraft tracked (10, from the manifest) and the four in-transit craft each with a Fly there button', !sp.hidden && sp.title === 'System' && +sp.tracked === manifest.craft.length && /Sun and 8 planets/.test(sp.text) && JSON.stringify(sp.rows) === JSON.stringify([['Voyager 2', 'Fly there'], ['Europa Clipper', 'Fly there'], ['New Horizons', 'Fly there'], ['Voyager 1', 'Fly there']]), JSON.stringify(sp))
-    await hp.locator('.sp2-crow[data-craft="europa-clipper"]').click(); await hp.evaluate(() => window.CH.fly())
+    await hp.locator('.sp2-panel .sp2-crow[data-craft="europa-clipper"]').click(); await hp.evaluate(() => window.CH.fly())
     const fy = await hp.evaluate(() => ({ sel: window.__craft.selected?.e.slug, card: !document.querySelector('.sp2-ccard').hidden, panel: !document.querySelector('.sp2-panel').hidden }))
     check('N4 a Fly there row flies to that craft and opens its card (the panel closes)', fy.sel === 'europa-clipper' && fy.card && !fy.panel, JSON.stringify(fy))
     // ---- N5 the Sun

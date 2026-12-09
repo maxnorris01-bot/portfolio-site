@@ -22,7 +22,7 @@ export type CraftApi = {
   clampState: typeof ClampState
 }
 type PathPt = { t: number; p: Vec3; a: number }
-type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; path?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
+type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
 
 const BASE = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/craft/v1/'
 const AU_KM = 149597870.7, SUN_RADIUS_AU = 695700 / AU_KM
@@ -93,14 +93,14 @@ export function craft(api: CraftApi) {
   }
   /** The tabulated path (the table's own nodes, from the Hermite evaluation): for craft that are not bound to the body they are shown at (the Voyagers, New Horizons, JWST, Clipper). */
   const tablePathOf = (c: Live): PathPt[] => {
-    if (c.path) return c.path
+    if (c.tpath) return c.tpath
     const tb = c.tb, now = ms / 1000, win = stretch(tb, now, period(c.relKm, c.speed, GM[c.planet ?? 'Sun']))
     const ts = new Set<number>([win.from, win.to, now])
     for (let i = Math.ceil((win.from - tb.t0) / tb.step); i <= Math.floor((win.to - tb.t0) / tb.step); i++) ts.add(tb.t0 + i * tb.step)
     // Comet fade: bright at the craft, fading along the path behind it, and a short fading lead ahead (the direction reads from the fade).
     const alpha = (t: number) => (t <= now ? 0.1 + 0.8 * (1 - (now - t) / Math.max(1e-9, now - win.from)) ** 1.5 : 0.02 + 0.88 * Math.exp((-9 * (t - now)) / Math.max(1e-9, win.to - now)))
     c.win = win
-    return (c.path = [...ts].sort((a, b) => a - b).filter((t) => t >= win.from && t <= win.to).map((t) => ({ t, p: toWorld(c, t), a: alpha(t) })))
+    return (c.tpath = [...ts].sort((a, b) => a - b).filter((t) => t >= win.from && t <= win.to).map((t) => ({ t, p: toWorld(c, t), a: alpha(t) })))
   }
   /**
    * B3 (O2): the osculating ellipse of a bound orbiter (Parker, Solar Orbiter, Juno, MRO, BepiColombo: a planet-centred table or a Sun orbit) at this moment, from the craft's position and velocity and the central
