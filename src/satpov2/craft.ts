@@ -5,6 +5,8 @@
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
 import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { CRAFT_IMAGES, imageCredit } from './craftimages'
+import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
 import './craft.css'
@@ -197,6 +199,12 @@ export function craft(api: CraftApi) {
     x.addEventListener('click', () => deselect())
     const until = new Date(c.tb.t0 * 1000 + c.tb.step * 1000 * (c.tb.n - 1)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     const head = el('div', 'sp2-ccard-head'); head.append(h, x)
+    // A5: the picture, first in the card (16:9, its space kept by width and height), loaded only now that the card opens; a failed load removes the slot.
+    const im = CRAFT_IMAGES[e.slug]
+    if (im) {
+      const fig = el('figure', 'sp2-ccard-fig'), img = el('img', 'sp2-ccard-img'); img.src = im.file; img.alt = im.alt; img.width = 480; img.height = 270; img.loading = 'lazy'; img.decoding = 'async'
+      img.addEventListener('error', () => fig.remove()); fig.append(img, el('figcaption', 'sp2-ccard-figcap', imageCredit(im))); card!.append(fig)
+    }
     card!.append(
       head, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`),
       ...graphics(c, s),
@@ -293,7 +301,6 @@ export function craft(api: CraftApi) {
   const note = (text: string) => { noteEl = el('p', 'sp2-cnote', text); host.append(noteEl) }
 
   // ---- drawing ----
-  const diamond = (c: CanvasRenderingContext2D, x: number, y: number, a: number) => { c.beginPath(); c.moveTo(x, y - a); c.lineTo(x + a, y); c.lineTo(x, y + a); c.lineTo(x - a, y); c.closePath() }
   /** A craft is drawn only while its planet is the focused view, or while it is the selected craft (so the whole-system view shows none unless one is selected). */
   type Rect = [number, number, number, number]
   let labelRects: { slug: string; rect: Rect }[] = [], labelsOn = true, labelRule = true // DEV: labelRule false (no collision rule) is the gate's control
@@ -336,8 +343,8 @@ export function craft(api: CraftApi) {
     nameRect = null
     for (const d of drawn) {
       const sel = !!selected && d.m.includes(selected)
-      diamond(cx, d.x, d.y, HALF); cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.stroke(); cx.fillStyle = '#e4f7ff'; cx.fill()
-      if (sel) { diamond(cx, d.x, d.y, HALF + 5); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
+      drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y) // A4: the craft's class icon; a merged group is the generic one
+      if (sel) { cx.beginPath(); cx.arc(d.x, d.y, HALF + 6, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
       const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name : ''
       if (text && sel && d.m.length === 1) { const tw = cx.measureText(text).width; nameRect = [d.x + HALF + 9, d.y - 8, d.x + HALF + 9 + tw, d.y + 7] }
       if (text) { cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.fillStyle = sel ? '#ffd24a' : '#e8eefc'; cx.strokeText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4); cx.fillText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4) }
@@ -399,6 +406,6 @@ export function craft(api: CraftApi) {
   })  .catch(() => { if (!off && gl.isConnected) note('Spacecraft data unavailable.') })
 
   // DEV hook for the gates: set by the instance that is on the page (React StrictMode mounts twice in dev; the first, disposed instance must not own it).
-  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
+  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
   return { draw, tap }
 }

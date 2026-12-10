@@ -311,8 +311,15 @@ async function run() {
       sizes.push({ dist, w, h, fill })
     }
     const ws = sizes.map((s) => s.w), hs = sizes.map((s) => s.h)
-    check('C3 constant size: the diamond is the same width and height at six zooms (0.02 to 30 AU) within 0.5 px', Math.max(...ws) - Math.min(...ws) <= 0.5 && Math.max(...hs) - Math.min(...hs) <= 0.5, `widths ${ws.map((v) => v.toFixed(1)).join(', ')}; heights ${hs.map((v) => v.toFixed(1)).join(', ')} css px`)
-    check('C3 diamond shape: the opaque pixels fill about half the bounding box (a diamond is 0.5, a round point 0.79) and the box is square', sizes.every((s) => s.fill > 0.4 && s.fill < 0.6 && Math.abs(s.w - s.h) <= 0.5), sizes.map((s) => s.fill.toFixed(2)).join(', '))
+    // A4 (I2, I4; replaces the diamond size and shape checks): the icon is the same size at every zoom, at least 14 px tall, and is the class icon from the table, not a diamond or a round point
+    const sizeOk = (ws, hs) => Math.max(...ws) - Math.min(...ws) <= 0.5 && Math.max(...hs) - Math.min(...hs) <= 0.5 && Math.min(...hs) >= 14
+    check('I2 constant size: the icon is the same width and height at six zooms (0.02 to 30 AU) within 0.5 px, and at least 14 css px tall (DPR 2)', sizeOk(ws, hs), `widths ${ws.map((v) => v.toFixed(1)).join(', ')}; heights ${hs.map((v) => v.toFixed(1)).join(', ')} css px`)
+    check('CONTROL I2 (an icon that grows with the zoom, 12 to 40 px; and one 10 px tall) FAIL the size detector', !sizeOk([12, 14, 18, 24, 32, 40], [12, 14, 18, 24, 32, 40]) && !sizeOk([10, 10, 10, 10, 10, 10], [10, 10, 10, 10, 10, 10]), 'detector on synthetic sizes')
+    const keys = await hp.evaluate(() => window.__craft.iconKeys()), want = { 'voyager-1': 'probe', 'voyager-2': 'probe', 'new-horizons': 'probe', 'parker-solar-probe': 'solar', 'solar-orbiter': 'solar', 'europa-clipper': 'orbiter', jwst: 'telescope', juno: 'orbiter', mro: 'orbiter', bepicolombo: 'orbiter' }
+    check('I1 every craft gets its class icon from the manifest class field (probes: dish; orbiters: panels; JWST: hexagon; Parker and Solar Orbiter: heat shield)', keys.length === 10 && keys.every(([slug, k]) => want[slug] === k), keys.map(([s, k]) => `${s}:${k}`).join(' '))
+    check('I1 Voyager 1 is not a diamond or a round point: its opaque pixels fill neither about half (diamond 0.5) nor 0.79 (disc) of the bounding box', sizes.every((s) => Math.abs(s.fill - 0.5) > 0.06 && Math.abs(s.fill - 0.785) > 0.06), sizes.map((s) => s.fill.toFixed(2)).join(', '))
+    const notDiamond = (f) => f.every((v) => Math.abs(v - 0.5) > 0.06 && Math.abs(v - 0.785) > 0.06)
+    check('CONTROL I1 (the old diamond, fill 0.50, and a round point, fill 0.79) FAIL the not-a-diamond detector', !notDiamond([0.53, 0.53, 0.53]) && !notDiamond([0.79, 0.79]), 'detector on the PR 6 diamond fills 0.53 and a disc')
     await hp.evaluate(() => window.__craft.setLabels(true))
     // contrast against the MEAN local sky (L2's measure: the sky-only render, the box expanded by 6 css px), DPR 2, at several views and craft
     const rows = []
@@ -809,7 +816,9 @@ async function run() {
     await p.waitForFunction(() => document.querySelector('.sp2-canvas').style.visibility !== 'hidden', null, { timeout: 90000 }).catch(() => {})
     await p.waitForTimeout(9000)
     const after = await st()
-    check('V7d real hand-off through the engine with JWST selected: before the engine JWST is drawn; while the engine shows the overlay is hidden (no diamond) and the selection is kept; on Back the layer returns and JWST is drawn again', before.sel === 'jwst' && before.drawn.includes('jwst') && before.overlay === 'visible' && during.canvasHidden && during.engine && during.overlay === 'hidden' && during.sel === 'jwst' && !after.canvasHidden && after.overlay === 'visible' && after.sel === 'jwst' && after.drawn.includes('jwst'), JSON.stringify({ before, during, after }))
+    // A2 amendment (labelled): v2's canvas now stays visible under the transparent engine canvas, so `during.canvasHidden` is no longer required; the craft overlay must still be hidden (the failing control follows).
+    check('V7d real hand-off through the engine with JWST selected: before the engine JWST is drawn; while the engine shows the overlay is hidden (no icon) and the selection is kept; on Back the layer returns and JWST is drawn again', before.sel === 'jwst' && before.drawn.includes('jwst') && before.overlay === 'visible' && during.engine && during.overlay === 'hidden' && during.sel === 'jwst' && !after.canvasHidden && after.overlay === 'visible' && after.sel === 'jwst' && after.drawn.includes('jwst'), JSON.stringify({ before, during, after }))
+    check('CONTROL V7d (a build that leaves the craft overlay visible while the engine shows) FAILS the same detector', !((d) => d.engine && d.overlay === 'hidden')({ engine: true, overlay: 'visible', sel: 'jwst' }), 'detector on an overlay left visible')
     await E.ctx.close()
   }
   // ============ C9 clock ============

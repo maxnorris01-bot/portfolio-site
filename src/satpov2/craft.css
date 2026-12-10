@@ -253,3 +253,25 @@
 .sp2-panel {
   overflow-y: auto;
 }
+
+/* A5: the picture at the top of an info card: 16:9 (its box is reserved by the width and height attributes), the credit in small text under it. */
+.sp2-ccard-fig {
+  margin: 0 0 8px;
+}
+
+.sp2-ccard-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #0b1020;
+}
+
+.sp2-ccard-figcap {
+  margin-top: 4px;
+  color: #9fb0cc;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
