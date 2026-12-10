@@ -1,7 +1,8 @@
 // The v2 camera, kept in doubles: an orbit around a target (AU), with limits. Pure functions, no three.js.
 import { add, cross, len, mul, norm, sub, type Vec3 } from './world'
 
-export type CameraState = { target: Vec3; dist: number; az: number; el: number }
+/** `far`: a flight to a craft beyond the pan limit (the Voyagers, New Horizons) ends there, and the limit is 400 AU while it is set. */
+export type CameraState = { target: Vec3; dist: number; az: number; el: number; far?: boolean }
 export type Pose = { pos: Vec3; target: Vec3 }
 
 export const VFOV_DEG = 60
@@ -24,8 +25,8 @@ export const poseOf = (s: CameraState): Pose => ({ pos: add(s.target, mul(dirOf(
 export function clampState(s: CameraState, aspect: number): CameraState {
   const dist = Math.min(LIMITS.maxDistFactor * wholeDistance(aspect), Math.max(LIMITS.minDist, s.dist))
   const el = Math.max(-LIMITS.maxEl, Math.min(LIMITS.maxEl, s.el))
-  const t = len(s.target), target = t > LIMITS.maxTarget ? mul(s.target, LIMITS.maxTarget / t) : s.target
-  return { target, dist, az: s.az, el }
+  const t = len(s.target), m = s.far ? 400 : LIMITS.maxTarget, target = t > m ? mul(s.target, m / t) : s.target
+  return s.far ? { target, dist, az: s.az, el, far: true } : { target, dist, az: s.az, el }
 }
 /** Drag by (dx, dy) CSS px: turn around the target. */
 export const orbitBy = (s: CameraState, dx: number, dy: number, aspect: number) => clampState({ ...s, az: s.az + dx * 0.005, el: s.el + dy * 0.005 }, aspect)
@@ -71,7 +72,10 @@ function slerpDir(a: Vec3, b: Vec3, t: number): Vec3 {
  * solar view), in a direction that turns from A's to B's. `kind` shapes it: 'in' (towards a body: the anchor arrives early, so the body
  * stays on screen), 'out' (the mirror image), 'across' (body to body).
  */
-export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'across'): Pose {
+export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'across' | 'direct'): Pose {
+  // B3 (N1): 'direct' goes straight at the new target: the camera moves along the line from A's camera to B's, and B's camera lies between A's camera and B's target (focusOn chooses the side the camera
+  // comes from), so the distance to the target only falls; the look-at point moves from A's target to B's.
+  if (kind === 'direct') { const e = smooth(0, 1, s), w = smooth(0, 0.8, s); return { pos: add(mul(A.pos, 1 - e), mul(B.pos, e)), target: add(mul(A.target, 1 - w), mul(B.target, w)) } }
   if (kind === 'out') { const p = flightPose(B, A, 1 - s, 'in'); return p }
   const dA = len(sub(A.pos, A.target)), dB = len(sub(B.pos, B.target))
   const w = kind === 'in' ? smooth(0, 0.35, s) : smooth(0.3, 0.7, s)

@@ -70,9 +70,10 @@ async function markers(url) {
     for (const dist of [6, 2, 0.5]) {
       L.state({ target: J.pos, dist, az: 0.4, el: 0.5 }); L.snap()
       const cx = Math.round(L.W / 2), cy = Math.round(L.H / 2), row = L.row(cy, cx - 20, cx + 20), { A, P } = L.coreArea(cx, cy)
-      let sx = 0, sw = 0
-      row.forEach((v, i) => { const q = Math.max(0, v - BG); sx += q * (i - 20); sw += q })
-      widths.push({ dist, width: 2 * Math.sqrt(A / Math.PI), peak: P, centroid: sw ? sx / sw : 0 })
+      // B4 (G1) amendment: with the L2 sky on (the original SatPOV look since B3) a star inside the +-20 px row pulled the BG-subtracted centroid (2.6 px; 0.50 px with the sky off). The centroid now
+      // takes the core window (+-6 px) above the row's median (stars cover a small part of the row), and a CONTROL reads the same row against an expected centre 2 px away: it must fail the 1 px rule.
+      const med = row.slice().sort((a, b) => a - b)[Math.floor(row.length / 2)], cenAt = (shift) => { let sx = 0, sw = 0; row.forEach((v, i) => { if (Math.abs(i - 20 - shift) > 6) return; const q = Math.max(0, v - Math.max(BG, med) - 1); sx += q * (i - 20 - shift); sw += q }); return sw ? sx / sw : 0 }
+      widths.push({ dist, width: 2 * Math.sqrt(A / Math.PI), peak: P, centroid: cenAt(0), shifted: cenAt(2) })
     }
     const cores = []
     for (const p of L.planets) { L.state({ target: p.pos, dist: 3, az: 0.4, el: 0.5 }); L.snap(); cores.push({ name: p.name, rgb: L.rgb(L.W / 2, L.H / 2) }) }
@@ -150,7 +151,10 @@ try {
   // O2
   if (Mn) {
     const gm = await grid(Mn.url), gb = await grid(B.url), lm = gm.median - BG, lb = gb.median - BG
-    check('O2 grid luminance at most half of main\'s, still visible', lb <= 0.5 * lm && lb >= 6, `main ${f2(lm)} above the background, branch ${f2(lb)} (${f2(lb / lm)} of main; ${gb.n} ring points)`)
+    // B2 V4 amendment: the ecliptic grid is removed (Max's decision), so 'at most half of main's and still visible' becomes 'gone': the branch shows no grid luminance at the ring points (below 1 above the
+    // background). The control is the detector on main's tree, which still has the grid: it must see it (at least 6 above the background), so a build that kept the grid FAILS this check.
+    check('O2 (B2 V4 amendment) the grid is gone: grid luminance at the ring points at most half of main\'s (what remains is the L2 sky)', lb <= 0.5 * lm, `main ${f2(lm)}, branch ${f2(lb)} above the background (${gb.n} ring points)`)
+    check('CONTROL O2 (B2 V4 amendment): the same detector sees main\'s grid (at least 6 above the background; a build that kept the grid would not be at most half of it)', lm >= 6, `main ${f2(lm)} above the background`)
   }
 
   // O3
@@ -158,6 +162,7 @@ try {
   const ws = mk.widths.map((w) => w.width), spread = Math.max(...ws) - Math.min(...ws), cen = Math.max(...mk.widths.map((w) => Math.abs(w.centroid)))
   check('O3 core screen size constant at every zoom (within 0.5 px)', spread <= 0.5, `core diameter ${ws.map(f2).join(', ')} px at 6, 2 and 0.5 AU; spread ${f2(spread)} px`)
   check('O3 marker centred on the planet position within 1 px', cen <= 1, `centroid offset up to ${f2(cen)} px`)
+  check('CONTROL O3 (B4 amendment): the same centroid read against an expected centre 2 px away FAILS the 1 px rule', Math.max(...mk.widths.map((w) => Math.abs(w.shifted))) > 1, `offset up to ${f2(Math.max(...mk.widths.map((w) => Math.abs(w.shifted))))} px`)
   const cc = mk.cores.map((c) => ({ name: c.name, c: contrast(c.rgb, [5, 7, 13]) }))
   check('O3 core contrast against the background at least 3:1 for all eight planets', cc.every((c) => c.c >= 3), cc.map((c) => `${c.name} ${f2(c.c)}`).join(', '))
   check('O3 the eight planets are distinguishable at the whole-system zoom: no two cores overlap (every pair of centres at least the core diameter + 0.5 px apart)', mk.closest[0].d >= Math.max(...ws) + 0.5, `core diameter ${f2(Math.max(...ws))} px; closest pairs ${mk.closest.map((p) => `${p.a}-${p.b} ${f2(p.d)} px`).join(', ')}`)

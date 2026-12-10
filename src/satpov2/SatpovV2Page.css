@@ -29,10 +29,6 @@
   gap: 8px;
 }
 
-.sp2-grid[aria-pressed='false'] {
-  opacity: 0.6;
-}
-
 .sp2-label {
   position: absolute;
   top: 0;
@@ -156,11 +152,6 @@
 .sp2-bar .sp2-focus:focus-visible {
   outline: 2px solid #ffd24a;
   outline-offset: 2px;
-}
-
-.sp2-bar .sp2-grid[aria-pressed='false'] {
-  opacity: 1;
-  border-style: dashed;
 }
 
 /* PR 4b iteration 1 (P8): a two-tone focus indicator. The yellow ring alone fell to 1.3-2.6:1 over bright planets (Jupiter); a dark

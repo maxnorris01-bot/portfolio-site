@@ -1,0 +1,57 @@
+// B4 (U2, U3, U7): the Sun view at DPR 2 from the real page: limb darkening, granulation and corona measured from the pixels, plus a 1280 render for a look.
+//   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs --import ./scripts/satpov-v2-gate/craft-on.mjs scripts/satpov-v2-gate/sunshot.mjs [--root <tree>] [--png <file>] [--port n] [--control]
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+process.env.VITE_SHOW_SATPOV_V2 = 'true'
+const { createServer } = await import('vite')
+const args = process.argv.slice(2), opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d)
+const root = opt('--root', join(dirname(fileURLToPath(import.meta.url)), '..', '..')), png = opt('--png'), port = +opt('--port', '4476')
+const require = createRequire(import.meta.url), { chromium } = require(require.resolve('playwright', { paths: [process.env.PLAYWRIGHT_DIR] }))
+const dev = await createServer({ root, server: { watch: null, hmr: false, port, strictPort: true, host: '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }), p = await c.newPage()
+const reqs = []; p.on('request', (r) => reqs.push(r.url()))
+await p.goto(`http://127.0.0.1:${port}/satpov-v2?t=2026-12-06T12:00:00Z`, { waitUntil: 'load' })
+await p.waitForSelector('.sp2-chip[data-chip="Sun"]', { timeout: 90000 }); await p.waitForTimeout(2500)
+const nBefore = reqs.length
+// U5: the whole-system view (the Sun a few pixels): the mean and max colour of the 40 x 40 device pixels around the middle, where the Sun is.
+const wb = await p.locator('.sp2-view').screenshot(), whole = await p.evaluate(async (b64) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const x = cv.getContext('2d'); x.drawImage(img, 0, 0)
+  const d = x.getImageData(Math.floor(img.width / 2) - 20, Math.floor(img.height / 2) - 20, 40, 40).data; let r = 0, g = 0, b = 0, mx = 0
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; mx = Math.max(mx, d[i] + d[i + 1] + d[i + 2]) }
+  const n = d.length / 4; return { mean: [r / n, g / n, b / n].map((v) => Math.round(v * 100) / 100), maxSum: mx }
+}, wb.toString('base64'))
+console.log('WHOLE', JSON.stringify(whole))
+await p.locator('.sp2-chip[data-chip="Sun"]').click(); await p.locator('.sp2-navigate').click(); await p.waitForTimeout(7000)
+const buf = await p.locator('.sp2-view').screenshot(png ? { path: png } : {})
+const m = await p.evaluate(async (b64) => {
+  const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+  const W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H
+  const x = cv.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, W, H).data
+  const L = (i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]
+  // The Sun is the focus, so it sits at the middle of the view (the nav bar and buttons only overlay the edges).
+  const cx = W / 2, cy = H / 2
+  // Radius: the steepest drop of the azimuthally averaged radial profile (noise averages out), searched within 15 percent of the radius the pose gives (a pitch or the UI over the picture cannot pull it away).
+  const nb = Math.floor(W / 3), sum = new Float64Array(nb), cnt = new Float64Array(nb)
+  for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const k = Math.floor(Math.hypot(xx - cx, y - cy)); if (k < nb) { sum[k] += L((y * W + xx) * 4); cnt[k]++ } }
+  const r0 = (695700 / 149597870.7 / Math.hypot(...window.__craft.last.pose.pos)) * (H / 2) / Math.tan(Math.PI / 6); let rr = 0, bd = 0; for (let k = Math.floor(0.85 * r0); k < Math.floor(1.15 * r0); k++) { const dd = sum[k] / cnt[k] - sum[k + 2] / cnt[k + 2]; if (dd > bd) { bd = dd; rr = k + 1 } }
+  // The vertical edges too (the disc may be taller than the view: then those are not found and rr stands).
+  const stat = (a, b, filt) => { let n = 0, s = 0, s2 = 0; for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const r = Math.hypot(xx - cx, y - cy) / rr; if (r >= a && r < b) { const v = L((y * W + xx) * 4); n++; s += v; s2 += v * v } } const mean = s / n; return { n, mean, cv: Math.sqrt(Math.max(0, s2 / n - mean * mean)) / mean } }
+  const ring = (a, b, na) => { const q = stat(a, b); return q }
+  const out = { W, H, cx, cy, r0, rr, centre: stat(0, 0.3), limb: stat(0.9, 0.97), inner: stat(0, 0.7), c1: stat(1.02, 1.1), c2: stat(1.1, 1.2), c3: stat(1.2, 1.35), far: stat(2.6, 3.2), corner: null }
+  let n = 0, s = 0; for (let y = 4; y < 40; y++) for (let xx = 4; xx < 40; xx++) { s += L((y * W + xx) * 4); n++ } out.corner = { mean: s / n }
+  return out
+}, buf.toString('base64'))
+const r = (v) => Math.round(v * 1000) / 1000
+console.log(JSON.stringify({ W: m.W, H: m.H, cy: r(m.cy), r0: r(m.r0), rr: r(m.rr), cx: r(m.cx), centre: r(m.centre.mean), limb: r(m.limb.mean), 'limb/centre %': r((100 * m.limb.mean) / m.centre.mean), 'granulation CV % (0-0.7R)': r(100 * m.inner.cv), 'granulation CV % (0-0.3R)': r(100 * m.centre.cv), 'corona 1.02-1.1': r(m.c1.mean), 'corona 1.1-1.2': r(m.c2.mean), 'corona 1.2-1.35': r(m.c3.mean), 'ring 2.6-3.2R (n px)': [r(m.far.mean), m.far.n], corner: r(m.corner.mean), 'new requests after the click': reqs.length - nBefore }, null, 1))
+// U2 rules (B4): limb ring 0.9 to 0.97 R is 45 to 80 percent of the centre disc (0 to 0.3 R); granulation CV inside 0 to 0.7 R is 2 to 12 percent; corona above the background by a margin
+// (at least 1.5 times the mean at 2.6 to 3.2 R) at 1.02 to 1.2 R and falling outward (1.02-1.1 > 1.1-1.2 > 1.2-1.35). U1: no new requests after the click. U3: --control expects ALL of the three to fail.
+const lr = (100 * m.limb.mean) / m.centre.mean, cvp = 100 * m.inner.cv, bg = m.far.mean
+const rules = { limb: lr >= 45 && lr <= 80, granulation: cvp >= 2 && cvp <= 12, corona: m.c1.mean > 1.5 * bg && m.c2.mean > 1.5 * bg && m.c1.mean > m.c2.mean && m.c2.mean > m.c3.mean, requests: reqs.length - nBefore === 0 }
+const ctl = args.includes('--control'); let bad = 0
+for (const [k, ok] of Object.entries(rules)) { const want = ctl && k !== 'requests' ? !ok : ok; if (!want) bad++; console.log(`${want ? 'PASS' : 'FAIL'}  ${ctl && k !== 'requests' ? 'CONTROL U3 (flat disc) fails ' : 'U2 '}${k}`) }
+console.log(`${bad ? 'FAILED' : 'ALL PASSED'} (${Object.keys(rules).length - bad} of ${Object.keys(rules).length})`)
+console.log('REQUESTS', reqs.slice(nBefore).map((u) => u.replace(/^https?:\/\/[^/]+/, '')).join(' | ') || 'none')
+await browser.close(); await dev.close()

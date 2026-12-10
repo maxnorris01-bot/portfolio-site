@@ -332,7 +332,7 @@ if (mode === 'measure') {
       }
       requestAnimationFrame(step)
     }
-    document.getElementById('solar').onclick = () => run('Solar view', () => { document.querySelector('.sp2-reset').click() })
+    document.getElementById('solar').onclick = () => run('Solar view', () => { M.reset() /* B2 V4 amendment: no Reset view button */ })
     document.getElementById('jupiter').onclick = () => run('Jupiter close-up (1.5 radii)', () => { M.focusAt('Jupiter', 1.5) })
   }
 }

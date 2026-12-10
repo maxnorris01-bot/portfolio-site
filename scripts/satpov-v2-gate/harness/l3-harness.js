@@ -89,16 +89,20 @@ window.L3 = {
     }
     return { R, ramp, len, dense }
   }
+  // B4 (G3, G4) amendment: since B3 (O1) the view writes each orbit ring's opacity on every draw (the fade with the focus), so a shot that sets a ring's opacity to 0 (tails alone, own line alone) was overwritten
+  // and the rings leaked into the tail shots (stray pixels, tails measured against a ring). The shot now pins the opacity (writes ignored) for the one draw, and unpins afterwards (the view takes over again).
+  const pin = (m, val) => { if (!m.__op) m.__op = Object.getOwnPropertyDescriptor(m, 'opacity'); m.uniforms.uOpacity.value = val; Object.defineProperty(m, 'opacity', { configurable: true, get: () => val, set: () => {} }) }
+  const unpin = (m) => { if (m.__op) { Object.defineProperty(m, 'opacity', m.__op); m.__op = null; m.uniforms.uOpacity.value = 1 } }
   /** Shoot the tails alone (rings off) or the rings alone; markers, Sun, grid and globes hidden. */
   const shoot = (what) => {
     const v = L.M.view, P = v.parts
     v.setLayers({ grid: false, markers: false, sun: false, bodies: false, orbits: true })
     const ring = what === 'rings' || what === 'both' ? 1 : 0, tail = what === 'tails' || what === 'both' ? 1 : 0
-    P.orbits.forEach((o) => { o.obj.material.opacity = ring }); P.tails.forEach((t) => { t.obj.material.opacity = tail })
+    P.orbits.forEach((o) => pin(o.obj.material, ring)); P.tails.forEach((t) => { t.obj.material.opacity = tail })
     v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = ring; s.tail.obj.material.opacity = tail })
     for (const p of L.planets) { const ol = v.bodies?.ownLine?.(p.name), ot = v.bodies?.ownTail?.(p.name); if (ol) ol.obj.material.opacity = ring; if (ot) ot.mat.opacity = tail }
     const keep = v.setDimOthers; v.setDimOthers = () => {} // the mount re-applies the dimming on every draw; the shot sets its own opacities
-    L.sky(false); L.M.draw(); L.snap(); v.setDimOthers = keep; L.sky(true)
+    L.sky(false); L.M.draw(); L.snap(); v.setDimOthers = keep; L.sky(true); P.orbits.forEach((o) => unpin(o.obj.material))
   }
   /** Markers alone (rings, tails, Sun, grid, globes hidden). */
   const shootMarkers = () => { const v = L.M.view; v.setLayers({ grid: false, markers: true, sun: false, bodies: false, orbits: false }); L.sky(false); L.M.draw(); L.snap(); L.sky(true); v.setLayers({ orbits: true }) }
@@ -106,8 +110,8 @@ window.L3 = {
   const shootOwn = () => {
     const v = L.M.view, P = v.parts, keep = v.setDimOthers
     v.setLayers({ grid: false, markers: false, sun: false, bodies: false, orbits: true })
-    v.setDimOthers = (h) => { keep(h); P.orbits.forEach((o) => { o.obj.material.opacity = 0 }); P.tails.forEach((t) => { t.obj.material.opacity = 0 }); v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = 0; s.tail.obj.material.opacity = 0 }) }
-    L.sky(false); L.M.draw(); L.snap(); v.setDimOthers = keep; L.sky(true)
+    v.setDimOthers = (h) => { keep(h); P.orbits.forEach((o) => pin(o.obj.material, 0)); P.tails.forEach((t) => { t.obj.material.opacity = 0 }); v.bodies?.sats.forEach((s) => { s.line.obj.material.opacity = 0; s.tail.obj.material.opacity = 0 }) }
+    L.sky(false); L.M.draw(); L.snap(); v.setDimOthers = keep; L.sky(true); P.orbits.forEach((o) => unpin(o.obj.material))
   }
   const measure = (tr, shift = [0, 0]) => {
     const lit = (p) => peak3(p.x + shift[0], p.y + shift[1]) >= 2

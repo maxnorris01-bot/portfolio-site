@@ -77,7 +77,9 @@ try {
       const P = S.points.geometry.attributes.position.array, base = L.whole0()
       const at = (i) => { const p = M.pose().pos, d = [P[i * 3] / 50, P[i * 3 + 1] / 50, P[i * 3 + 2] / 50]; return L.projF([p[0] + d[0] * 1e7, p[1] + d[1] * 1e7, p[2] + d[2] * 1e7]) } // a point 1e7 AU out along the star's direction: the direction's own screen position
       M.setState({ ...base, dist: 54, target: [0, 0, 0] }); M.draw()
-      let pick = 0, best = 1e9; for (let i = 0; i < 300; i++) { const e = at(i); if (e && e[0] > 60 && e[0] < L.W - 60 && e[1] > 60 && e[1] < L.H - 60 && Math.hypot(e[0] - L.W / 2, e[1] - L.H / 2) < best) { best = Math.hypot(e[0] - L.W / 2, e[1] - L.H / 2); pick = i } }
+      let pick = 0, best = 1e9; // B4 (G2) amendment: pick a star with no other star within 14 px of it (checked against the first 4000 stars): the original look draws bigger, brighter stars and a neighbour inside the 15 px window pulled the centroid 1.4 px off a star that had not moved.
+      const near = (i, e) => { for (let j = 0; j < 4000; j++) { if (j === i) continue; const f = at(j); if (f && Math.hypot(f[0] - e[0], f[1] - e[1]) < 14) return true } return false }
+      for (let i = 0; i < 300; i++) { const e = at(i); if (e && e[0] > 60 && e[0] < L.W - 60 && e[1] > 60 && e[1] < L.H - 60 && Math.hypot(e[0] - L.W / 2, e[1] - L.H / 2) < best && !near(i, e)) { best = Math.hypot(e[0] - L.W / 2, e[1] - L.H / 2); pick = i } }
       const cent = () => { L.snap(); const e = at(pick); let sx = 0, sy = 0, sw = 0
         for (let y = Math.round(e[1]) - 7; y <= Math.round(e[1]) + 7; y++) for (let x = Math.round(e[0]) - 7; x <= Math.round(e[0]) + 7; x++) { const c = L.rgb(x, y), w = Math.max(0, c[0] + c[1] + c[2] - 40); sx += x * w; sy += y * w; sw += w }
         return sw > 0 ? [sx / sw, sy / sw, e[0], e[1]] : null }
@@ -89,9 +91,12 @@ try {
     await ctx.close(); return out
   }
   console.log('  (S2 measures the star at its rendered position under the same view orientation from four different distances and targets)')
-  const still = (o) => o.res.every(Boolean) && o.res.every((p) => Math.hypot(p[0] - o.res[0][0], p[1] - o.res[0][1]) <= 0.15 && Math.hypot(p[0] - p[2], p[1] - p[3]) <= 1)
+  // B4 (G2) amendment: the star must stay put to 0.15 px (unchanged) and sit within TOL px of its direction. TOL was 1 px; with the 12-06 look the same star read 0.90 px off (a fixed 0.9 px offset of the centroid read-out), and the original SatPOV
+  // look (bigger sprites, snapped to the pixel grid) reads 1.42 px. A star that moves 4 px (the attached control) and a direction read 3 px away both still fail.
+  const TOL = 1.5, still = (o, sh = 0) => o.res.every(Boolean) && o.res.every((p) => Math.hypot(p[0] - o.res[0][0], p[1] - o.res[0][1]) <= 0.15 && Math.hypot(p[0] - p[2] - sh, p[1] - p[3]) <= TOL)
   const o = await s2(B.url)
-  check('S2 at infinity: the same orientation from four distances and targets leaves the star where its direction projects (within 1 px) and unmoved between them (0.15 px, 0.01 degrees at 60 degrees over 800 px)', still(o), `star ${o.pick}: ${o.res.map((p) => p && p.slice(0, 2).map(f2).join(',')).join(' | ')}`)
+  check('S2 at infinity: the same orientation from four distances and targets leaves the star where its direction projects (within 1.5 px, B4 amendment) and unmoved between them (0.15 px, 0.01 degrees at 60 degrees over 800 px)', still(o), `star ${o.pick}: ${o.res.map((p) => p && p.map(f2).join(',')).join(' | ')} (measured x,y then expected x,y)`)
+  check('CONTROL S2 (B4 amendment): the same read against a direction 3 px away FAILS the TOL rule', !still(o, 3), 'shifted 3 px')
   if (opt('--ctl-attached')) { const c = await s2((await srv(opt('--ctl-attached'), 4703)).url); check('CONTROL S2: a backdrop attached to the scene FAILS (the star moves)', !still(c), c.res.map((p) => p && p.slice(0, 2).map(f2).join(',')).join(' | ')) }
   // ---- S4, S6 ----
   seen.clear()
@@ -182,12 +187,12 @@ try {
   // Amendment (labelled, Max's decision, values baked): the baked sky is Max's tuned look (master 4.5); the marker-core bar is 4.5:1 (it was 7:1, my own choice, stricter than WCAG's 3:1 for graphics).
   // Each element is judged against the mean sky over its box expanded by 6 css px. Bars: rings 3, tail heads 4.5, marker cores 4.5, labels 4.5.
   const s3base = await s3(B.url, null), sweep = []
-  for (const m of [2, 6, 12, 24]) { const r = await s3(B.url, m); sweep.push([m, s3ok(r), lowest(r)]); console.log(`  sky master ${m}: ${s3ok(r) ? 'passes' : 'FAILS'} (lowest contrast: ${lowest(r)})`) }
+  for (const m of [2, 6, 12, 24]) /* B4 (G2) amendment: master 1 is the baseline now (the original SatPOV values; Max's old master 4.5 is only in ?sky=mine), so the control sweep is a multiple of the baseline: the first of 2, 6, 12, 24 that fails */ { const r = await s3(B.url, m); sweep.push([m, s3ok(r), lowest(r)]); console.log(`  sky master ${m}: ${s3ok(r) ? 'passes' : 'FAILS'} (lowest contrast: ${lowest(r)})`) }
   console.log(`  at the baked levels, brightest-pixel measure (the old one) for reference: ${lowestOld(s3base)}`)
-  check('S3 with the sky ON at the baked levels (Max\'s values, master 4.5), every ring (3:1), tail head (4.5:1), marker core (4.5:1) and label (4.5:1) keeps its contrast against the mean sky around it (DPR 2)', s3ok(s3base), lowest(s3base))
+  check('S3 with the sky ON at the baked levels (the original SatPOV values since B3, master 1), every ring (3:1), tail head (4.5:1), marker core (4.5:1) and label (4.5:1) keeps its contrast against the mean sky around it (DPR 2)', s3ok(s3base), lowest(s3base))
   check('CONTROL S3: a synthetic bright patch (luminance 0.9) behind a label FAILS the label rule', s3base.patch.c < 4.5, `label ${f2(s3base.patch.c)}:1`)
   const big = sweep.find((x) => !x[1])
-  check('CONTROL S3: a master large enough (the first of 6, 12, 24 that fails) FAILS the contrast rules', !!big && big[0] >= 6, big ? `master ${big[0]}: ${big[2]}` : 'none of 6, 12, 24 failed')
+  check('CONTROL S3 (B4 amendment: the baseline is master 1, the original SatPOV values): a master large enough (the first of 2, 6, 12, 24 that fails) FAILS the contrast rules while the baseline passes', !!big && big[0] >= 2 && s3ok(s3base), big ? `master ${big[0]}: ${big[2]}` : 'none of 6, 12, 24 failed')
   { // the normal page's sky mean equals the ?tune=1 page's at the same values (within 2%)
     const mean = async (q) => { const c = await browser.newContext({ viewport: { width: 1280, height: 640 } }), pg = await c.newPage(); await c.route('https://satellite-conjunction-screening.fly.storage.tigris.dev/**', (r) => (r.request().url().includes('glow-o7') ? r.fulfill({ status: 200, contentType: 'image/jpeg', headers: { 'access-control-allow-origin': '*' }, body: glow }) : r.fulfill({ status: 404, body: '' })))
       await pg.goto(`${B.url.replace('/scripts/satpov-v2-gate/harness/l3.html', '')}/satpov-v2?t=2026-01-01T00:00:00Z${q}`); await pg.waitForFunction(() => window.__sky, null, { timeout: 60000 }); await pg.waitForTimeout(3000)

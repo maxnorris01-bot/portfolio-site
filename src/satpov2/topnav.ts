@@ -44,7 +44,7 @@ export function createTopNav(d: TopNavDeps) {
     strip.append(b)
     return b
   }
-  mkChip('System', '#8fa3c4', false)
+  mkChip('System', '#8fa3c4', true) // B3 (N4): the System chip opens a System panel (and flies to the whole-system view)
   for (const n of NAV_BODIES) mkChip(n, hex(dotColor(n)), true)
   const order = ['System', ...NAV_BODIES] as string[]
   let rov = 0
@@ -61,7 +61,7 @@ export function createTopNav(d: TopNavDeps) {
   panel.setAttribute('aria-labelledby', titleId)
   d.host.append(nav, panel)
 
-  let open: NavBody | null = null
+  let open: string | null = null
   const line = (label: string, value: string, attr: string, raw: number) => {
     const r = document.createElement('div')
     r.className = 'sp2-panel-line'
@@ -71,24 +71,29 @@ export function createTopNav(d: TopNavDeps) {
     r.append(a, b)
     return r
   }
-  const render = (name: NavBody) => {
+  const render = (name: string) => {
     panel.replaceChildren()
     const head = document.createElement('div')
     head.className = 'sp2-panel-head'
     const dot = document.createElement('span')
-    dot.className = 'sp2-dot'; dot.style.background = hex(dotColor(name)); dot.setAttribute('aria-hidden', 'true')
+    dot.className = 'sp2-dot'; dot.style.background = name === 'System' ? '#8fa3c4' : hex(dotColor(name as NavBody)); dot.setAttribute('aria-hidden', 'true')
     const h = document.createElement('h2')
     h.id = titleId; h.className = 'sp2-panel-title'; h.textContent = name
     head.append(dot, h)
     panel.append(head)
     // The action sits in the header row beside the title (the panel stays short enough to clear the credit box on a narrow view).
-    const f = bodyFacts(name, d.time)
+    if (name === 'System') {
+      const b = document.createElement('button')
+      b.type = 'button'; b.className = 'sp2-navigate sp2-showall'; b.textContent = 'Show whole system'
+      b.addEventListener('click', () => { d.reset(); close(false) }) // B4 (P2): the same flight as Back to solar system
+      head.append(b)
+      const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.textContent = `The Sun and ${NAV_BODIES.length - 1} planets, as they are at ${d.time.toISOString().slice(0, 16).replace('T', ' ')} UTC. The whole-system view fits Neptune's orbit.`; panel.append(p); return
+    }
+    const f = bodyFacts(name as NavBody, d.time)
     if (f.sunAU !== null) panel.append(line('Distance from the Sun', `${fmt(f.sunAU, 3)} AU`, 'sunAu', f.sunAU))
     if (f.earthAU !== null) panel.append(line('Distance from the Earth', `${fmt(f.earthAU, 3)} AU`, 'earthAu', f.earthAU))
     if (f.periodDays !== null) panel.append(line('Orbital period', `${fmt(f.periodDays, 1)} days (${fmt(f.periodYears!, 2)} years)`, 'periodDays', f.periodDays))
-    if (name === 'Sun') {
-      const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.textContent = 'Flying to the Sun is not available yet.'; panel.append(p)
-    } else if (d.getFocused() === name) {
+    if (d.getFocused() === name) {
       const p = document.createElement('span'); p.className = 'sp2-panel-note sp2-panel-viewing'; p.dataset.viewing = 'true'; p.textContent = "You're viewing this body"; head.append(p)
     } else {
       const b = document.createElement('button')
@@ -111,6 +116,7 @@ export function createTopNav(d: TopNavDeps) {
       const crosses = btns.some((b) => b.right - hr.left > left && b.left - hr.left < left + w)
       panel.style.top = `${crosses ? belowBar : nav.offsetHeight + 4}px`
     }
+    panel.style.maxHeight = `${Math.max(120, d.host.clientHeight - (parseFloat(panel.style.top) || 0) - 8)}px` // a tall panel (the System panel) scrolls inside the view
   }
   const reveal = (name: string) => {
     const c = chips.get(name)!, s = strip
@@ -124,7 +130,7 @@ export function createTopNav(d: TopNavDeps) {
     open = null; panel.hidden = true
     if (returnFocus) c.focus()
   }
-  function show(name: NavBody, fromKeyboard: boolean) {
+  function show(name: string, fromKeyboard: boolean) {
     if (open) close(false)
     open = name
     const c = chips.get(name)!
@@ -135,9 +141,8 @@ export function createTopNav(d: TopNavDeps) {
   chips.forEach((c, label) => {
     c.addEventListener('focus', () => setRov(order.indexOf(label)))
     c.addEventListener('click', (e) => {
-      if (label === 'System') { close(false); d.reset(); return }
       if (open === label) close(false)
-      else show(label as NavBody, e.detail === 0) // a keyboard activation (Enter, Space) has detail 0
+      else show(label, e.detail === 0) // a keyboard activation (Enter, Space) has detail 0
     })
   })
   strip.addEventListener('keydown', (e) => {

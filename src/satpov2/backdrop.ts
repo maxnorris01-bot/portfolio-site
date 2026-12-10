@@ -3,9 +3,11 @@
 // flight changes a star's direction. Lazy: the page loads this file after it is up, and without the data it simply stays on the plain dark sky.
 import * as THREE from 'three'
 import { MakeTime, RotateVector, Rotation_EQJ_ECL, Vector } from 'astronomy-engine'
-import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows } from '../globe/glow'
-import { readStarCatalog, starColor } from '../globe/stars'
+import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows, glowGain } from '../globe/glow'
+import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
+import { readStarCatalog, starColor, starUniforms, wideLimitWeight } from '../globe/stars'
 import type { Settings } from './settings'
+import { attachSun } from './sun'
 import type { SolarView } from './view'
 
 export const STAR_CAP = { desktop: 150000, phone: 50000 }
@@ -18,6 +20,13 @@ const E = [img(1, 0, 0), img(0, 1, 0), img(0, 0, 1)]
 export const toScene = (x: number, y: number, z: number): [number, number, number] => [x * E[0][0] + y * E[1][0] + z * E[2][0], x * E[0][1] + y * E[1][1] + z * E[2][1], x * E[0][2] + y * E[1][2] + z * E[2][2]]
 const sceneToEq = new THREE.Matrix3().set(E[0][0], E[0][1], E[0][2], E[1][0], E[1][1], E[1][2], E[2][0], E[2][1], E[2][2]) // transpose of the above: scene -> equatorial
 
+// B3 (S2): the star look is the original SatPOV tab's (src/globe/space.ts shader and stars.ts rules, copied here so this chunk does not import the whole engine): limiting magnitude from the
+// field of view (6.5 at 60 degrees, plus 3.5 at wide fields), size and alpha by magnitude above it, a Gaussian point, 1.5 px minimum. The glow uses the original's gain 0.2, saturation 0.6, gamma 1.35,
+// scaled by glowGain(fov). TEMPORARY, for removal in PR 10: in dev, ?sky=mine restores Max's 2026-12-06 look (the old per-star size and alpha, master 4.5, cap 0.03, size 1.35, glow 0.07, saturation 0.5).
+const MINE = import.meta.env.DEV && new URLSearchParams(location.search).get('sky') === 'mine'
+export const MINE_LOOK = { glow: 0.07, cap: 0.03, size: 1.35, bright: 1, master: 4.5, sat: 0.5 }
+const STAR_V2 = 'attribute float aMag; attribute vec3 aCol; uniform float limitMag; uniform float grow; uniform float narrow; uniform float dim; uniform float bright; uniform float sizeMul; uniform float pixelRatio; varying vec3 vC; varying float vA;\nvoid main(){ float above=limitMag-aMag; if(above<=0.0){ gl_Position=vec4(2.0,2.0,2.0,1.0); gl_PointSize=0.0; return; } float sizePx=min(9.0,(1.2+0.55*above)*grow); float fadeIn=min(1.0,above/1.5); vA=min(1.0,(0.35+0.15*above)*fadeIn)*narrow*dim*bright; vC=aCol; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_PointSize=max(1.5,sizePx*sizeMul*pixelRatio); }'
+const STAR_F2 = 'varying vec3 vC; varying float vA;\nvoid main(){ vec2 c=gl_PointCoord-0.5; float a=exp(-dot(c,c)*18.0); gl_FragColor=vec4(vC,vA*a);\n#include <colorspace_fragment>\n}'
 const STAR_V = 'uniform float uScale; attribute float aSize; attribute float aAlpha; attribute vec3 aCol; varying vec4 vC;\nvoid main(){ vC=vec4(aCol,aAlpha); gl_PointSize=aSize*uScale; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
 const STAR_F = 'uniform float uGain; varying vec4 vC;\nvoid main(){ float d=length(gl_PointCoord-0.5)*2.0; float a=vC.a*uGain*(1.0-smoothstep(0.35,1.0,d)); if(a<=0.002) discard; gl_FragColor=vec4(vC.rgb,a);\n#include <colorspace_fragment>\n}'
 const GLOW_V = 'varying vec3 vDir; void main(){ vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
@@ -28,6 +37,7 @@ async function get(url: string, init?: RequestInit) { // at most two attempts pe
 }
 
 export async function sky(view: SolarView, host: HTMLElement, redraw: () => void, settings: Settings) {
+  view.setSunLook(attachSun) // B4 (U1): the Sun's procedural surface rides in this lazy chunk
   try {
     const [hip, atlas] = await Promise.all([
       get('/data/stars/hipparcos.bin').then((r) => r.arrayBuffer()),
@@ -46,8 +56,8 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
       size[i] = 1 + 2 * Math.min(1, Math.max(0, (5 - m) / 4)); alpha[i] = 0.45 * Math.min(1, Math.max(0.1, 0.9 * Math.pow(10, -0.2 * (m - 1))))
     }
     const sg = new THREE.BufferGeometry()
-    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); sg.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1)); sg.setAttribute('aCol', new THREE.BufferAttribute(col, 3))
-    const sm = new THREE.ShaderMaterial({ uniforms: { uScale: { value: 1 }, uGain: { value: 1 } }, vertexShader: STAR_V, fragmentShader: STAR_F, transparent: true, depthTest: false, depthWrite: false })
+    sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('aSize', new THREE.BufferAttribute(size, 1)); sg.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1)); sg.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); sg.setAttribute('aMag', new THREE.BufferAttribute(Float32Array.from(cat.mag.subarray(0, cap)), 1))
+    const sm = new THREE.ShaderMaterial({ uniforms: { uScale: { value: 1 }, uGain: { value: 1 }, limitMag: { value: 6.5 }, grow: { value: 1 }, narrow: { value: 1 }, dim: { value: 1 }, bright: { value: 1 }, sizeMul: { value: 1 }, pixelRatio: { value: 1 } }, vertexShader: MINE ? STAR_V : STAR_V2, fragmentShader: MINE ? STAR_F : STAR_F2, transparent: true, depthTest: false, depthWrite: false })
     const points = new THREE.Points(sg, sm); points.frustumCulled = false
     // glow: a longitude-latitude map built in slices
     const gdat = new Uint8Array(GW * GH * 4)
@@ -68,10 +78,17 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         credit.hidden = off
         if (off) return
         bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion); bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
-        // Tuning-only levels (the dev panel adds them; settings.ts does not carry them): master brightness, glow gamma and saturation, phone dim.
-        const x = b as unknown as Record<string, number | undefined>, m = (x.master ?? 4.5) * (phone ? x.phoneDim ?? 1 : 1), dim = (1 - (1 - g) * (1 - b.dim)) * m
-        sm.uniforms.uScale.value = b.size * renderer.getPixelRatio(); sm.uniforms.uGain.value = b.bright * dim
-        gm.uniforms.gain.value = b.glow * dim; gm.uniforms.cap.value = b.cap * dim; gm.uniforms.gam.value = x.gamma ?? 1.35; gm.uniforms.sat.value = x.sat ?? 0.5
+        const dimV = 1 - (1 - g) * (1 - b.dim) // the focused dim (v2's own; the original dims only for the Earth in view)
+        if (MINE) {
+          // Tuning-only levels (the dev panel adds them; settings.ts does not carry them): master brightness, glow gamma and saturation, phone dim.
+          const x = b as unknown as Record<string, number | undefined>, m = (x.master ?? MINE_LOOK.master) * (phone ? x.phoneDim ?? 1 : 1), dim = dimV * m
+          sm.uniforms.uScale.value = MINE_LOOK.size * renderer.getPixelRatio(); sm.uniforms.uGain.value = MINE_LOOK.bright * dim
+          gm.uniforms.gain.value = MINE_LOOK.glow * dim; gm.uniforms.cap.value = MINE_LOOK.cap * dim; gm.uniforms.gam.value = x.gamma ?? 1.35; gm.uniforms.sat.value = x.sat ?? MINE_LOOK.sat
+        } else {
+          const x = b as unknown as Record<string, number | undefined>, u = starUniforms(camera.fov), m = x.master ?? 1
+          Object.assign(sm.uniforms, { limitMag: { value: u.limitMag + STAR_LOOK_DEFAULT.limitOffset * wideLimitWeight(camera.fov) }, grow: { value: u.grow }, narrow: { value: u.narrow }, dim: { value: dimV * m }, bright: { value: b.bright }, sizeMul: { value: b.size }, pixelRatio: { value: renderer.getPixelRatio() } })
+          gm.uniforms.gain.value = b.glow * glowGain(camera.fov) * dimV * m; gm.uniforms.cap.value = b.cap; gm.uniforms.gam.value = x.gamma ?? GLOW_DEFAULT.gamma; gm.uniforms.sat.value = x.sat ?? GLOW_DEFAULT.saturation
+        }
         sphere.position.copy(bcam.position); points.visible = true
         renderer.render(scene, bcam)
       },

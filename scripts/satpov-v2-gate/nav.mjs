@@ -99,14 +99,15 @@ try {
     await page.evaluate(() => window.NH.fly()); await page.waitForTimeout(body === 'Earth' ? 1500 : 3500); await page.evaluate(() => window.NH.fly())
     const st = await page.evaluate(() => window.NH.state()); const viewing = mode === 'chips' ? await (async () => { await chip(page, body).click(); return page.evaluate(() => ({ note: document.querySelector('.sp2-panel-note')?.textContent, button: !!document.querySelector('.sp2-navigate') })) })() : null
     let sysState = null
-    if (mode === 'chips') { await chip(page, 'System').click(); sysState = await page.evaluate(() => window.NH.state()) } else { await page.click('.sp2-reset'); sysState = await page.evaluate(() => window.NH.state()) }
+    if (mode === 'chips') { await chip(page, 'System').click(); await page.locator('.sp2-showall').click(); await page.evaluate(() => window.NH.fly()); sysState = await page.evaluate(() => window.NH.state()) } else { await page.evaluate(() => window.M.reset()); sysState = await page.evaluate(() => window.NH.state()) } // B4: the chip opens the panel; its Show whole system flies, so the flight is stepped to its end
     await ctx.close(); return { st, viewing, sysState }
   }
   for (const body of ['Mars', 'Jupiter', 'Earth']) {
     const c = await drive('chips', body), s = await drive('select', body)
     check(`N3/N7 Navigate here (${body}) matches the drop-down: pose, focus, credit, hand-off`, c.st.pose === s.st.pose && c.st.focus === s.st.focus && c.st.credit === s.st.credit && c.st.earthShown === s.st.earthShown && c.st.handoffs === s.st.handoffs && c.st.focus !== 'null', `focus ${c.st.focus?.slice(0, 40)}; credit ${(c.st.credit || 'none').slice(0, 40)}; globe ${c.st.earthShown}/${s.st.earthShown}`)
     check(`N3 already focused: "You're viewing this body", no button (${body})`, c.viewing?.note === "You're viewing this body" && c.viewing.button === false)
-    check(`N2/N7 System resets like the drop-down's Reset (${body})`, c.sysState.pose === s.sysState.pose && c.sysState.focus === s.sysState.focus && c.sysState.focus === 'null')
+    check(`N2/N7 System resets like the drop-down mode's reset (${body}) (B2 V4 amendment: no Reset view button, the drop-down mode's reset is M.reset(); B4: through the panel's Show whole system and a stepped flight)`, c.sysState.pose === s.sysState.pose && c.sysState.focus === s.sysState.focus && c.sysState.focus === 'null')
+    check(`CONTROL N2/N7 (B2 V4 amendment) (${body}): before the reset the view was NOT the whole-system view (the reset check can fail)`, c.st.pose !== c.sysState.pose || c.st.focus !== 'null')
   }
   // controls that must fail
   const ctl = await newPage(`${base}${HARN}?t=${T}`, { width: 1280, height: 720 }); const cp = ctl.page; await cp.waitForFunction(() => window.NH?.ready, null, { timeout: 60000 })
@@ -140,7 +141,7 @@ try {
       const bg = rgb(getComputedStyle(p).backgroundColor), a = bg[3] ?? 1, worst = [0, 1, 2].map((i) => bg[i] * a + 255 * (1 - a)), cont = (fg) => { const l1 = lum(rgb(fg)), l2 = lum(worst); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) }
       const texts = [...p.querySelectorAll('.sp2-panel-title, .sp2-panel-line, .sp2-panel-value')].map((e) => cont(getComputedStyle(e).color))
       return { inside: pr.l >= host.l - 0.5 && pr.r <= host.r + 0.5 && pr.t >= host.t - 0.5 && pr.b <= host.b + 0.5, credit: hit(pr, cr), bar: btns.some((b) => hit(pr, b)), width: pr.r - pr.l, hostW: document.querySelector('.sp2-view').clientWidth, left: pr.l - host.l - document.querySelector('.sp2-view').clientLeft, rects: JSON.stringify({ panel: pr, credit: cr }), underChip: pr.t >= chipR.b - 0.5, chipVisible: chipR.l >= strip.l - 1 && chipR.r <= strip.r + 1, minContrast: Math.min(...texts), top: pr.t - host.t } })
-    check(`N5/N6 ${w}: the panel is inside the view and overlaps neither the credit box nor the Back, Reset and Grid row`, g.inside && !g.credit && !g.bar, `inside ${g.inside}, credit overlap ${g.credit}, buttons overlap ${g.bar}${g.credit || g.bar ? ' ' + g.rects : ''}`)
+    check(`N5/N6 ${w}: the panel is inside the view and overlaps neither the credit box nor the Back, Show moons and Find spacecraft buttons (B2 V4 amendment: Reset and Grid are gone)`, g.inside && !g.credit && !g.bar, `inside ${g.inside}, credit overlap ${g.credit}, buttons overlap ${g.bar}${g.credit || g.bar ? ' ' + g.rects : ''}`)
     if (w < 600) check(`N5 ${w}: the card spans the width minus 8 px margins`, Math.abs(g.width - (g.hostW - 16)) <= 1 && Math.abs(g.left - 8) <= 1, `width ${g.width.toFixed(0)} of ${g.hostW.toFixed(0)}, left ${g.left.toFixed(0)}`)
     else check(`N5 ${w}: the panel sits under its chip`, g.underChip)
     check(`N5 ${w}: the opened chip is in view in the strip`, g.chipVisible)

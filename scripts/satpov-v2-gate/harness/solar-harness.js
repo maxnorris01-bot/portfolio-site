@@ -133,15 +133,17 @@ function v2(sabotage) {
 }
 
 // ---- V1 ----
+/** B2 V4 amendment: a view has no grid (no gridNormal). */
+const gridGone = (v) => typeof v.gridNormal === 'undefined'
 function v1() {
-  const view = viewOf(computeWorld(time))
+  const view = viewOf(computeWorld(time)), view0 = view
   const pos = Object.fromEntries(view.world.planets.map((p) => { const t = truePos(p.name, time); return [p.name, Math.max(...p.pos.map((x, i) => Math.abs(x - t[i])))] }))
   const e0 = A.HelioVector(A.Body.Earth, time), e1 = A.HelioVector(A.Body.Earth, new Date(time.getTime() + 91.3 * 86400000))
   const nEq = cross([e0.x, e0.y, e0.z], [e1.x, e1.y, e1.z]), r = A.RotateVector(ROT, new A.Vector(nEq[0], nEq[1], nEq[2], A.MakeTime(time))), pole = norm([r.x, r.z, -r.y])
-  const g = view.gridNormal(), ang = Math.acos(Math.min(1, dot(norm(g), pole))) / D2R
+  void pole // B2 V4 amendment: the ecliptic grid is removed, so there is no grid normal to compare with the pole; the check is now that the view has none
   view.dispose()
   const worst = Math.max(...Object.values(pos))
-  return { worstAU: worst, perPlanet: pos, gridPoleDeg: ang, pass: worst <= 1e-9 && ang <= 0.01 }
+  return { worstAU: worst, perPlanet: pos, gridPoleDeg: null, gridRemoved: gridGone(view0), pass: worst <= 1e-9 && gridGone(view0) }
 }
 
 // ---- V3 ----
@@ -243,22 +245,15 @@ function v4(shift = [0, 0]) {
 }
 
 // ---- V5 ----
-function v5() {
-  const view = viewOf(computeWorld(time)); only(view, { grid: true })
+/** B2 V4 amendment (was: grid stray pixels): with every other layer off the whole-system views must be dark (0 lit pixels), because the grid is gone. `layers` is the control: orbits on must light pixels. */
+function v5(layers = {}) {
+  const view = viewOf(computeWorld(time)); only(view, layers)
   const out = []
   for (const dist of [wholeDist(W / H), 3]) for (const el of [0, 0.1, 0.5, 10, 35, 80]) {
     const pose = orbitPose([0, 0, 0], dist, 20, el); view.render(pose)
-    const px = readAll(measure.gl), mask = new Uint8Array(W * H)
-    for (const r of RINGS) {
-      let prev = null
-      for (let i = 0; i <= 2048; i++) {
-        const a = (i / 2048) * 2 * Math.PI, s = proj(pose, [r * Math.cos(a), 0, r * Math.sin(a)])
-        if (s && prev) stamp(mask, prev, s)
-        prev = s
-      }
-    }
+    const px = readAll(measure.gl)
     let litN = 0, stray = 0
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (lit(px.at(x, y))) { litN++; if (!mask[y * W + x]) stray++ }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (lit(px.at(x, y))) { litN++; stray++ }
     out.push({ dist: +dist.toFixed(2), el, lit: litN, stray })
   }
   view.dispose()
@@ -278,7 +273,7 @@ function stamp(mask, a, b) {
 // ---- modes ----
 if (mode === 'measure') {
   setupMeasure()
-  window.H = { v1, v2, v3, v4, v5, time: time.toISOString() }
+  window.H = { v1, v2, v3, v4, v5, gridGone, time: time.toISOString() }
 } else {
   if (mode === 'fps') document.body.classList.add('fps')
   const host = document.getElementById('host')
@@ -291,6 +286,7 @@ if (mode === 'measure') {
     truePos: (n) => truePos(n, time),
     whole: () => ({ target: [0, 0, 0], dist: wholeDist(M.size.w / M.size.h), az: 20 * D2R, el: 35 * D2R }),
     wholeDist: () => wholeDist(M.size.w / M.size.h),
+    /** B2 V4 amendment: lit pixels with every layer but the Sun's and orbits' off (no grid, so 0 on a view of nothing but the clear colour). */
     gridLit: () => { M.view.setLayers({ orbits: false, markers: false, sun: false }); M.draw(); const gl = renderer.getContext(), px = readAll(gl, gl.drawingBufferWidth, gl.drawingBufferHeight); let n = 0; for (let y = 0; y < px.h; y++) for (let x = 0; x < px.w; x++) if (lit(px.at(x, y))) n++; M.view.setLayers({ orbits: true, markers: true, sun: true }); M.draw(); return n },
   }
   if (mode === 'fps') {

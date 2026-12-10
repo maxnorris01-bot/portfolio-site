@@ -20,7 +20,7 @@ export const DEFAULTS: Settings = {
   inner: { thick: 1.2, bright: 1 }, outer: { thick: 2, bright: 1.3 }, markerInner: 1.3, markerOuter: 1, sunSize: 2.45, sunBright: 1,
   tail: { Jupiter: { size: 1.2, bright: 1.1 }, Saturn: { size: 1.3, bright: 1.05 }, Uranus: { size: 1.1, bright: 1.45 }, Neptune: { size: 1.7, bright: 1.35 } },
   tailWidth: 1, tailLength: 2, chip: { scale: 1.15, font: 15, align: 'center' },
-  backdrop: { glow: 0.07, cap: 0.03, size: 1.35, bright: 1, dim: 0.35 },
+  backdrop: { glow: 0.2, cap: 1, size: 1, bright: 1.1, dim: 0.35 }, // B3 (S2): the original SatPOV tab's look (glow gain 0.2, star size 1, brightness 1.1); dim 0.35 is v2's own (focused view)
 }
 export const settings: Settings = JSON.parse(JSON.stringify(DEFAULTS))
 const listeners = new Set<() => void>()
