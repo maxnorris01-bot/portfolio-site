@@ -4,7 +4,7 @@
 // drawn once per frame on a 2D overlay through the same pose and field of view as the planet markers. No craft is placed in the solar, planet or Moon frames, so a frame
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
-import { CHIP_ORDER, GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
 import './craft.css'
@@ -17,6 +17,8 @@ export type CraftApi = {
   /** Fly to a body and focus it (the mount's focusOn). */
   focusOn: (name: string) => void
   request: () => void
+  /** Fly back to the whole-system view (the mount's Back). */
+  back: () => void
   /** The mount's own camera functions, passed in so this chunk imports nothing from the page chunk (as backdrop.ts is passed `settings`). */
   project: typeof Project
   clampState: typeof ClampState
@@ -192,7 +194,7 @@ export function craft(api: CraftApi) {
     const h = el('h2', 'sp2-ccard-title', e.name); h.id = 'sp2-ccard-title'; h.tabIndex = -1
     const row = (label: string, value: string, attr?: string, raw?: number) => { const r = el('div', 'sp2-ccard-line'); if (attr) r.dataset[attr] = String(raw); r.append(el('span', '', label), el('span', 'sp2-ccard-value', value)); return r }
     const x = el('button', 'sp2-ccard-x', 'Deselect'); x.type = 'button'
-    x.addEventListener('click', () => select(null, true))
+    x.addEventListener('click', () => deselect())
     const until = new Date(c.tb.t0 * 1000 + c.tb.step * 1000 * (c.tb.n - 1)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     const head = el('div', 'sp2-ccard-head'); head.append(h, x)
     card!.append(
@@ -213,6 +215,8 @@ export function craft(api: CraftApi) {
     api.request()
   }
 
+  /** B5 (B3): Deselect (the card's button, Esc). With a planet focus (Juno at Jupiter) it only deselects; a craft in deep space (no focus) also flies back to the whole-system view, the same flight as Back. */
+  const deselect = () => { select(null, true); if (!lastFocused && backOnDeselect) api.back() }
   /** Fly to a craft: an orbiter to its planet (the planet flight), the rest by the free camera, 0.05 AU or 5% of the Sun distance away, from the side the camera is on. */
   const goTo = (c: Live) => {
     if (c.planet) return api.focusOn(c.planet)
@@ -273,17 +277,11 @@ export function craft(api: CraftApi) {
     if (!name) return
     const box = el('div', 'sp2-pcraft')
     if (name === 'System') {
-      // B4 (P3): every tracked craft, grouped by where it is (manifest data), each with its status and a Fly there cue.
-      box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft'))
-      const sum = el('p', 'sp2-pcraft-sum', `${live.length} spacecraft tracked`); sum.dataset.tracked = String(live.length); box.append(sum)
-      for (const chip of ['System', ...CHIP_ORDER.filter((c) => c !== 'System')]) {
-        const grp = live.filter((c) => c.chip === chip).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
-        if (!grp.length) continue
-        const g = el('div', 'sp2-pgroup'); g.dataset.group = chip
-        g.append(el('h4', 'sp2-pgroup-h', chip === 'System' ? 'In transit' : chip))
-        for (const c of grp) { const r = rowBtn(c); r.append(el('span', 'sp2-crow-go', 'Fly there')); g.append(r) }
-        box.append(g)
-      }
+      // B5 (S1, S2): only the craft in transit (not at a planet or the Sun), from the manifest's own fields; the count is the number of rows listed.
+      const grp = live.filter((c) => c.chip === 'System').sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
+      box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft in transit'))
+      const sum = el('p', 'sp2-pcraft-sum', `${grp.length} in transit`); sum.dataset.tracked = String(grp.length); box.append(sum)
+      for (const c of grp) { const r = rowBtn(c); r.append(el('span', 'sp2-crow-go', 'Fly there')); box.append(r) }
     } else {
       const mine = live.filter((c) => c.chip === name).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
       box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft'))
@@ -297,6 +295,9 @@ export function craft(api: CraftApi) {
   // ---- drawing ----
   const diamond = (c: CanvasRenderingContext2D, x: number, y: number, a: number) => { c.beginPath(); c.moveTo(x, y - a); c.lineTo(x + a, y); c.lineTo(x, y + a); c.lineTo(x - a, y); c.closePath() }
   /** A craft is drawn only while its planet is the focused view, or while it is the selected craft (so the whole-system view shows none unless one is selected). */
+  type Rect = [number, number, number, number]
+  let labelRects: { slug: string; rect: Rect }[] = [], labelsOn = true, labelRule = true // DEV: labelRule false (no collision rule) is the gate's control
+  let lastFocused: string | undefined, backOnDeselect = true // the focus of the last frame; DEV: backOnDeselect false is the B4 behaviour (the gate's control)
   let showAll = false // DEV only (the gate's control and geometry checks)
   let pinned: string | null = null // 'Show spacecraft' in the Sun view keeps the Sun's craft drawn after the camera leaves the Sun's focus
   const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && c.chip === focused) || (!!pinned && c.chip === pinned))
@@ -304,6 +305,7 @@ export function craft(api: CraftApi) {
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
   function draw(pose: Pose, w: number, h: number, focused?: string) {
     last = { pose, w, h }
+    lastFocused = focused
     if (!cv || !cx) return
     if (focused && selected && selected.chip !== focused) select(null) // a new focus planet clears the selection unless it is the craft's own home
     if (pinned && ((focused && focused !== pinned) || (!focused && len(pose.pos) > 20))) pinned = null // another planet, or back at the whole-system view
@@ -340,6 +342,22 @@ export function craft(api: CraftApi) {
       if (text && sel && d.m.length === 1) { const tw = cx.measureText(text).width; nameRect = [d.x + HALF + 9, d.y - 8, d.x + HALF + 9 + tw, d.y + 7] }
       if (text) { cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.fillStyle = sel ? '#ffd24a' : '#e8eefc'; cx.strokeText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4); cx.fillText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4) }
     }
+    // B5 (L1, L2): every other visible craft shows its name beside its marker, unless the label would overlap something. Priority: the selected craft's name (drawn above), then the planet names (DOM),
+    // then the other craft names in marker order. Hidden when it would cross a marker, the chip bar, a button, a panel or card, the view's edge, or an earlier label.
+    labelRects = []
+    if (labelsOn) {
+      const hr = host.getBoundingClientRect(), box = (e: Element): Rect => { const r = e.getBoundingClientRect(); return [r.left - hr.left, r.top - hr.top, r.right - hr.left, r.bottom - hr.top] }
+      const solid: Rect[] = [...host.querySelectorAll('.sp2-bar > :not([hidden]), .sp2-panel:not([hidden]), .sp2-ccard:not([hidden]), .sp2-clist:not([hidden]), .sp2-time, .sp2-pname:not([hidden])')].map(box)
+      for (const d of drawn) solid.push([d.x - HALF - 2, d.y - HALF - 2, d.x + HALF + 2, d.y + HALF + 2])
+      if (nameRect) solid.push([nameRect[0] - 2, nameRect[1] - 1, nameRect[2] + 2, nameRect[3] + 1])
+      for (const d of drawn) {
+        if (d.m.length !== 1 || d.m[0] === selected) continue
+        const text = d.m[0].e.name, x = d.x + HALF + 5, tw = cx.measureText(text).width, r: Rect = [x - 1, d.y - 8, x + tw + 2, d.y + 8]
+        if (labelRule && (r[0] < 0 || r[2] > w || r[1] < top || r[3] > h || solid.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]))) continue
+        cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.strokeText(text, x, d.y + 4); cx.fillStyle = '#e8eefc'; cx.fillText(text, x, d.y + 4)
+        solid.push(r); labelRects.push({ slug: d.m[0].e.slug, rect: r })
+      }
+    }
     cx.restore()
     // L2: a planet's name that would sit under the selected craft's name is hidden (the planet and its marker stay).
     if (nudge || !nameRect) { const hr = host.getBoundingClientRect(); for (const e of host.querySelectorAll<HTMLElement>('.sp2-pname')) { e.style.visibility = ''; if (!nameRect || !nudge || e.hidden) continue; const r = e.getBoundingClientRect(), x0 = r.left - hr.left, x1 = r.right - hr.left, y0 = r.top - hr.top, y1 = r.bottom - hr.top; if (x0 < nameRect[2] && x1 > nameRect[0] && y0 < nameRect[3] && y1 > nameRect[1]) e.style.visibility = 'hidden' } }
@@ -362,7 +380,7 @@ export function craft(api: CraftApi) {
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return // the nav panel's own Esc (it prevents default) is not also a Deselect
-    if (card && !card.hidden) { e.preventDefault(); select(null, true) } else if (listOpen) { e.preventDefault(); listOpen = false; sync(); findBtn?.focus() }
+    if (card && !card.hidden) { e.preventDefault(); deselect() } else if (listOpen) { e.preventDefault(); listOpen = false; sync(); findBtn?.focus() }
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync())
   const stop = () => { off = true; document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove() }
@@ -381,6 +399,6 @@ export function craft(api: CraftApi) {
   })  .catch(() => { if (!off && gl.isConnected) note('Spacecraft data unavailable.') })
 
   // DEV hook for the gates: set by the instance that is on the page (React StrictMode mounts twice in dev; the first, disposed instance must not own it).
-  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
+  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
   return { draw, tap }
 }

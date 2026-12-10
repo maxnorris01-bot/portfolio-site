@@ -83,7 +83,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const names = createLabels(host, targets.map(named), targets.map(named))
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
   let focus: FocusState | null = null
-  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across' | 'direct'; t0: number; end: () => void; body?: string; fromBody?: string; dur?: number; moons?: 'show' | 'hide' } | null = null
+  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across' | 'direct'; t0: number; end: () => void; body?: string; fromBody?: string; dur?: number; moons?: 'show' | 'hide'; home?: boolean } | null = null
   // PR 4: the Earth hand-off (the engine mounts once, the first time Earth is chosen).
   const satLabel = document.createElement('div')
   satLabel.className = 'sp2-satlabel'
@@ -134,8 +134,11 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   let moonsShown = false, elBefore = 0 // M8: the toggle, and the elevation to restore on Hide moons
   /** The planet in focus, or flown to (not one being left): the craft layer shows that planet's craft. */
   const focusedBody = () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined)
+  /** B5 (B1): Back is visible whenever the camera is not at the whole-system view (a focus, a flight that is not on its way home, or a free camera away from home), hidden at home and on the way home. */
+  const atHome = () => { const w0 = wholeSystem(aspect()); return !focus && !flight && state.dist === w0.dist && state.az === w0.az && state.el === w0.el && !len(state.target) }
+  const syncBack = () => { backBtn.hidden = !(focus || (flight ? flight.kind !== 'out' && !flight.home : !atHome())) }
   const syncUi = () => {
-    backBtn.hidden = !(focus || (flight && flight.kind !== 'out'))
+    syncBack()
     focusSel.value = focus ? focus.body : ''
     const mb = focusedBody()
     moonsBtn.hidden = mb !== 'Earth' && mb !== 'Jupiter'
@@ -154,6 +157,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     frame = 0
     let more = false
     if (flight && now() - flight.t0 >= (flight.dur ?? FLIGHT_MS)) { const f = flight; flight = null; f.end(); syncUi() } else if (flight) more = true
+    syncBack()
     const pose = currentPose()
     // PR 4: near Earth (when it is the focus or the destination) v2 eases to the engine's 40 degree view and drops its lines.
     const rE = rAU('Earth'), dE = len(sub(pose.pos, centre('Earth'))) / rE, near = earthBound()
@@ -204,7 +208,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const from = currentPose(); const kind = focus || (flight && flight.kind !== 'out') ? 'direct' : 'in'
     focus = null; flight = { from, to: poseOf(s), kind, t0: now(), end: () => { state = s } }; syncUi(); request()
   }
-  void import('./craft').then((m) => { craft = m.craft({ host, view, fly, focusOn, request, project, clampState }) })
+  void import('./craft').then((m) => { craft = m.craft({ host, view, fly, focusOn, back, request, project, clampState }) })
   // The chip bar's size, font and alignment are CSS variables set from the settings (changes redraw through `request`).
   let chipKey = ''
   const applyChip = () => {
@@ -257,12 +261,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (earth?.shown) return leaveEngine(true, back)
     const whole = wholeSystem(aspect())
     // B3 (N3): the System chip uses this flight too, from a free camera as well as from a focus.
-    if (!focus && !flight && state.dist === whole.dist && state.az === whole.az && state.el === whole.el && !len(state.target)) return
+    if (atHome()) return
     moonsShown = false
     const from = currentPose(), body = focus?.body ?? flight?.body
     focus = null
     // PR 4 iteration 1: the way back keeps its body, so leaving Earth starts at the engine's 40 degrees and eases out (first run: 60).
-    flight = { from, to: poseOf(whole), kind: body ? 'out' : 'direct', t0: now(), end: () => { state = whole }, body }
+    flight = { from, to: poseOf(whole), kind: body ? 'out' : 'direct', t0: now(), end: () => { state = whole }, body, home: true }
     syncUi()
     request()
   }
@@ -270,10 +274,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const resize = () => {
     const r = host.getBoundingClientRect()
     const nw = Math.max(1, Math.round(r.width)), nh = Math.max(1, Math.round(r.height))
-    const first = w === 1 && h === 1
+    const first = w === 1 && h === 1, wasHome = !first && atHome() // B5: a view at home stays at home when the window is resized (so Back does not appear)
     w = nw; h = nh
     view.setSize(w, h)
-    if (first) state = wholeSystem(aspect())
+    if (first || wasHome) state = wholeSystem(aspect())
     request()
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
