@@ -48,6 +48,37 @@ const cardState = (page) => page.evaluate(() => {
 const brokenIcon = (s) => !!s.img && s.img.complete && s.img.nw === 0 // an <img> still in the card that has no picture: the browser draws its broken-image icon
 const settle = (page) => page.waitForTimeout(700)
 
+// A6 (R4-2): a short view: every card with a picture can be read to its last line, nothing is clipped without a scrollbar, and the card keeps clear of the chip bar and the buttons.
+const reach = async (page) => {
+  // a user's way to the end of the card: the mouse wheel over it (a programmatic scrollTop would also move an overflow:hidden box)
+  const box = await page.locator('.sp2-ccard').boundingBox(); await page.evaluate(() => { document.querySelector('.sp2-ccard').scrollTop = 0 })
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400); await page.waitForTimeout(250)
+  const r = await page.evaluate(() => {
+    const card = document.querySelector('.sp2-ccard'), cs = getComputedStyle(card), kids = [...card.children].filter((e) => !e.hidden && e.getBoundingClientRect().height > 0), first = kids[0], last = kids[kids.length - 1]
+    const tall = card.scrollHeight > card.clientHeight + 1, cr = card.getBoundingClientRect(), lr = last.getBoundingClientRect(), moved = card.scrollTop
+    const out = { tall, overflowY: cs.overflowY, scrollbar: card.offsetWidth - card.clientWidth, bottomReached: lr.bottom <= cr.bottom - 0.5 + 1, moved: Math.round(moved), rect: [Math.round(cr.width), Math.round(cr.height)], content: card.scrollHeight }
+    card.scrollTop = 0; const fr = first.getBoundingClientRect(), cr0 = card.getBoundingClientRect(); out.topReached = fr.top >= cr0.top - 0.5; return out
+  })
+  return r
+}
+async function shortViews() {
+  for (const [label, w, h] of [['1280 x 540', 1280, 540], ['390 x 700', 390, 700]]) {
+    const { ctx, page } = await open(w, h), rows = []
+    for (const slug of WITH) {
+      await page.evaluate((s) => window.__craft.select(s), slug); await page.waitForFunction(() => { const i = document.querySelector('.sp2-ccard-img'); return !i || i.complete }, null, { timeout: 10000 }).catch(() => {}); await settle(page)
+      const st = await cardState(page), rc = await reach(page); rows.push({ slug, ...st, ...rc })
+      if (shots && (slug === 'jwst' || slug === 'voyager-1')) await page.screenshot({ path: join(shots, `card-short-${slug}-${w}x${h}.png`) })
+    }
+    const ok = (r) => (r.tall ? /auto|scroll/.test(r.overflowY) && r.bottomReached && r.topReached : r.bottomReached && r.topReached) && r.hits.length === 0 && r.inside
+    const bad = rows.filter((r) => !ok(r))
+    check(`R4-2 (${label}) all ${rows.length} cards with a picture: every line reachable (scrolled to the end the last line is inside the card, scrolled back the top is), ${rows.filter((r) => r.tall).length} of them scroll inside the card (overflow-y auto, scrollbar ${rows.filter((r) => r.tall).map((r) => r.scrollbar).join('/') || '-'} px), nothing clipped without a scrollbar, no overlap with the chip bar, panels or buttons, inside the view`, bad.length === 0 && rows.some((r) => r.tall), bad.map((r) => `${r.slug}: tall ${r.tall} ${r.overflowY} bottom ${r.bottomReached} top ${r.topReached} hits ${r.hits.join('+')} inside ${r.inside}`).join('; '))
+    // control: the same card with its scrolling taken away (overflow hidden) cannot be read to the end
+    await page.evaluate((s) => window.__craft.select(s), 'jwst'); await settle(page)
+    await page.addStyleTag({ content: '.sp2-ccard { overflow: hidden !important }' }); const cc = await reach(page), cok = (cc.tall ? cc.bottomReached : cc.bottomReached)
+    check(`CONTROL R4-2 (${label}) a card whose bottom content cannot be scrolled to FAILS the reachability detector: content ${cc.content} px in a card ${cc.rect[1]} px high, overflow-y ${cc.overflowY}, the wheel moved it ${cc.moved} px, last line reached ${cc.bottomReached}`, !cok)
+    await ctx.close()
+  }
+}
 try {
   for (const [label, w, h] of [['1280', 1280, 720], ['390', 390, 844]]) {
     const { ctx, page, reqs } = await open(w, h)
@@ -104,6 +135,7 @@ try {
   // ---- M5 control: a card that loads its picture from another host is caught by the same host detector ----
   check('CONTROL M5 (a picture requested from upload.wikimedia.org) FAILS the no-hotlinking detector', !['127.0.0.1:4495', 'upload.wikimedia.org'].every((h) => /^(127\.0\.0\.1:\d+|satellite-conjunction-screening\.fly\.storage\.tigris\.dev)$/.test(h)))
   void slugs
+  await shortViews()
 } catch (e) { check(`gate error: ${e?.stack ?? e}`, false) }
 check(`console and page errors: ${errors.length}${errors.length ? ' ' + errors.slice(0, 2).join(' | ').slice(0, 200) : ''}`, errors.length === 0)
 const pass = results.filter((r) => r.ok).length; console.log(`${pass} of ${results.length} checks passed`)
