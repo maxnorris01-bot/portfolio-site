@@ -99,14 +99,14 @@ try {
     await page.evaluate(() => window.NH.fly()); await page.waitForTimeout(body === 'Earth' ? 1500 : 3500); await page.evaluate(() => window.NH.fly())
     const st = await page.evaluate(() => window.NH.state()); const viewing = mode === 'chips' ? await (async () => { await chip(page, body).click(); return page.evaluate(() => ({ note: document.querySelector('.sp2-panel-note')?.textContent, button: !!document.querySelector('.sp2-navigate') })) })() : null
     let sysState = null
-    if (mode === 'chips') { await chip(page, 'System').click(); sysState = await page.evaluate(() => window.NH.state()) } else { await page.evaluate(() => window.M.reset()); sysState = await page.evaluate(() => window.NH.state()) }
+    if (mode === 'chips') { await chip(page, 'System').click(); await page.locator('.sp2-showall').click(); await page.evaluate(() => window.NH.fly()); sysState = await page.evaluate(() => window.NH.state()) } else { await page.evaluate(() => window.M.reset()); sysState = await page.evaluate(() => window.NH.state()) } // B4: the chip opens the panel; its Show whole system flies, so the flight is stepped to its end
     await ctx.close(); return { st, viewing, sysState }
   }
   for (const body of ['Mars', 'Jupiter', 'Earth']) {
     const c = await drive('chips', body), s = await drive('select', body)
     check(`N3/N7 Navigate here (${body}) matches the drop-down: pose, focus, credit, hand-off`, c.st.pose === s.st.pose && c.st.focus === s.st.focus && c.st.credit === s.st.credit && c.st.earthShown === s.st.earthShown && c.st.handoffs === s.st.handoffs && c.st.focus !== 'null', `focus ${c.st.focus?.slice(0, 40)}; credit ${(c.st.credit || 'none').slice(0, 40)}; globe ${c.st.earthShown}/${s.st.earthShown}`)
     check(`N3 already focused: "You're viewing this body", no button (${body})`, c.viewing?.note === "You're viewing this body" && c.viewing.button === false)
-    check(`N2/N7 System resets like the drop-down mode's reset (${body}) (B2 V4 amendment: no Reset view button, the drop-down mode's reset is M.reset())`, c.sysState.pose === s.sysState.pose && c.sysState.focus === s.sysState.focus && c.sysState.focus === 'null')
+    check(`N2/N7 System resets like the drop-down mode's reset (${body}) (B2 V4 amendment: no Reset view button, the drop-down mode's reset is M.reset(); B4: through the panel's Show whole system and a stepped flight)`, c.sysState.pose === s.sysState.pose && c.sysState.focus === s.sysState.focus && c.sysState.focus === 'null')
     check(`CONTROL N2/N7 (B2 V4 amendment) (${body}): before the reset the view was NOT the whole-system view (the reset check can fail)`, c.st.pose !== c.sysState.pose || c.st.focus !== 'null')
   }
   // controls that must fail

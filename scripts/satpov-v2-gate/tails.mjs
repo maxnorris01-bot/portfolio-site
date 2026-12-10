@@ -41,14 +41,14 @@ try {
   const vis = (page, sel = '.sp2-moons') => page.evaluate((sel) => { const b = document.querySelector(sel); if (!b) return false; const r = b.getBoundingClientRect(); return getComputedStyle(b).display !== 'none' && r.width > 0 && r.height > 0 }, sel)
   async function buttonRun(url) {
     const { ctx, page } = await open(url, '&nav=1'), o = {}
-    await page.evaluate(() => window.L3.whole()); o.load = await vis(page); o.backLoad = await vis(page, '.sp2-back')
+    await page.evaluate(() => { window.L3.whole(); window.L3.M.draw() /* B4 (G4): the buttons' hidden state is applied on a draw, so draw before reading it (the control build was reading the state before its first draw) */ }); o.load = await vis(page); o.backLoad = await vis(page, '.sp2-back')
     for (const body of ['Earth', 'Jupiter']) {
       await page.evaluate(async (b) => window.L3.landed(b), body)
       o[body + 'Focus'] = await vis(page); o[body + 'BackFocus'] = await vis(page, '.sp2-back')
       await page.evaluate(() => window.L3.M.back()); await page.waitForTimeout(500); o[body + 'FlightOut'] = await vis(page)
       await page.waitForTimeout(4500); o[body + 'AfterBack'] = await vis(page); o[body + 'BackAfterBack'] = await vis(page, '.sp2-back')
     }
-    await page.evaluate(async () => window.L3.showMoons('Jupiter')); await page.evaluate(() => [...document.querySelectorAll('.sp2-chip')].find((c) => c.textContent.trim().startsWith('System'))?.click()); await page.waitForTimeout(600); o.chipFlight = await vis(page); await page.waitForTimeout(4500); o.afterChip = await vis(page)
+    await page.evaluate(async () => window.L3.showMoons('Jupiter')); await page.evaluate(() => [...document.querySelectorAll('.sp2-chip')].find((c) => c.textContent.trim().startsWith('System'))?.click()); await page.evaluate(() => document.querySelector('.sp2-showall')?.click() /* B4 (G4a): the chip only opens the System panel now; its Show whole system button is the flight */); await page.waitForTimeout(600); o.chipFlight = await vis(page); await page.waitForTimeout(4500); o.afterChip = await vis(page)
     await page.evaluate(async () => window.L3.landed('Jupiter')); await page.evaluate(() => window.L3.M.reset()); await page.waitForTimeout(300); o.afterReset = await vis(page) // B3 L3 amendment: the Reset view button is gone; M.reset() is the System chip's reset (control: the same visibility check after Back is the earlier row, and the buttons-on-whole-system control build fails these checks)
     await ctx.close()
     const c2 = await open(url, '&nav=0'); await c2.page.evaluate(async () => window.L3.landed('Earth')); await c2.page.evaluate(async () => window.L3.M.focusOn('Moon')); await c2.page.waitForTimeout(6000); o.moon = await vis(c2.page)
@@ -144,6 +144,8 @@ try {
     await ctx.close(); return out
   }
   const jump = (seq) => Math.max(0, ...seq.slice(1).map((s, i) => Math.abs(s.level - seq[i].level)))
+  // B4 (G4) amendment: the sequence of a flight starts after the first frame, so a tail that vanishes AT the first frame (the abrupt control) had no jump inside it. The level before the flight (the whole-system level) is put in front.
+  const PL = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'], withBase = (r, n) => [{ level: r.baseLevels[PL.indexOf(n)] }, ...r.inn]
   // Amendment 7: the fade is by distance to the target, and the camera swings in its first frames, so the level may wobble by 0.01 and starts at 0.95 or more (Neptune is 50 AU away at the whole-system view, inside its 2a = 60 AU).
   const nonInc = (seq) => seq.every((s, i) => i === 0 || s.level <= seq[i - 1].level + 0.01)
   const nonDec = (seq) => seq.every((s, i) => i === 0 || s.level >= seq[i - 1].level - 0.01)
@@ -151,14 +153,14 @@ try {
   if (process.env.FTDBG) for (const n of ftNames) { const q = FT[n].inn, i = q.findIndex((v, k) => k && v.level > q[k - 1].level + 1e-6); console.log(`  rise ${n} at frame ${i}: ${i > 0 ? q.slice(i - 2, i + 3).map((v) => v.level.toFixed(4)).join(' ') : 'none'}; first ${q[0].level.toFixed(3)}; back: ${(() => { const b = FT[n].back, j = b.findIndex((v, k) => k && v.level < b[k - 1].level - 1e-6); return j > 0 ? 'dip at ' + j + ' ' + b.slice(j - 2, j + 3).map((v) => v.level.toFixed(4)).join(' ') : 'none' })()}`) }
   const gl = (f) => ftNames.map((n) => `${n} ${f(FT[n])}`).join('; ')
   check('F-T1 flying in on Neptune, Saturn and Jupiter the tail level never rises as the disc grows, starts at 1, and is 0 with no tail pixel at landing', ftNames.every((n) => nonInc(FT[n].inn) && FT[n].inn[0].level > 0.95 && FT[n].inn.at(-1).level === 0 && FT[n].litAtLanding === 0), gl((r) => `${r.inn.length} frames, disc ${f2(r.inn[0].disc)} to ${f2(r.inn.at(-1).disc)} px, end level ${f2(r.inn.at(-1).level)}, lit tail pixels at landing ${r.litAtLanding}`))
-  check('F-T2 the largest frame-to-frame change of the tail level is at most 0.08 on the way in and on the way out', ftNames.every((n) => jump(FT[n].inn) <= 0.08 && jump(FT[n].back) <= 0.08 && nonDec(FT[n].back)), gl((r) => `in ${f2(jump(r.inn))}, out ${f2(jump(r.back))}`))
+  check('F-T2 the largest frame-to-frame change of the tail level is at most 0.08 on the way in and on the way out', ftNames.every((n) => jump(withBase(FT[n], n)) <= 0.08 && jump(FT[n].back) <= 0.08 && nonDec(FT[n].back)), gl((r) => `in ${f2(jump(r.inn))}, out ${f2(jump(r.back))}`))
   check('F-T3 after Back the tail is fully back (level 1, tail pixels at its head)', ftNames.every((n) => FT[n].backLevel > 0.99 && FT[n].headLum > 20), gl((r) => `level ${f2(r.backLevel)}, head luminance ${f2(r.headLum)}`))
   // Amendment 7: F-T4 the fade lasts: from level 0.9 to 0.1 takes at least 1 s of the 4 s flight (the disc-diameter fade took 0.3 s, and the per-frame gate F-T2 could not see it).
   const secs = (seq) => { const a = seq.findIndex((q) => q.level <= 0.9), b = seq.findIndex((q) => q.level <= 0.1); return a < 0 || b < 0 ? 0 : (b - a) / 60 }
   check('F-T4 flying in on Neptune, Saturn and Jupiter the tail level takes at least 1.0 s to fall from 0.9 to 0.1 (fake clock, 60 fps)', ftNames.every((n) => secs(FT[n].inn) >= 1), gl((r) => `${f2(secs(r.inn))} s`))
   // F-T5: planet tails belong to the solar-system view: landed on a planet, no planet's tail is drawn (every planet's level is 0, no tail pixel); after Back they are all at 1.
   check('F-T5 landed on Neptune, Saturn or Jupiter no planet tail is drawn (every planet at level 0, no tail pixel); after Back every planet is back at its whole-system level (1 for the outer four; the inner four have no tail there)', ftNames.every((n) => FT[n].landLevels.every((v) => v === 0) && FT[n].litAtLanding === 0 && FT[n].backLevels.every((v, i) => Math.abs(v - FT[n].baseLevels[i]) < 0.01)), gl((r) => `landed levels ${r.landLevels.map(f2).join('/')}, back ${r.backLevels.map(f2).join('/')}`))
-  if (opt('--ctl-abrupt')) { const o = await flightRun((await srv(opt('--ctl-abrupt'), 4507)).url), on = Object.keys(o); check('CONTROL F-T2: the abrupt build (the tail vanishes when the planet is focused) FAILS the 0.08 limit', on.some((n) => jump(o[n].inn) > 0.08), on.map((n) => `${n} in ${f2(jump(o[n].inn))}`).join('; ')) }
+  if (opt('--ctl-abrupt')) { const o = await flightRun((await srv(opt('--ctl-abrupt'), 4507)).url), on = Object.keys(o); check('CONTROL F-T2: the abrupt build (the tail vanishes when the planet is focused) FAILS the 0.08 limit', on.some((n) => jump(withBase(o[n], n)) > 0.08), on.map((n) => `${n} in ${f2(jump(withBase(o[n], n)))}`).join('; ')) }
   if (opt('--ctl-disc')) { const o = await flightRun((await srv(opt('--ctl-disc'), 4508)).url), on = Object.keys(o); console.log('  disc-fade build (amendment 6): ' + on.map((n) => `${n} 0.9 to 0.1 in ${f2(secs(o[n].inn))} s`).join('; ')); check('CONTROL F-T4: the disc-diameter build FAILS the 1.0 s duration', on.some((n) => secs(o[n].inn) < 1), on.map((n) => `${n} ${f2(secs(o[n].inn))} s`).join('; ')); check('CONTROL F-T5: the disc-diameter build (other planets keep their tails when one is landed on) FAILS', on.some((n) => o[n].landLevels.some((v, i) => v > 0 && i !== 0)), on.map((n) => `${n} landed levels ${o[n].landLevels.map(f2).join('/')}`).join('; ')) }
 
   // ---- T5 the moons' tails and the dimmed other orbits in the Show moons view ----
@@ -178,8 +180,14 @@ try {
     check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line is dimmed to about 0.05 (no pixel more than 20 above the background; undimmed it is over 60; the limit was 16, Max's outer brightness 1.3 puts the dimmed line at 17: amendment 6)`, r.ownPeak <= 20, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
     check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.6 (at least 0.5); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.5) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
     if (w === 1280 && host === 'Jupiter') {
-      const back = await page.evaluate(async () => { const L = window.L3, P = L.M.view.parts; document.querySelector('.sp2-moons').click(); await new Promise((q) => setTimeout(q, 150)); const during = P.orbits.map((o) => o.obj.material.opacity); for (let i = 0; i < 100 && L.M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)); return { during, after: P.orbits.map((o) => o.obj.material.opacity) } })
-      check('T5 other orbits restored to full opacity at the start of the Hide moons flight and after it', back.during.every((v) => v === 1) && back.after.every((v) => v === 1), `during ${back.during.map(f2).join('/')}; after ${back.after.map(f2).join('/')}`)
+      // B4 (G4a) amendment: since B3 (O1) the other planets' orbit lines fade OUT in a focus (0 when landed), so "restored to full opacity" after Hide moons is no longer the rule. The rule now: Hide moons leaves nothing at the
+      // Show-moons dim (0.05 / 0.6 = 0.083): after the flight each other orbit is 0 (the O1 fade) and the focused planet's own is 1; and Back to the whole-system view restores all eight to 1.
+      const back = await page.evaluate(async () => { const L = window.L3, P = L.M.view.parts, wait = async () => { for (let i = 0; i < 100 && L.M.flying; i++) await new Promise((q) => setTimeout(q, 50)); await new Promise((q) => setTimeout(q, 300)) }, ops = () => P.orbits.map((o) => o.obj.material.opacity)
+        document.querySelector('.sp2-moons').click(); await new Promise((q) => setTimeout(q, 150)); const during = ops(); await wait(); const after = ops()
+        L.M.back(); await wait(); const whole = ops(); const v = L.M.view, keep = v.setDimOthers; keep.call(v, 'Jupiter'); v.setDimOthers = () => {} /* the mount re-applies the dimming on every draw: hold the stale dim for this one */; L.M.draw(); const stale = ops(); v.setDimOthers = keep; keep.call(v, null); return { during, after, whole, stale } })
+      const own = 4 // Jupiter
+      check('T5 Hide moons leaves no orbit at the Show-moons dim (the others at 0 by the O1 fade, Jupiter\'s own at 1), and Back restores all eight orbits to full opacity (B4 amendment)', back.after.every((v, i) => (i === own ? v === 1 : v <= 0.002)) && back.whole.every((v) => v === 1), `during ${back.during.map(f2).join('/')}; after ${back.after.map(f2).join('/')}; whole ${back.whole.map(f2).join('/')}`)
+      check('CONTROL T5 (B4 amendment): orbits left at the Show-moons dim on the whole-system view FAIL the same restore rule', !back.stale.every((v) => v === 1), `stale ${back.stale.map(f2).join('/')}`)
     }
     await ctx.close()
   }
