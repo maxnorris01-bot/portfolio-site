@@ -52,42 +52,11 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const camera = new THREE.PerspectiveCamera(VFOV_DEG, 1, 1e-6, 1e3)
   const dim = (c: number) => new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), LINE_WHITE).getHex()
 
-  // B4 (U1): a procedural surface (no image files): granulation from layered 3D value noise on the sphere, limb darkening (linear law, u = 0.6) with a slight
-  // reddening at the limb, and a soft corona on a camera-facing quad just outside the limb. No sunspots (that would be invented data).
-  const sunMat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: SUN_RGB.clone() } },
-    vertexShader: 'varying vec3 vO; varying vec3 vN; varying vec3 vP; void main(){ vO = position; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vP = mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: `uniform vec3 uColor; varying vec3 vO; varying vec3 vN; varying vec3 vP;
-      float h(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y),
-                   mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-      void main(){
-        float mu = clamp(dot(normalize(vN), normalize(-vP)), 0.0, 1.0);
-        float n = 0.5 * vn(vO * 38.0) + 0.3 * vn(vO * 95.0) + 0.2 * vn(vO * 230.0);
-        float limb = 1.0 - 0.6 * (1.0 - mu);
-        float gran = 1.0 + 0.55 * (n - 0.5) * (0.5 + 0.5 * mu);
-        vec3 c = uColor * limb * gran;
-        c *= mix(vec3(1.0, 0.82, 0.62), vec3(1.0), pow(mu, 0.4));
-        gl_FragColor = vec4(c, 1.0);
-      }`,
-  })
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), sunMat)
+  const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), new THREE.MeshBasicMaterial({ color: SUN_COLOR }))
   sun.scale.setScalar(SUN_RADIUS_AU)
   sun.frustumCulled = false
-  const coronaMat = new THREE.ShaderMaterial({
-    uniforms: { uAmt: { value: 0 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float uAmt; varying vec2 vUv;
-      void main(){ float r = length(vUv) * 4.0; if (r <= 1.0) discard;
-        float g = (0.34 * exp(-(r - 1.0) * 3.5) + 0.06 / (r * r)) * (1.0 - smoothstep(2.4, 4.0, r));
-        gl_FragColor = vec4(vec3(1.0, 0.8, 0.45) * g * uAmt, 1.0); }`,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-  })
-  const corona = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), coronaMat)
-  corona.scale.setScalar(SUN_RADIUS_AU * 4)
-  corona.frustumCulled = false
-  corona.renderOrder = 2
+  // B4 (U1): the procedural surface and corona (sun.ts) arrive with the backdrop's lazy chunk (`setSunLook`); until then the Sun is the flat disc.
+  let sunFx: ((pos: THREE.Vector3, q: THREE.Quaternion, px: number, on: boolean) => void) | null = null
   const sunMarker = marker(SUN_COLOR, SUN_MARKER_PX)
   // L3b: a flat ring on each orbit and a short tail behind the planet (tails.ts); the two innermost rings are a little fainter.
   const ringOf = (n: string) => (n === 'Mercury' || n === 'Venus' ? RING_ALPHA_INNER : RING_ALPHA)
@@ -96,7 +65,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
   const orbitA: Record<string, number> = { Sun: 40 }, tailTargets: string[] = [], dimK = world.planets.map(() => 1)
   for (const p of world.planets) { let lo = Infinity, hi = 0; for (const v of p.orbit) { const d = len(v); lo = Math.min(lo, d); hi = Math.max(hi, d) } orbitA[p.name] = (lo + hi) / 2 }
-  scene.add(sun, corona, sunMarker, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
+  scene.add(sun, sunMarker, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
   const lineVerts = [...orbits]
 
@@ -165,10 +134,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       const rel = (p: Vec3) => sub(p, cam)
       sun.position.set(...rel([0, 0, 0]))
       sunMarker.position.copy(sun.position)
-      sun.visible = sunMarker.visible = corona.visible = layers.sun
-      corona.position.copy(sun.position); corona.quaternion.copy(camera.quaternion)
-      { const sy = renderer.getSize(new THREE.Vector2()).y, px = (SUN_RADIUS_AU / Math.max(len(rel([0, 0, 0])), 1e-12)) * (sy / 2) / Math.tan((fov * Math.PI) / 360)
-        coronaMat.uniforms.uAmt.value = Math.min(1, Math.max(0, (px - 12) / 40)) } // none at the whole-system scale (U5): the Sun there is unchanged
+      sun.visible = sunMarker.visible = layers.sun
+      sunFx?.(sun.position, camera.quaternion, (SUN_RADIUS_AU / Math.max(len(rel([0, 0, 0])), 1e-12)) * (renderer.getSize(new THREE.Vector2()).y / 2) / Math.tan((fov * Math.PI) / 360), layers.sun) // the corona fades in from 12 px radius (none at the whole-system scale)
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
       const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
       // Settings, every frame: the planet markers by inner or outer, the Sun's size and brightness.
@@ -213,6 +180,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     setFov(deg: number) { fov = deg },
     frames,
     bodies,
+    /** The backdrop chunk gives the Sun its surface and corona (sun.ts's attachSun). */
+    setSunLook(attach: (s: THREE.Mesh, sc: THREE.Scene, rAU: number) => NonNullable<typeof sunFx>) { sunFx = attach(sun, scene, SUN_RADIUS_AU) },
     /** The orbit lines and their tails (the gate reads and dims them). */
     parts: { orbits, tails },
     attach: (body: BodyName, color: number, px: number, offset?: Vec3) => bodies!.attach(body, color, px * ratio, offset),

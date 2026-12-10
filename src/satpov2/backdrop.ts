@@ -7,6 +7,7 @@ import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows, glowGain } from '../
 import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import { readStarCatalog, starColor, starUniforms, wideLimitWeight } from '../globe/stars'
 import type { Settings } from './settings'
+import { attachSun } from './sun'
 import type { SolarView } from './view'
 
 export const STAR_CAP = { desktop: 150000, phone: 50000 }
@@ -36,6 +37,7 @@ async function get(url: string, init?: RequestInit) { // at most two attempts pe
 }
 
 export async function sky(view: SolarView, host: HTMLElement, redraw: () => void, settings: Settings) {
+  view.setSunLook(attachSun) // B4 (U1): the Sun's procedural surface rides in this lazy chunk
   try {
     const [hip, atlas] = await Promise.all([
       get('/data/stars/hipparcos.bin').then((r) => r.arrayBuffer()),

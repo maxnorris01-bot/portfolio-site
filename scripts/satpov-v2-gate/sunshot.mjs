@@ -46,5 +46,12 @@ const m = await p.evaluate(async (b64) => {
 }, buf.toString('base64'))
 const r = (v) => Math.round(v * 1000) / 1000
 console.log(JSON.stringify({ W: m.W, H: m.H, cy: r(m.cy), r0: r(m.r0), rr: r(m.rr), cx: r(m.cx), centre: r(m.centre.mean), limb: r(m.limb.mean), 'limb/centre %': r((100 * m.limb.mean) / m.centre.mean), 'granulation CV % (0-0.7R)': r(100 * m.inner.cv), 'granulation CV % (0-0.3R)': r(100 * m.centre.cv), 'corona 1.02-1.1': r(m.c1.mean), 'corona 1.1-1.2': r(m.c2.mean), 'corona 1.2-1.35': r(m.c3.mean), 'ring 2.6-3.2R (n px)': [r(m.far.mean), m.far.n], corner: r(m.corner.mean), 'new requests after the click': reqs.length - nBefore }, null, 1))
+// U2 rules (B4): limb ring 0.9 to 0.97 R is 45 to 80 percent of the centre disc (0 to 0.3 R); granulation CV inside 0 to 0.7 R is 2 to 12 percent; corona above the background by a margin
+// (at least 1.5 times the mean at 2.6 to 3.2 R) at 1.02 to 1.2 R and falling outward (1.02-1.1 > 1.1-1.2 > 1.2-1.35). U1: no new requests after the click. U3: --control expects ALL of the three to fail.
+const lr = (100 * m.limb.mean) / m.centre.mean, cvp = 100 * m.inner.cv, bg = m.far.mean
+const rules = { limb: lr >= 45 && lr <= 80, granulation: cvp >= 2 && cvp <= 12, corona: m.c1.mean > 1.5 * bg && m.c2.mean > 1.5 * bg && m.c1.mean > m.c2.mean && m.c2.mean > m.c3.mean, requests: reqs.length - nBefore === 0 }
+const ctl = args.includes('--control'); let bad = 0
+for (const [k, ok] of Object.entries(rules)) { const want = ctl && k !== 'requests' ? !ok : ok; if (!want) bad++; console.log(`${want ? 'PASS' : 'FAIL'}  ${ctl && k !== 'requests' ? 'CONTROL U3 (flat disc) fails ' : 'U2 '}${k}`) }
+console.log(`${bad ? 'FAILED' : 'ALL PASSED'} (${Object.keys(rules).length - bad} of ${Object.keys(rules).length})`)
 console.log('REQUESTS', reqs.slice(nBefore).map((u) => u.replace(/^https?:\/\/[^/]+/, '')).join(' | ') || 'none')
 await browser.close(); await dev.close()
