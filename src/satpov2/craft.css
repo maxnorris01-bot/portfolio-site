@@ -238,3 +238,17 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* B4 (P3): the System panel's craft, grouped by where they are. */
+.sp2-pgroup-h {
+  margin: 8px 0 0;
+  color: #9fb0cc;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sp2-panel {
+  overflow-y: auto;
+}

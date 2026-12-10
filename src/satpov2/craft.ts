@@ -4,7 +4,7 @@
 // drawn once per frame on a 2D overlay through the same pose and field of view as the planet markers. No craft is placed in the solar, planet or Moon frames, so a frame
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
-import { GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { CHIP_ORDER, GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
 import './craft.css'
@@ -271,11 +271,25 @@ export function craft(api: CraftApi) {
     if (!panel || panel.hidden || panel.querySelector('.sp2-pcraft')) return
     const name = panel.querySelector('.sp2-panel-title')?.textContent
     if (!name) return
-    const mine = live.filter((c) => c.chip === name).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name)), box = el('div', 'sp2-pcraft')
-    box.append(el('h3', 'sp2-pcraft-h', name === 'System' ? 'Spacecraft in transit' : 'Spacecraft'))
-    if (name === 'System') { const sum = el('p', 'sp2-pcraft-sum', `${live.length} spacecraft tracked`); sum.dataset.tracked = String(live.length); box.append(sum) } // N4: from the manifest
-    if (mine.length) for (const c of mine) { const b = rowBtn(c); if (name === 'System') b.append(el('span', 'sp2-crow-go', 'Fly there')); box.append(b) }
-    else box.append(el('p', 'sp2-pcraft-none', 'no active spacecraft'))
+    const box = el('div', 'sp2-pcraft')
+    if (name === 'System') {
+      // B4 (P3): every tracked craft, grouped by where it is (manifest data), each with its status and a Fly there cue.
+      box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft'))
+      const sum = el('p', 'sp2-pcraft-sum', `${live.length} spacecraft tracked`); sum.dataset.tracked = String(live.length); box.append(sum)
+      for (const chip of ['System', ...CHIP_ORDER.filter((c) => c !== 'System')]) {
+        const grp = live.filter((c) => c.chip === chip).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
+        if (!grp.length) continue
+        const g = el('div', 'sp2-pgroup'); g.dataset.group = chip
+        g.append(el('h4', 'sp2-pgroup-h', chip === 'System' ? 'In transit' : chip))
+        for (const c of grp) { const r = rowBtn(c); r.append(el('span', 'sp2-crow-go', 'Fly there')); g.append(r) }
+        box.append(g)
+      }
+    } else {
+      const mine = live.filter((c) => c.chip === name).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
+      box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft'))
+      if (mine.length) for (const c of mine) box.append(rowBtn(c))
+      else box.append(el('p', 'sp2-pcraft-none', 'no active spacecraft'))
+    }
     panel.append(box)
   }
   const note = (text: string) => { noteEl = el('p', 'sp2-cnote', text); host.append(noteEl) }

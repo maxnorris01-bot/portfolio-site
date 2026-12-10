@@ -82,7 +82,13 @@ export function createTopNav(d: TopNavDeps) {
     head.append(dot, h)
     panel.append(head)
     // The action sits in the header row beside the title (the panel stays short enough to clear the credit box on a narrow view).
-    if (name === 'System') { const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.textContent = `The Sun and ${NAV_BODIES.length - 1} planets, as they are at ${d.time.toISOString().slice(0, 16).replace('T', ' ')} UTC. The whole-system view fits Neptune's orbit.`; panel.append(p); return }
+    if (name === 'System') {
+      const b = document.createElement('button')
+      b.type = 'button'; b.className = 'sp2-navigate sp2-showall'; b.textContent = 'Show whole system'
+      b.addEventListener('click', () => { d.reset(); close(false) }) // B4 (P2): the same flight as Back to solar system
+      head.append(b)
+      const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.textContent = `The Sun and ${NAV_BODIES.length - 1} planets, as they are at ${d.time.toISOString().slice(0, 16).replace('T', ' ')} UTC. The whole-system view fits Neptune's orbit.`; panel.append(p); return
+    }
     const f = bodyFacts(name as NavBody, d.time)
     if (f.sunAU !== null) panel.append(line('Distance from the Sun', `${fmt(f.sunAU, 3)} AU`, 'sunAu', f.sunAU))
     if (f.earthAU !== null) panel.append(line('Distance from the Earth', `${fmt(f.earthAU, 3)} AU`, 'earthAu', f.earthAU))
@@ -110,6 +116,7 @@ export function createTopNav(d: TopNavDeps) {
       const crosses = btns.some((b) => b.right - hr.left > left && b.left - hr.left < left + w)
       panel.style.top = `${crosses ? belowBar : nav.offsetHeight + 4}px`
     }
+    panel.style.maxHeight = `${Math.max(120, d.host.clientHeight - (parseFloat(panel.style.top) || 0) - 8)}px` // a tall panel (the System panel) scrolls inside the view
   }
   const reveal = (name: string) => {
     const c = chips.get(name)!, s = strip
@@ -134,7 +141,6 @@ export function createTopNav(d: TopNavDeps) {
   chips.forEach((c, label) => {
     c.addEventListener('focus', () => setRov(order.indexOf(label)))
     c.addEventListener('click', (e) => {
-      if (label === 'System' && open !== label) d.reset() // opening it: the same smooth flight as Back to solar system (closing it does not fly)
       if (open === label) close(false)
       else show(label, e.detail === 0) // a keyboard activation (Enter, Space) has detail 0
     })
