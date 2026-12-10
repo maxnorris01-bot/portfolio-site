@@ -165,7 +165,7 @@ try {
     const d = same(m, b, skip)
     check('M3 whole-system view: unchanged from main except the Moon marker beside Earth (hidden now) (B3 amendment: main\'s grid off)', d === 0, `${d} sampled values differ outside a 14 px window round Earth`)
     // CONTROL (B3 amendment): with main's grid left ON the same comparison FAILS, so it can see the removed grid
-    const viewGrid = view.toString().replace('{ grid: false, orbits: false', '{ orbits: false'), mg = await grab(Mn.url, `(${viewGrid})`, null), bg = await grab(B.url, `(${viewGrid})`, null)
+    const viewGrid = view.toString().replace('{ grid: false, orbits: false', '{ orbits: false'), run = async (src) => (0, eval)(`(${src})`)(null) /* B4 (G6): the function text is evaluated in the page (a string passed to evaluate is an expression, so the control got the function itself and crashed the gate) */, mg = await grab(Mn.url, run, viewGrid), bg = await grab(B.url, run, viewGrid)
     check('CONTROL M3 (B3 amendment): main with its grid on differs from this build (the detector sees the grid)', same(mg, bg, skip) > 0, `${same(mg, bg, skip)} values differ`)
   }
 
