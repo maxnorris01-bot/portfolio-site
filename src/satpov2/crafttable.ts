@@ -59,11 +59,16 @@ export function chipOf(e: Entry): string {
   return CHIP_ORDER.includes(e.home) ? e.home : 'System'
 }
 
-/** Craft grouped by manifest home (groups in chip order, then by label), each group active first, then by name. */
+/** The one in-transit rule (A1): a craft that counts on System, i.e. not at a planet or the Sun. The System panel and the find list both use it. */
+export const inTransit = (e: Entry) => chipOf(e) === 'System'
+export const TRANSIT_GROUP = 'In transit'
+const groupOf = (e: Entry) => (inTransit(e) ? TRANSIT_GROUP : e.home)
+
+/** Craft grouped by manifest home, with every in-transit craft in one group "In transit" (groups in chip order, then by label), each group active first, then by name. */
 export function groupCraft<T extends Entry>(list: T[]): { home: string; items: T[] }[] {
-  const order = (home: string) => Math.min(...list.filter((c) => c.home === home).map((c) => CHIP_ORDER.indexOf(chipOf(c)))) // a group sits at its first chip
-  const homes = [...new Set(list.map((c) => c.home))].sort((a, b) => order(a) - order(b) || a.localeCompare(b))
-  return homes.map((home) => ({ home, items: list.filter((c) => c.home === home).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)) }))
+  const order = (home: string) => Math.min(...list.filter((c) => groupOf(c) === home).map((c) => CHIP_ORDER.indexOf(chipOf(c)))) // a group sits at its first chip
+  const homes = [...new Set(list.map(groupOf))].sort((a, b) => order(a) - order(b) || a.localeCompare(b))
+  return homes.map((home) => ({ home, items: list.filter((c) => groupOf(c) === home).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)) }))
 }
 
 /** GM (km^3/s^2) of the central bodies: the Sun, and the planets that have an orbiter table. */

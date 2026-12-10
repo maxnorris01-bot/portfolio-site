@@ -4,7 +4,7 @@
 // drawn once per frame on a 2D overlay through the same pose and field of view as the planet markers. No craft is placed in the solar, planet or Moon frames, so a frame
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
-import { GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
 import './craft.css'
@@ -278,7 +278,7 @@ export function craft(api: CraftApi) {
     const box = el('div', 'sp2-pcraft')
     if (name === 'System') {
       // B5 (S1, S2): only the craft in transit (not at a planet or the Sun), from the manifest's own fields; the count is the number of rows listed.
-      const grp = live.filter((c) => c.chip === 'System').sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
+      const grp = live.filter((c) => inTransit(c.e)).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
       box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft in transit'))
       const sum = el('p', 'sp2-pcraft-sum', `${grp.length} in transit`); sum.dataset.tracked = String(grp.length); box.append(sum)
       for (const c of grp) { const r = rowBtn(c); r.append(el('span', 'sp2-crow-go', 'Fly there')); box.append(r) }
