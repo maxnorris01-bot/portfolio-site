@@ -36,12 +36,7 @@ const SHAPE = ([key, px, dpr, custom]) => {
   return { iou, midFrac: mid / lit, edgeWidth: mid / Math.max(1, edge), area }
 }
 const pair = (a, b, px) => page.evaluate(MEAS, [a, b, px])
-// I3: every pair differs at 14 px
-const diffs = []; for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) diffs.push({ a: keys[i], b: keys[j], d: await pair(keys[i], keys[j], 14) })
-const minD = diffs.reduce((p, q) => (q.d < p.d ? q : p))
-check(`I3 every pair of the ${keys.length} icons differs at 14 px: normalised mean absolute pixel difference at least 0.15 (smallest ${f2(minD.d)}: ${minD.a} against ${minD.b})`, minD.d >= 0.15, diffs.map((q) => `${q.a}/${q.b} ${f2(q.d)}`).join('; '))
-const same = await pair('probe', 'probe', 14)
-check(`CONTROL I3 (two identical icons) FAIL the same detector: difference ${f2(same)}`, !(same >= 0.15))
+// A6 (R5-2): I3 (icons differ from each other) is replaced by the table check further down: every class of the manifest maps to the one MRO / Juno icon
 // I4: no icon is a plain circle or a plain glow
 const shapes = {}; for (const k of keys) shapes[k] = await page.evaluate(SHAPE, [k, 14, 1, null])
 const circleIcon = { key: 'probe', path: 'M-8 0 A8 8 0 1 0 8 0 A8 8 0 1 0 -8 0 Z' }, circle = await page.evaluate(SHAPE, ['probe', 14, 1, circleIcon])
@@ -77,10 +72,17 @@ check('CONTROL I2 hit target (an 8 px tap radius, a 16 px target) FAILS the same
 // I1: one table, class-driven
 const tableSrc = readFileSync(join(root, 'src/satpov2/crafticons.ts'), 'utf8')
 check('I1 the icons are defined in ONE table (CRAFT_ICONS in crafticons.ts) of SVG path data, matched on the manifest class, with a generic fallback; the craft layer draws no other marker shape', /export const CRAFT_ICONS/.test(tableSrc) && table[table.length - 1].key === 'generic' && !/new Image|\.png|\.svg['"]/.test(tableSrc) && !/function diamond|const diamond/.test(readFileSync(join(root, 'src/satpov2/craft.ts'), 'utf8')))
-const cls = ['interstellar probe', 'Kuiper Belt probe', 'solar probe', 'solar orbiter', 'outer-planet orbiter', 'planetary orbiter', 'space telescope', 'something new'], got = []
-for (const c of cls) got.push(await page.evaluate((c) => window.IC.iconFor(c), c))
-check(`I1 the manifest's classes map to the four icons, an unknown class to the generic one: ${cls.map((c, i) => `${c} -> ${got[i]}`).join('; ')}`, got.join() === 'probe,probe,solar,solar,orbiter,orbiter,telescope,generic')
-
+// A6 (R5-2, replaces I3): the classes are read from the craft manifest (the stub the craft gates use, /tmp/craft/manifest.json, a copy of the live bucket's), and an unknown class and no class at all are tried too.
+let manifestClasses = ['Kuiper Belt probe', 'interstellar probe', 'outer-planet orbiter', 'planetary orbiter', 'solar orbiter', 'solar probe', 'space telescope']
+try { const m = JSON.parse(readFileSync(process.env.CRAFT_DIR ? join(process.env.CRAFT_DIR, 'manifest.json') : '/tmp/craft/manifest.json', 'utf8')); manifestClasses = [...new Set((Array.isArray(m) ? m : m.craft).map((c) => c.class))] } catch { /* the list above stands */ }
+const cls = [...manifestClasses, 'something new', '', undefined], paths = []
+for (const c of cls) paths.push(await page.evaluate((c) => window.IC.pathFor(c), c ?? null))
+const ORB = await page.evaluate(() => window.IC.pathFor('planetary orbiter')), MRO_JUNO = 'M-8 -7.5 H-3.6 V7.5 H-8 Z M8 -7.5 H3.6 V7.5 H8 Z M-3.6 -.7 H-2.4 V.7 H-3.6 Z M3.6 -.7 H2.4 V.7 H3.6 Z M-2.4 -4 H2.4 V4 H-2.4 Z M-.6 -4 V-7.5 H.6 V-4 Z'
+const rowPaths = await page.evaluate(() => window.IC.rowPaths())
+check(`R5-2 (replaces I3) the table maps every class of the manifest, an unknown class and no class to the one icon: ${manifestClasses.length} manifest classes + 3 more give ${new Set(paths).size} distinct drawing(s), and the table's ${table.length} rows all point at it: ${rowPaths.every((q) => q === ORB)}`, paths.every((q) => !!q && q === ORB) && rowPaths.every((q) => q === ORB))
+check('R5-1 that drawing is the planet-orbiter icon of MRO and Juno (a body with a solar panel each side), as in the Batch A table', ORB === MRO_JUNO)
+const ctl = await page.evaluate(() => window.IC.controlTables())
+check(`CONTROL R5-2 a table where one class has its own drawing FAILS the detector (${ctl.ownDrawing.distinct} distinct drawings), and a class missing from the table falls back to the same icon rather than throwing (threw ${ctl.missing.threw}, same icon ${ctl.missing.same})`, ctl.ownDrawing.distinct > 1 && !ctl.missing.threw && ctl.missing.same)
 // ---- I7: the icon sheet on the real sky colour (the page's mean sky near a craft at Jupiter) ----
 const skyPage = await ctx.newPage(); await skyPage.setViewportSize({ width: 1280, height: 720 })
 let bg = '#05070d'
