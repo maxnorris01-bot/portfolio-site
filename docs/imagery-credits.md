@@ -114,3 +114,40 @@ Supersedes the single-green-band Uranus row above. **Source:** Hubble archive (M
 **Credit line shown:** "…south of 4° N: Hubble archive images (NASA, ESA, STScI; MAST) in blue, green and red filters of Jul 1997 (F467M, F547M, F673N), Jul 2001 (F467M, F547M, F658N), Aug 2003 (F435W, F550M, F658N) and Jul–Aug 2006 (F435W, F550M, F658N), low resolution, colour scaled to match. Cloud tops as of those dates, not the planet's present appearance."
 
 **Notes:** green is the checkpoint 3 build unchanged. Red and blue come from the frames of the same Hubble visit, scaled to OPAL's colour ratios over 12.0 to 4.5 N (`sources/uranus-color.json`). Coverage 100%, 0 filled. **Labelled exceptions** (Max, 2026-12-03): red gain 2.13, blue join 4.95 on the shipped file, seam 1.68 before JPEG and 2.99 after (`docs/satpov-v2-pr5h-exceptions.md`).
+
+## Batch A: the Sun (A3)
+
+Retrieved 2026-12-10 with curl. Shipped file: `public/textures/sun/sdo-hmi-continuum-2026-12-01.jpg` (see A3 in the Batch A checkpoint for size).
+
+| Item | Record |
+|---|---|
+| Image page / file | https://sdo.gsfc.nasa.gov/assets/img/browse/2026/12/01/20261201_121038_2048_HMII.jpg (SDO browse data, 2048 px) |
+| Instrument and wavelength | SDO / HMI (Helioseismic and Magnetic Imager), quick-look continuum intensitygram, 617.3 nm (the file's own caption: "SDO/HMI Quick-Look Continuum") |
+| Capture | 2026-12-01 12:11:15 TAI (file caption); image id `20261201_121038_2048_HMII` |
+| Licence page | https://sdo.gsfc.nasa.gov/gallery/copyright/ (checked 2026-12-10) |
+| Licence statement, as written | "SDO images and movies are not copyrighted unless explicitly noted. The use of SDO images for non-commercial purposes and public education and information efforts is strongly encouraged and requires no expressed authorization. It is requested, however, that any such use properly attributes the source of the images or data as: 'Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.'" |
+| Credit line shown on screen | "Sun: photograph by NASA's Solar Dynamics Observatory (HMI), 1 Dec 2026 12:11 UTC. Not today's Sun. Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams." |
+| Not tied to the viewer's date | The photograph is the same whatever the clock or `?t=` says; the credit says so. |
+
+The picture is a real photograph, not drawn or generated. The site is a personal, non-commercial portfolio.
+
+## Batch A: spacecraft info-card images (A5)
+
+Retrieved 2026-12-10 through the NASA Image and Video Library API (images-api.nasa.gov, no blocking) and checked against the NASA Photojournal pages (photojournal.jpl.nasa.gov, no blocking). jpl.nasa.gov itself answers curl with 403, so no image or statement from it was used. NASA SVS was not used.
+
+**Licence statement, as written** (NASA Media Usage Guidelines, https://www.nasa.gov/nasa-brand-center/images-and-media/, checked 2026-12-10): "NASA content used in a factual manner that does not imply endorsement may be used without needing explicit permission. NASA should be acknowledged as the source of the material." The same page says third-party material on NASA sites is marked as copyright protected; none of the images below is marked.
+
+Files are `public/textures/craft/<slug>.jpg`, 480 x 270 JPEG, cropped to 16:9 from the original (centre crop).
+
+| Craft | Image | Source page | Title | Credit as written | Photo or artist's concept |
+|---|---|---|---|---|---|
+| Voyager 1 | PIA17462 | https://photojournal.jpl.nasa.gov/catalog/PIA17462 | Voyager 1 Entering Interstellar Space Artist Concept | NASA/JPL-Caltech | Artist's concept |
+| Voyager 2 | PIA22915 | https://photojournal.jpl.nasa.gov/catalog/PIA22915 | Voyager 2 Spacecraft Instruments (illustration) | NASA/JPL-Caltech | Artist's concept (illustration) |
+| New Horizons | PIA21943 | https://photojournal.jpl.nasa.gov/catalog/PIA21943 | Artist Concept: Flying by a 2014 MU69 | NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute | Artist's concept |
+| Parker Solar Probe | KSC-20180419-PH_KLS01_0054 | https://images.nasa.gov/details/KSC-20180419-PH_KLS01_0054 | Parker Solar Probe Antenna Deployment | NASA/Kim Shiflett | Photo (the craft in its clean room, 2018-04-19) |
+| Solar Orbiter | none | | | | ESA's images carry the "ESA Standard Licence", whose terms were not read or confirmed to allow this use: no image |
+| Europa Clipper | PIA26068 | https://photojournal.jpl.nasa.gov/catalog/PIA26068 | Europa Clipper Artist's Concept | NASA/JPL-Caltech | Artist's concept |
+| James Webb Space Telescope | by-the-dozen-nasas-james-webb-space-telescope-mirrors_23938941370_o | https://images.nasa.gov/details/by-the-dozen-nasas-james-webb-space-telescope-mirrors_23938941370_o | By the Dozen: NASA's James Webb Space Telescope Mirrors | NASA/Chris Gunn (the caption's "Credits") | Photo (mirror segments, 2016) |
+| Juno | PIA20702 | https://photojournal.jpl.nasa.gov/catalog/PIA20702 | Juno Approaches Jupiter (Artist Concept) | NASA/JPL-Caltech | Artist's concept |
+| Mars Reconnaissance Orbiter | PIA04758 | https://photojournal.jpl.nasa.gov/catalog/PIA04758 | Artist Concept of Mars Reconnaissance Orbiter | NASA/JPL | Artist's concept |
+| BepiColombo | none | | | | ESA Standard Licence again (esa.int page for "BepiColombo in low Earth orbit": "Licence ESA Standard Licence", terms not read): no image |

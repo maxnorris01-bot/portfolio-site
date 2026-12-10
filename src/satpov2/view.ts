@@ -181,6 +181,9 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     frames,
     bodies,
     /** The backdrop chunk gives the Sun its surface and corona (sun.ts's attachSun). */
+    /** A3: the Sun photograph's credit line once it has loaded (null before, or if it failed), and a hook the page sets to refresh its credit. */
+    sunPhoto: null as string | null,
+    onSunPhoto: undefined as (() => void) | undefined,
     setSunLook(attach: (s: THREE.Mesh, sc: THREE.Scene, rAU: number) => NonNullable<typeof sunFx>) { sunFx = attach(sun, scene, SUN_RADIUS_AU) },
     /** The orbit lines and their tails (the gate reads and dims them). */
     parts: { orbits, tails },

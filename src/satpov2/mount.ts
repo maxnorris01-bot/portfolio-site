@@ -158,10 +158,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (moonsBtn.hidden) moonsShown = false
     moonsBtn.textContent = moonsShown ? 'Hide moons' : 'Show moons'
     const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
-    credit.hidden = !c
-    credit.textContent = c ? c.credit + (focus!.body === 'Saturn' && ringTextured ? ' ' + RING_TEXTURE.credit : '') : ''
+    const sunC = focus?.body === 'Sun' ? view.sunPhoto : null // A3: the Sun photograph's credit, once it has loaded
+    credit.hidden = !c && !sunC
+    credit.textContent = sunC ?? (c ? c.credit + (focus!.body === 'Saturn' && ringTextured ? ' ' + RING_TEXTURE.credit : '') : '')
     nav?.update()
   }
+  view.onSunPhoto = syncUi
 
   let frame = 0
   const draw = () => {
