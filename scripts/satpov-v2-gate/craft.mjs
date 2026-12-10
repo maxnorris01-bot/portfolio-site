@@ -91,6 +91,142 @@ async function posErr(page, date) {
 const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
 const lum = (d, i) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2])
 
+/** B5: the Back button, Deselect on a deep-space craft, and the craft labels (rules B1 to B5, L1 to L7). `hp` is the harness page at 1280 x 496. */
+async function b5(hp) {
+    // ---- B1 to B5 (B5): the Back button, and Deselect on a deep-space craft
+    const home = await (async () => { const pp = await open(`?t=${T0}`); const pose = await pp.page.evaluate(() => JSON.stringify(window.M.pose())); const back0 = await pp.page.evaluate(() => document.querySelector('.sp2-back').hidden); await pp.ctx.close(); return { pose, back0 } })()
+    const backVis = () => hp.evaluate(() => !document.querySelector('.sp2-back').hidden)
+    const b4rule = () => hp.evaluate(() => !!(window.M.focus || window.M.flying)) // the B4 rule on the same state: a focus, or a flight (that is not on its way home)
+    const findGo = async (slug) => { await hp.evaluate(() => { window.__craft.select(null) }); await hp.keyboard.press('Escape'); await hp.locator('.sp2-find').click(); await hp.locator(`.sp2-crow[data-craft="${slug}"]`).click(); await hp.evaluate(() => window.CH.fly()); await settle(hp) }
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await hp.keyboard.press('Escape'); await settle(hp)
+    const atHome0 = await hp.evaluate(() => JSON.stringify(window.M.pose()))
+    check('B4 in the whole-system view Back is hidden (at load and after a Back flight)', home.back0 === true && (await backVis()) === false && atHome0 === home.pose, `load hidden ${home.back0}, now visible ${await backVis()}, same pose as at load ${atHome0 === home.pose}`)
+    await findGo('voyager-2')
+    const far = await hp.evaluate(() => ({ d: Math.hypot(...window.M.pose().pos), focus: window.M.focus?.body ?? null, flying: window.M.flying }))
+    const bv = await backVis(), old = await b4rule()
+    check('B1 after Fly there to Voyager 2 (about 145 AU, no planet focus) Back to solar system is visible', far.focus === null && far.d > 100 && bv === true, JSON.stringify({ ...far, backVisible: bv }))
+    check('CONTROL B1 (the B4 rule: Back only with a focus or a flight) FAILS on the same state: it would hide Back', old === false && far.focus === null, `B4 rule says visible = ${old}`)
+    // a free camera away from home (dragged or zoomed) also shows Back; B2: Back flies home with the same flight, arrival = the load pose
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.setState({ ...window.M.state, az: window.M.state.az + 0.7 }) }); await settle(hp)
+    const free = await backVis()
+    await hp.locator('.sp2-back').click(); const fl = await hp.evaluate(() => window.M.flying); const hiddenFlying = await backVis(); await hp.evaluate(() => window.CH.fly()); await settle(hp)
+    const arrived = await hp.evaluate(() => JSON.stringify(window.M.pose())), end = await backVis()
+    check('B1/B2/B4 a free camera away from home shows Back; clicking it flies (Back hidden on the way home) and arrives at the whole-system pose of the load, with Back hidden', free === true && fl === true && hiddenFlying === false && arrived === home.pose && end === false, JSON.stringify({ free, flying: fl, hiddenWhileFlyingHome: !hiddenFlying, samePose: arrived === home.pose, backAfter: end }))
+    // planet focus: unchanged (Back visible, same flight as the System panel's, hand-off and the Earth gates are in the handoff gate)
+    await hp.evaluate(() => { window.M.back(); window.CH.fly(); window.M.focusAt('Jupiter', 20); window.CH.fly() }); await settle(hp)
+    const jb = await backVis(); await hp.locator('.sp2-back').click(); const jf = await hp.evaluate(() => ({ flying: window.M.flying, focus: window.M.focus?.body ?? null })); await hp.evaluate(() => window.CH.fly())
+    check('B2 at a planet focus Back is visible and flies home as before (focus cleared, whole-system pose, Back hidden)', jb === true && jf.flying && jf.focus === null && (await hp.evaluate(() => JSON.stringify(window.M.pose()))) === home.pose && (await backVis()) === false, JSON.stringify({ jb, ...jf }))
+    // B3: Deselect
+    await findGo('voyager-2'); const pv = await hp.evaluate(() => JSON.stringify(window.M.pose()))
+    await hp.locator('.sp2-ccard-x').click(); const ds = await hp.evaluate(() => ({ sel: window.__craft.selected?.e.slug ?? null, flying: window.M.flying })); await hp.evaluate(() => window.CH.fly())
+    const dEnd = await hp.evaluate(() => JSON.stringify(window.M.pose()))
+    check('B3 Deselect on Voyager 2 (no planet focus) deselects and flies to the whole-system view (flight started, ends at the load pose, Back hidden)', ds.sel === null && ds.flying === true && dEnd === home.pose && (await backVis()) === false, JSON.stringify({ ...ds, home: dEnd === home.pose }))
+    // the same flight as Back: compare the poses frame by frame against a Back click from the same start
+    const frames = async (act) => { await findGo('voyager-2'); await act(); return hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }) }
+    const fd = await frames(() => hp.locator('.sp2-ccard-x').click()), fb = await frames(() => hp.locator('.sp2-back').click())
+    check('B3 the Deselect flight is the same flight as Back (same poses frame by frame)', fd.length === fb.length && fd.every((x, i) => x === fb[i]), `frames ${fd.length}/${fb.length}`)
+    // control: the B4 Deselect (no flight)
+    await findGo('voyager-2'); await hp.evaluate(() => window.__craft.setBackOnDeselect(false)); const pc = await hp.evaluate(() => JSON.stringify(window.M.pose()))
+    await hp.locator('.sp2-ccard-x').click(); await hp.evaluate(() => window.CH.fly()); const pe = await hp.evaluate(() => ({ pose: JSON.stringify(window.M.pose()), flying: window.M.flying })); await hp.evaluate(() => window.__craft.setBackOnDeselect(true))
+    check('CONTROL B3 (the B4 Deselect) FAILS: the camera stays at 145 AU, no flight, not at the whole-system pose', pe.pose === pc && pe.pose !== home.pose && !pe.flying, 'stayed in deep space')
+    // a craft at a focused planet: Juno at Jupiter only deselects
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await findGo('juno')
+    const j0 = await hp.evaluate(() => ({ focus: window.M.focus?.body ?? null, sel: window.__craft.selected?.e.slug }))
+    await hp.locator('.sp2-ccard-x').click(); await hp.evaluate(() => window.CH.fly()); const j1 = await hp.evaluate(() => ({ focus: window.M.focus?.body ?? null, sel: window.__craft.selected?.e.slug ?? null, flying: window.M.flying, back: !document.querySelector('.sp2-back').hidden }))
+    check('B3 Deselect on Juno at Jupiter only deselects: Jupiter stays the focus, no flight, Back stays visible', j0.focus === 'Jupiter' && j0.sel === 'juno' && j1.focus === 'Jupiter' && j1.sel === null && !j1.flying && j1.back, JSON.stringify({ j0, j1 }))
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await hp.keyboard.press('Escape')
+    // B5: the top-right buttons at 1100 and 640, with a craft card open
+    for (const wd of [1100, 640]) {
+      const P = await open(`?t=${T0}`, { w: wd, h: 720, hw: wd, hh: 496, dpr: 1 }), pp = P.page
+      const probe = () => pp.evaluate(() => { const host = document.querySelector('.sp2-view').getBoundingClientRect(), out = [], rects = []
+        for (const b of document.querySelectorAll('.sp2-bar button')) { if (b.hidden) continue; const r = b.getBoundingClientRect(); rects.push(r); const hit = [[r.left + 2, r.top + 2], [r.right - 2, r.top + 2], [r.left + 2, r.bottom - 2], [r.right - 2, r.bottom - 2], [(r.left + r.right) / 2, (r.top + r.bottom) / 2]].every(([x, y]) => { const t = document.elementFromPoint(x, y); return t === b || b.contains(t) })
+          out.push({ t: b.textContent, inside: r.left >= host.left - 0.5 && r.right <= host.right + 0.5 && r.top >= host.top - 0.5 && r.bottom <= host.bottom + 0.5, hit, text: b.scrollWidth <= b.clientWidth + 1 }) }
+        let overlap = 0; for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) if (rects[i].left < rects[j].right - 0.5 && rects[i].right > rects[j].left + 0.5 && rects[i].top < rects[j].bottom - 0.5 && rects[i].bottom > rects[j].top + 0.5) overlap++
+        return { out, overlap } })
+      const okB = (x) => x.out.length >= 2 && x.out.every((o) => o.inside && o.hit && o.text) && x.overlap === 0
+      const seen = {}
+      const nav = async (name, act, want) => { await act(); await pp.evaluate(() => window.CH.fly()); await settle(pp); seen[name] = await probe(); seen[name].names = seen[name].out.map((o) => o.t); seen[name].ok = okB(seen[name]) && want.every((w) => seen[name].names.some((n) => w.test(n))) }
+      await nav('Voyager 2 + card', async () => { await pp.locator('.sp2-find').click(); await pp.locator('.sp2-crow[data-craft="voyager-2"]').click() }, [/Back to solar system/, /Find spacecraft/])
+      await nav('Jupiter focus + Juno card', async () => { await pp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await pp.locator('.sp2-find').click(); await pp.locator('.sp2-crow[data-craft="juno"]').click() }, [/Back to solar system/, /Find spacecraft/, /Show moons/])
+      await nav('Sun view (Show spacecraft shown) + Parker card', async () => { await pp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await pp.locator('.sp2-chip[data-chip="Sun"]').click(); await pp.locator('.sp2-navigate').click(); await pp.evaluate(() => window.CH.fly()); await pp.evaluate(() => window.__craft.select('parker-solar-probe')) }, [/Back to solar system/, /Find spacecraft/, /Show spacecraft/])
+      check(`B5 at ${wd} px wide the top-right buttons are fully visible, uncovered and not overlapping (Voyager 2 with its card; Jupiter focus with the Juno card, with Show moons; the Sun view with Show spacecraft and a Parker card)`, Object.values(seen).every((v) => v.ok), JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, { names: v.names, overlap: v.overlap, ok: v.ok }]))))
+      await pp.evaluate(() => { const b = document.querySelectorAll('.sp2-bar button:not([hidden])'); if (b[1]) b[1].style.marginLeft = '-' + (b[0].offsetWidth - 6) + 'px' }); const bad = await probe()
+      check(`CONTROL B5 (${wd} px, a button pulled over its neighbour): the same detector FAILS`, !okB(bad), `overlaps ${bad.overlap}`)
+      await P.ctx.close()
+    }
+
+    // ---- L1 to L7 (B5): craft names beside their markers, with the collision rule
+    const labIn = (page) => page.evaluate(() => { const C = window.__craft, host = document.querySelector('.sp2-view'), hr = host.getBoundingClientRect(), L = C.last, rel = (e) => { const r = e.getBoundingClientRect(); return [r.left - hr.left, r.top - hr.top, r.right - hr.left, r.bottom - hr.top] }
+      const nav = document.querySelector('.sp2-nav'), navB = nav.offsetTop + nav.offsetHeight
+      const others = [...document.querySelectorAll('.sp2-bar > :not([hidden]), .sp2-panel:not([hidden]), .sp2-ccard:not([hidden]), .sp2-clist:not([hidden]), .sp2-time')].map((e) => ({ k: e.className.split(' ')[0], r: rel(e) }))
+      const names = [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden && e.style.visibility !== 'hidden').map((e) => ({ k: 'name ' + e.textContent, r: rel(e) }))
+      const marks = C.drawn.map((d) => ({ k: 'marker ' + d.m.map((c) => c.e.slug).join('+'), r: [d.x - 7, d.y - 7, d.x + 7, d.y + 7] }))
+      const sel = C.nameRect ? [{ k: 'selected name', r: C.nameRect }] : []
+      const labs = C.labelRects.map((l) => ({ k: 'label ' + l.slug, r: l.rect }))
+      const hit = (a, b) => a[0] < b[2] - 0.01 && a[2] > b[0] + 0.01 && a[1] < b[3] - 0.01 && a[3] > b[1] + 0.01
+      const bad = []
+      for (let i = 0; i < labs.length; i++) {
+        const l = labs[i]; if (l.r[0] < 0 || l.r[2] > L.w || l.r[1] < navB || l.r[3] > L.h) bad.push(l.k + ' outside the view or under the chip bar')
+        for (let j = i + 1; j < labs.length; j++) if (hit(l.r, labs[j].r)) bad.push(l.k + ' x ' + labs[j].k)
+        for (const o of [...others, ...names, ...marks, ...sel]) if (hit(l.r, o.r)) bad.push(l.k + ' x ' + o.k)
+      }
+      return { labels: C.labelRects.map((l) => l.slug), selName: !!C.nameRect, selected: C.selected?.e.slug ?? null, singles: C.drawn.filter((d) => d.m.length === 1).map((d) => d.m[0].e.slug), n: C.drawn.length, bad, w: L.w } })
+    const toView = async (page, setup) => { await page.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await page.keyboard.press('Escape'); await setup(); await page.evaluate(() => window.CH.fly()); await settle(page); return labIn(page) }
+    const sunView = async (page) => { await page.locator('.sp2-chip[data-chip="Sun"]').click(); await page.locator('.sp2-navigate').click(); await page.evaluate(() => window.CH.fly()); await page.locator('.sp2-sunsc').click() }
+    const VIEWS = { 'whole system (nothing selected)': (p) => p.evaluate(() => {}), 'Jupiter focus': (p) => p.evaluate(() => window.M.focusAt('Jupiter', 150)), 'Mars focus': (p) => p.evaluate(() => window.M.focusAt('Mars', 3)), 'Mercury focus': (p) => p.evaluate(() => window.M.focusAt('Mercury', 6)), 'Sun view with Show spacecraft': sunView, 'Earth view': (p) => p.evaluate(() => window.M.focusAt('Earth', 400)) }
+    const out = {}
+    for (const [name, setup] of Object.entries(VIEWS)) out[name] = await toView(hp, () => setup(hp))
+    const lw = (await hp.evaluate(() => window.__craft.last.w))
+    const show = (o) => `${o.labels.length ? o.labels.join(', ') : 'none'}${o.selName ? ' + selected' : ''} (markers ${o.singles.join(', ') || 'none'})`
+    console.log('INFO L7 labels shown at ' + lw + ' px: ' + Object.entries(out).map(([k, o]) => `${k}: ${show(o)}`).join(' | '))
+    check('L1 the whole-system view with nothing selected shows no craft and no craft label', out['whole system (nothing selected)'].n === 0 && out['whole system (nothing selected)'].labels.length === 0, show(out['whole system (nothing selected)']))
+    check('L1 Jupiter focus shows the Juno label, Mars focus the MRO label, Mercury focus the BepiColombo label', out['Jupiter focus'].labels.includes('juno') && out['Mars focus'].labels.includes('mro') && out['Mercury focus'].labels.includes('bepicolombo'), `Jupiter ${show(out['Jupiter focus'])}; Mars ${show(out['Mars focus'])}; Mercury ${show(out['Mercury focus'])}`)
+    check('L1 the Sun view with Show spacecraft shows Parker and Solar Orbiter names', ['parker-solar-probe', 'solar-orbiter'].every((s) => out['Sun view with Show spacecraft'].labels.includes(s)), show(out['Sun view with Show spacecraft']))
+    // the selected craft keeps its own (gold) label, drawn as before (L6), and is not labelled twice
+    await toView(hp, async () => { await hp.evaluate(() => window.M.focusAt('Jupiter', 150)) }); await hp.evaluate(() => window.__craft.select('juno')); await settle(hp)
+    const selv = await labIn(hp), selPos = await hp.evaluate(() => { const C = window.__craft, d = C.drawn.find((x) => x.m.some((c) => c.e.slug === 'juno')); return { nameRect: C.nameRect, x: d?.x, y: d?.y } })
+    check('L1/L6 the selected craft keeps its existing gold label (the name drawn at the marker + 16 px, as in B4) and is not labelled twice', selv.selName && !selv.labels.includes('juno') && selPos.nameRect && Math.abs(selPos.nameRect[0] - (selPos.x + 7 + 9)) < 0.01, JSON.stringify(selPos))
+    // L2: no overlaps in any checked view; the control turns the rule off in a forced case
+    for (const [name, o] of Object.entries(out)) check(`L2 ${name} (${lw} px): no craft label overlaps another label, a marker, a planet name, the selected name, a button, a panel or card, the chip bar or the view edge`, o.bad.length === 0, o.bad.join('; ') || `${o.labels.length} labels`)
+    check(`L2 the selected craft's name, planet names and craft names do not overlap in the Jupiter view with Juno selected`, selv.bad.length === 0, selv.bad.join('; '))
+    const force = async (rule) => { await hp.evaluate((r) => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.__craft.setShowAll(true); window.__craft.setMerge(false); window.__craft.setLabelRule(r) }, rule); await settle(hp); const o = await labIn(hp); return o }
+    const ruleOn = await force(true), ruleOff = await force(false)
+    await hp.evaluate(() => { window.__craft.setShowAll(false); window.__craft.setMerge(true); window.__craft.setLabelRule(true) })
+    check('L2 forced case (every craft drawn with merging off, in the crowded whole-system view with planet names): with the rule on there is no overlap', ruleOn.bad.length === 0, `${ruleOn.labels.length} labels shown, ${ruleOn.bad.length} overlaps`)
+    check('CONTROL L2 (the same case with the collision rule turned off) FAILS the no-overlap check, and shows more labels than the rule allows', ruleOff.bad.length >= 1 && ruleOff.labels.length > ruleOn.labels.length, `${ruleOff.labels.length} labels, ${ruleOff.bad.length} overlaps, e.g. ${ruleOff.bad[0]}`)
+    // L3: contrast of the label text against the mean sky around it
+    const cr = []
+    for (const [name, setup] of Object.entries(VIEWS)) { await toView(hp, () => setup(hp)); for (const r of await hp.evaluate(() => window.CH.labelContrast())) cr.push({ name, ...r }) }
+    const cmin = cr.reduce((a, b) => (b.ratio < a.ratio ? b : a), { ratio: 99 })
+    check('L3 every craft label is at least 4.5:1 against the mean sky around it (sky-only render, box + 6 px, DPR 2)', cr.length >= 4 && cmin.ratio >= 4.5, `${cr.length} labels; min ${cmin.ratio.toFixed(1)}:1 (${cmin.slug} in ${cmin.name}); max ${Math.max(...cr.map((r) => r.ratio)).toFixed(1)}:1`)
+    await toView(hp, () => hp.evaluate(() => window.M.focusAt('Mars', 3))); const cp = await hp.evaluate(() => window.CH.labelContrast(true))
+    check('CONTROL L3 (a luminance 0.9 patch behind a label) FAILS the 4.5:1 rule', cp.length >= 1 && cp.every((r) => r.ratio < 4.5), cp.map((r) => `${r.slug} ${r.ratio.toFixed(2)}:1`).join(', '))
+    // L5: labels follow their markers during a flight (same frame), none left behind after it
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusAt('Mars', 3); window.CH.fly() }); await settle(hp)
+    const fl5 = await hp.evaluate(() => { const C = window.__craft, errs = [], prev = {}; let frames = 0, lagMax = 0, withLabel = 0
+      window.M.focusOn('Jupiter')
+      for (let i = 0; i < 400 && (i === 0 || window.M.flying); i++) {
+        window.CH.step(1000 / 60); frames++
+        for (const l of C.labelRects) { const d = C.drawn.find((x) => x.m.length === 1 && x.m[0].e.slug === l.slug); if (!d) { errs.push('label without marker ' + l.slug + ' at frame ' + i); continue } withLabel++; const e = Math.hypot(l.rect[0] - (d.x + 7 + 4), (l.rect[1] + 8) - d.y); if (e > 0.01) errs.push('offset ' + e.toFixed(2) + ' ' + l.slug); if (prev[l.slug]) lagMax = Math.max(lagMax, Math.hypot(prev[l.slug][0] - d.x, prev[l.slug][1] - d.y)); prev[l.slug] = [d.x, d.y] }
+      }
+      window.CH.fly(); const after = C.labelRects.map((l) => l.slug), singles = C.drawn.filter((x) => x.m.length === 1).map((x) => x.m[0].e.slug)
+      return { frames, errs: errs.slice(0, 3), withLabel, moved: lagMax, after, singles } })
+    check('L5 during a Mars to Jupiter flight every label sits at its own marker in the same frame (offset 0 within 0.01 px, no lag), and after the flight no label is left at an old place', fl5.errs.length === 0 && fl5.withLabel >= 3 && fl5.after.every((s) => fl5.singles.includes(s)), JSON.stringify(fl5))
+    check('CONTROL L5 (a one-frame lag): the markers move far more than 0.5 px between frames in this flight, so a label one frame behind would be seen', fl5.moved > 0.5, `largest marker move per frame ${fl5.moved.toFixed(2)} px`)
+    // L4: at 390 px the rule still holds
+    {
+      const P = await open(`?t=${T0}`, { w: 390, h: 844, hw: 390, hh: 620, dpr: 2 }), pp = P.page, o4 = {}
+      for (const [name, setup] of Object.entries(VIEWS)) o4[name] = await toView(pp, () => setup(pp))
+      await pp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.__craft.setShowAll(true); window.__craft.setMerge(false) }); await settle(pp); const f4 = await labIn(pp)
+      await pp.evaluate(() => window.__craft.setLabelRule(false)); await settle(pp); const f4off = await labIn(pp)
+      console.log('INFO L7 labels shown at 390 px: ' + Object.entries(o4).map(([k, o]) => `${k}: ${show(o)}`).join(' | '))
+      check('L4 at 390 px wide: no label overlaps anything in any checked view (labels hidden rather than overlapping)', Object.values(o4).every((o) => o.bad.length === 0) && f4.bad.length === 0, Object.entries(o4).filter(([, o]) => o.bad.length).map(([k, o]) => k + ': ' + o.bad.join('; ')).join(' | ') || `${Object.values(o4).reduce((a, o) => a + o.labels.length, 0)} labels over 6 views; forced case ${f4.labels.length} labels`)
+      check('CONTROL L4 (390 px, forced case, rule off) FAILS the no-overlap check', f4off.bad.length >= 1, `${f4off.bad.length} overlaps`)
+      if (shots) await pp.screenshot({ path: join(shots, 'b5-390-jupiter.png') }).catch(() => {})
+      await P.ctx.close()
+    }
+}
+
 async function run() {
   if (part === 'live') return live()
   if (opt('--cards')) { await cardRun('1280', { w: 1280, h: 720, hw: 1280, hh: 496 }, true); await cardRun('390', { w: 390, h: 844, hw: 390, hh: 620 }, true); await browser.close(); await dev.close(); return } // only the two card renders
@@ -132,6 +268,7 @@ async function run() {
   }
   // ============ C2 positions ============
   const H = await open(`?t=${T0}`), hp = H.page
+  if (opt('--quick')) { await b5(hp); await browser.close(); await dev.close(); return } // only the B5 block
   await hp.waitForFunction(() => window.M.view.layers.sky, null, { timeout: 60000 }).catch(() => {})
   await hp.evaluate(() => { window.__craft.setMerge(false); window.__craft.setShowAll(true) }); await settle(hp) // geometry checks (C2 to C4) look at every craft; the shipped visibility rule is checked in V1
   {
@@ -163,6 +300,7 @@ async function run() {
   // ============ C3 markers ============
   {
     await hp.evaluate(() => { window.M.back(); window.CH.fly() }); await settle(hp)
+    await hp.evaluate(() => window.__craft.setLabels(false)) // B5: the craft names are drawn beside the markers now; the shape and size measure reads the diamond alone (labels are checked in the L checks)
     // shape and constant size at every zoom: Voyager 1, centred, with nothing else near it, bounding box of the opaque overlay pixels
     const dpr = 2, sizes = []
     for (const dist of [0.02, 0.05, 0.2, 1, 5, 30]) {
@@ -175,6 +313,7 @@ async function run() {
     const ws = sizes.map((s) => s.w), hs = sizes.map((s) => s.h)
     check('C3 constant size: the diamond is the same width and height at six zooms (0.02 to 30 AU) within 0.5 px', Math.max(...ws) - Math.min(...ws) <= 0.5 && Math.max(...hs) - Math.min(...hs) <= 0.5, `widths ${ws.map((v) => v.toFixed(1)).join(', ')}; heights ${hs.map((v) => v.toFixed(1)).join(', ')} css px`)
     check('C3 diamond shape: the opaque pixels fill about half the bounding box (a diamond is 0.5, a round point 0.79) and the box is square', sizes.every((s) => s.fill > 0.4 && s.fill < 0.6 && Math.abs(s.w - s.h) <= 0.5), sizes.map((s) => s.fill.toFixed(2)).join(', '))
+    await hp.evaluate(() => window.__craft.setLabels(true))
     // contrast against the MEAN local sky (L2's measure: the sky-only render, the box expanded by 6 css px), DPR 2, at several views and craft
     const rows = []
     await hp.evaluate(() => window.__craft.setMerge(true)) // as shipped: singles are the diamonds that did not merge
@@ -401,23 +540,26 @@ async function run() {
     const sty1 = await hp.evaluate(() => { const el = document.querySelector('.sp2-panel .sp2-showall'), c = getComputedStyle(el); return { cls: el.className, parent: el.parentElement.className, fs: c.fontSize, fw: c.fontWeight, bg: c.backgroundColor, bd: c.border, pad: c.padding, br: c.borderRadius, col: c.color, h: el.offsetHeight } })
     const same = (a, b) => ['parent', 'fs', 'fw', 'bg', 'bd', 'pad', 'br', 'col', 'h'].every((k) => a[k] === b[k]) && a.cls.split(' ').includes('sp2-navigate')
     check('P2 Show whole system sits in the panel header and is styled exactly like Navigate here (same class, parent, font, colours, border, padding, height)', same(sty1, sty2), JSON.stringify({ sty1, sty2 }))
-    // P3: every tracked craft, by location
-    const readPanel = () => hp.evaluate(() => { const p = document.querySelector('.sp2-panel'); return { title: p.querySelector('.sp2-panel-title')?.textContent, tracked: +p.querySelector('.sp2-pcraft-sum')?.dataset.tracked, sumText: p.querySelector('.sp2-pcraft-sum')?.textContent, groups: [...p.querySelectorAll('.sp2-pgroup')].map((g) => ({ head: g.querySelector('.sp2-pgroup-h').textContent, rows: [...g.querySelectorAll('.sp2-crow')].map((r) => ({ slug: r.dataset.craft, name: r.querySelector('.sp2-crow-name').textContent, sub: r.querySelector('.sp2-crow-sub').textContent, go: r.querySelector('.sp2-crow-go')?.textContent })) })), rowsAll: p.querySelectorAll('.sp2-crow').length } })
-    const detP3 = (sp) => { const rows = sp.groups.flatMap((g) => g.rows), heads = sp.groups.map((g) => g.head), allNames = manifest.craft.map((e) => e.name).sort(); return sp.title === 'System' && sp.tracked === manifest.craft.length && sp.rowsAll === sp.tracked && rows.length === sp.tracked && JSON.stringify(rows.map((r) => r.name).sort()) === JSON.stringify(allNames) && rows.every((r) => r.name && r.sub && r.go === 'Fly there') && JSON.stringify(heads) === JSON.stringify(['In transit', 'Sun', 'Mercury', 'Earth', 'Mars', 'Jupiter']) && /^10 spacecraft tracked$/.test(sp.sumText) }
+    // S1 to S4 (B5): the System panel lists only the craft in transit; count line = rows; no "10 spacecraft tracked"
+    const readPanel = () => hp.evaluate(() => { const p = document.querySelector('.sp2-panel'); return { title: p.querySelector('.sp2-panel-title')?.textContent, tracked: +p.querySelector('.sp2-pcraft-sum')?.dataset.tracked, sumText: p.querySelector('.sp2-pcraft-sum')?.textContent, groups: p.querySelectorAll('.sp2-pgroup').length, text: p.textContent, rows: [...p.querySelectorAll('.sp2-crow')].map((r) => ({ slug: r.dataset.craft, name: r.querySelector('.sp2-crow-name').textContent, sub: r.querySelector('.sp2-crow-sub').textContent, go: r.querySelector('.sp2-crow-go')?.textContent })) } })
+    // independent truth: in transit = no planet-centred table, and cruising or "outer solar system" (read from the manifest here, not from the viewer's chipOf)
+    const transit = manifest.craft.filter((e) => !e.table_centred && (e.status === 'cruising' || /outer solar system/i.test(e.home))).map((e) => e.name).sort()
+    const detS = (sp) => sp.title === 'System' && sp.rows.length === sp.tracked && sp.tracked === transit.length && transit.length === 4 && JSON.stringify(sp.rows.map((r) => r.name).sort()) === JSON.stringify(transit) && sp.rows.every((r) => r.name && r.sub && r.go === 'Fly there') && sp.groups === 0 && /^4 in transit$/.test(sp.sumText) && !/10 spacecraft tracked|tracked/.test(sp.text)
     const P3 = await readPanel()
-    check('P3 the System panel lists ALL 10 tracked craft (count line = DOM rows = manifest count), grouped In transit, Sun, Mercury, Earth, Mars, Jupiter (Neptune and the others have none), each with name, status and a Fly there button', detP3(P3), JSON.stringify(P3.groups.map((g) => [g.head, g.rows.map((r) => r.name)])))
-    const mut = JSON.parse(JSON.stringify(P3)); mut.groups = [mut.groups[0]]; mut.rowsAll = mut.groups[0].rows.length // the B3 panel: count 10, rows 4 (only the in-transit group)
-    check('CONTROL P3 (the B3 panel: count 10, 4 rows): the same detector FAILS', !detP3(mut) && mut.tracked === 10 && mut.rowsAll === 4, `count ${mut.tracked}, rows ${mut.rowsAll}`)
-    check('P3 each group matches the manifest-derived chip counts (System 4, Sun 2, Mercury 1, Earth 1, Mars 1, Jupiter 1) and the order of status within a group', JSON.stringify(P3.groups.map((g) => g.rows.length)) === JSON.stringify([4, 2, 1, 1, 1, 1]), JSON.stringify(P3.groups.map((g) => g.rows.length)))
-    // P4: Fly there for one row of each group
+    check('S1/S2 the System panel lists only the 4 craft in transit (Voyager 2, Europa Clipper, New Horizons, Voyager 1, from the manifest), each with name, status and Fly there; no grouped lists; the count line "4 in transit" equals the DOM rows; no text says "tracked"', detS(P3), JSON.stringify({ transit, sum: P3.sumText, rows: P3.rows.map((r) => r.name), groups: P3.groups }))
+    const b4 = { ...P3, tracked: 10, sumText: '10 spacecraft tracked', groups: 6, text: P3.text + '10 spacecraft tracked', rows: [...P3.rows, ...P3.rows.slice(0, 3), ...P3.rows.slice(0, 3)].slice(0, 10) } // the B4 panel: count 10, grouped, 10 rows
+    check('CONTROL S2 (the B4 panel: 10 spacecraft tracked, grouped rows) FAILS the same detector', !detS(b4), `count ${b4.tracked}, rows ${b4.rows.length}, groups ${b4.groups}`)
+    check('S3 the other planet panels still list their own craft (Jupiter: Juno; Mars: MRO; Mercury: BepiColombo; Sun: Parker and Solar Orbiter)', await (async () => { const out = {}; for (const [chip, want] of [['Jupiter', ['Juno']], ['Mars', ['Mars Reconnaissance Orbiter']], ['Mercury', ['BepiColombo']], ['Sun', ['Parker Solar Probe', 'Solar Orbiter']]]) { await hp.keyboard.press('Escape'); await hp.locator(`.sp2-chip[data-chip="${chip}"]`).click(); out[chip] = await hp.evaluate(() => [...document.querySelectorAll('.sp2-panel .sp2-crow-name')].map((e) => e.textContent).sort()); if (JSON.stringify(out[chip]) !== JSON.stringify(want.slice().sort())) return false } await hp.keyboard.press('Escape'); return true })())
+    await hp.keyboard.press('Escape'); await hp.locator('.sp2-chip[data-chip="System"]').click()
+    // S4 / P4: Fly there for each of the 4 rows
     const p4 = []
-    for (const g of P3.groups) {
+    for (const r of P3.rows) {
       await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await hp.keyboard.press('Escape')
-      await hp.locator('.sp2-chip[data-chip="System"]').click(); const slug = g.rows[0].slug
-      await hp.locator(`.sp2-panel .sp2-crow[data-craft="${slug}"]`).click(); await hp.evaluate(() => window.CH.fly()); await settle(hp)
-      p4.push(await hp.evaluate(([slug, grp]) => ({ grp, slug, sel: window.__craft.selected?.e.slug, card: !document.querySelector('.sp2-ccard').hidden, panel: !document.querySelector('.sp2-panel').hidden, focus: window.M.focus?.body ?? null, d: (() => { const c = window.__craft.live.find((x) => x.e.slug === slug); const q = window.M.pose(); return Math.hypot(...q.target.map((v, k) => v - c.pos[k])) })() }), [slug, g.head]))
+      await hp.locator('.sp2-chip[data-chip="System"]').click()
+      await hp.locator(`.sp2-panel .sp2-crow[data-craft="${r.slug}"]`).click(); await hp.evaluate(() => window.CH.fly()); await settle(hp)
+      p4.push(await hp.evaluate((slug) => ({ slug, sel: window.__craft.selected?.e.slug, card: !document.querySelector('.sp2-ccard').hidden, panel: !document.querySelector('.sp2-panel').hidden, d: (() => { const c = window.__craft.live.find((x) => x.e.slug === slug); const q = window.M.pose(); return Math.hypot(...q.target.map((v, k) => v - c.pos[k])) })() }), r.slug))
     }
-    check('P4 Fly there works for one row of every group (In transit, Sun, Mercury, Earth, Mars, Jupiter): the craft is selected, its card opens, the panel closes, the camera is looking at that craft (or, for an orbiter, focused on its planet)', p4.every((x) => x.sel === x.slug && x.card && !x.panel && (x.d < 1e-6 || x.focus === x.grp)), JSON.stringify(p4)) // per the existing behaviour: a free craft is looked at; an orbiter's flight ends focused on its planet
+    check('S4 Fly there works for each of the 4 rows: the craft is selected, its card opens, the panel closes, the camera is looking at that craft', p4.length === 4 && p4.every((x) => x.sel === x.slug && x.card && !x.panel && x.d < 1e-6), JSON.stringify(p4))
     await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() })
     // ---- N5 the Sun
     await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() })
@@ -485,6 +627,8 @@ async function run() {
       check('CONTROL P7 (a button pushed off the right edge): the same detector FAILS', !ok(cov), JSON.stringify(cov.map((o) => [o.t, o.inside])))
       await P.ctx.close()
     }
+    await b5(hp)
+
     // ---- L2 the selected craft's name vs planet names
     await front(() => { window.M.setState(window.M.state); window.__craft.select('parker-solar-probe') })
     const lap = () => hp.evaluate(() => { const nr = window.__craft.nameRect; if (!nr) return -1; const hr = document.getElementById('host').getBoundingClientRect(); return [...document.querySelectorAll('.sp2-pname')].filter((e) => !e.hidden && e.style.visibility !== 'hidden').filter((e) => { const r = e.getBoundingClientRect(), x0 = r.left - hr.left, x1 = r.right - hr.left, y0 = r.top - hr.top, y1 = r.bottom - hr.top; return x0 < nr[2] && x1 > nr[0] && y0 < nr[3] && y1 > nr[1] }).length })
@@ -581,7 +725,7 @@ async function run() {
     await page.keyboard.press('Escape'); out.esc = await page.evaluate(() => ({ sel: window.__craft.selected?.e.slug ?? null, card: document.querySelector('.sp2-ccard').hidden }))
     await page.evaluate((sl) => window.__craft.select(sl), out.slug); out.ring2 = await ring()
     const camBefore = await page.evaluate(() => JSON.stringify(window.M.pose()))
-    await page.locator('.sp2-ccard-x').click(); await settle(page)
+    out.focusBefore = await page.evaluate(() => window.M.focus?.body ?? null); await page.locator('.sp2-ccard-x').click(); out.flyAfter = await page.evaluate(() => window.M.flying); await settle(page) // B5 (B3): Deselect on a craft with no planet focus flies to the whole-system view
     out.deselect = await page.evaluate(() => ({ sel: window.__craft.selected?.e.slug ?? null, card: document.querySelector('.sp2-ccard').hidden })); out.ring3 = await ring(); out.camSame = camBefore === (await page.evaluate(() => JSON.stringify(window.M.pose())))
     // collisions with the texture credit showing: focus textured Jupiter, select Juno, measure the card against everything
     await page.evaluate(() => { window.M.focusOn('Jupiter'); window.CH.fly() })
@@ -614,7 +758,7 @@ async function run() {
     check(`C7 card (${lab}): numbers match the independent computation within 1 km (Sun ${o.err.sun.toFixed(4)}, Earth ${o.err.earth.toFixed(4)} km; speed ${o.err.speed.toExponential(1)} km/s; light ${o.err.light.toExponential(1)} s; until ${o.err.until} s)`, o.err.sun < 1 && o.err.earth < 1 && o.err.speed < 1e-6 && o.err.light < 1e-5 && o.err.until === 0, o.slug)
     check(`C7 card (${lab}): Deselect button, Esc closes, one overlay at a time (a panel hides the card, closing the panel brings it back)`, o.card.deselect && o.esc.sel === null && o.esc.card && o.exclusive.card && o.exclusive.panel && o.back.card, JSON.stringify({ esc: o.esc, ex: o.exclusive, back: o.back }))
     check(`C7 card (${lab}): never collides with the chip bar, planet panel, credit box, sky credit, caption, note or buttons; stays inside the view`, o.hit.hits.length === 0 && o.hit.inside && o.hit.seen.credit >= 1 && o.hit.seen.buttons >= 1 && o.hit.seen.nav >= 1, `rect ${o.card.rect.map(Math.round).join(',')}; present ${JSON.stringify(o.hit.seen)}; hits ${o.hit.hits.join(',') || 'none'}; scroll ${o.card.scroll.join('/')}`)
-    check(`C8 selection (${lab}): a selected craft shows a yellow highlight ring, Deselect clears it and the card, the camera is unchanged`, o.ring > 30 && o.ring2 > 30 && o.deselect.sel === null && o.deselect.card && o.ring3 === 0 && o.camSame, `ring pixels ${o.ring}, ${o.ring2}; after Deselect ${o.ring3}`)
+    check(`C8 selection (${lab}): a selected craft shows a yellow highlight ring, Deselect clears it and the card, the camera is unchanged (with a planet focus) or flies home (deep space, B5)`, o.ring > 30 && o.ring2 > 30 && o.deselect.sel === null && o.deselect.card && o.ring3 === 0 && (o.camSame || (o.focusBefore === null && o.flyAfter === true)), `(B5 amendment: with a planet focus the camera is unchanged; a craft in deep space flies to the whole-system view, checked in B3) focus ${o.focusBefore}, flying after ${o.flyAfter}, same pose ${o.camSame}; ring pixels ${o.ring}, ${o.ring2}; after Deselect ${o.ring3}`)
   }
   check('C7 card at 390 is a bottom sheet: full width less margins, anchored above the caption and credits', N.card.rect[0] >= 7 && N.card.rect[2] <= 390 - 7 && N.card.rect[2] - N.card.rect[0] >= 390 - 18, N.card.rect.map(Math.round).join(','))
   // ============ diamond taps (C7 on click, merged click) ============

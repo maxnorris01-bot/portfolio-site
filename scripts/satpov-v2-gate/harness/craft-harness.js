@@ -64,6 +64,20 @@ window.CH = {
     let core = 0; for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) core += lum(full.data, (y * full.width + x) * 4) / 9
     return { slug: d.m[0].e.slug, ratio: (core + 0.05) / (s / n + 0.05), core, sky: s / n }
   },
+  /** B5 (L3): each craft label's text luminance (the brightest pixel of the composed view inside its box) against the MEAN luminance of the sky-only render over the box expanded by 6 css px (the stars gate's rule). `patch`: a luminance 0.9 patch painted behind the label (the control). */
+  labelContrast(patch = false) {
+    const V = M.view, S = dpr, saved = { ...V.layers }, rects = window.__craft.labelRects.slice()
+    V.setLayers({ grid: false, orbits: false, markers: false, sun: false, bodies: false }); M.draw()
+    const paint = (overlay) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const g = c.getContext('2d'); g.drawImage(cv, 0, 0); if (patch) { g.fillStyle = 'rgb(243,243,243)'; for (const q of rects) g.fillRect((q.rect[0] - 8) * S, (q.rect[1] - 8) * S, (q.rect[2] - q.rect[0] + 16) * S, (q.rect[3] - q.rect[1] + 16) * S) } if (overlay) g.drawImage(host.querySelector('.sp2-craft'), 0, 0); return g.getImageData(0, 0, c.width, c.height) }
+    const sky = paint(false), ov = overlayData()
+    V.setLayers({ grid: saved.grid, orbits: saved.orbits, markers: saved.markers, sun: saved.sun, bodies: saved.bodies }); M.draw()
+    return rects.map(({ slug, rect }) => {
+      const E = 6; let s = 0, n = 0, t = 0
+      for (let y = Math.round((rect[1] - E) * S); y < Math.round((rect[3] + E) * S); y++) for (let x = Math.round((rect[0] - E) * S); x < Math.round((rect[2] + E) * S); x++) if (x >= 0 && y >= 0 && x < sky.width && y < sky.height) { s += lum(sky.data, (y * sky.width + x) * 4); n++ }
+      for (let y = Math.round(rect[1] * S); y < Math.round(rect[3] * S); y++) for (let x = Math.round(rect[0] * S); x < Math.round(rect[2] * S); x++) { const i = (y * ov.width + x) * 4; if (ov.data[i + 3] > 200) t = Math.max(t, lum(ov.data, i)) } /* the label's own pixels (the overlay's opaque ones), not a star behind it */
+      return { slug, ratio: (t + 0.05) / (s / n + 0.05), text: t, sky: s / n }
+    })
+  },
   /** Overlay pixels with any alpha (orbit lines included). */
   alphaCount() { const o = overlayData(); if (!o) return 0; let n = 0; for (let i = 3; i < o.data.length; i += 4) if (o.data[i] > 10) n++; return n },
   ready: true,
