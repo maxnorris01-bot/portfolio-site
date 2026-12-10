@@ -4,7 +4,7 @@ import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, 
 import type { WebGLRenderer } from 'three'
 import { createSolarView, MARKER_PX, SUN_MARKER_PX } from './view'
 import { AU_KM, BODY_NAMES, SUN_RADIUS_AU, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
-import { HANDOFF_IN, createEarthHandoff } from './earthhandoff'
+import { EARTH_LOOK, HANDOFF_IN, createEarthHandoff } from './earthhandoff'
 import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from './textures'
 import { loadObjects } from '../globe/data'
 import { createTopNav } from './topnav'
@@ -97,11 +97,24 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const textured = new Set<string>()
   let ringTextured = false // PR 5c
   const earth = opts.earthHandoff === false ? null : createEarthHandoff(host, time, {
-    onShown: (shown) => { canvas.style.visibility = shown ? 'hidden' : 'visible'; if (shown) label.hidden = true },
+    onShown: (shown) => { canvas.style.visibility = shown && !EARTH_LOOK ? 'hidden' : 'visible'; host.classList.toggle('sp2-eshown', shown); if (shown) label.hidden = true },
+    onTick: () => underlay(),
     onZoomOut: () => leaveEngine(false, () => request()),
     onPickName: (name) => { satLabel.hidden = !name; satLabel.textContent = name ?? '' },
-  })
+  }, now)
   const EARTH_LAND = 4
+  /** A2: while the engine shows, v2 keeps drawing its own view (the sky, Earth) at the engine's pose underneath, so the sky stays and the hand-back has no jump. */
+  let underKey = ''
+  const underlay = () => {
+    const p = earth?.pose()
+    if (!p) { underKey = ''; return }
+    const key = `${p.rel}|${p.up}`
+    if (key === underKey) return
+    underKey = key
+    const c = centre('Earth'), r = rAU('Earth')
+    view.setFov(40)
+    view.render({ pos: [c[0] + p.rel[0] * r, c[1] + p.rel[1] * r, c[2] + p.rel[2] * r], target: c, up: p.up })
+  }
   /** PR 4d: wheel and pinch stop where the disc fills the view height (or 80% of its width), for every body but Earth. */
   const zoomClamp = (s: FocusState): FocusState => { const c = clampFocus(s); return c.body === 'Earth' ? c : { ...c, dist: Math.max(c.dist, zoomInLimit(w, h)) } }
   // PR 5e amendment 2: a grabbed view may sit beyond the focus limit. There an orbit keeps the distance, zooming out stops, and zooming in
@@ -169,6 +182,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
       names.hide()
       if (flight) earth.follow(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
+      if (EARTH_LOOK) { underKey = ''; underlay() }
       frameNo++
       if (more) request()
       return

@@ -10,6 +10,7 @@
 }
 
 /* The Earth hand-off hides the v2 canvas; the craft go with it (the engine draws its own scene). */
+.sp2-eshown .sp2-craft,
 .sp2-canvas[style*='hidden'] ~ .sp2-craft {
   visibility: hidden;
 }

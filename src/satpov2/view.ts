@@ -127,7 +127,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       camera.far = len(cam) + 60
       camera.updateProjectionMatrix()
       camera.position.set(0, 0, 0)
-      camera.up.set(0, 1, 0)
+      camera.up.set(...(pose.up ?? [0, 1, 0]))
       camera.lookAt(f[0], f[1], f[2])
       camera.updateMatrixWorld()
 

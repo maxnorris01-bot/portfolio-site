@@ -23,7 +23,8 @@ const M = mountSolarView(host, renderer, time, mode === 'fps' ? window.devicePix
 window.M = M
 
 // ---- the seam's disc measurement (scripts copy of satpov-v2-seam/seam/measure.js) ----
-function readGL(gl) { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, buf = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); return { buf, w, h } }
+// A2 amendment (labelled): the engine's canvas is now transparent where nothing is drawn (premultiplied RGBA), so a read is composited over the old clear colour (5, 7, 13) first; the measurements below are unchanged otherwise.
+function readGL(gl) { const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, buf = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); for (let o = 0; o < buf.length; o += 4) { const k = (255 - buf[o + 3]) / 255; if (k > 0) { buf[o] = Math.min(255, buf[o] + 5 * k); buf[o + 1] = Math.min(255, buf[o + 1] + 7 * k); buf[o + 2] = Math.min(255, buf[o + 2] + 13 * k); buf[o + 3] = 255 } } return { buf, w, h } }
 function kasa(xs, ys) {
   const n = xs.length; if (n < 10) return null
   let Sx = 0, Sy = 0, Sxx = 0, Syy = 0, Sxy = 0, Sxz = 0, Syz = 0, Sz = 0
@@ -162,6 +163,7 @@ async function backOut() {
   const g = await nextEngineFrame((e, gl) => engineSide(e, gl))
   M.back(); M.draw()
   const v = v2Side(), r = e3(v, g)
+  for (let n = 0; M.earth.shown && n < 400; n++) { window.__T += 1000 / 60; await raf() } // A2 amendment (labelled): let the hand-back fade finish on the injected clock before the Back flight runs
   while (M.flying) { window.__T += 1000 / 60; M.draw() }
   return { e3: r, inspectedAfter: M.earth.engine.debugState().inspected, shown: M.earth.shown, focus: M.focus }
 }
@@ -187,6 +189,7 @@ const engineState = () => { const e = M.earth.engine; return { mode: e.viewMode,
 async function lastFrameUntilSwap(each) {
   let last = null, n = 0
   while (M.earth.shown && n++ < 400) {
+    window.__T += 1000 / 60 // A2 amendment (labelled): the hand-back fade runs on the injected clock, which moves with each engine frame here
     each?.()
     const f = await Promise.race([nextEngineFrame((e, gl) => engineSide(e, gl)), raf().then(raf).then(() => null)])
     if (f) last = f
@@ -220,7 +223,7 @@ async function zoomDiag() {
   for (const x of [res.last, res.dotsHidden, res.dotsShown]) if (x) { delete x.pngV2; delete x.pngEngine }
   return res
 }
-window.HM = { premount, handIn, backDiag, zoomDiag, spin, backOut, captureAll, afterZoomOut, satOnScreen, engineState, hookEngine, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf, nextEngineFrame, analyse, readGL }
+window.HM = { premount, handIn, backDiag, zoomDiag, spin, backOut, captureAll, afterZoomOut, satOnScreen, engineState, hookEngine, v2Side, engineSide: () => nextEngineFrame(engineSide), analyseV2: () => analyse(readGL(renderer.getContext())), e3, axes, raf: async () => { window.__T += 1000 / 60; await raf() } /* A2 amendment (labelled): the gate's frame waits move the injected clock that the fade runs on */, nextEngineFrame, analyse, readGL }
 // Spy on handIn (harness wrapper; shipped code unchanged).
 const hi = M.earth?.handIn
 if (M.earth && hi) M.earth.handIn = (...a) => { window.__inCalled = true; return hi.apply(M.earth, a) }
