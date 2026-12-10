@@ -237,7 +237,9 @@ async function run() {
     const html = readFileSync(join(dist, 'index.html'), 'utf8'), entry = /assets\/(index-[^"]+\.js)/.exec(html)?.[1], v2 = files.find((f) => f.startsWith('SatpovV2Page-')), cr = files.find((f) => f.startsWith('craft-'))
     check('B1 main (entry) chunk is 244,772 B (+0)', size(entry) === 244772, `${entry} ${size(entry)} B`)
     check('B1 craft lazy chunk at most 25,000 B raw', cr && size(cr) <= 25000, `${cr} ${size(cr)} B (margin ${25000 - size(cr)} B)`)
-    check('B1 v2 chunk at most +600 B against main\'s 52,102 B', v2 && size(v2) - 52102 <= 600, `${v2} ${size(v2)} B (+${size(v2) - 52102}, margin ${600 - (size(v2) - 52102)} B)`)
+    const V2_LIMIT = 54000 // A6 (labelled amendment): the A6 brief sets the v2 chunk limit at 54,000 B (it was main's 52,102 B + 600 B = 52,702 B); the control below shows the new limit still fails an oversize chunk
+    check(`B1 (amended A6) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
+    check('CONTROL B1 (a v2 chunk of 54,001 B) FAILS the amended limit', !(54001 <= V2_LIMIT))
     const holders = files.filter((f) => /craft\/v1\//.test(str(f)))
     check('C1 craft code and bucket path live only in the craft chunk (not in the entry or the v2 chunk)', holders.length === 1 && holders[0] === cr, holders.join(','))
     check('C1 the v2 chunk loads the craft chunk lazily (a dynamic import, not in index.html)', /import\(["'`]\.\/craft-/.test(str(v2)) && !html.includes(cr), '')
