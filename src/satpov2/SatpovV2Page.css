@@ -355,15 +355,30 @@
   display: none;
 }
 
-/* A2: the low-orbit satellites switch sits in the bar with the other buttons (44 px target). */
-.sp2-lowtoggle {
+/* R1, R2: the satellites control and the visibility control sit in the bar with the other buttons (44 px targets); the state text is shortened on a phone. */
+.sp2-cycle {
   min-height: 44px;
 }
 
-.sp2-lowtoggle[hidden] {
+.sp2-cycle[hidden] {
   display: none;
 }
 
-.sp2-lowtoggle[aria-checked='false'] {
+.sp2-cycle .sp2-short {
+  display: none;
+}
+
+.sp2-cycle[data-state='hidden'],
+.sp2-vistoggle[data-state='faint'] {
   border-style: dashed;
+}
+
+@media (width <= 520px) {
+  .sp2-cycle .sp2-long {
+    display: none;
+  }
+
+  .sp2-cycle .sp2-short {
+    display: inline;
+  }
 }

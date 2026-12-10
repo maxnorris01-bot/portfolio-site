@@ -108,9 +108,13 @@ window.EL = {
   state() {
     const e = M.earth.engine, cv = e?.renderer.domElement
     return { shown: M.earth.shown, flying: M.flying, dE: earthRel(), opacity: cv ? (cv.style.opacity === '' ? 1 : +cv.style.opacity) : null, boxVis: M.earth.box.style.visibility, v2Vis: renderer.domElement.style.visibility, leaving: M.earth.leaving, T: window.__T,
-      contexts: window.__ctx ? { ...window.__ctx } : null, toggle: (() => { const b = host.querySelector('.sp2-lowtoggle'); return b && { hidden: b.hidden, checked: b.getAttribute('aria-checked'), label: b.getAttribute('aria-label'), text: b.textContent, role: b.getAttribute('role') } })() }
+      contexts: window.__ctx ? { ...window.__ctx } : null, toggle: (() => { const b = host.querySelector('.sp2-lowtoggle'); return b && { hidden: b.hidden, state: b.dataset.state, label: b.getAttribute('aria-label'), text: b.textContent, role: b.getAttribute('role') } })(), vis: (() => { const b = host.querySelector('.sp2-vistoggle'); return b && { hidden: b.hidden, state: b.dataset.state, label: b.getAttribute('aria-label') } })() }
   },
   engineLayer, v2Layer,
+  /** A6: the strongest alpha (0 to 1) of the engine canvas within 1 px of each listed screen position (CSS px), read right after the engine's next render. */
+  alphaAt(list) { return nextEngine((gl) => { const { buf, w, h } = readGL(gl), k = w / W; return list.map((s) => { let m = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = Math.round(s.x * k) + dx, y = Math.round(s.y * k) + dy; if (x >= 0 && y >= 0 && x < w && y < h) m = Math.max(m, buf[((h - 1 - y) * w + x) * 4 + 3]) } return m / 255 }) }) },
+  /** The dots' material as the engine holds it now (harness read of private fields): opacity, point size, the page's level. */
+  dotMat() { const e = M.earth.engine; return { opacity: e.pointsMaterial.opacity, size: e.pointsMaterial.size, level: e.look.level ?? 0, inspected: e.debugState().inspected, mode: e.getViewMode() } },
   /** The engine's camera, set at `d` Earth radii along (0, 0.28, 0.96) (the engine's default look), for the dot and toggle measurements. */
   camAt(d) { const e = M.earth.engine, v = [0, 0.28 * d, 0.96 * d]; e.setCameraPose(v, [0, 1, 0], [0, 0, 0]) },
   setDots(on) { const e = M.earth.engine, n = e.positions.length / 3, c = new Float32Array(n * 4); for (let i = 0; i < n; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = on ? 1 : 0 } e.setColors(c) },

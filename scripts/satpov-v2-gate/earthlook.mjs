@@ -22,6 +22,10 @@ try { const require = createRequire(import.meta.url); ({ chromium } = require(re
 const results = [], errors = []
 const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
 const f2 = (x) => (x == null || Number.isNaN(x) ? '-' : Number(x).toFixed(Math.abs(x) < 0.01 && x !== 0 ? 4 : 2))
+// A6 (R1): the satellites control cycles all -> high orbit only -> hidden; the gate sets a state by clicking until the button says it.
+const SAT_NEXT = { all: 'high orbit only', 'high orbit only': 'hidden', hidden: 'all' }
+const FROM = { all: 'all', high: 'high orbit only', hidden: 'hidden' }
+async function sat(p, mode) { for (let i = 0; i < 4; i++) { if ((await p.getAttribute('.sp2-lowtoggle', 'data-state')) === FROM[mode]) return; await p.click('.sp2-lowtoggle') } throw new Error('satellites control did not reach ' + mode) }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0 }
 
 // ---------------- the three roots ----------------
@@ -62,12 +66,13 @@ async function open(url, w, h, dpr = 1, page = 'earthlook.html', q = '') {
 
 // ---------------- one measured hand-in, for a build ----------------
 const REGION = { x0: 0, y0: 220, x1: 300, y1: 620 }
-async function handInRun(url, label, saveShots) {
+async function handInRun(url, label, saveShots, level = 'faint') {
   const { ctx, page } = await open(url, 1280, 720, 1)
   await page.waitForFunction(() => window.EL, null, { timeout: 60000 })
   const shot = async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 720 } })).toString('base64')
   const meas = async (keep) => page.evaluate(([b, r, k]) => window.EL.decode(b, r, k), [await shot(), REGION, keep ?? null])
   const ok = await page.evaluate(() => window.EL.premount()); if (!ok) throw new Error(`${label}: engine did not mount`)
+  if (level !== 'faint') await page.evaluate((n) => { const b = document.querySelector('.sp2-vistoggle'); for (let i = 0; i < n; i++) b.click() }, level === 'normal' ? 1 : 2) // A6 (R2-4): the visibility control set before the hand-in
   await page.evaluate(() => window.EL.start())
   const pre = [], fade = [], limb = []
   let st, lastV2 = null, n = 0, popFrame = null
@@ -114,6 +119,11 @@ try {
   const rc = ramp(C), rr = ramp(R)
   check(`E3 cross-fade in: the engine canvas opacity starts at ${f2(rc.start0)}, rises monotonically to 1 over ${f2(rc.ms)} ms (${rc.frames} frames; at least 600 ms)`, rc.start0 <= 0.01 && rc.mono && rc.ms >= 600)
   check(`CONTROL E3 (PR 6: abrupt switch) FAILS the ramp detector: opacity starts at ${f2(rr.start0)}, ramp ${f2(rr.ms)} ms`, !(rr.start0 <= 0.01 && rr.mono && rr.ms >= 600))
+  for (const lvl of ['normal', 'bright']) {
+    const X = await handInRun(URL_CUR, `cur-${lvl}`, false, lvl), rx = ramp(X), mono2 = X.fade.length > 20
+    check(`R2 E3 cross-fade in with the visibility control at "${lvl}": the engine canvas opacity starts at ${f2(rx.start0)}, rises monotonically to 1 over ${f2(rx.ms)} ms (${rx.frames} frames; at least 600 ms), the sky stays (background ${f2(e2(X).relMax * 100)}% worst, limit 15%)`, rx.start0 <= 0.01 && rx.mono && rx.ms >= 600 && e2(X).relMax <= 0.15 && mono2)
+    await X.ctx.close()
+  }
   const limbOk = (l) => l.e && l.v && Math.hypot(l.e.cx - l.v.cx, l.e.cy - l.v.cy) <= 1 && Math.abs(l.e.d - l.v.d) / 2 <= 1
   const limbs = C.limb.map((l) => `k${l.k}: dc ${f2(Math.hypot(l.e.cx - l.v.cx, l.e.cy - l.v.cy))} dr ${f2(Math.abs(l.e.d - l.v.d) / 2)}`)
   check(`E3 Earth limb overlaps between the layers during the fade: ${C.limb.length} measurements, centre and radius within 1 px (${limbs.join('; ')})`, C.limb.length >= 4 && C.limb.every(limbOk))
@@ -152,18 +162,18 @@ try {
     await p.evaluate(() => window.EL.setDots(true)); for (let i = 0; i < 6; i++) await p.evaluate(() => window.EL.raf())
     const cnt = async (key, list) => { await run.meas(key); const d = await p.evaluate(([k, l]) => window.EL.detect(k, 'off', l), [key, list]); return d.filter(Boolean).length }
     const allOn = await cnt('a', vis), lowOn = await cnt('a', low), highOn = await cnt('a', high)
-    await p.click('.sp2-lowtoggle'); for (let i = 0; i < 25; i++) await p.evaluate(() => window.EL.raf())
+    await sat(p, 'high'); for (let i = 0; i < 25; i++) await p.evaluate(() => window.EL.raf())
     const s1 = await p.evaluate(() => window.EL.sats()), t1 = (await p.evaluate(() => window.EL.state())).toggle
     const lowAfter = await cnt('b', low), highAfter = await cnt('b', high), allAfter = await cnt('b', vis)
     const lowHiddenAlpha = s1.filter((s) => s.alt < 2000).every((s) => s.alpha === 0), highAlpha = s1.filter((s) => s.alt >= 2000).every((s) => s.alpha > 0)
     const share = low.length / vis.length, drop = (allOn - allAfter) / allOn
-    check(`E5 off hides every satellite below 2,000 km and keeps the higher ones (${label}): dots ${allOn} -> ${allAfter}; low ${lowOn} -> ${lowAfter}, high ${highOn} -> ${highAfter}; the engine's alpha is 0 for all ${s1.filter((s) => s.alt < 2000).length} low and above 0 for all ${s1.filter((s) => s.alt >= 2000).length} high (read from each satellite's own data); switch now "${t1?.text}"`, lowAfter <= 0.02 * low.length && highAfter >= 0.98 * highOn && lowHiddenAlpha && highAlpha && t1?.checked === 'false')
+    check(`E5 off hides every satellite below 2,000 km and keeps the higher ones (${label}): dots ${allOn} -> ${allAfter}; low ${lowOn} -> ${lowAfter}, high ${highOn} -> ${highAfter}; the engine's alpha is 0 for all ${s1.filter((s) => s.alt < 2000).length} low and above 0 for all ${s1.filter((s) => s.alt >= 2000).length} high (read from each satellite's own data); control now "${t1?.label}"`, lowAfter <= 0.02 * low.length && highAfter >= 0.98 * highOn && lowHiddenAlpha && highAlpha && t1?.state === 'high orbit only')
     check(`E5 the dot count falls by at least the band's share (${label}): fall ${f2(drop * 100)}% against the band's share ${f2(share * 100)}% of the satellites in view, within 2% (checked against the data)`, drop >= share - 0.02 && drop <= share + 0.02 + 0.03)
     // a low-orbit satellite is selected while the switch is on, then the switch is turned off
-    await p.click('.sp2-lowtoggle'); for (let i = 0; i < 15; i++) await p.evaluate(() => window.EL.raf())
+    await sat(p, 'all'); for (let i = 0; i < 15; i++) await p.evaluate(() => window.EL.raf())
     const pick = low.find((s) => s.x > 40 && s.x < W - 40 && s.y > 200)?.i ?? low[0].i
     await p.evaluate((i) => window.EL.M.earth.engine.setInspected(i), pick)
-    await p.click('.sp2-lowtoggle'); for (let i = 0; i < 25; i++) await p.evaluate(() => window.EL.raf())
+    await sat(p, 'high'); for (let i = 0; i < 25; i++) await p.evaluate(() => window.EL.raf())
     const s2 = await p.evaluate(() => window.EL.sats()), sel = { alpha: s2[pick].alpha, inspected: await p.evaluate(() => window.EL.M.earth.engine.debugState().inspected), othersHidden: s2.filter((s) => s.alt < 2000 && s.i !== pick).every((s) => s.alpha === 0) }
     check(`E5 a selected satellite stays visible and selected (${label}): satellite #${pick} (${f2(s2[pick].alt)} km) alpha ${sel.alpha}, inspected ${sel.inspected}, the other low-orbit satellites hidden ${sel.othersHidden}`, sel.alpha > 0 && sel.inspected === pick && sel.othersHidden)
     await p.evaluate(() => window.EL.M.earth.engine.setInspected(null)); for (let i = 0; i < 25; i++) await p.evaluate(() => window.EL.raf())
@@ -175,20 +185,126 @@ try {
     // geometry, keyboard
     const geo = await p.evaluate(() => {
       const b = document.querySelector('.sp2-lowtoggle'), r = b.getBoundingClientRect(), host = document.getElementById('host').getBoundingClientRect(), hits = []
-      for (const o of document.querySelectorAll('.sp2-bar > :not([hidden]):not(.sp2-lowtoggle), .sp2-nav, .sp2-panel:not([hidden]), .sp2-time, .sp2-skycredit, .sp2-credit:not([hidden]), .sp2-satlabel:not([hidden]), .sp2-find, .sp2-ccard:not([hidden])')) { const q = o.getBoundingClientRect(); if (q.width && q.height && !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom)) hits.push(o.className) }
+      for (const o of document.querySelectorAll('.sp2-bar > :not([hidden]):not(.sp2-cycle), .sp2-nav, .sp2-panel:not([hidden]), .sp2-time, .sp2-skycredit, .sp2-credit:not([hidden]), .sp2-satlabel:not([hidden]), .sp2-find, .sp2-ccard:not([hidden])')) { const q = o.getBoundingClientRect(); if (q.width && q.height && !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom)) hits.push(o.className) }
       return { w: r.width, h: r.height, inside: r.left >= host.left - 0.5 && r.right <= host.right + 0.5 && r.top >= host.top - 0.5 && r.bottom <= host.bottom + 0.5, hits, tag: b.tagName, tab: b.tabIndex, others: [...document.querySelectorAll('.sp2-bar > :not([hidden])')].map((x) => x.className.split(' ').pop()) }
     })
-    await p.focus('.sp2-lowtoggle'); await p.keyboard.press('Space'); const tk = (await p.evaluate(() => window.EL.state())).toggle.checked; await p.keyboard.press('Enter'); const tk2 = (await p.evaluate(() => window.EL.state())).toggle.checked
-    check(`E5 control placement (${label}): ${geo.tag.toLowerCase()} ${Math.round(geo.w)} x ${Math.round(geo.h)} px (44 px target), inside the view, no overlap with other controls (${geo.hits.join(',') || 'none'}; bar holds ${geo.others.join(', ')}); keyboard: Space flips it (${tk}), Enter flips it back (${tk2}); focusable ${geo.tab === 0}`, geo.h >= 44 && geo.w >= 44 && geo.inside && geo.hits.length === 0 && tk !== 'false' + 'x' && tk === 'true' && tk2 === 'false' && geo.tab === 0)
-    await p.click('.sp2-lowtoggle') // back to the default (shown) for the next run
+    await p.focus('.sp2-lowtoggle'); await p.keyboard.press('Space'); const tk = (await p.evaluate(() => window.EL.state())).toggle.state; await p.keyboard.press('Enter'); const tk2 = (await p.evaluate(() => window.EL.state())).toggle.state
+    check(`E5 control placement (${label}): ${geo.tag.toLowerCase()} ${Math.round(geo.w)} x ${Math.round(geo.h)} px (44 px target), inside the view, no overlap with other controls (${geo.hits.join(',') || 'none'}; bar holds ${geo.others.join(', ')}); keyboard: Space steps it to ${tk}, Enter to ${tk2}; focusable ${geo.tab === 0}`, geo.h >= 44 && geo.w >= 44 && geo.inside && geo.hits.length === 0 && tk === 'hidden' && tk2 === 'all' && geo.tab === 0)
+    await sat(p, 'all') // back to the default for the next run
   }
   await toggleRun(C, '1280', 1280)
+
+  // ---- A6 (R1, R2): the satellites control (all / high orbit only / hidden) and the visibility control (faint / normal / bright), at 1280 and 390 ----
+  const FAINT_A = 0.17, FAINT_FAR_A = 0.12, TOL_A = 0.03
+  async function vis(p, lv) { for (let i = 0; i < 4; i++) { if ((await p.getAttribute('.sp2-vistoggle', 'data-state')) === lv) return; await p.click('.sp2-vistoggle') } throw new Error('visibility control did not reach ' + lv) }
+  const ticks = async (p, n) => { for (let i = 0; i < n; i++) await p.evaluate(() => window.EL.tick()) }
+  async function r12Run(run, label, W) {
+    const p = run.page, std = STD, big = true
+    await sat(p, 'all'); await vis(p, 'faint'); await p.evaluate((d) => window.EL.camAt(d), std); await ticks(p, 30)
+    // R2-3: the strongest dot alpha at each level
+    const dsc = (d, Wd, Hd) => { const R = (Hd / 2) / (Math.tan((20 * Math.PI) / 180) * Math.sqrt(d * d - 1)); return { cx: Wd / 2, cy: Hd / 2, d: 2 * R } }, VH = W >= 700 ? 720 : 844
+    let dcur = std
+    const alphaBoth = async () => { const e = await p.evaluate((a) => window.EL.engineLayer(a), dsc(dcur, W, VH)); return { typ: e.maxAlphaOutside / 255, peak: e.strongest / 255 } }
+    const alphaNow = async () => (await alphaBoth()).typ
+    const lv = {}, pk = {}
+    for (const l of ['faint', 'normal', 'bright']) { await vis(p, l); await ticks(p, 30); const a = await alphaBoth(); lv[l] = a.typ; pk[l] = a.peak }
+    const mats = {}; for (const l of ['faint', 'normal', 'bright']) { await vis(p, l); await ticks(p, 30); mats[l] = await p.evaluate(() => window.EL.dotMat()) }
+    let farFaint = null
+    if (big) { await vis(p, 'faint'); await ticks(p, 30); dcur = 14; await p.evaluate(() => window.EL.camAt(14)); await ticks(p, 5); farFaint = await alphaNow(); dcur = std; await p.evaluate((d) => window.EL.camAt(d), std); await ticks(p, 5) }
+    // the PR 6 reference on the same (transparent) canvas: the engine with the soft look off, so the dots are opaque and normal size. (E4's "PR 6 1.00" is read from PR 6's opaque canvas, whose alpha channel is always 1.)
+    await p.evaluate(() => window.EL.M.earth.engine.setLook({ softDots: false })); await ticks(p, 5); const ref = await alphaBoth()
+    await p.evaluate(() => window.EL.M.earth.engine.setLook({ softDots: true })); await ticks(p, 5)
+    const half = (lv.faint + lv.bright) / 2
+    check(`R2 dot alpha at each level (${label}, ${std} R; typical dot pixel / strongest): faint ${f2(lv.faint)} / ${f2(pk.faint)}, normal ${f2(lv.normal)} / ${f2(pk.normal)}, bright ${f2(lv.bright)} / ${f2(pk.bright)}; PR 6 look on the same canvas ${f2(ref.typ)} / ${f2(ref.peak)}${big ? `; faint at 14 R ${f2(farFaint)}` : ''} (stated: faint ${FAINT_A}${big ? `, 14 R ${FAINT_FAR_A}` : ''}; normal halfway ${f2(half)}; bright = PR 6 and a dot centre at alpha 1; within ${TOL_A})`, (big ? Math.abs(lv.faint - FAINT_A) <= TOL_A && Math.abs(farFaint - FAINT_FAR_A) <= TOL_A : lv.faint < lv.normal) && Math.abs(lv.normal - half) <= TOL_A && Math.abs(lv.bright - ref.typ) <= TOL_A && pk.bright >= 1 - TOL_A && Math.abs(pk.bright - ref.peak) <= TOL_A && lv.faint < lv.normal && lv.normal < lv.bright)
+    check(`R2 thickness and opacity move together (${label}): point size ${f2(mats.faint.size)} / ${f2(mats.normal.size)} / ${f2(mats.bright.size)} (normal halfway: ${f2((mats.faint.size + mats.bright.size) / 2)}), material opacity ${f2(mats.faint.opacity)} / ${f2(mats.normal.opacity)} / ${f2(mats.bright.opacity)}`, Math.abs(mats.normal.size - (mats.faint.size + mats.bright.size) / 2) < 1e-6 && Math.abs(mats.normal.opacity - (mats.faint.opacity + mats.bright.opacity) / 2) < 1e-6 && mats.bright.opacity === 1)
+    // control: a visibility control that changes nothing (the page's level never reaches the engine) fails the bright detector (the engine starts it from the faint level)
+    await vis(p, 'faint'); await ticks(p, 30)
+    await p.evaluate(() => { const e = window.EL.M.earth.engine; e.__set = e.setLook; e.setLook = (n) => e.__set.call(e, { ...n, level: undefined }) })
+    await vis(p, 'faint'); await ticks(p, 30); await vis(p, 'bright'); await ticks(p, 30)
+    const dead = await alphaNow()
+    await p.evaluate(() => { const e = window.EL.M.earth.engine; e.setLook = e.__set; delete e.__set })
+    check(`CONTROL R2 (${label}): a visibility control that changes nothing fails the level detector: "bright" gives a typical alpha ${f2(dead)} against the PR 6 look's ${f2(ref.typ)}`, !(Math.abs(dead - ref.typ) <= TOL_A))
+    await vis(p, 'faint'); await ticks(p, 30); await vis(p, 'bright'); await ticks(p, 30); await vis(p, 'faint'); await ticks(p, 30)
+    // R1-3: dot counts, at the bright level so every dot is strong
+    await vis(p, 'bright'); await ticks(p, 30); await p.evaluate(() => window.EL.settle())
+    await p.evaluate((d) => window.EL.camAt(d), std); await ticks(p, 10)
+    const sats0 = await p.evaluate(() => window.EL.sats()), visSats = sats0.filter((x) => x.inView && !x.occluded), { low } = bands(visSats)
+    const frame = async (key, on) => { await p.evaluate((o) => window.EL.setDots(o), on); await ticks(p, 4); await run.meas(key) }
+    const cnt = async (key) => { await frame('off', false); await frame(key, true); const d = await p.evaluate(([k, l]) => window.EL.detect(k, 'off', l), [key, visSats]); return { n: d.filter(Boolean).length, px: await p.evaluate((k) => window.EL.dotPixels(k, 'off'), key) } }
+    const cAll = await cnt('m-all')
+    await sat(p, 'high'); await ticks(p, 10); const cHigh = await cnt('m-high')
+    await sat(p, 'hidden'); await ticks(p, 10); const cHid = await cnt('m-hid'), sHid = await p.evaluate(() => window.EL.sats())
+    // control: a hidden state that leaves the dots in place fails the zero-pixel detector
+    await p.evaluate(() => window.EL.M.earth.engine.setLook({ hideBelowKm: null })); await ticks(p, 10); const cLeak = await cnt('m-leak')
+    await p.evaluate(() => window.EL.M.earth.engine.setLook({ hideBelowKm: Infinity })); await ticks(p, 10)
+    const share = low.length / visSats.length, drop = (cAll.n - cHigh.n) / cAll.n
+    check(`R1 dot counts (${label}): all ${cAll.n} dots (${cAll.px} px), high orbit only ${cHigh.n} (fall ${f2(drop * 100)}% against the below-2,000 km share ${f2(share * 100)}%, within 2% under and 5% over), hidden ${cHid.n} dots and ${cHid.px} dot pixels; the engine's alpha is 0 for all ${sHid.length} satellites: ${sHid.every((x) => x.alpha === 0)}`, cAll.n > 20 && drop >= share - 0.02 && drop <= share + 0.05 && cHid.px === 0 && cHid.n === 0 && sHid.every((x) => x.alpha === 0))
+    check(`CONTROL R1 (${label}): a hidden state that leaves the dots fails the zero detector: ${cLeak.n} dots, ${cLeak.px} dot pixels remain`, !(cLeak.px === 0 && cLeak.n === 0))
+    // R1-4: hidden clears a selection through the engine's own clearSelection; high keeps it
+    await sat(p, 'all'); await ticks(p, 10)
+    const pick = low.find((x) => x.x > 40 && x.x < W - 40 && x.y > 200)?.i ?? low[0].i
+    await p.evaluate((i) => window.EL.M.earth.engine.setInspected(i), pick); await sat(p, 'high'); await ticks(p, 10)
+    const keptSel = await p.evaluate(() => window.EL.dotMat().inspected)
+    await sat(p, 'hidden'); await ticks(p, 10); const clearedSel = await p.evaluate(() => window.EL.dotMat().inspected)
+    check(`R1 selection (${label}): "high orbit only" keeps the selected low-orbit satellite #${pick} selected (inspected ${keptSel}); "hidden" clears it through the engine's clearSelection (inspected ${clearedSel})`, keptSel === pick && clearedSel === null)
+    // R2-4: the level does not change which satellites are shown (the engine's own alpha, per mode and level)
+    const sig = []
+    for (const m of ['all', 'high', 'hidden']) for (const l of ['faint', 'normal', 'bright']) { await sat(p, m); await vis(p, l); await ticks(p, 6); sig.push(`${m}:${(await p.evaluate(() => window.EL.sats())).map((x) => (x.alpha > 0 ? 1 : 0)).join('')}`) }
+    const byMode = {}; for (const x of sig) { const [m, v] = x.split(':'); (byMode[m] ||= new Set()).add(v) }
+    const shownN = (m) => [...byMode[m]][0].split('').filter((c) => c === '1').length
+    check(`R2 the level does not change which satellites are shown (${label}): per mode, one set across faint, normal and bright: all ${byMode.all.size} set (${shownN('all')} shown), high ${byMode.high.size} set (${shownN('high')}), hidden ${byMode.hidden.size} set (${shownN('hidden')})`, byMode.all.size === 1 && byMode.high.size === 1 && byMode.hidden.size === 1 && shownN('hidden') === 0 && shownN('high') < shownN('all'))
+    await sat(p, 'all'); await vis(p, 'faint'); await ticks(p, 30)
+    // R2-2, R2-3: auto-bright on selection (the other dots at the bright level, the selected one opaque), the ease, the return
+    await p.evaluate((d) => window.EL.camAt(d), std); await ticks(p, 10)
+    // dots over the Earth disc read alpha 1 whatever the dot does (the planet is opaque there), so only dots against the sky are measured, and the selected satellite is one of them
+    const sats1 = await p.evaluate(() => window.EL.sats()), D2 = dsc(std, W, VH), sky = (x) => x.inView && Math.hypot(x.x - W / 2, x.y - VH / 2) > D2.d / 2 + 6 && x.y > 150
+    const pick2 = sats1.find((x) => sky(x) && x.alt < 2000 && x.alpha > 0)?.i ?? pick, others = sats1.filter((x) => sky(x) && x.i !== pick2)
+    const medA = async (list) => median(await p.evaluate((l) => window.EL.alphaAt(l), list))
+    const aFaint = await medA(others)
+    await vis(p, 'bright'); await ticks(p, 30); const aBright = await medA(others); await vis(p, 'faint'); await ticks(p, 30)
+    const target = sats1[pick2], T0 = (await p.evaluate(() => window.EL.state())).T, trace = []
+    await p.evaluate((i) => window.EL.M.earth.engine.setInspected(i), pick2)
+    for (let k = 0; k < 40; k++) { const st = await p.evaluate(() => window.EL.tick()); trace.push({ T: st.T - T0, op: (await p.evaluate(() => window.EL.dotMat())).opacity }) }
+    const op0 = mats.faint.opacity, opN = 1, reach = (f) => trace.find((x) => x.op >= op0 + f * (opN - op0))?.T
+    const t5 = trace.find((x) => x.op > op0 + 0.02 * (opN - op0))?.T ?? 0, t95 = reach(0.98) ?? 9999, easeMs = t95 - Math.max(0, t5 - 17)
+    const aSelOthers = await medA(others), aSel = (await p.evaluate((l) => window.EL.alphaAt(l), [target]))[0]
+    check(`R2 auto-bright on selection (${label}): ${others.length} dots against the sky; the dots reach the bright level in ${f2(easeMs)} ms (0.3 s, error 0.1 s); the other dots' alpha ${f2(aSelOthers)} against ${f2(aBright)} at the bright level (faint was ${f2(aFaint)}), the selected satellite's own pixel alpha ${f2(aSel)} (1.0)`, Math.abs(easeMs - 300) <= 100 && Math.abs(aSelOthers - aBright) <= TOL_A && aSel >= 1 - TOL_A && aFaint < aBright - 0.1)
+    await p.evaluate(() => window.EL.M.earth.engine.setInspected(null))
+    const T1 = (await p.evaluate(() => window.EL.state())).T, back = []
+    for (let k = 0; k < 40; k++) { const st = await p.evaluate(() => window.EL.tick()); back.push({ T: st.T - T1, op: (await p.evaluate(() => window.EL.dotMat())).opacity }) }
+    const tb = back.find((x) => x.op <= op0 + 0.02 * (opN - op0))?.T ?? 9999, aBack = await medA(others)
+    check(`R2 return after deselect (${label}): the dots are back at the chosen level (faint) in ${f2(tb)} ms (0.3 s, error 0.1 s), the other dots' alpha ${f2(aBack)} against ${f2(aFaint)} before`, Math.abs(tb - 300) <= 100 + 17 && Math.abs(aBack - aFaint) <= TOL_A)
+    // control: dots left faint while a satellite is selected fail the detector
+    await p.evaluate(() => { const e = window.EL.M.earth.engine; e.__set = e.setLook; e.setLook = (n) => e.__set.call(e, { ...n, level: undefined }) })
+    await p.evaluate((i) => window.EL.M.earth.engine.setInspected(i), pick2); await ticks(p, 30)
+    const aStuck = await medA(others)
+    await p.evaluate(() => { const e = window.EL.M.earth.engine; e.setLook = e.__set; delete e.__set; e.setInspected(null) }); await ticks(p, 30)
+    check(`CONTROL R2 (${label}): dots left faint while a satellite is selected fail the detector: the other dots' alpha ${f2(aStuck)} against ${f2(aBright)}`, !(Math.abs(aStuck - aBright) <= TOL_A))
+    // the Sky and Satellite views: auto-bright too (the v2 page offers neither, but the engine can be in them)
+    await p.evaluate(() => window.EL.M.earth.engine.setViewMode('sky')); await ticks(p, 30); const inSky = await p.evaluate(() => window.EL.dotMat())
+    await p.evaluate(() => window.EL.M.earth.engine.setViewMode('globe')); await ticks(p, 30); const outSky = await p.evaluate(() => window.EL.dotMat())
+    check(`R2 view-from modes (${label}): in the Sky view the dots are at the bright level (material opacity ${f2(inSky.opacity)}), back in the globe view at the chosen one (${f2(outSky.opacity)} against ${f2(op0)})`, inSky.opacity >= 0.99 && Math.abs(outSky.opacity - op0) < 0.01 && inSky.mode === 'sky')
+    await p.evaluate((d) => window.EL.camAt(d), std); await ticks(p, 5)
+    // R1-5, R2-4: both controls: 44 px targets, inside the view, no overlap with any other control or with each other, keyboard, the abbreviated text on a phone
+    const geo = await p.evaluate(() => {
+      const host = document.getElementById('host').getBoundingClientRect(), bs = ['.sp2-lowtoggle', '.sp2-vistoggle'].map((q) => document.querySelector(q)), out = []
+      for (const b of bs) { const r = b.getBoundingClientRect(), hits = []
+        for (const o of document.querySelectorAll('.sp2-bar > :not([hidden]), .sp2-nav, .sp2-panel:not([hidden]), .sp2-time, .sp2-skycredit, .sp2-credit:not([hidden]), .sp2-satlabel:not([hidden]), .sp2-find, .sp2-ccard:not([hidden])')) { if (o === b) continue; const q = o.getBoundingClientRect(); if (q.width && q.height && !(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom)) hits.push(o.className.split(' ').pop()) }
+        out.push({ w: r.width, h: r.height, inside: r.left >= host.left - 0.5 && r.right <= host.right + 0.5 && r.top >= host.top - 0.5 && r.bottom <= host.bottom + 0.5, hits, tab: b.tabIndex, text: b.innerText, label: b.getAttribute('aria-label'), tag: b.tagName }) }
+      return out })
+    const key = async (sel) => { await p.focus(sel); await p.keyboard.press('Space'); const a = await p.getAttribute(sel, 'data-state'); await p.keyboard.press('Enter'); return [a, await p.getAttribute(sel, 'data-state')] }
+    const ks = await key('.sp2-lowtoggle'), kv = await key('.sp2-vistoggle')
+    check(`R1/R2 control placement (${label}): satellites "${geo[0].text}" ${Math.round(geo[0].w)} x ${Math.round(geo[0].h)} px, visibility "${geo[1].text}" ${Math.round(geo[1].w)} x ${Math.round(geo[1].h)} px (44 px targets), inside the view, overlapping: [${geo[0].hits.join(',')}] [${geo[1].hits.join(',')}]; keyboard labels "${geo[0].label}", "${geo[1].label}"; Space/Enter step the satellites control to ${ks.join(', ')} and the visibility control to ${kv.join(', ')}`, geo.every((g) => g.h >= 44 && g.w >= 44 && g.inside && g.hits.length === 0 && g.tab === 0 && g.tag === 'BUTTON' && g.label) && ks[0] === 'high orbit only' && ks[1] === 'hidden' && kv[0] === 'normal' && kv[1] === 'bright')
+    await sat(p, 'all'); await vis(p, 'faint'); await ticks(p, 30)
+  }
+  await r12Run(C, '1280', 1280)
 
   // E7: Back reverses the fade; then the state survives out and in
   {
     const p = C.page
     await p.evaluate(() => window.EL.camAt(25)); for (let i = 0; i < 10; i++) await p.evaluate(() => window.EL.raf())
-    await p.click('.sp2-lowtoggle') // low-orbit satellites hidden for the persistence check
+    await sat(p, 'high') // low-orbit satellites hidden for the persistence check
+    await vis(p, 'normal') // and the visibility control away from its default
     const outFrames = []; let st = await p.evaluate(() => window.EL.state()), before = await C.meas()
     await p.evaluate(() => window.EL.M.back())
     for (let k = 0; k < 140; k++) { st = await p.evaluate(() => window.EL.tick()); const m = await C.meas(); outFrames.push({ T: st.T, opacity: st.opacity, shown: st.shown, boxVis: st.boxVis, ...m }); if (!st.shown) break }
@@ -205,8 +321,10 @@ try {
     for (let k = 0; k < 80; k++) { again = await p.evaluate(() => window.EL.tick()); if (again.opacity >= 1) break }
     const after = await p.evaluate(() => ({ s: window.EL.state(), sats: window.EL.sats() }))
     const lowHidden = after.sats.filter((s) => s.alt < 2000).every((s) => s.alpha === 0)
-    check(`E5 state survives out and back in during the session: the switch reads "${after.s.toggle?.text}" and all ${after.sats.filter((s) => s.alt < 2000).length} low-orbit satellites are still hidden`, after.s.shown && after.s.toggle?.checked === 'false' && lowHidden)
-    await p.click('.sp2-lowtoggle')
+    check(`E5 state survives out and back in during the session: the switch reads "${after.s.toggle?.text}" and all ${after.sats.filter((s) => s.alt < 2000).length} low-orbit satellites are still hidden`, after.s.shown && after.s.toggle?.state === 'high orbit only' && lowHidden)
+    const visAfter = await p.evaluate(() => ({ state: window.EL.state().vis?.state, mat: window.EL.dotMat() }))
+    check(`R2 the visibility state survives out and back in during the session: the control reads "${visAfter.state}" and the dots are at level ${f2(visAfter.mat.level)} (normal is 0.5)`, visAfter.state === 'normal' && Math.abs(visAfter.mat.level - 0.5) < 0.01)
+    await vis(p, 'faint'); await sat(p, 'all')
     const st2 = await p.evaluate(() => window.EL.state()); const ctxs = st2.contexts
     check(`E6 at most 2 WebGL contexts at once through hand-in, out and in again: alive ${ctxs.alive}, most at once ${ctxs.max}, created ${ctxs.created}`, ctxs.max <= 2)
     const hs = readFileSync(join(root, 'src/satpov2/earthhandoff.ts'), 'utf8')
@@ -218,6 +336,7 @@ try {
     let st; for (let n = 0; n < 3000; n++) { st = await m.page.evaluate(() => window.EL.step()); if (st.shown) break }
     for (let k = 0; k < 80; k++) { st = await m.page.evaluate(() => window.EL.tick()); if (st.opacity >= 1) break }
     await toggleRun(run, '390', 390)
+    await r12Run(run, '390', 390)
     if (shots) await m.page.screenshot({ path: join(shots, 'toggle-390.png') })
     await m.ctx.close() }
 

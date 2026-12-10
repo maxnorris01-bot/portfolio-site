@@ -1062,11 +1062,16 @@ export class GlobeEngine {
         m.needsUpdate = true
       }
       // d0 (the engine's default camera distance), exponent, floor: full alpha up to d0, then (d0 / d)^0.6 down to 0.12.
-      this.softUniform.value.set(l.softDots ? DEFAULT_CAMERA.length() : 1e9, 0.6, 0.12)
-      m.opacity = l.softDots ? SOFT_DOT_ALPHA : 1
-      m.size = POINT_PX * this.renderer.getPixelRatio() * (l.softDots ? SOFT_DOT_SIZE : 1)
+    }
+    if (next.softDots !== undefined || next.level !== undefined) {
+      // level 0 (faint, the default) to 1 (bright: opaque, normal thickness, no distance fade): opacity, thickness and the fade's floor all move together.
+      const v = l.softDots ? l.level ?? 0 : 1, mix = (a: number) => a + (1 - a) * v
+      this.softUniform.value.set(l.softDots ? DEFAULT_CAMERA.length() : 1e9, 0.6, mix(0.12))
+      m.opacity = l.softDots ? mix(SOFT_DOT_ALPHA) : 1
+      m.size = POINT_PX * this.renderer.getPixelRatio() * (l.softDots ? mix(SOFT_DOT_SIZE) : 1)
     }
     if (next.hideBelowKm !== undefined) this.applyAltRange(0, this.satrecs.length)
+    if (next.noDim !== undefined) this.applyDim()
   }
 
   /** The altitude filter for objects from..to: alpha 0 for those below `hideBelowKm` (read from each one's own propagated position), else the page's own alpha. */
@@ -1240,6 +1245,7 @@ export class GlobeEngine {
       // No catalog is drawn in the satellite view, so nothing to dim.
       draw.set(base)
     } else if (this.link?.kind === 'pair') dimExcept(base, draw, [this.link.a, this.link.b], DIM_ALPHA)
+    else if (sel !== null && this.look.noDim) draw.set(base) // SatPOV v2: no dimming on a selection
     else if (sel !== null) {
       // The live neighbour (and its line) are globe-only; in the Sky view only
       // the selected object stays bright.
@@ -4141,6 +4147,6 @@ export class GlobeEngine {
 }
 
 /** SatPOV v2 look options for GlobeEngine.setLook / the constructor. Every option is off (absent) by default. */
-export interface EngineLook { transparent?: boolean; softDots?: boolean; hideBelowKm?: number | null; opacity?: number }
+export interface EngineLook { transparent?: boolean; softDots?: boolean; hideBelowKm?: number | null; opacity?: number; level?: number; noDim?: boolean }
 const SOFT_DOT_ALPHA = 0.5
 const SOFT_DOT_SIZE = 0.55
