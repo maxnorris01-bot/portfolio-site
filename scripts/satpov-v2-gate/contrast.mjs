@@ -36,7 +36,7 @@ try {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
       await routeBucket(ctx)
-      if (RING_CONTROL) await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.sp2-bar > *:focus-visible { outline-color: rgb(5, 7, 13) !important }'; document.head.append(st) }) })
+      if (RING_CONTROL) await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.sp2-bar > *:focus-visible, .sp2-ccard-nav:focus-visible { outline-color: rgb(5, 7, 13) !important }'; document.head.append(st) }) })
       await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
       if (view !== 'solar') {
         await page.selectOption('.sp2-focus', view === 'earth' ? 'Earth' : 'Jupiter')

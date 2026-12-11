@@ -199,6 +199,7 @@ export function craft(api: CraftApi) {
     x.addEventListener('click', () => deselect())
     const until = new Date(c.tb.t0 * 1000 + c.tb.step * 1000 * (c.tb.n - 1)).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     const head = el('div', 'sp2-ccard-head'); head.append(h, x)
+    const nb = navBtn(c); nb.classList.add('sp2-ccard-nav')
     // A5: the picture, first in the card (16:9, its space kept by width and height), loaded only now that the card opens; a failed load removes the slot.
     const im = CRAFT_IMAGES[e.slug]
     if (im) {
@@ -206,7 +207,7 @@ export function craft(api: CraftApi) {
       img.addEventListener('error', () => fig.remove()); fig.append(img, el('figcaption', 'sp2-ccard-figcap', imageCredit(im))); card!.append(fig)
     }
     card!.append(
-      head, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`),
+      head, nb, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`),
       ...graphics(c, s),
       row('Launched', e.launch), row('Distance from the Sun', dist(s.sunKm), 'sunKm', s.sunKm), row('Distance from the Earth', dist(s.earthKm), 'earthKm', s.earthKm),
       row(c.centred ? `Speed relative to ${c.planet}` : 'Speed relative to the Sun', `${fmt(c.speed, 2)} km/s`, 'speed', c.speed), row('Light time to Earth', lightTime(s.light), 'lightS', s.light),
@@ -224,20 +225,34 @@ export function craft(api: CraftApi) {
   }
 
   /** B5 (B3): Deselect (the card's button, Esc). With a planet focus (Juno at Jupiter) it only deselects; a craft in deep space (no focus) also flies back to the whole-system view, the same flight as Back. */
-  const deselect = () => { select(null, true); if (!lastFocused && backOnDeselect) api.back() }
-  /** Fly to a craft: an orbiter to its planet (the planet flight), the rest by the free camera, 0.05 AU or 5% of the Sun distance away, from the side the camera is on. */
-  const goTo = (c: Live) => {
-    if (c.planet) return api.focusOn(c.planet)
-    const from = last?.pose, p = c.pos, d = from ? norm(sub(from.pos, p)) : ([0.5, 0.6, 0.6] as Vec3), n = last ? last.w / last.h : 1.6
+  let navigatedDeep = false // set when Navigate here flew to a deep-space craft; only then does Deselect fly home
+  const deselect = () => { select(null, true); if (!lastFocused && backOnDeselect && navigatedDeep) api.back(); navigatedDeep = false }
+  /**
+   * A6 (F2): Navigate here. Selecting never moves the camera; this does. A craft bound to a planet (Juno, MRO, BepiColombo) is flown to itself: the camera centres on the craft from the side away from its planet, at 1.5 times the
+   * craft's distance from the planet's centre (at least 1.5 planet radii, so near perijove the camera still keeps clear of the planet), so the planet stays in frame behind it. Every other craft keeps the old Fly there framing: the free camera
+   * 0.05 AU or 5% of the Sun distance away, from the side the camera is on.
+   */
+  const navigate = (c: Live) => {
+    select(c)
+    const n = last ? last.w / last.h : 1.6, pl = c.planet ? world.planets.find((q) => q.name === c.planet) : undefined
+    if (pl) {
+      const u = norm(sub(c.pos, pl.pos)), d = len(sub(c.pos, pl.pos)), dist = Math.max(1.5 * d, 1.5 * (pl.radiusKm / AU_KM))
+      api.fly(clampState({ target: c.pos, dist, az: Math.atan2(u[2], u[0]), el: Math.asin(Math.max(-1, Math.min(1, u[1]))), far: true }, n))
+      return
+    }
+    const from = last?.pose, p = c.pos, d = from ? norm(sub(from.pos, p)) : ([0.5, 0.6, 0.6] as Vec3)
+    navigatedDeep = true
     api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n))
   }
+  /** Selecting only selects: the card opens (and the craft is drawn), the camera stays where it is. */
   const choose = (c: Live, fromKeyboard: boolean) => {
     listOpen = false
     closePanel()
     select(c)
-    goTo(c)
     if (fromKeyboard) card?.querySelector<HTMLElement>('#sp2-ccard-title')?.focus()
   }
+  const NAV = 'Navigate here'
+  const navBtn = (c: Live) => { const b = el('button', 'btn btn-secondary sp2-cnav', NAV); b.type = 'button'; b.dataset.craft = c.e.slug; b.addEventListener('click', () => { closePanel(); listOpen = false; navigate(c) }); return b }
   const rowBtn = (c: Live) => {
     const b = el('button', 'sp2-crow'); b.type = 'button'; b.dataset.craft = c.e.slug
     b.append(el('span', 'sp2-crow-name', c.e.name), el('span', 'sp2-crow-sub', c.e.status_confirmed ? cap(c.e.status) : `${cap(c.e.status)}, not confirmed`))
@@ -289,11 +304,11 @@ export function craft(api: CraftApi) {
       const grp = live.filter((c) => inTransit(c.e)).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
       box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft in transit'))
       const sum = el('p', 'sp2-pcraft-sum', `${grp.length} in transit`); sum.dataset.tracked = String(grp.length); box.append(sum)
-      for (const c of grp) { const r = rowBtn(c); r.append(el('span', 'sp2-crow-go', 'Fly there')); box.append(r) }
+      for (const c of grp) { const r = el('div', 'sp2-crowbox'); r.append(rowBtn(c), navBtn(c)); box.append(r) }
     } else {
       const mine = live.filter((c) => c.chip === name).sort((a, b) => rank(a.e) - rank(b.e) || a.e.name.localeCompare(b.e.name))
       box.append(el('h3', 'sp2-pcraft-h', 'Spacecraft'))
-      if (mine.length) for (const c of mine) box.append(rowBtn(c))
+      if (mine.length) for (const c of mine) { const r = el('div', 'sp2-crowbox'); r.append(rowBtn(c), navBtn(c)); box.append(r) }
       else box.append(el('p', 'sp2-pcraft-none', 'no active spacecraft'))
     }
     panel.append(box)
@@ -304,6 +319,7 @@ export function craft(api: CraftApi) {
   /** A craft is drawn only while its planet is the focused view, or while it is the selected craft (so the whole-system view shows none unless one is selected). */
   type Rect = [number, number, number, number]
   let labelRects: { slug: string; rect: Rect }[] = [], labelsOn = true, labelRule = true // DEV: labelRule false (no collision rule) is the gate's control
+  let prevFocused: string | undefined
   let lastFocused: string | undefined, backOnDeselect = true // the focus of the last frame; DEV: backOnDeselect false is the B4 behaviour (the gate's control)
   let showAll = false // DEV only (the gate's control and geometry checks)
   let pinned: string | null = null // 'Show spacecraft' in the Sun view keeps the Sun's craft drawn after the camera leaves the Sun's focus
@@ -314,7 +330,8 @@ export function craft(api: CraftApi) {
     last = { pose, w, h }
     lastFocused = focused
     if (!cv || !cx) return
-    if (focused && selected && selected.chip !== focused) select(null) // a new focus planet clears the selection unless it is the craft's own home
+    if (focused !== prevFocused && focused && selected && selected.chip !== focused) select(null) // a NEW focus planet clears the selection unless it is the craft's own home (a craft selected while another planet was already focused stays selected)
+    prevFocused = focused
     if (pinned && ((focused && focused !== pinned) || (!focused && len(pose.pos) > 20))) pinned = null // another planet, or back at the whole-system view
     if (sunBtn) sunBtn.hidden = focused !== 'Sun'
     const dpr = view.renderer.getPixelRatio(), W = Math.round(w * dpr), H = Math.round(h * dpr)
