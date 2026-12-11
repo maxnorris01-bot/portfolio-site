@@ -2,7 +2,7 @@
 // double-precision position minus the camera's (so nothing large ever reaches float32). Near and far planes are set every frame from the
 // nearest and farthest things; orbit lines are clipped against the near plane in doubles on the CPU and written camera-relative.
 // Sun, lines and markers share the one pass, so the depth test sorts them.
-import { tintHex } from './suntint'
+import { sunTint, tintHex } from './suntint'
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
 import { SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
@@ -185,6 +185,8 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     /** The backdrop chunk gives the Sun its surface and corona (sun.ts's attachSun). */
     /** A3: the Sun photograph's credit line once it has loaded (null before, or if it failed), and a hook the page sets to refresh its credit. */
     sunPhoto: null as string | null,
+    /** A7 (M2): the Sun's colour multiplier, handed to the backdrop chunk's Sun surface. */
+    sunTint,
     onSunPhoto: undefined as (() => void) | undefined,
     setSunLook(attach: (s: THREE.Mesh, sc: THREE.Scene, rAU: number) => NonNullable<typeof sunFx>) { sunFx = attach(sun, scene, SUN_RADIUS_AU) },
     /** The orbit lines and their tails (the gate reads and dims them). */

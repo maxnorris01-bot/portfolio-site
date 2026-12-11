@@ -2,7 +2,6 @@
 // granulation from layered 3D value noise on the sphere, limb darkening (linear law, u = 0.6) with a slight reddening at the limb, and a soft corona on a
 // camera-facing quad just outside the limb. No sunspots (that would be invented data).
 import * as THREE from 'three'
-import { sunTint } from './suntint'
 
 // The procedural fallback's colour: the map's own warm white ((1, .94, .8) at the disc centre, a little under for the map's granulation), written to the shader as it is (no sRGB conversion), so the swap to the map changes no colour; the tint goes on top.
 const SUN_RGB = [0.976, 0.976 * 0.94, 0.976 * 0.8] as const
@@ -40,8 +39,8 @@ export function sunQuaternion(ms: number, earth: readonly [number, number, numbe
   return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, POLE, Z))
 }
 /** `rAU`: the Sun's radius in AU (the page passes it, so this chunk imports nothing from the page chunk). */
-export function attachSun(sun: THREE.Mesh, scene: THREE.Scene, rAU: number, onPhoto?: (credit: string) => void) {
-  const [A0, A1, A2] = SUN_MAP.ld, tint = sunTint()
+export function attachSun(sun: THREE.Mesh, scene: THREE.Scene, rAU: number, onPhoto: ((credit: string) => void) | undefined, tint: readonly number[]) {
+  const [A0, A1, A2] = SUN_MAP.ld
   const mat = new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color().setRGB(...SUN_RGB, THREE.LinearSRGBColorSpace) }, uTex: { value: null as THREE.Texture | null }, uPhoto: { value: 0 } },
     vertexShader: 'varying vec3 vO,vN,vP;void main(){vO=position;vN=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);vP=m.xyz;gl_Position=projectionMatrix*m;}',
