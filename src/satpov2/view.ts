@@ -2,6 +2,7 @@
 // double-precision position minus the camera's (so nothing large ever reaches float32). Near and far planes are set every frame from the
 // nearest and farthest things; orbit lines are clipped against the near plane in doubles on the CPU and written camera-relative.
 // Sun, lines and markers share the one pass, so the depth test sorts them.
+import { tintHex } from './suntint'
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
 import { SUN_RADIUS_AU, len, norm, sub, type BodyName, type Vec3, type World } from './world'
@@ -15,7 +16,7 @@ import { isInner, settings } from './settings'
 export const CLEAR = 0x05070d
 /** The planet tails' fade ends at this fraction of the target's orbit radius (0.01 gave a 0.8 s fade, the gate asks for 1 s). */
 const TAIL_NEAR = 0.0005
-export const SUN_COLOR = 0xffd24a
+export const SUN_COLOR = tintHex(0xffd24a) // A7 (M2): the whole-system Sun and its marker carry the Sun tint
 const SUN_RGB = new THREE.Color(SUN_COLOR)
 export const MARKER_PX = 18 // the glow quad; the core is a fixed fraction of it (look.ts)
 export const SUN_MARKER_PX = 24

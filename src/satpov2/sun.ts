@@ -2,8 +2,10 @@
 // granulation from layered 3D value noise on the sphere, limb darkening (linear law, u = 0.6) with a slight reddening at the limb, and a soft corona on a
 // camera-facing quad just outside the limb. No sunspots (that would be invented data).
 import * as THREE from 'three'
+import { sunTint } from './suntint'
 
-const SUN_COLOR = 0xffd24a
+// The procedural fallback's colour: the map's own warm white ((1, .94, .8) at the disc centre, a little under for the map's granulation), written to the shader as it is (no sRGB conversion), so the swap to the map changes no colour; the tint goes on top.
+const SUN_RGB = [0.976, 0.976 * 0.94, 0.976 * 0.8] as const
 // A6 (R3): a full-surface map of the Sun built from 27 daily NASA SDO / HMI continuum images over one solar rotation (4 to 30 Nov 2026; sources, licence and method in docs/imagery-credits.md
 // and docs/sun-map-sources.json), on a sphere. The map is a fixed picture, not today's Sun: only its orientation follows the viewer's date. `ld` is the limb darkening re-applied in the shader
 // (I(mu) / I(1), fitted to the source images), `store` the quiet-Sun level stored in the map.
@@ -39,9 +41,9 @@ export function sunQuaternion(ms: number, earth: readonly [number, number, numbe
 }
 /** `rAU`: the Sun's radius in AU (the page passes it, so this chunk imports nothing from the page chunk). */
 export function attachSun(sun: THREE.Mesh, scene: THREE.Scene, rAU: number, onPhoto?: (credit: string) => void) {
-  const [A0, A1, A2] = SUN_MAP.ld
+  const [A0, A1, A2] = SUN_MAP.ld, tint = sunTint()
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(SUN_COLOR) }, uTex: { value: null as THREE.Texture | null }, uPhoto: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color().setRGB(...SUN_RGB, THREE.LinearSRGBColorSpace) }, uTex: { value: null as THREE.Texture | null }, uPhoto: { value: 0 } },
     vertexShader: 'varying vec3 vO,vN,vP;void main(){vO=position;vN=normalize(normalMatrix*normal);vec4 m=modelViewMatrix*vec4(position,1.);vP=m.xyz;gl_Position=projectionMatrix*m;}',
     fragmentShader: `uniform vec3 uColor;uniform sampler2D uTex;uniform float uPhoto;varying vec3 vO,vN,vP;
       float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -59,7 +61,7 @@ export function attachSun(sun: THREE.Mesh, scene: THREE.Scene, rAU: number, onPh
         vec2 gx=vec2(abs(dFdx(u))>.5?dFdx(u2):dFdx(u),dFdx(v)),gy=vec2(abs(dFdy(u))>.5?dFdy(u2):dFdy(u),dFdy(v));
         float fl=textureGrad(uTex,vec2(u,v),gx,gy).r*${(1 / SUN_MAP.store).toFixed(6)};
         vec3 ph=vec3(1.,.94,.8)*pow(max(fl*(${A0}+${A1}*mu+${A2}*mu*mu),0.),.9);
-        gl_FragColor=vec4(mix(proc,ph,uPhoto),1.);
+        gl_FragColor=vec4(mix(proc,ph,uPhoto)*vec3(${tint.join(',')}),1.);
       }`,
   })
   const old = sun.geometry
@@ -72,7 +74,7 @@ export function attachSun(sun: THREE.Mesh, scene: THREE.Scene, rAU: number, onPh
     fragmentShader: `uniform float uAmt;varying vec2 vUv;
       void main(){float r=length(vUv)*4.;if(r<=1.)discard;
         float g=(.34*exp(-(r-1.)*3.5)+.06/(r*r))*(1.-smoothstep(2.4,4.,r));
-        gl_FragColor=vec4(vec3(1.,.8,.45)*g*uAmt,1.);}`,
+        gl_FragColor=vec4(vec3(1.,.8,.45)*vec3(${tint.join(',')})*g*uAmt,1.);}`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
   })
   const corona = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), cMat)
