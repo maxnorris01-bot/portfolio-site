@@ -56,8 +56,9 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   sun.scale.setScalar(SUN_RADIUS_AU)
   sun.frustumCulled = false
   // B4 (U1): the procedural surface and corona (sun.ts) arrive with the backdrop's lazy chunk (`setSunLook`); until then the Sun is the flat disc.
-  let sunFx: ((pos: THREE.Vector3, q: THREE.Quaternion, px: number, on: boolean) => void) | null = null
+  let sunFx: ((pos: THREE.Vector3, q: THREE.Quaternion, px: number, on: boolean, ms?: number, earth?: readonly [number, number, number]) => void) | null = null
   const sunMarker = marker(SUN_COLOR, SUN_MARKER_PX)
+  const earthPos = world.planets.find((p) => p.name === 'Earth')?.pos // A6 (R3): the Sun's map is oriented from the viewer's date and the direction to Earth
   // L3b: a flat ring on each orbit and a short tail behind the planet (tails.ts); the two innermost rings are a little fainter.
   const ringOf = (n: string) => (n === 'Mercury' || n === 'Venus' ? RING_ALPHA_INNER : RING_ALPHA)
   const orbits = world.planets.map((p) => stripLoop(p.orbit, dim(p.color), ringOf(p.name)))
@@ -135,7 +136,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       sun.position.set(...rel([0, 0, 0]))
       sunMarker.position.copy(sun.position)
       sun.visible = sunMarker.visible = layers.sun
-      sunFx?.(sun.position, camera.quaternion, (SUN_RADIUS_AU / Math.max(len(rel([0, 0, 0])), 1e-12)) * (renderer.getSize(new THREE.Vector2()).y / 2) / Math.tan((fov * Math.PI) / 360), layers.sun) // the corona fades in from 12 px radius (none at the whole-system scale)
+      sunFx?.(sun.position, camera.quaternion, (SUN_RADIUS_AU / Math.max(len(rel([0, 0, 0])), 1e-12)) * (renderer.getSize(new THREE.Vector2()).y / 2) / Math.tan((fov * Math.PI) / 360), layers.sun, world.time.getTime(), earthPos) // the corona fades in from 12 px radius (none at the whole-system scale)
       camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
       const sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
       // Settings, every frame: the planet markers by inner or outer, the Sun's size and brightness.

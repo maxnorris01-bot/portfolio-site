@@ -151,3 +151,23 @@ Files are `public/textures/craft/<slug>.jpg`, 480 x 270 JPEG, cropped to 16:9 fr
 | Juno | PIA20702 | https://photojournal.jpl.nasa.gov/catalog/PIA20702 | Juno Approaches Jupiter (Artist Concept) | NASA/JPL-Caltech | Artist's concept |
 | Mars Reconnaissance Orbiter | PIA04758 | https://photojournal.jpl.nasa.gov/catalog/PIA04758 | Artist Concept of Mars Reconnaissance Orbiter | NASA/JPL | Artist's concept |
 | BepiColombo | none | | | | ESA Standard Licence again (esa.int page for "BepiColombo in low Earth orbit": "Licence ESA Standard Licence", terms not read): no image |
+
+## Batch A round 2: the Sun as a sphere (R3)
+
+Status: shipped on feat/satpov-v2-look with one labelled exception. Gate (a), the seam steps, misses its limit at one join only, 127.29 degrees (1.39 against 1.36, units of 1/1000 of the quiet-Sun level; mean over all 27 joins 0.44), because a real sunspot group changes between the two days that meet there. Max accepted that exception on 2026-12-10; the gate names that one join and fails any other join over the limit. The A3 photograph `sdo-hmi-continuum-2026-12-01.jpg` is no longer used by any code (it is not a fallback: the fallback is the procedural Sun); it can be removed.
+
+| Field | Value |
+| --- | --- |
+| Source | NASA SDO browse images, one per day, 27 days: `https://sdo.gsfc.nasa.gov/assets/img/browse/<yyyy>/<mm>/<dd>/<yyyymmdd>_<hhmmss>_2048_HMII.jpg`, the file nearest 11:10 UTC each day, 2026-11-04 to 2026-11-30 (ids and times in `docs/sun-map-sources.json`) |
+| Instrument and wavelength | SDO / HMI (Helioseismic and Magnetic Imager), quick-look continuum intensitygram, 617.3 nm ("SDO/HMI Quick-Look Continuum") |
+| Retrieved | 2026-12-10 with curl (the SDO archive answered) |
+| Licence page | https://sdo.gsfc.nasa.gov/gallery/copyright/ (checked 2026-12-10) |
+| Licence statement, as written | "SDO images and movies are not copyrighted unless explicitly noted. The use of SDO images for non-commercial purposes and public education and information efforts is strongly encouraged and requires no expressed authorization. It is requested, however, that any such use properly attributes the source of the images or data as: 'Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams.'" |
+| Credit line on screen | "Sun: a composite of 27 daily images from NASA's Solar Dynamics Observatory (HMI) over one solar rotation, 4 to 30 Nov 2026, not the Sun's appearance today. Courtesy of NASA/SDO and the AIA, EVE, and HMI science teams." |
+| Shipped file | `public/textures/sun/sdo-hmi-composite-2026-11.jpg`, 2048 x 1024, 519,195 B (equirectangular, Carrington longitude 0 to 360 left to right, north up, quiet Sun stored at 0.6) |
+
+Method (`scripts/sunmap/build-sun-map.mjs`): per image, the disc centre and radius (a circle fitted to the half-maximum limb crossings on 720 rays), the radial limb-darkening profile (a quadratic in mu fitted to the bin medians, then divided out), the remap to heliographic latitude and longitude with the Sun's tilt B0 and the Carrington longitude L0 of that image's own time (Meeus, Astronomical Algorithms ch. 29), a central strip kept (|longitude - L0| up to 12 degrees, full weight to 4 degrees, tapering to 0 at 12, times a weight that falls with mu below 0.4), the strip normalised to the median quiet-Sun level, strips blended by their weights. The SDO browse images are solar-north-up; no roll is applied (the front-view gate checks the result against two source images).
+
+Orientation at the viewer's date (`src/satpov2/sun.ts`): the pole is ecliptic longitude 75.76 - 90 degrees, latitude 90 - 7.25 degrees (ascending node 75.76, inclination 7.25); the Carrington longitude of the sub-Earth point is L0 = eta - theta with theta = (JD - 2398220) x 360 / 25.38, K = 73.6667 + 1.3958333 (JD - 2396758) / 36525, eta = atan2(-sin(Sun - K) cos I, -cos(Sun - K)), I = 7.25 degrees, Sun the Sun's true ecliptic longitude (accurate to about 0.1 degree against the almanac; 5 degrees asked). The surface does not animate; the viewer's clock decides.
+
+Measured (gate `scripts/satpov-v2-gate/sunmap.mjs`): see the Batch A round 2 report.

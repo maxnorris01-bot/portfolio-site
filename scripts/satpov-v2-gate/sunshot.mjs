@@ -49,19 +49,19 @@ console.log(JSON.stringify({ W: m.W, H: m.H, cy: r(m.cy), r0: r(m.r0), rr: r(m.r
 // U2 rules (B4): limb ring 0.9 to 0.97 R is 45 to 80 percent of the centre disc (0 to 0.3 R); granulation CV inside 0 to 0.7 R is 2 to 12 percent; corona above the background by a margin
 // (at least 1.5 times the mean at 2.6 to 3.2 R) at 1.02 to 1.2 R and falling outward (1.02-1.1 > 1.1-1.2 > 1.2-1.35). U1: no new requests after the click. U3: --control expects ALL of the three to fail.
 const lr = (100 * m.limb.mean) / m.centre.mean, cvp = 100 * m.inner.cv, bg = m.far.mean
-const rules = { limb: lr >= 45 && lr <= 80, granulation: cvp >= 2 && cvp <= 12, corona: m.c1.mean > 1.5 * bg && m.c2.mean > 1.5 * bg && m.c1.mean > m.c2.mean && m.c2.mean > m.c3.mean, requests: reqs.slice(nBefore).length === 1 && /\/textures\/sun\/sdo-hmi-continuum-2026-12-01\.jpg$/.test(reqs[nBefore]) } // A3 amendment (labelled, was: no new requests): the one new request is the photograph's static file, from the site's own origin
+const rules = { limb: lr >= 45 && lr <= 80, granulation: cvp >= 2 && cvp <= 12, corona: m.c1.mean > 1.5 * bg && m.c2.mean > 1.5 * bg && m.c1.mean > m.c2.mean && m.c2.mean > m.c3.mean, requests: reqs.slice(nBefore).length === 1 && /\/textures\/sun\/sdo-hmi-composite-2026-11\.jpg$/.test(reqs[nBefore]) } // A3 amendment (labelled, was: no new requests): the one new request is the photograph's static file, from the site's own origin
 const ctl = args.includes('--control'); let bad = 0
 for (const [k, ok] of Object.entries(rules)) { if (ctl && k === 'requests') continue; const want = ctl && k !== 'requests' ? !ok : ok; if (!want) bad++; console.log(`${want ? 'PASS' : 'FAIL'}  ${ctl && k !== 'requests' ? 'CONTROL U3 (flat disc) fails ' : 'U2 '}${k}`) }
 console.log(`${bad ? 'FAILED' : 'ALL PASSED'} (${Object.keys(rules).length - (ctl ? 1 : 0) - bad} of ${Object.keys(rules).length - (ctl ? 1 : 0)})`)
 console.log('REQUESTS', reqs.slice(nBefore).map((u) => u.replace(/^https?:\/\/[^/]+/, '')).join(' | ') || 'none')
 // ---- A3 (S3, S4): credit on screen, size, whole-system pixels as on main, failed load keeps the procedural Sun ----
 if (!ctl) {
-  const { statSync, readFileSync } = await import('node:fs'), file = join(root, 'public/textures/sun/sdo-hmi-continuum-2026-12-01.jpg'), jb = readFileSync(file)
+  const { statSync, readFileSync } = await import('node:fs'), file = join(root, 'public/textures/sun/sdo-hmi-composite-2026-11.jpg'), jb = readFileSync(file)
   let w = 0, h = 0; for (let i = 2; i < jb.length;) { if (jb[i] !== 0xff) { i++; continue } const mk = jb[i + 1]; if (mk >= 0xc0 && mk <= 0xc3) { h = jb.readUInt16BE(i + 5); w = jb.readUInt16BE(i + 7); break } i += 2 + jb.readUInt16BE(i + 2) }
   const sz = statSync(file).size, crOn = await p.evaluate(() => { const e = document.querySelector('.sp2-credit'); return e && !e.hidden ? e.textContent : null })
   const lines = []; const ck = (n, ok, d = '') => { lines.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? '  ' + d : ''}`) }
-  ck('A3/S4 the static file is at most 400 KB and 2048 px or less per side', sz <= 400 * 1024 && w <= 2048 && h <= 2048, `${sz} B, ${w} x ${h}`)
-  ck('A3/S3 the credit on screen in the Sun view names SDO, the capture date and says it is not the Sun today', !!crOn && /Solar Dynamics Observatory/.test(crOn) && /1 Dec 2026 12:11 UTC/.test(crOn) && /not the Sun/.test(crOn) && /Courtesy of NASA\/SDO and the AIA, EVE, and HMI science teams/.test(crOn), String(crOn).slice(0, 120))
+  ck('A6/R3-5e the static map is at most 600 KB (600,000 B) and 2048 px or less per side', sz <= 600000 && w <= 2048 && h <= 2048, `${sz} B, ${w} x ${h}`)
+  ck('A6/R3-2 the credit on screen in the Sun view names SDO, says it is a composite of one solar rotation with its date range, and says it is not the Sun today', !!crOn && /Solar Dynamics Observatory/.test(crOn) && /composite of 27 daily images/.test(crOn) && /4 to 30 Nov 2026/.test(crOn) && /not the Sun/.test(crOn) && /Courtesy of NASA\/SDO and the AIA, EVE, and HMI science teams/.test(crOn), String(crOn).slice(0, 120))
   ck('A3/S4 at whole-system scale the Sun is as on main: mean colour and brightest pixel identical (main: 161.31, 121.61, 71.88 and 626)', whole.mean.join() === '161.31,121.61,71.88' && whole.maxSum === 626, JSON.stringify(whole))
   const dc = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 }), q = await dc.newPage(), errs = []
   q.on('pageerror', (e) => errs.push(String(e))); await dc.route('**/textures/sun/**', (r) => r.abort())
@@ -72,9 +72,9 @@ if (!ctl) {
   ck('A3/S4 a failed load keeps the procedural Sun (limb ring / centre like main, 60.8%) with no credit shown and no thrown error', errs.length === 0 && crOff === null && Math.abs(fm.ratio - 60.8) < 3, `ratio ${fm.ratio.toFixed(1)}%, credit ${crOff}, errors ${errs.length}`)
   await dc.close()
   // failing controls: the same detectors on values that must fail them
-  const sizeOk = (sz, w, h) => sz <= 400 * 1024 && w <= 2048 && h <= 2048, credOk = (t) => !!t && /Solar Dynamics Observatory/.test(t) && /1 Dec 2026 12:11 UTC/.test(t) && /not the Sun/.test(t), sameOk = (wh) => wh.mean.join() === '161.31,121.61,71.88' && wh.maxSum === 626
-  ck('CONTROL A3 (a 632 KB 2048 px file and a 4096 px file) FAIL the size detector', !sizeOk(631994, 2048, 2048) && !sizeOk(300000, 4096, 4096))
-  ck('CONTROL A3 (a credit that is missing, or that omits the date and "not the Sun") FAILS the credit detector', !credOk(null) && !credOk('Sun: photograph by NASA’s Solar Dynamics Observatory (HMI).'))
+  const sizeOk = (sz, w, h) => sz <= 600000 && w <= 2048 && h <= 2048, credOk = (t) => !!t && /Solar Dynamics Observatory/.test(t) && /1 Dec 2026 12:11 UTC/.test(t) && /not the Sun/.test(t), sameOk = (wh) => wh.mean.join() === '161.31,121.61,71.88' && wh.maxSum === 626
+  ck('CONTROL A3 (a 650 KB 2048 px file and a 4096 px file) FAIL the size detector', !sizeOk(650000, 2048, 2048) && !sizeOk(300000, 4096, 4096))
+  ck('CONTROL A3 (a credit that is missing, or that omits the date range and "not the Sun") FAILS the credit detector', !credOk(null) && !credOk('Sun: a composite from NASA’s Solar Dynamics Observatory (HMI).'))
   ck('CONTROL A3 (a photograph drawn at whole-system scale: mean colour and brightest pixel moved) FAILS the identical detector', !sameOk({ mean: [170.2, 130.1, 80.4], maxSum: 700 }))
   if (lines.some((x) => !x)) bad += lines.filter((x) => !x).length
 }
