@@ -48,6 +48,21 @@ const cardState = (page) => page.evaluate(() => {
 const brokenIcon = (s) => !!s.img && s.img.complete && s.img.nw === 0 // an <img> still in the card that has no picture: the browser draws its broken-image icon
 const settle = (page) => page.waitForTimeout(700)
 
+// A8 (F4-3): all ten craft listed with the result. Each of the eight with a picture shows it (loaded, 16:9, credit under it); the two without one show no slot and have their reason in docs/imagery-credits.md.
+async function tenTable() {
+  const { ctx, page } = await open(1280, 720), rows = []
+  for (const slug of slugs) {
+    await page.evaluate((s) => window.__craft.select(s), slug); await page.waitForFunction(() => { const i = document.querySelector('.sp2-ccard-img'); return !i || i.complete }, null, { timeout: 10000 }).catch(() => {}); await settle(page)
+    const st = await cardState(page), has = WITH.includes(slug)
+    rows.push({ slug, has, shown: !!st.img && st.img.nw === 480 && Math.abs(st.img.w / st.img.h - 16 / 9) < 0.02 && /Image: .+\. NASA media usage guidelines\.$/.test(st.cap ?? ''), noSlot: !st.hasFig && !st.img, credit: st.cap, text: st.text })
+  }
+  await ctx.close()
+  const reasonOk = (slug) => new RegExp(`\\| ${slug === 'solar-orbiter' ? 'Solar Orbiter' : 'BepiColombo'} \\| none \\|.*no image`, 'i').test(doc)
+  const table = rows.map((r) => `${r.slug}: ${r.has ? (r.shown ? 'image shown, ' + String(r.credit).replace(/\. NASA media usage guidelines\.$/, '') : 'IMAGE MISSING') : r.noSlot && reasonOk(r.slug) ? 'none (ESA terms for redistribution not confirmed; see docs)' : 'NO REASON RECORDED'}`)
+  check(`F4-1/F4-3 all ${rows.length} craft listed: ${rows.filter((r) => r.has && r.shown).length} of 8 show their picture, ${rows.filter((r) => !r.has && r.noSlot && reasonOk(r.slug)).length} of 2 show none with the reason recorded`, rows.length === 10 && rows.filter((r) => r.has).every((r) => r.shown) && rows.filter((r) => !r.has).every((r) => r.noSlot && reasonOk(r.slug)), table.join(' | '))
+  const rowsOk = (rs) => rs.length === 10 && rs.filter((r) => r.has).every((r) => r.shown) && rs.filter((r) => !r.has).every((r) => r.noSlot)
+  check('CONTROL F4-3 a table where one of the eight pictures did not load, and one with a missing craft, FAIL the detector', !rowsOk(rows.map((r, i) => (i === 0 ? { ...r, has: true, shown: false } : r))) && !rowsOk(rows.slice(1)))
+}
 // A6 (R4-2): a short view: every card with a picture can be read to its last line, nothing is clipped without a scrollbar, and the card keeps clear of the chip bar and the buttons.
 const reach = async (page) => {
   // a user's way to the end of the card: the mouse wheel over it (a programmatic scrollTop would also move an overflow:hidden box)
@@ -136,6 +151,7 @@ try {
   check('CONTROL M5 (a picture requested from upload.wikimedia.org) FAILS the no-hotlinking detector', !['127.0.0.1:4495', 'upload.wikimedia.org'].every((h) => /^(127\.0\.0\.1:\d+|satellite-conjunction-screening\.fly\.storage\.tigris\.dev)$/.test(h)))
   void slugs
   await shortViews()
+  await tenTable()
 } catch (e) { check(`gate error: ${e?.stack ?? e}`, false) }
 check(`console and page errors: ${errors.length}${errors.length ? ' ' + errors.slice(0, 2).join(' | ').slice(0, 200) : ''}`, errors.length === 0)
 const pass = results.filter((r) => r.ok).length; console.log(`${pass} of ${results.length} checks passed`)
