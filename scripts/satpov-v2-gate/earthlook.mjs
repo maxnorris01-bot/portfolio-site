@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { fixtureFile } from './earthlook-fixture.mjs'
+import { DETECT } from './labelcheck.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const REPO = process.env.REPO ?? root, args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
@@ -298,6 +299,21 @@ try {
     await sat(p, 'all'); await vis(p, 'faint'); await ticks(p, 30)
   }
   await r12Run(C, '1280', 1280)
+  // A8 (F1-1): in the engine's own view the other planets and the Sun in frame keep their names. The engine's camera is put 20 radii out with the Sun 25 degrees off the view direction.
+  {
+    const p = C.page
+    const run = async (hide) => p.evaluate(async ([src, hide]) => {
+      const { axesAt } = await import('/src/satpov2/earthaxes.ts'), M = window.EL.M, W = M.view.world, ax = axesAt(W.time), E = W.planets.find((q) => q.name === 'Earth'), n = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l) }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+      const sd = n(E.pos.map((x) => -x)), t = n(cross(sd, [0, 1, 0])), a = (25 * Math.PI) / 180, view = sd.map((x, i) => Math.cos(a) * x + Math.sin(a) * t[i]), rel = view.map((x) => -20 * x)
+      M.earth.engine.setCameraPose(ax.v2ToEngine(rel), ax.v2ToEngine([0, 1, 0]), [0, 0, 0]); for (let i = 0; i < 6; i++) { window.__T += 1000 / 60; M.draw(); await new Promise((r) => requestAnimationFrame(r)) }
+      const ep = M.earth.pose(), r = E.radiusKm / 149597870.7, layer = document.querySelector('.sp2-names'); if (hide && layer) layer.hidden = true
+      const f = eval(src); const res = await f({ pose: { pos: E.pos.map((x, i) => x + ep.rel[i] * r), target: E.pos, up: ep.up }, bodyName: 'Earth' }); if (layer) layer.hidden = false; return { ...res, layerHidden: layer?.hidden }
+    }, [`(${DETECT.toString()})`, hide])
+    const eng = await run(false), ctl = await run(true)
+    check(`F1-1 in the engine's view (20 radii out, the Sun 25 degrees off the view direction) every other planet and the Sun in frame keeps its name: ${eng.inFrame} in frame, ${eng.labelled} named, ${eng.blocked} blocked, ${eng.violations.length} unnamed without a blocker, overlaps ${eng.overlaps.length}`, eng.inFrame >= 1 && eng.labelled >= 1 && eng.violations.length === 0 && eng.overlaps.length === 0)
+    check(`CONTROL F1-1 the c6db3d1 behaviour (the names hidden while the engine shows) FAILS the same detector: ${ctl.violations.length} unnamed in-frame markers without a blocker`, ctl.violations.length > 0)
+    await p.evaluate(() => window.EL.camAt(5.8))
+  }
 
   // E7: Back reverses the fade; then the state survives out and in
   {

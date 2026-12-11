@@ -17,7 +17,7 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
   return {
     hide() { layer.hidden = true },
     /** Place the names for this frame; returns the names shown. `top` is the chip bar's bottom edge (px from the view's top). */
-    update(a: { pose: Pose; w: number; h: number; fov: number; hovered: string | null; focused: string | null; moons: string | null; top: number }): Set<string> {
+    update(a: { pose: Pose; w: number; h: number; fov: number; hovered: string | null; focused: string | null; moons: string | null; top: number; avoid?: Rect[]; flip?: boolean }): Set<string> {
       layer.hidden = false
       const at = new Map(markers.map((m) => [m.name, project(a.pose, m.pos, a.w, a.h, a.fov)] as const))
       const obstacles = markers.filter((m) => !m.host || m.host === a.moons).flatMap((m) => { const p = at.get(m.name); return p ? [{ n: m.name, r: [p[0] - m.px / 2, p[1] - m.px / 2, p[0] + m.px / 2, p[1] + m.px / 2] as Rect }] : [] })
@@ -31,8 +31,12 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
         e.hidden = true
         if (!p || t.name === a.hovered || (t.host && t.host !== a.moons)) continue // the hovered body shows the highlight label instead (mount.ts)
         if (!widths.get(t.name)) { e.hidden = false; widths.set(t.name, e.offsetWidth) }
-        const x = Math.round(p[0] + t.px / 2 + 2), y = Math.round(p[1] - 7), r: Rect = [x, y, x + widths.get(t.name)!, y + 15]
-        if (r[0] < 0 || r[2] > a.w || r[1] < a.top || r[3] > a.h || obstacles.some((o) => o.n !== t.name && hit(r, o.r)) || discs.some((d) => Math.hypot(Math.max(r[0] - d.x, 0, d.x - r[2]), Math.max(r[1] - d.y, 0, d.y - r[3])) < d.r) || placed.some((q) => hit(r, q))) { e.hidden = true; continue }
+        // A6 (F1): the name goes right of its marker; where that would cross the view's edge or something else, it tries the left side before it is hidden.
+        const wd = widths.get(t.name)!, y = Math.round(p[1] - 7)
+        const fits = (x: number) => { const r: Rect = [x, y, x + wd, y + 15]; return !(a.avoid?.some((o) => hit(r, o)) || r[0] < 0 || r[2] > a.w || r[1] < a.top || r[3] > a.h || obstacles.some((o) => o.n !== t.name && hit(r, o.r)) || discs.some((d) => Math.hypot(Math.max(r[0] - d.x, 0, d.x - r[2]), Math.max(r[1] - d.y, 0, d.y - r[3])) < d.r) || placed.some((q) => hit(r, q))) }
+        const x = (a.flip ? [Math.round(p[0] + t.px / 2 + 2), Math.round(p[0] - t.px / 2 - 2 - wd)] : [Math.round(p[0] + t.px / 2 + 2)]).find(fits) // the left side only in a planet focus: the whole-system and Sun views keep their names as they were
+        if (x === undefined) { e.hidden = true; continue }
+        const r: Rect = [x, y, x + wd, y + 15]
         e.hidden = false
         e.style.transform = `translate(${x}px, ${y}px)`
         e.classList.toggle('sp2-pname-hot', key(t.name) < 0)
