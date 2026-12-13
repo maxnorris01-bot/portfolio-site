@@ -54,6 +54,8 @@ export function project(pose: Pose, p: Vec3, w: number, h: number, fovDeg: numbe
 export type FocusState = { body: string; dist: number; az: number; el: number }
 export const FOCUS_LIMITS = { minDist: 1.05, maxDist: 2500, landDist: 1.1 }
 export const FLIGHT_MS = 4000
+/** O2: a flight's length by the distance the camera travels (AU): 3 s for a short hop, 6 s for the outer solar system, with the log of the distance in between. */
+export const flightMs = (dAU: number) => Math.round(Math.min(6000, Math.max(3000, 3000 + 857 * Math.log10(Math.max(dAU, 1e-9) / 0.05))))
 
 export const clampFocus = (s: FocusState): FocusState => ({ ...s, dist: Math.min(FOCUS_LIMITS.maxDist, Math.max(FOCUS_LIMITS.minDist, s.dist)), el: Math.max(-LIMITS.maxEl, Math.min(LIMITS.maxEl, s.el)) })
 /** The pose of a focus state, given the body's centre (AU) and radius (AU). */
@@ -75,7 +77,12 @@ function slerpDir(a: Vec3, b: Vec3, t: number): Vec3 {
 export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'across' | 'direct'): Pose {
   // B3 (N1): 'direct' goes straight at the new target: the camera moves along the line from A's camera to B's, and B's camera lies between A's camera and B's target (focusOn chooses the side the camera
   // comes from), so the distance to the target only falls; the look-at point moves from A's target to B's.
-  if (kind === 'direct') { const e = smooth(0, 1, s), w = smooth(0, 0.8, s); return { pos: add(mul(A.pos, 1 - e), mul(B.pos, e)), target: add(mul(A.target, 1 - w), mul(B.target, w)) } }
+  if (kind === 'direct') {
+    // O2: the camera's distance to the destination falls steadily in its LOG (a gentle ease at the ends), so a long flight shows its motion all the way instead of covering most of it in the middle and creeping at the end.
+    const w = smooth(0, 0.8, s), u = 0.7 * s + 0.3 * smooth(0, 1, s), d0 = len(sub(A.pos, B.target)), d1 = len(sub(B.pos, B.target))
+    const e = d0 > d1 * 1.0001 ? (d0 - Math.exp((1 - u) * Math.log(d0) + u * Math.log(d1))) / (d0 - d1) : smooth(0, 1, s)
+    return { pos: add(mul(A.pos, 1 - e), mul(B.pos, e)), target: add(mul(A.target, 1 - w), mul(B.target, w)) }
+  }
   if (kind === 'out') { const p = flightPose(B, A, 1 - s, 'in'); return p }
   const dA = len(sub(A.pos, A.target)), dB = len(sub(B.pos, B.target))
   const w = kind === 'in' ? smooth(0, 0.35, s) : smooth(0.3, 0.7, s)
