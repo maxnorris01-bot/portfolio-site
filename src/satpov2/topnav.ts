@@ -119,7 +119,8 @@ export function createTopNav(d: TopNavDeps) {
     panel.style.maxHeight = `${Math.max(120, d.host.clientHeight - (parseFloat(panel.style.top) || 0) - 8)}px` // a tall panel (the System panel) scrolls inside the view
   }
   const reveal = (name: string) => {
-    const c = chips.get(name)!, s = strip
+    const c = chips.get(name), s = strip
+    if (!c) return // the Moon is focused from its marker and has no chip
     if (c.offsetLeft < s.scrollLeft) s.scrollLeft = c.offsetLeft - 8
     else if (c.offsetLeft + c.offsetWidth > s.scrollLeft + s.clientWidth) s.scrollLeft = c.offsetLeft + c.offsetWidth - s.clientWidth + 8
   }

@@ -210,6 +210,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
     view.bodies?.setMoonsFor(moonsOn)
     // Planet tails fade by the distance to the body being flown to or focused on (a flight between two bodies uses both; Back uses the one it leaves).
+    // O1: orbit lines follow the focus. A planet focus (a flight to one included), a Moon focus (Earth's), and a selected craft (the planet it goes round) each allow only their own chain; the whole-system view with nothing selected shows all.
+    {
+      const fb = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined), home = craft?.selectedHome()
+      const allow = [...(fb && fb !== 'Sun' ? [fb === 'Moon' ? 'Earth' : fb] : []), ...(home ? [home] : [])]
+      view.setOrbitAllow(allow.length || (fb && fb !== 'Sun') || home !== undefined ? allow : null)
+    }
     view.setTailTargets(flight ? [flight.body, flight.kind === 'out' ? undefined : flight.fromBody].filter((x): x is string => !!x) : focus ? [focus.body] : [])
     view.setDimOthers(moonsShown && focus && !flight && moonsOn ? focus.body : null) // Show moons: the other planets' orbit lines drop to 0.05
     view.render(pose)
@@ -233,7 +239,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const offSettings = onSettings(request)
   import('./backdrop').then((m) => m.sky(view, host, request, settings)) // L2: the star backdrop, after the page is up
   // PR 6 Stage B: the craft layer (its own lazy chunk): markers, find list and info card. `fly` is a flight to a free-camera state (the planets' flight, ending in that state).
-  let craft: { draw(pose: Pose, w: number, h: number, focused?: string): void; tap(x: number, y: number, type: string): boolean } | null = null
+  let craft: { draw(pose: Pose, w: number, h: number, focused?: string): void; tap(x: number, y: number, type: string): boolean; selectedHome(): string | null | undefined } | null = null
   const fly = (s: CameraState): void => {
     if (earth?.shown) return leaveEngine(false, () => fly(s))
     const from = currentPose(); const kind = focus || (flight && flight.kind !== 'out') ? 'direct' : 'in'
