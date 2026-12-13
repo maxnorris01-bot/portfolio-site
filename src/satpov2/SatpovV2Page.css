@@ -158,7 +158,19 @@
    halo around it keeps it visible on any background. */
 .sp2-bar .btn-secondary:focus-visible,
 .sp2-bar .sp2-focus:focus-visible {
-  box-shadow: 0 0 0 10px rgb(5 7 13 / 92%);
+  box-shadow: 0 0 0 12px rgb(5 7 13 / 92%);
+  position: relative;
+  z-index: 2; /* A6 (R4-1): the halo (12 px, past the 10 px the gate samples) paints over the neighbouring buttons, so the ring is always seen against the dark halo (before, a bright neighbour at its edge read 1.06:1) */
+}
+
+/* A6 (R4-1): the ring's dark halo is 12 px wide, so the bar keeps 12 px from the view's edges; at 8 px the view clipped the halo and a bright page edge sat 8 to 10 px from the ring (1.06:1 against it). */
+.sp2-view .sp2-bar {
+  left: 12px;
+  right: 12px;
+}
+
+.sp2-view:not(.sp2-has-nav) .sp2-bar {
+  top: 12px;
 }
 
 /* PR 5: the texture credit line, bottom right inside the view, readable on any planet. */
@@ -353,4 +365,32 @@
 /* L2: no sky credit while the Earth hand-off hides the canvas (the globe engine draws its own sky). */
 .sp2-canvas[style*='hidden'] ~ .sp2-skycredit {
   display: none;
+}
+
+/* R1, R2: the satellites control and the visibility control sit in the bar with the other buttons (44 px targets); the state text is shortened on a phone. */
+.sp2-cycle {
+  min-height: 44px;
+}
+
+.sp2-cycle[hidden] {
+  display: none;
+}
+
+.sp2-cycle .sp2-short {
+  display: none;
+}
+
+.sp2-cycle[data-state='hidden'],
+.sp2-vistoggle[data-state='faint'] {
+  border-style: dashed;
+}
+
+@media (width <= 520px) {
+  .sp2-cycle .sp2-long {
+    display: none;
+  }
+
+  .sp2-cycle .sp2-short {
+    display: inline;
+  }
 }

@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const args = process.argv.slice(2)
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
 const dist = opt('--dist'), tag = opt('--tag') ?? 'run', shots = opt('--shots'), shotSizes = (opt('--shot-sizes') ?? '1280,390').split(',') // PR 4b step 2: limit screenshots to the cap
-const layout = []
+const layout = [], RING_CONTROL = args.includes('--ring-control') // A6 (R4-1): the failing control: every control's focus ring drawn in the control's own background colour
 if (!dist) { console.error('needs --dist'); process.exit(2) }
 const PORT = 4463, base = `http://127.0.0.1:${PORT}`, T = '2026-01-01T00:00:00Z'
 
@@ -36,6 +36,7 @@ try {
       const ctx = await browser.newContext({ viewport: { width: w, height: h } }), page = await ctx.newPage()
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
       await routeBucket(ctx)
+      if (RING_CONTROL) await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.sp2-bar > *:focus-visible, .sp2-ccard-nav:focus-visible { outline-color: rgb(5, 7, 13) !important }'; document.head.append(st) }) })
       await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
       if (view !== 'solar') {
         await page.selectOption('.sp2-focus', view === 'earth' ? 'Earth' : 'Jupiter')
@@ -112,4 +113,5 @@ console.log(`P8 contrast (${tag}): ${cells.length - bad.length} of ${cells.lengt
 for (const [k, c] of Object.entries(worst)) console.log(`  ${k.padEnd(36)} worst ${String(c.contrast).padStart(6)} (${c.view} ${c.size})${c.state === 'focus' ? ` ring ${c.ring} focused ${c.focused}` : ''}${c.pass ? '' : '  FAIL'}`)
 for (const l of layout) console.log(`P9 ${l.view} ${l.size}: ${l.controls} controls inside the view ${l.inside}, overlaps ${l.overlaps}, v2 page sideways scroll ${l.pageScroll}${l.inside && !l.overlaps && l.pageScroll <= 0 ? '' : '  FAIL'}`)
 if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify({ cells, layout, errors }, null, 2))
+if (RING_CONTROL) { const fc = cells.filter((c) => c.state === 'focus'), allFail = fc.every((c) => c.ring === null || c.ring < 3); console.log(`CONTROL R4-1 a focus ring in the control's own background colour: ${fc.filter((c) => c.ring !== null && c.ring < 3).length} of ${fc.length} focus cells fail the 3:1 ring detector (worst-case ring ${Math.max(...fc.map((c) => c.ring ?? 0))}:1)`); process.exit(allFail && fc.length ? 0 : 1) }
 process.exit(bad.length ? 1 : 0)

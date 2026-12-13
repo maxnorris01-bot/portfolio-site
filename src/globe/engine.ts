@@ -373,6 +373,11 @@ export class GlobeEngine {
   }
   private readonly geometry = new THREE.BufferGeometry()
   private readonly pointsMaterial: THREE.PointsMaterial
+  // SatPOV v2 look (additive; every option is off unless the page asks, see EngineLook at the end of this file).
+  private look: EngineLook = {}
+  private userRgba: Float32Array | null = null
+  private softCompiled = false
+  private readonly softUniform = { value: new THREE.Vector3(1e9, 1, 1) }
   private readonly ringA: THREE.Points
   private readonly ringB: THREE.Points
   private readonly ringInspect: THREE.Points
@@ -698,15 +703,19 @@ export class GlobeEngine {
     } = {},
     /** City lights for the night side; loaded after the day texture, optional. */
     nightTextureUrl?: string,
+    look?: EngineLook,
   ) {
     this.container = container
     this.onTick = callbacks.onTick
     this.onPick = callbacks.onPick
     this.onPickBody = callbacks.onPickBody
     this.onPovLost = callbacks.onPovLost
+    if (look?.transparent) this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }) // v2: the canvas clears to transparent
+    else
     this.renderer = new THREE.WebGLRenderer({ antialias: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     this.renderer.setClearColor(0x05070d)
+    if (look?.transparent) this.renderer.setClearColor(0x05070d, 0)
     container.appendChild(this.renderer.domElement)
 
     this.camera = new THREE.PerspectiveCamera(GLOBE_FOV, 1, 0.005, 200)
@@ -777,6 +786,7 @@ export class GlobeEngine {
     })
     this.catalogPoints = new THREE.Points(this.geometry, this.pointsMaterial)
     this.scene.add(this.catalogPoints)
+    if (look) this.setLook(look)
 
     const ringTexture = dotTexture(true)
     this.ringA = makeRing(ringTexture, RING_A, 22 * pr)
@@ -1026,8 +1036,54 @@ export class GlobeEngine {
   setColors(rgba: Float32Array) {
     if (rgba.length !== this.rgba.length) return
     this.rgba.set(rgba)
+    this.userRgba = rgba.slice()
+    if (this.look.hideBelowKm != null) this.applyAltRange(0, this.satrecs.length)
     this.neighborRefresh.dirty = true // visibility may have changed
     this.applyDim()
+  }
+
+  /**
+   * SatPOV v2 (additive; every option off by default, so the Globe, Sky and Satellite views of the old tab are unchanged). `softDots`: thinner, semi-transparent
+   * dots that fade with their distance from the camera. `hideBelowKm`: hide every satellite whose own altitude is below this (the inspected one stays), null shows all.
+   * `opacity`: the whole canvas, 0 to 1 (the cross-fade). `transparent` is read by the constructor only.
+   */
+  setLook(next: EngineLook) {
+    this.look = { ...this.look, ...next }
+    const l = this.look, m = this.pointsMaterial
+    if (next.opacity !== undefined) this.renderer.domElement.style.opacity = l.opacity === undefined || l.opacity >= 1 ? '' : String(Math.max(0, l.opacity))
+    if (next.softDots !== undefined) {
+      if (l.softDots && !this.softCompiled) {
+        this.softCompiled = true
+        m.onBeforeCompile = (sh) => {
+          sh.uniforms.uFade = this.softUniform
+          sh.vertexShader = 'uniform vec3 uFade;\n' + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.a *= clamp(pow(uFade.x / max(length((modelViewMatrix * vec4(position, 1.0)).xyz), 1e-4), uFade.y), uFade.z, 1.0);')
+        }
+        m.customProgramCacheKey = () => 'v2soft'
+        m.needsUpdate = true
+      }
+      // d0 (the engine's default camera distance), exponent, floor: full alpha up to d0, then (d0 / d)^0.6 down to 0.12.
+    }
+    if (next.softDots !== undefined || next.level !== undefined) {
+      // level 0 (faint, the default) to 1 (bright: opaque, normal thickness, no distance fade): opacity, thickness and the fade's floor all move together.
+      const v = l.softDots ? l.level ?? 0 : 1, mix = (a: number) => a + (1 - a) * v
+      this.softUniform.value.set(l.softDots ? DEFAULT_CAMERA.length() : 1e9, 0.6, mix(0.12))
+      m.opacity = l.softDots ? mix(SOFT_DOT_ALPHA) : 1
+      m.size = POINT_PX * this.renderer.getPixelRatio() * (l.softDots ? mix(SOFT_DOT_SIZE) : 1)
+    }
+    if (next.hideBelowKm !== undefined) this.applyAltRange(0, this.satrecs.length)
+    if (next.noDim !== undefined) this.applyDim()
+  }
+
+  /** The altitude filter for objects from..to: alpha 0 for those below `hideBelowKm` (read from each one's own propagated position), else the page's own alpha. */
+  private applyAltRange(from: number, to: number) {
+    const km = this.look.hideBelowKm, pos = this.positions, user = this.userRgba, keep = this.inspectIdx
+    let changed = false
+    for (let i = from; i < to; i++) {
+      const hide = km != null && i !== keep && (Math.hypot(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]) - 1) * EARTH_RADIUS_KM < km
+      const a = hide ? 0 : (user ? user[i * 4 + 3] : 1)
+      if (this.rgba[i * 4 + 3] !== a) { this.rgba[i * 4 + 3] = a; changed = true }
+    }
+    if (changed) { this.neighborRefresh.dirty = true; this.applyDim() }
   }
 
   /**
@@ -1189,6 +1245,7 @@ export class GlobeEngine {
       // No catalog is drawn in the satellite view, so nothing to dim.
       draw.set(base)
     } else if (this.link?.kind === 'pair') dimExcept(base, draw, [this.link.a, this.link.b], DIM_ALPHA)
+    else if (sel !== null && this.look.noDim) draw.set(base) // SatPOV v2: no dimming on a selection
     else if (sel !== null) {
       // The live neighbour (and its line) are globe-only; in the Sky view only
       // the selected object stays bright.
@@ -4047,12 +4104,14 @@ export class GlobeEngine {
     if (n) {
       if (this.fullPending) {
         this.propagateRange(0, n, date)
+        if (this.look.hideBelowKm != null) this.applyAltRange(0, n)
         this.sliceSimMs.fill(simMs)
         this.fullPending = false
       } else {
         const from = Math.floor((this.sliceIndex * n) / SLICE)
         const to = Math.floor(((this.sliceIndex + 1) * n) / SLICE)
         this.propagateRange(from, to, date)
+        if (this.look.hideBelowKm != null) this.applyAltRange(from, to)
         this.sliceSimMs[this.sliceIndex] = simMs
       }
       this.sliceIndex = (this.sliceIndex + 1) % SLICE
@@ -4086,3 +4145,8 @@ export class GlobeEngine {
     this.raf = requestAnimationFrame(this.frame)
   }
 }
+
+/** SatPOV v2 look options for GlobeEngine.setLook / the constructor. Every option is off (absent) by default. */
+export interface EngineLook { transparent?: boolean; softDots?: boolean; hideBelowKm?: number | null; opacity?: number; level?: number; noDim?: boolean }
+const SOFT_DOT_ALPHA = 0.5
+const SOFT_DOT_SIZE = 0.55

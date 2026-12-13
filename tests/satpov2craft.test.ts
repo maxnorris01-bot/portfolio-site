@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GM, chipOf, cluster, covers, groupCraft, hermite, parseTable, period, rank, stretch, tEnd, type Entry } from '../src/satpov2/crafttable.ts'
+import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, tEnd, type Entry } from '../src/satpov2/crafttable.ts'
 
 // SatPOV v2 PR 6 Stage B: the CRFT v1 reader, the cubic Hermite rule, the find-list order, the chip mapping and the screen merge (src/satpov2/crafttable.ts).
 function pack(t0: number, step: number, cols: number[][], version = 1): ArrayBuffer {
@@ -42,9 +42,10 @@ test('find list: grouped by home in chip order, active first (operating, cruisin
   const list = [e('Voyager 1', 'outer solar system', 'carrier-only'), e('Voyager 2', 'outer solar system', 'operating'), e('Juno', 'Jupiter', 'operating', false, 'Jupiter'), e('Clipper', 'Jupiter', 'cruising'),
     e('Bepi', 'Mercury', 'arriving', true, 'Mercury'), e('Parker', 'Sun orbit', 'operating'), e('NH', 'outer solar system', 'cruising'), e('JWST', 'Sun-Earth L2', 'operating'), e('Wisp', 'Jupiter', 'arriving', true, 'Jupiter')]
   const g = groupCraft(list)
-  assert.deepEqual(g.map((x) => x.home), ['Sun orbit', 'Mercury', 'Sun-Earth L2', 'Jupiter', 'outer solar system'])
-  assert.deepEqual(g.find((x) => x.home === 'Jupiter')!.items.map((x) => x.name), ['Clipper', 'Wisp', 'Juno'])
-  assert.deepEqual(g.find((x) => x.home === 'outer solar system')!.items.map((x) => x.name), ['Voyager 2', 'NH', 'Voyager 1'])
+  assert.deepEqual(g.map((x) => x.home), ['Sun orbit', 'Mercury', 'Sun-Earth L2', 'Jupiter', 'In transit']) // A1: one "In transit" group, no "outer solar system" heading
+  assert.deepEqual(g.find((x) => x.home === 'Jupiter')!.items.map((x) => x.name), ['Wisp', 'Juno']) // A1: Clipper has left Jupiter
+  assert.deepEqual(g.find((x) => x.home === 'In transit')!.items.map((x) => x.name), ['Voyager 2', 'Clipper', 'NH', 'Voyager 1'])
+  assert.deepEqual(list.filter(inTransit).map((x) => x.name).sort(), ['Clipper', 'NH', 'Voyager 1', 'Voyager 2']) // the System panel's rule is this same function
   assert.deepEqual([rank(e('a', 'x', 'operating')), rank(e('a', 'x', 'cruising')), rank(e('a', 'x', 'arriving')), rank(e('a', 'x', 'carrier-only')), rank(e('a', 'x', 'operating', false))], [0, 1, 2, 3, 3])
 })
 

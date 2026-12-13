@@ -3,7 +3,7 @@ import { add, cross, len, mul, norm, sub, type Vec3 } from './world'
 
 /** `far`: a flight to a craft beyond the pan limit (the Voyagers, New Horizons) ends there, and the limit is 400 AU while it is set. */
 export type CameraState = { target: Vec3; dist: number; az: number; el: number; far?: boolean }
-export type Pose = { pos: Vec3; target: Vec3 }
+export type Pose = { pos: Vec3; target: Vec3; up?: Vec3 } // up: the Earth view's under-layer follows the engine's camera roll
 
 export const VFOV_DEG = 60
 const D2R = Math.PI / 180

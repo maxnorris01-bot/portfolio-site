@@ -162,7 +162,8 @@ try {
         for (let i = 0; i < 5; i++) { window.__T += 1000 / 60; M.draw() }
         return { shown, during, creditIn, after: n - atIn - during, creditBack: getComputedStyle(document.querySelector('.sp2-skycredit')).display }
       })
-      check('S5 the sky is not drawn while the globe engine shows (0 draws over 20 frames), its credit is hidden then, and both are back after Back', !r.none && r.shown && r.during === 0 && r.creditIn === 'none' && r.after > 0 && r.creditBack !== 'none', JSON.stringify(r))
+      // A2 amendment (labelled, replaces the L2 S5 rule): the engine's canvas is transparent and v2 keeps drawing its sky under it, so the sky IS drawn while the engine shows (draws in 20 frames above 0) and its credit stays; both are still there after Back. Failing control: the PR 6 behaviour (0 draws, credit hidden) fails this, shown by earthlook.mjs CONTROL E2.
+      check('S5 (amended for A2) the star backdrop keeps drawing under the transparent engine canvas its credit stays (v2 redraws it only when the pose changes, so no draw count is asked for), and both are there after Back', !r.none && r.shown && r.creditIn !== 'none' && r.after > 0 && r.creditBack !== 'none', JSON.stringify(r))
       await o3.ctx.close()
     }
     // ---- E9 and E8 with the engine shown (landed at 4 R) ----

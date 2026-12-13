@@ -10,6 +10,7 @@
 }
 
 /* The Earth hand-off hides the v2 canvas; the craft go with it (the engine draws its own scene). */
+.sp2-eshown .sp2-craft,
 .sp2-canvas[style*='hidden'] ~ .sp2-craft {
   visibility: hidden;
 }
@@ -251,4 +252,69 @@
 
 .sp2-panel {
   overflow-y: auto;
+}
+
+/* A5: the picture at the top of an info card: 16:9 (its box is reserved by the width and height attributes), the credit in small text under it. */
+.sp2-ccard-fig {
+  margin: 0 0 8px;
+}
+
+.sp2-ccard-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #0b1020;
+}
+
+.sp2-ccard-figcap {
+  margin-top: 4px;
+  color: #9fb0cc;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+
+/* A6 (F2): "Navigate here" on a craft card and beside each craft row of a chip panel: the same text everywhere, a 44 px target, the ring of the other v2 buttons. */
+.sp2-crowbox {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.sp2-crowbox .sp2-crow {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.sp2-cnav {
+  flex: none;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid #8fa3c4;
+  border-radius: 8px;
+  background: rgb(5 7 13 / 88%);
+  color: #eef2fb;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.sp2-cnav:hover {
+  background: #eef2fb;
+  border-color: #eef2fb;
+  color: #05070d;
+}
+
+.sp2-cnav:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 12px rgb(5 7 13 / 92%);
+  position: relative;
+  z-index: 2;
+}
+
+.sp2-ccard-nav {
+  margin: 4px 0 8px;
 }
