@@ -353,10 +353,10 @@ export function craft(api: CraftApi) {
     cx.setTransform(dpr, 0, 0, dpr, 0, 0)
     cx.clearRect(0, 0, w, h)
     if (fl) { // the 3D segment is sampled and each visible stretch drawn, so a start point behind the camera does not hide the whole line
-      cx.strokeStyle = 'rgba(228,247,255,0.6)'; cx.lineWidth = 1.25; cx.setLineDash([3, 5]); cx.beginPath()
+      cx.strokeStyle = 'rgba(228,247,255,0.42)'; cx.lineWidth = 1; cx.beginPath()
       let pen = false
       for (let i = 0; i <= 64; i++) { const k = i / 64, q = project(pose, [0, 1, 2].map((j) => fl.from[j] + (fl.to[j] - fl.from[j]) * k) as Vec3, w, h, view.fov); if (q) { if (pen) cx.lineTo(q[0], q[1]); else cx.moveTo(q[0], q[1]); pen = true } else pen = false }
-      cx.stroke(); cx.setLineDash([])
+      cx.stroke()
     }
     navEl = navEl ?? host.querySelector<HTMLElement>('.sp2-nav')
     cx.save(); cx.beginPath(); const top = navEl ? navEl.offsetTop + navEl.offsetHeight : 0; cx.rect(0, top, w, h - top); cx.clip() // nothing is drawn under the chip bar

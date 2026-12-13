@@ -212,7 +212,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     // Planet tails fade by the distance to the body being flown to or focused on (a flight between two bodies uses both; Back uses the one it leaves).
     // O1: orbit lines follow the focus. A planet focus (a flight to one included), a Moon focus (Earth's), and a selected craft (the planet it goes round) each allow only their own chain; the whole-system view with nothing selected shows all.
     {
-      const fb = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined), home = craft?.selectedHome()
+      const fb = focus?.body, home = craft?.selectedHome() // a flight keeps the planet orbits' own smooth fade (the focus allows only its chain once it has landed)
       const allow = [...(fb && fb !== 'Sun' ? [fb === 'Moon' ? 'Earth' : fb] : []), ...(home ? [home] : [])]
       view.setOrbitAllow(allow.length || (fb && fb !== 'Sun') || home !== undefined ? allow : null)
     }
