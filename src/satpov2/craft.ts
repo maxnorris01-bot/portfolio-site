@@ -15,7 +15,7 @@ export type CraftApi = {
   host: HTMLElement
   view: SolarView
   /** Fly the free camera to a state (the mount's flight, the same one the planets use). */
-  fly: (s: CameraState) => void
+  fly: (s: CameraState, label?: string) => void
   /** Fly to a body and focus it (the mount's focusOn). */
   focusOn: (name: string) => void
   request: () => void
@@ -237,12 +237,12 @@ export function craft(api: CraftApi) {
     const n = last ? last.w / last.h : 1.6, pl = c.planet ? world.planets.find((q) => q.name === c.planet) : undefined
     if (pl) {
       const u = norm(sub(c.pos, pl.pos)), d = len(sub(c.pos, pl.pos)), dist = Math.max(1.5 * d, 1.5 * (pl.radiusKm / AU_KM))
-      api.fly(clampState({ target: c.pos, dist, az: Math.atan2(u[2], u[0]), el: Math.asin(Math.max(-1, Math.min(1, u[1]))), far: true }, n))
+      api.fly(clampState({ target: c.pos, dist, az: Math.atan2(u[2], u[0]), el: Math.asin(Math.max(-1, Math.min(1, u[1]))), far: true }, n), `Flying to ${c.e.name}`)
       return
     }
     const from = last?.pose, p = c.pos, d = from ? norm(sub(from.pos, p)) : ([0.5, 0.6, 0.6] as Vec3)
     navigatedDeep = true
-    api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n))
+    api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n), `Flying to ${c.e.name}`)
   }
   /** Selecting only selects: the card opens (and the craft is drawn), the camera stays where it is. */
   const choose = (c: Live, fromKeyboard: boolean) => {
@@ -271,6 +271,8 @@ export function craft(api: CraftApi) {
       for (const e of g.items) { const li = el('li', ''); li.append(rowBtn(live.find((c) => c.e === e)!)); ul.append(li) }
       list.append(hd, ul)
     }
+    flightEl = el('div', 'sp2-flight'); flightEl.hidden = true; flightEl.setAttribute('aria-hidden', 'true')
+    liveEl = el('p', 'sp2-sr'); liveEl.setAttribute('role', 'status'); liveEl.setAttribute('aria-live', 'polite'); host.append(flightEl, liveEl)
     card = el('div', 'sp2-ccard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Spacecraft details'); card.hidden = true
     host.append(list, card)
     findBtn = el('button', 'btn btn-secondary sp2-find', 'Find spacecraft'); findBtn.type = 'button'
@@ -325,8 +327,20 @@ export function craft(api: CraftApi) {
   let pinned: string | null = null // 'Show spacecraft' in the Sun view keeps the Sun's craft drawn after the camera leaves the Sun's focus
   const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && c.chip === focused) || (!!pinned && c.chip === pinned))
   let nameRect: [number, number, number, number] | null = null, nudge = true // nudge: DEV control switch for the B2 behaviour
+  let flightEl: HTMLElement | null = null, liveEl: HTMLElement | null = null
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
-  function draw(pose: Pose, w: number, h: number, focused?: string) {
+  /** O2: while a flight runs, a thin line from where it started to where it goes and a one-line readout (the distance of the destination from the Sun); one polite live message at the start and one at arrival. */
+  let flying = ''
+  const fmtAU = (d: number) => (d < 10 ? d.toFixed(1) : String(Math.round(d)))
+  function flightNote(fl: { from: Vec3; to: Vec3; label: string; au: boolean } | null | undefined) {
+    if (!flightEl || !liveEl) return
+    const text = fl ? (fl.au ? `${fl.label}, ${fmtAU(len(fl.to))} AU from the Sun` : fl.label) : ''
+    flightEl.hidden = !fl; if (fl) flightEl.textContent = text
+    const key = fl ? fl.label : ''
+    if (key !== flying) { liveEl.textContent = fl ? fl.label : flying.replace(/^Flying (back )?to /, 'Arrived at ').replace('Arrived at the whole-system view', 'Back at the whole-system view'); flying = key }
+  }
+  function draw(pose: Pose, w: number, h: number, focused?: string, fl?: { from: Vec3; to: Vec3; label: string; au: boolean } | null) {
+    flightNote(fl)
     last = { pose, w, h }
     lastFocused = focused
     if (!cv || !cx) return
@@ -338,6 +352,12 @@ export function craft(api: CraftApi) {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0)
     cx.clearRect(0, 0, w, h)
+    if (fl) { // the 3D segment is sampled and each visible stretch drawn, so a start point behind the camera does not hide the whole line
+      cx.strokeStyle = 'rgba(228,247,255,0.42)'; cx.lineWidth = 1; cx.beginPath()
+      let pen = false
+      for (let i = 0; i <= 64; i++) { const k = i / 64, q = project(pose, [0, 1, 2].map((j) => fl.from[j] + (fl.to[j] - fl.from[j]) * k) as Vec3, w, h, view.fov); if (q) { if (pen) cx.lineTo(q[0], q[1]); else cx.moveTo(q[0], q[1]); pen = true } else pen = false }
+      cx.stroke()
+    }
     navEl = navEl ?? host.querySelector<HTMLElement>('.sp2-nav')
     cx.save(); cx.beginPath(); const top = navEl ? navEl.offsetTop + navEl.offsetHeight : 0; cx.rect(0, top, w, h - top); cx.clip() // nothing is drawn under the chip bar
     const vis = visible(focused), shown: { c: Live; p: [number, number] }[] = []
@@ -424,5 +444,7 @@ export function craft(api: CraftApi) {
 
   // DEV hook for the gates: set by the instance that is on the page (React StrictMode mounts twice in dev; the first, disposed instance must not own it).
   const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
-  return { draw, tap }
+  /** O1: undefined with nothing selected; else the planet the selected craft goes round (its chip), or null for a craft in deep space or round the Sun. */
+  const selectedHome = (): string | null | undefined => (selected ? (world.planets.some((q) => q.name === selected!.chip) ? selected.chip : null) : undefined)
+  return { draw, tap, selectedHome }
 }

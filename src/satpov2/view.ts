@@ -66,6 +66,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const tails = world.planets.map((p) => createTail(p.orbit, p.color, p.name))
   const markers = world.planets.map((p) => marker(p.color, MARKER_PX))
   const orbitA: Record<string, number> = { Sun: 40 }, tailTargets: string[] = [], dimK = world.planets.map(() => 1)
+  let orbitAllow: string[] | null = null // O1: the planets whose orbit lines (and tails) may show; null = the whole-system rule
   for (const p of world.planets) { let lo = Infinity, hi = 0; for (const v of p.orbit) { const d = len(v); lo = Math.min(lo, d); hi = Math.max(hi, d) } orbitA[p.name] = (lo + hi) / 2 }
   scene.add(sun, sunMarker, ...orbits.map((o) => o.obj), ...tails.map((t) => t.obj), ...markers)
   // Lines can pass nearer the camera than any body: their vertices count for the near plane, down to a floor.
@@ -93,6 +94,10 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     layers,
     setLayers(l: Partial<Layers>) { Object.assign(layers, l) },
     /** The planets the camera is flying to, from or focused on (none: the solar-system view): their distance sets the fade of every planet tail. */
+    /** O1: with a focus or a selection, only these planets' orbit lines (and tails) are drawn: the focused object's and those of the bodies it goes round. null: every planet, as in the whole-system view. */
+    setOrbitAllow(names: string[] | null) { orbitAllow = names },
+    /** DEV (the orbit gate reads it): the planet orbit lines drawn now, in the solar pass and in the focused planet's own pass, and the moon lines. */
+    drawnOrbits: import.meta.env.DEV ? () => ({ planets: world.planets.filter((_, i) => orbits[i].obj.visible).map((p) => p.name as string), ...(bodies ? bodies.drawn() : { own: [] as string[], moons: [] as string[] }) }) : undefined,
     setTailTargets(names: string[]) { tailTargets.length = 0; tailTargets.push(...names) },
     /** Show moons: the other planets' orbit lines and tails, and the focused planet's own line, drop to 0.05 opacity (null: all back to normal). */
     setDimOthers(host: string | null) {
@@ -157,11 +162,11 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
       world.planets.forEach((p, i) => {
         // The active planet's orbit is drawn in its own pass, so it sorts against the sphere.
         // B3 (O1): the planets that are not the focus (or the flight's ends) have their orbit lines faded out with the same smooth fade as the tails (g), and back in on the whole-system view.
-        const op = dimK[i] * (tailTargets.includes(p.name) ? 1 : g); (orbits[i].obj.material as THREE.Material).opacity = op
+        const hide = !!orbitAllow && !orbitAllow.includes(p.name), op = hide ? 0 : dimK[i] * (tailTargets.includes(p.name) ? 1 : g); (orbits[i].obj.material as THREE.Material).opacity = op
         orbits[i].obj.visible = layers.orbits && op > 0.002 && !(frames && frames.planet === p.name)
         if (orbits[i].obj.visible) { const st = isInner(p.name) ? settings.inner : settings.outer; orbits[i].style(st.thick, st.bright, ratio, dev); orbits[i].write(cam, f, near * 1.01) }
         // Planet tails belong to the solar-system view: every planet's tail is multiplied by `g` (below), which is 0 in a focus view.
-        const r = tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio, g)
+        const r = tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio, hide ? 0 : g)
         if (!orbits[i].obj.visible) tailInfo[p.name] = { r, fade: g }
         markers[i].position.set(...rel(p.pos))
         markers[i].visible = layers.markers && !bodies

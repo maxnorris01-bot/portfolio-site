@@ -124,7 +124,9 @@ async function b5(hp) {
     // the same flight as Back: compare the poses frame by frame against a Back click from the same start
     const frames = async (act) => { await findGo('voyager-2'); await act(); return hp.evaluate(() => { const o = []; for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); o.push(JSON.stringify(window.M.pose())) } return o }) }
     const fd = await frames(() => hp.locator('.sp2-ccard-x').click()), fb = await frames(() => hp.locator('.sp2-back').click())
-    check('B3 the Deselect flight is the same flight as Back (same poses frame by frame)', fd.length === fb.length && fd.every((x, i) => x === fb[i]), `frames ${fd.length}/${fb.length}`)
+    const near = (x, y) => { const a = JSON.parse(x), b = JSON.parse(y), d = (p, q) => Math.hypot(...p.map((v, i) => v - q[i])); return d(a.pos, b.pos) <= 1e-9 * Math.max(1, Math.hypot(...a.pos)) && d(a.target, b.target) <= 1e-9 * Math.max(1, Math.hypot(...a.target)) }
+    check('B3 the Deselect flight is the same flight as Back (same poses frame by frame, to 1e-9 of the distance: A9 amendment, the steady-log flight rounds in the last digits)', fd.length === fb.length && fd.every((x, i) => near(x, fb[i])), `frames ${fd.length}/${fb.length}`)
+    check('CONTROL B3 (A9) the same detector FAILS a flight shifted by one frame', !(fd.length > 3 && fd.every((x, i) => near(x, fd[Math.min(i + 1, fd.length - 1)]))))
     // control: the B4 Deselect (no flight)
     await findGo('voyager-2'); await hp.evaluate(() => window.__craft.setBackOnDeselect(false)); const pc = await hp.evaluate(() => JSON.stringify(window.M.pose()))
     await hp.locator('.sp2-ccard-x').click(); await hp.evaluate(() => window.CH.fly()); const pe = await hp.evaluate(() => ({ pose: JSON.stringify(window.M.pose()), flying: window.M.flying })); await hp.evaluate(() => window.__craft.setBackOnDeselect(true))
@@ -202,16 +204,16 @@ async function b5(hp) {
     await toView(hp, () => hp.evaluate(() => window.M.focusAt('Mars', 3))); const cp = await hp.evaluate(() => window.CH.labelContrast(true))
     check('CONTROL L3 (a luminance 0.9 patch behind a label) FAILS the 4.5:1 rule', cp.length >= 1 && cp.every((r) => r.ratio < 4.5), cp.map((r) => `${r.slug} ${r.ratio.toFixed(2)}:1`).join(', '))
     // L5: labels follow their markers during a flight (same frame), none left behind after it
-    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusAt('Mars', 3); window.CH.fly() }); await settle(hp)
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusAt('Jupiter', 3); window.CH.fly() }); await settle(hp)
     const fl5 = await hp.evaluate(() => { const C = window.__craft, errs = [], prev = {}; let frames = 0, lagMax = 0, withLabel = 0
-      window.M.focusOn('Jupiter')
+      window.M.focusOn('Mars') // A9: Jupiter to Mars (was Mars to Jupiter: the steadier flight path no longer shows Juno on the way, and Mars's MRO is on screen for 58 frames)
       for (let i = 0; i < 400 && (i === 0 || window.M.flying); i++) {
         window.CH.step(1000 / 60); frames++
         for (const l of C.labelRects) { const d = C.drawn.find((x) => x.m.length === 1 && x.m[0].e.slug === l.slug); if (!d) { errs.push('label without marker ' + l.slug + ' at frame ' + i); continue } withLabel++; const e = Math.hypot(l.rect[0] - (d.x + 7 + 4), (l.rect[1] + 8) - d.y); if (e > 0.01) errs.push('offset ' + e.toFixed(2) + ' ' + l.slug); if (prev[l.slug]) lagMax = Math.max(lagMax, Math.hypot(prev[l.slug][0] - d.x, prev[l.slug][1] - d.y)); prev[l.slug] = [d.x, d.y] }
       }
       window.CH.fly(); const after = C.labelRects.map((l) => l.slug), singles = C.drawn.filter((x) => x.m.length === 1).map((x) => x.m[0].e.slug)
       return { frames, errs: errs.slice(0, 3), withLabel, moved: lagMax, after, singles } })
-    check('L5 during a Mars to Jupiter flight every label sits at its own marker in the same frame (offset 0 within 0.01 px, no lag), and after the flight no label is left at an old place', fl5.errs.length === 0 && fl5.withLabel >= 3 && fl5.after.every((s) => fl5.singles.includes(s)), JSON.stringify(fl5))
+    check('L5 during a Jupiter to Mars flight (A9: was Mars to Jupiter) every label sits at its own marker in the same frame (offset 0 within 0.01 px, no lag), and after the flight no label is left at an old place', fl5.errs.length === 0 && fl5.withLabel >= 3 && fl5.after.every((s) => fl5.singles.includes(s)), JSON.stringify(fl5))
     check('CONTROL L5 (a one-frame lag): the markers move far more than 0.5 px between frames in this flight, so a label one frame behind would be seen', fl5.moved > 0.5, `largest marker move per frame ${fl5.moved.toFixed(2)} px`)
     // L4: at 390 px the rule still holds
     {
@@ -237,9 +239,9 @@ async function run() {
     const html = readFileSync(join(dist, 'index.html'), 'utf8'), entry = /assets\/(index-[^"]+\.js)/.exec(html)?.[1], v2 = files.find((f) => f.startsWith('SatpovV2Page-')), cr = files.find((f) => f.startsWith('craft-'))
     check('B1 main (entry) chunk is 244,772 B (+0)', size(entry) === 244772, `${entry} ${size(entry)} B`)
     check('B1 craft lazy chunk at most 25,000 B raw', cr && size(cr) <= 25000, `${cr} ${size(cr)} B (margin ${25000 - size(cr)} B)`)
-    const V2_LIMIT = 55500 // A8 (labelled amendment): the A8 brief sets the v2 chunk limit at 55,500 B (A6: 54,000 B; main's 52,102 B + 600 B before that); the control below shows the new limit still fails an oversize chunk
-    check(`B1 (amended A8) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
-    check('CONTROL B1 (a v2 chunk of 55,501 B) FAILS the amended limit', !(55501 <= V2_LIMIT))
+    const V2_LIMIT = 56500 // A9 (labelled amendment): the A9 brief sets the v2 chunk limit at 56,500 B (A8: 55,500 B; A6: 54,000 B; main's 52,102 B + 600 B before that); the control below shows the new limit still fails an oversize chunk
+    check(`B1 (amended A9) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
+    check('CONTROL B1 (a v2 chunk of 56,501 B) FAILS the amended limit', !(56501 <= V2_LIMIT))
     const holders = files.filter((f) => /craft\/v1\//.test(str(f)))
     check('C1 craft code and bucket path live only in the craft chunk (not in the entry or the v2 chunk)', holders.length === 1 && holders[0] === cr, holders.join(','))
     check('C1 the v2 chunk loads the craft chunk lazily (a dynamic import, not in index.html)', /import\(["'`]\.\/craft-/.test(str(v2)) && !html.includes(cr), '')
@@ -456,7 +458,7 @@ async function run() {
     check('O1 whole-system view: every orbit line is drawn at full opacity', w0.every((o) => o.vis && o.op === 1), w0.map((o) => `${o.n} ${o.op}`).join(' '))
     const hiddenOk = (o) => o.filter((x) => x.n !== 'Jupiter').every((x) => !x.vis)
     check('O1 Jupiter focus: the other seven planets\' orbit lines are hidden (not dimmed)', hiddenOk(f0), f0.map((o) => `${o.n} ${o.vis ? o.op.toFixed(2) : 'hidden'}`).join(' '))
-    await hp.evaluate(() => { window.M.view.setTailTargets([]); window.M.view.render(window.M.pose()) })
+    await hp.evaluate(() => { window.M.view.setOrbitAllow(null) /* A9: the orbit rule now also hides them, so the old behaviour is rebuilt by turning it off */; window.M.view.setTailTargets([]); window.M.view.render(window.M.pose()) })
     const ctl1 = await orbits()
     check('CONTROL O1 (B2 behaviour: no fade-out, other orbits still drawn in a focus): the same detector FAILS', !hiddenOk(ctl1), ctl1.filter((o) => o.vis).length + ' of 8 lines still drawn')
     const fade = async (go) => hp.evaluate((g) => { const ops = []; (0, eval)(g); for (let i = 0; i < 300 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 30); ops.push(window.M.view.parts.orbits[3].obj.visible ? window.M.view.parts.orbits[3].obj.material.opacity : 0) } return ops }, go)
@@ -526,7 +528,8 @@ async function run() {
     const f1 = await flightRun(() => { window.M.focusAt('Jupiter', 3) }, () => hp.evaluate(() => window.M.focusOn('Mars')), () => window.M.view.world.planets.find((p) => p.name === 'Mars').pos)
     const f2 = await flightRun(() => { window.M.focusAt('Mars', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos)
     const f3 = await flightRun(() => { window.M.focusAt('Mercury', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'juno').pos) /* A8: Navigate here on Juno flies to Juno, not to Jupiter */
-    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), duration ${f.seconds.toFixed(2)} s (at most 4)`, f.rise <= 0.02 && f.seconds <= 4.02, `${f.n} frames`)
+    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), duration ${f.seconds.toFixed(2)} s (at most 6: A9 amendment, a flight now lasts 3 to 6 s by its distance)`, f.rise <= 0.02 && f.seconds <= 6.02, `${f.n} frames`)
+    check('CONTROL N1 (A9 amendment of the duration limit) a 6.5 s flight FAILS the 6 s limit', !(6.5 <= 6.02))
     check('CONTROL N1 (B2 zoom-out-then-in flight): the old "across" flight FAILS the 2% rule on the same legs', [f1, f2, f3].every((f) => f.old > 0.02), [f1, f2, f3].map((f) => (f.old * 100).toFixed(1) + '%').join(', '))
 
     // ---- P1 to P4 (B4): the System chip opens the panel and does not fly; the panel's Show whole system flies like Back; all craft are listed by location
