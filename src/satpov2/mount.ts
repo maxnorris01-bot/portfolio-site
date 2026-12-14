@@ -286,8 +286,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     // PR 4d: every body lands with its disc filling half the view height (never wider than 80% of the view).
     moonsShown = false
     const to = clampFocus({ body: name, dist: landOf(name), az, el })
-    const kind = focus || (flight && flight.kind !== 'out') ? 'direct' : 'in' // B3 (N1): straight at the new target
     const fromBody = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined) // PR 5e: a flight from Earth is not grabbed
+    const kind = 'direct' // B3 (N1): straight at the new target. P2: from a free camera too (the 'in' path slid the look-at point and looked away from the destination for a good part of the flight); the Earth hand-off still runs on the pose it is handed
     focus = null
     const toP = focusPose(to, centre(name), rAU(name)), viaEarth = name === 'Earth' || fromBody === 'Earth' // O2: the Earth hand-off flights keep their fixed 4 s
     flight = { from, to: toP, kind, t0: now(), end: () => { focus = to }, body: name, fromBody, dur: viaEarth ? undefined : flightMs(len(sub(toP.pos, from.pos))), label: `Flying to ${name}` }

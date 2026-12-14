@@ -79,9 +79,13 @@ export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'ac
   // comes from), so the distance to the target only falls; the look-at point moves from A's target to B's.
   if (kind === 'direct') {
     // O2: the camera's distance to the destination falls steadily in its LOG (a gentle ease at the ends), so a long flight shows its motion all the way instead of covering most of it in the middle and creeping at the end.
-    const w = smooth(0, 0.8, s), u = 0.7 * s + 0.3 * smooth(0, 1, s), d0 = len(sub(A.pos, B.target)), d1 = len(sub(B.pos, B.target))
+    const u = 0.7 * s + 0.3 * smooth(0, 1, s), d0 = len(sub(A.pos, B.target)), d1 = len(sub(B.pos, B.target))
     const e = d0 > d1 * 1.0001 ? (d0 - Math.exp((1 - u) * Math.log(d0) + u * Math.log(d1))) / (d0 - d1) : smooth(0, 1, s)
-    return { pos: add(mul(A.pos, 1 - e), mul(B.pos, e)), target: add(mul(A.target, 1 - w), mul(B.target, w)) }
+    const pos = add(mul(A.pos, 1 - e), mul(B.pos, e))
+    // P2: the look direction swings to the destination early. The old look-at point slid from A's target to B's (w, over 80% of the flight), so while the camera moved towards B it kept looking back at the start (or at nothing). Now the look direction turns from A's to the direction of B's target seen from the camera in the first eighth of the flight, and from then on aims at it; the look-at distance goes from A's to the true distance in log space, so the pose is continuous at both ends.
+    const k = smooth(0, 0.12, s), toB = sub(B.target, pos), dB = Math.max(len(toB), 1e-12), dA = Math.max(len(sub(A.target, A.pos)), 1e-12)
+    const dir = slerpDir(norm(sub(A.target, A.pos)), norm(toB), k), ld = Math.exp((1 - k) * Math.log(dA) + k * Math.log(dB))
+    return { pos, target: add(pos, mul(dir, ld)) }
   }
   if (kind === 'out') { const p = flightPose(B, A, 1 - s, 'in'); return p }
   const dA = len(sub(A.pos, A.target)), dB = len(sub(B.pos, B.target))
