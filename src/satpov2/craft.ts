@@ -100,7 +100,7 @@ export function craft(api: CraftApi) {
     if (c.tpath) return c.tpath
     const tb = c.tb, now = ms / 1000, win = stretch(tb, now, period(c.relKm, c.speed, GM[c.planet ?? 'Sun']))
     const ts = new Set<number>([win.from, win.to, now])
-    for (let i = Math.ceil((win.from - tb.t0) / tb.step); i <= Math.floor((win.to - tb.t0) / tb.step); i++) ts.add(tb.t0 + i * tb.step)
+    for (let i = Math.ceil((8 * (win.from - tb.t0)) / tb.step); i <= Math.floor((8 * (win.to - tb.t0)) / tb.step); i++) ts.add(tb.t0 + (i * tb.step) / 8) // P3: eight points on the Hermite curve per table step, so a halo orbit (JWST) turns a fraction of a degree at each vertex, not 3
     // Comet fade: bright at the craft, fading along the path behind it, and a short fading lead ahead (the direction reads from the fade).
     const alpha = (t: number) => (t <= now ? 0.1 + 0.8 * (1 - (now - t) / Math.max(1e-9, now - win.from)) ** 1.5 : 0.02 + 0.88 * Math.exp((-9 * (t - now)) / Math.max(1e-9, win.to - now)))
     c.win = win

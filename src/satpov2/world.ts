@@ -51,7 +51,14 @@ const SATS = [
 export function computeSatellites(time: Date, planets: Planet[]): Satellite[] {
   return SATS.map((s) => {
     const at = (d: Date): Vec3 => mapV(s.key ? (JupiterMoons(d) as unknown as Record<string, Vector>)[s.key] : GeoMoon(d), d)
-    const track = Array.from({ length: SAT_VERTICES }, (_, k) => at(new Date(time.getTime() + (k * s.days * 86400000) / SAT_VERTICES)))
+    // P3: the path is a closed loop, but a perturbed orbit does not come back to where it started after one period (the Moon by thousands of km), which left a kink at the moon where the loop closes: the gap is spread along the loop. Then
+    // each segment is split in eight on a Catmull-Rom curve, so the line turns by well under a degree at every vertex (180 chords turned 2 degrees each).
+    const raw = Array.from({ length: SAT_VERTICES }, (_, k) => at(new Date(time.getTime() + (k * s.days * 86400000) / SAT_VERTICES))), gap = sub(at(new Date(time.getTime() + s.days * 86400000)), raw[0])
+    const closed = raw.map((v, k) => sub(v, mul(gap, k / SAT_VERTICES))), track: Vec3[] = []
+    for (let i = 0; i < SAT_VERTICES; i++) {
+      const a = closed[(i + SAT_VERTICES - 1) % SAT_VERTICES], b = closed[i], c = closed[(i + 1) % SAT_VERTICES], d = closed[(i + 2) % SAT_VERTICES]
+      for (let j = 0; j < 8; j++) { const t = j / 8; track.push([0, 1, 2].map((m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t)) as Vec3) }
+    }
     return { host: s.host, name: s.name, color: s.color, radiusKm: s.radiusKm, pos: add(planets.find((p) => p.name === s.host)!.pos, track[0]), offset: track[0], track }
   })
 }
