@@ -329,7 +329,7 @@ export function craft(api: CraftApi) {
   let nameRect: [number, number, number, number] | null = null, nudge = true // nudge: DEV control switch for the B2 behaviour
   let flightEl: HTMLElement | null = null, liveEl: HTMLElement | null = null
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
-  /** O2: while a flight runs, a thin line from where it started to where it goes and a one-line readout (the distance of the destination from the Sun); one polite live message at the start and one at arrival. */
+  /** O2: while a flight runs, a one-line readout (P1: the thin start-to-destination line is gone) (the distance of the destination from the Sun); one polite live message at the start and one at arrival. */
   let flying = ''
   const fmtAU = (d: number) => (d < 10 ? d.toFixed(1) : String(Math.round(d)))
   function flightNote(fl: { from: Vec3; to: Vec3; label: string; au: boolean } | null | undefined) {
@@ -352,12 +352,6 @@ export function craft(api: CraftApi) {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0)
     cx.clearRect(0, 0, w, h)
-    if (fl) { // the 3D segment is sampled and each visible stretch drawn, so a start point behind the camera does not hide the whole line
-      cx.strokeStyle = 'rgba(228,247,255,0.42)'; cx.lineWidth = 1; cx.beginPath()
-      let pen = false
-      for (let i = 0; i <= 64; i++) { const k = i / 64, q = project(pose, [0, 1, 2].map((j) => fl.from[j] + (fl.to[j] - fl.from[j]) * k) as Vec3, w, h, view.fov); if (q) { if (pen) cx.lineTo(q[0], q[1]); else cx.moveTo(q[0], q[1]); pen = true } else pen = false }
-      cx.stroke()
-    }
     navEl = navEl ?? host.querySelector<HTMLElement>('.sp2-nav')
     cx.save(); cx.beginPath(); const top = navEl ? navEl.offsetTop + navEl.offsetHeight : 0; cx.rect(0, top, w, h - top); cx.clip() // nothing is drawn under the chip bar
     const vis = visible(focused), shown: { c: Live; p: [number, number] }[] = []
