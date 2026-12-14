@@ -52,9 +52,10 @@ export function computeSatellites(time: Date, planets: Planet[]): Satellite[] {
   return SATS.map((s) => {
     const at = (d: Date): Vec3 => mapV(s.key ? (JupiterMoons(d) as unknown as Record<string, Vector>)[s.key] : GeoMoon(d), d)
     // P3: each segment of the path is split in eight on a Catmull-Rom curve through the vertices, so the line turns by a fraction of a degree at every vertex (180 chords turned 2 degrees each). The vertices stay on the ephemeris path.
+    // A perturbed orbit does not close after one period (the Moon misses by thousands of km), so the curve is not carried across the closing chord, which stays one straight segment.
     const N = SAT_VERTICES, c = Array.from({ length: N }, (_, k) => at(new Date(time.getTime() + (k * s.days * 86400000) / N))), track: Vec3[] = []
-    for (let i = 0; i < N * 8; i++) {
-      const j = i >> 3, t = (i & 7) / 8, [a, b, e, d] = [-1, 0, 1, 2].map((o) => c[(j + o + N) % N])
+    for (let i = 0; i <= (N - 1) * 8; i++) {
+      const j = i >> 3, t = (i & 7) / 8, b = c[j], e = c[Math.min(j + 1, N - 1)], a = c[Math.max(j - 1, 0)], d = c[Math.min(j + 2, N - 1)]
       track.push([0, 1, 2].map((m) => b[m] + t * (0.5 * (e[m] - a[m]) + t * (a[m] - 2.5 * b[m] + 2 * e[m] - 0.5 * d[m] + t * 0.5 * (3 * b[m] - a[m] - 3 * e[m] + d[m])))) as Vec3)
     }
     return { host: s.host, name: s.name, color: s.color, radiusKm: s.radiusKm, pos: add(planets.find((p) => p.name === s.host)!.pos, track[0]), offset: track[0], track }
