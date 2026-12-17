@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url), { chromium } = require(require.r
 const results = [], errors = [], servers = []
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
 const f2 = (x) => (x == null || Number.isNaN(x) ? '-' : Number(x).toFixed(2))
-async function serve(dir, port) { const s = await createServer({ cacheDir: '/tmp/batchA10/vitecache/' + port, root: dir, server: { port, strictPort: true, host: '127.0.0.1', watch: null, hmr: false }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await s.listen(); servers.push(s); return `http://127.0.0.1:${port}` }
+async function serve(dir, port) { const s = await createServer({ cacheDir: '/tmp/batchA13/vitecache/' + port, root: dir, server: { port, strictPort: true, host: '127.0.0.1', watch: null, hmr: false }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await s.listen(); servers.push(s); return `http://127.0.0.1:${port}` }
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED|net::/.test(t)
 const URL_CUR = await serve(root, 4631), URL_MAIN = MAIN ? await serve(MAIN, 4632) : null
@@ -21,7 +21,7 @@ const PLANETS = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uran
 async function measureOne(url, cases, w = 1280, h = 720, t = '2026-12-13T12:00:00Z') {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=${t}&w=${w}&h=${h}&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length === 10 && window.CH, null, { timeout: 90000 })
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=${t}&w=${w}&h=${h}&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
   const out = await p.evaluate(async ([cases]) => {
     const { project } = await import('/src/satpov2/camera.ts'), M = window.M, W = M.view.world, sz = M.size
     const land = async (fn) => { fn(); for (let i = 0; i < 60 && !M.flying; i++) { window.__T += 1000 / 60; M.draw() } let n = 0; while (M.flying && n++ < 3000) { window.__T += 1000 / 60; M.draw() } for (let i = 0; i < 5; i++) { window.__T += 1000 / 60; M.draw() } }
