@@ -330,14 +330,20 @@ export function craft(api: CraftApi) {
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
   /** A13 (T4): no visible readout while a flight runs (the AU counter is gone); the visually hidden polite live region carries one message at the start and one at arrival. */
   let flying = ''
-  type Fl = { from: Vec3; to: Vec3; label: string; calm: boolean }
+  type Fl = { from: Vec3; to: Vec3; label: string; hold: number; body?: string; calm: boolean }
   function flightNote(fl: Fl | null | undefined) {
     if (!liveEl) return
     const key = fl ? fl.label : ''
     if (key !== flying) { liveEl.textContent = fl ? fl.label : flying.replace(/^Flying (back )?to /, 'Arrived at ').replace('Arrived at the whole-system view', 'Back at the whole-system view'); flying = key }
   }
+  /** A13 (T2): while the lock holds (1.2 s) the target's marker and name pulse softly three times: opacity eased between 100% and 45% (2.5 a second); none under reduced motion. The target body's name is a DOM label (the mount's), the craft's is drawn here. */
+  let pulsed: HTMLElement | null = null, pulse: number | undefined
   function draw(pose: Pose, w: number, h: number, focused?: string, fl?: Fl | null) {
     flightNote(fl)
+    pulse = fl && fl.hold >= 0 && !fl.calm ? 1 - 0.55 * (0.5 - 0.5 * Math.cos(6 * Math.PI * fl.hold)) : undefined
+    if (pulsed && (pulse === undefined || pulsed.textContent !== fl?.body)) { pulsed.style.opacity = ''; pulsed = null }
+    if (pulse !== undefined && fl?.body && !pulsed) pulsed = [...host.querySelectorAll<HTMLElement>('.sp2-pname')].find((e) => e.textContent === fl.body) ?? null
+    if (pulsed) pulsed.style.opacity = String(pulse)
     last = { pose, w, h }
     lastFocused = focused
     if (!cv || !cx) return
@@ -371,11 +377,13 @@ export function craft(api: CraftApi) {
     nameRect = null
     for (const d of drawn) {
       const sel = !!selected && d.m.includes(selected)
+      cx.globalAlpha = sel && pulse !== undefined ? pulse : 1
       drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y) // A4: the craft's class icon; a merged group is the generic one
       if (sel) { cx.beginPath(); cx.arc(d.x, d.y, HALF + 6, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
       const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name : ''
       if (text && sel && d.m.length === 1) { const tw = cx.measureText(text).width; nameRect = [d.x + HALF + 9, d.y - 8, d.x + HALF + 9 + tw, d.y + 7] }
       if (text) { cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.fillStyle = sel ? '#ffd24a' : '#e8eefc'; cx.strokeText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4); cx.fillText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4) }
+      cx.globalAlpha = 1
     }
     // B5 (L1, L2): every other visible craft shows its name beside its marker, unless the label would overlap something. Priority: the selected craft's name (drawn above), then the planet names (DOM),
     // then the other craft names in marker order. Hidden when it would cross a marker, the chip bar, a button, a panel or card, the view's edge, or an earlier label.
