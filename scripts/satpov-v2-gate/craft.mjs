@@ -24,7 +24,8 @@ const shots = opt('--shots'); if (shots) mkdirSync(shots, { recursive: true })
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const results = [], errors = []
-const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
+const T_START = Date.now() // A12: every check logs its number and the seconds since the gate started, so a gate that dies leaves the check where it died in the log
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`[#${results.length} ${Math.round((Date.now() - T_START) / 1000)}s] ${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
 const dev = await createServer({ root, server: { watch: null, hmr: false, port: PORT, strictPort: true, host: part === 'live' ? 'localhost' : '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED|net::/.test(t) // network noise is the browser's, not our code's
@@ -238,10 +239,12 @@ async function run() {
     const dir = join(dist, 'assets'), files = readdirSync(dir).filter((f) => f.endsWith('.js')), size = (f) => statSync(join(dir, f)).size, str = (f) => readFileSync(join(dir, f), 'utf8')
     const html = readFileSync(join(dist, 'index.html'), 'utf8'), entry = /assets\/(index-[^"]+\.js)/.exec(html)?.[1], v2 = files.find((f) => f.startsWith('SatpovV2Page-')), cr = files.find((f) => f.startsWith('craft-'))
     check('B1 main (entry) chunk is 244,772 B (+0)', size(entry) === 244772, `${entry} ${size(entry)} B`)
-    check('B1 craft lazy chunk at most 25,000 B raw', cr && size(cr) <= 25000, `${cr} ${size(cr)} B (margin ${25000 - size(cr)} B)`)
-    const V2_LIMIT = 56500 // A9 (labelled amendment): the A9 brief sets the v2 chunk limit at 56,500 B (A8: 55,500 B; A6: 54,000 B; main's 52,102 B + 600 B before that); the control below shows the new limit still fails an oversize chunk
+    const CRAFT_LIMIT = 30000 // A13 (labelled amendment): the distance spheres (shells.ts, in this chunk so the v2 chunk stays small) take the craft chunk from 22,158 B to 27,394 B, over the old 25,000 B limit; the A13 brief budgets 30,000 B
+    check('B1 (amended A12) craft lazy chunk at most 30,000 B raw', cr && size(cr) <= CRAFT_LIMIT, `${cr} ${size(cr)} B (margin ${CRAFT_LIMIT - size(cr)} B)`)
+    check('CONTROL B1 (a craft chunk of 30,001 B) FAILS the amended limit', !(30001 <= CRAFT_LIMIT))
+    const V2_LIMIT = 58500 // A13 (labelled amendment): target lock then fly (the pan, hold and travel pose, the reduced-motion crossfade) lives with the mount in the v2 chunk and takes it from 56,495 B (4caa411) to 58,491 B, over the 57,500 B limit; the A13 brief allows 58,500 B; the control below shows it still fails an oversize chunk
     check(`B1 (amended A9) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
-    check('CONTROL B1 (a v2 chunk of 56,501 B) FAILS the amended limit', !(56501 <= V2_LIMIT))
+    check('CONTROL B1 (a v2 chunk of 58,501 B) FAILS the amended limit', !(58501 <= V2_LIMIT))
     const holders = files.filter((f) => /craft\/v1\//.test(str(f)))
     check('C1 craft code and bucket path live only in the craft chunk (not in the entry or the v2 chunk)', holders.length === 1 && holders[0] === cr, holders.join(','))
     check('C1 the v2 chunk loads the craft chunk lazily (a dynamic import, not in index.html)', /import\(["'`]\.\/craft-/.test(str(v2)) && !html.includes(cr), '')

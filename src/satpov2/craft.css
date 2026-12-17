@@ -329,3 +329,23 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* A13 (T5): the label of the distance sphere being approached: small, light on a dark backing, upper centre (placed by shells.ts clear of the page's boxes). */
+.sp2-shell-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(5 7 13 / 85%);
+  color: #e8eefc;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sp2-shell-label[hidden] {
+  display: none;
+}

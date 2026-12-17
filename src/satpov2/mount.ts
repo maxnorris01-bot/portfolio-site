@@ -60,6 +60,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const xf = document.createElement('canvas')
   xf.className = 'sp2-xf'
   host.append(canvas, xf, label, bar, caption)
+  const calmQ = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)'), CALM_MS = 400
+  const xf = document.createElement('canvas')
+  xf.className = 'sp2-xf'
+  host.append(canvas, xf, label, bar, caption)
   if (opts.topNav) host.classList.add('sp2-has-nav')
   let nav: ReturnType<typeof createTopNav> | null = null
 
@@ -85,7 +89,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const named = (t: (typeof targets)[number]) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX, rAU: t.name === 'Sun' ? SUN_RADIUS_AU : (sats.find((s) => s.name === t.name)?.radiusKm ?? 0) / AU_KM || rAU(t.name), host: satHost.get(t.name) })
   // L3: always-on names (the moons' only while their host is the focus); every body's marker counts as an obstacle.
   const names = createLabels(host, targets.map(named), targets.map(named))
-  /** A6 (F1): the places a name must keep clear of: the chip bar and its buttons, the panels and cards, the credit boxes and the caption (rects in the view's own pixels). */
+  let flight: { from: Pose; to: Pose; kind: 'in' | 'out' | 'across' | 'direct'; t0: number; end: () => void; body?: string; fromBody?: string; dur?: number; label?: string; moons?: 'show' | 'hide'; home?: boolean; plan?: LockPlan; calm?: boolean; snap?: boolean } | null = null
   const keepClear = () => { const hr = host.getBoundingClientRect(); return [...host.querySelectorAll<HTMLElement>('.sp2-nav, .sp2-bar > :not([hidden]), .sp2-panel:not([hidden]), .sp2-ccard:not([hidden]), .sp2-clist:not([hidden]), .sp2-credit:not([hidden]), .sp2-skycredit, .sp2-time')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => [r.left - hr.left, r.top - hr.top, r.right - hr.left, r.bottom - hr.top] as [number, number, number, number]) }
   // Modes: the solar view (state), a focus on a body (focus), or a flight between two poses.
   let focus: FocusState | null = null
@@ -143,6 +147,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       then()
     })
   }
+    if (flight?.calm) return flight.to
+    if (flight?.plan) return lockPose(flight.from, flight.to, flight.plan, Math.max(0, now() - flight.t0))
   const earthBound = () => !!earth && (focus?.body === 'Earth' || (!!flight && flight.body === 'Earth'))
   const handoffs: { frame: number; events: { frame: string; to: string }[] }[] = []
   let frameNo = 0
@@ -153,6 +159,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     return focus ? focusPose(focus, centre(focus.body), rAU(focus.body)) : poseOf(state)
   }
   let moonsShown = false, elBefore = 0 // M8: the toggle, and the elevation to restore on Hide moons
+    if (flight && !flight.calm && calmQ?.matches) { flight.calm = true; flight.plan = undefined; flight.dur = CALM_MS } // every flight starts with a syncUi
   /** The planet in focus, or flown to (not one being left): the craft layer shows that planet's craft. */
   const focusedBody = () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined)
   /** B5 (B1): Back is visible whenever the camera is not at the whole-system view (a focus, a flight that is not on its way home, or a free camera away from home), hidden at home and on the way home. */
@@ -176,7 +183,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
 
   let frame = 0
   let lastFlightPose: { f: object; p: Pose } | null = null
-  const draw = () => {
+    if (flight && !flight.calm && !(now() - flight.t0 >= (flight.dur ?? FLIGHT_MS))) {
     applyChip()
     if (frame) cancelAnimationFrame(frame)
     frame = 0
@@ -190,7 +197,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       lastFlightPose = { f: flight, p: pn }
       if (err < 0.001 || (px < 0.5 && err < 0.002)) flight.t0 = -1e12 // settled: fall through to the normal end below
     } else lastFlightPose = null
-    if (flight && now() - flight.t0 >= (flight.dur ?? FLIGHT_MS)) { const f = flight; flight = null; lastFlightPose = null; f.end(); syncUi() } else if (flight) more = true
+    const lk = flight?.plan ? lockAt(flight.plan, Math.max(0, now() - flight.t0)) : null // A13: [phase, progress]: the travel's progress feeds the marker growth, the hold's the targeting pulse (craft chunk)
+    craft?.draw(pose, w, h, focusedBody(), flight ? { from: flight.from.target, to: flight.to.target, label: flight.label ?? '', p: lk ? (lk[0] === 2 ? lk[1] : 0) : Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), hold: lk && lk[0] === 1 ? lk[1] : -1, body: flight.body, calm: !!flight.calm, fromR: len(flight.from.pos), toR: len(flight.to.pos) } : null)
     syncBack()
     const pose = currentPose()
     // PR 4: near Earth (when it is the focus or the destination) v2 eases to the engine's 40 degree view and drops its lines.
@@ -218,7 +226,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
     view.bodies?.setMoonsFor(moonsOn)
     // Planet tails fade by the distance to the body being flown to or focused on (a flight between two bodies uses both; Back uses the one it leaves).
+    if (flight?.calm && !flight.snap) { flight.snap = true; view.render(flight.from); xf.width = canvas.width; xf.height = canvas.height; xf.getContext('2d')?.drawImage(canvas, 0, 0) } // the start view, kept for the crossfade
+    xf.style.opacity = flight?.calm ? String(Math.max(0, 1 - (now() - flight.t0) / CALM_MS)) : '0'
     // O1: orbit lines follow the focus. A planet focus (a flight to one included), a Moon focus (Earth's), and a selected craft (the planet it goes round) each allow only their own chain; the whole-system view with nothing selected shows all.
+    craft?.shells(pose, w, h)
     {
       const fb = focus?.body, home = craft?.selectedHome() // a flight keeps the planet orbits' own smooth fade (the focus allows only its chain once it has landed)
       const allow = [...(fb && fb !== 'Sun' ? [fb === 'Moon' ? 'Earth' : fb] : []), ...(home ? [home] : [])]
@@ -239,13 +250,13 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const navEl = host.querySelector<HTMLElement>('.sp2-nav')
     names.update({ pose, w, h, fov: view.fov, moons: moonsOn, hovered: labelFor?.name ?? null, focused: focus?.body ?? null, top: navEl ? navEl.offsetTop + navEl.offsetHeight : 0, avoid: keepClear(), flip: !!focus && focus.body !== 'Sun' })
     const at = labelFor && project(pose, labelFor.pos, w, h, view.fov)
-    if (labelFor && at && at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h) {
+  let craft: { draw(pose: Pose, w: number, h: number, focused?: string, fl?: { from: Vec3; to: Vec3; label: string; p: number; hold: number; body?: string; calm: boolean; fromR: number; toR: number } | null): void; shells(pose: Pose, w: number, h: number): void; tap(x: number, y: number, type: string): boolean; selectedHome(): string | null | undefined } | null = null
       label.hidden = false
       label.textContent = labelFor.name
       label.style.transform = `translate(${Math.round(at[0] + 10)}px, ${Math.round(at[1] - 10)}px)`
-    } else label.hidden = true
+    const to = poseOf(s), travel = flightMs(len(sub(to.pos, from.pos))), plan = lockPlan(from, to, travel); focus = null; flight = { from, to, kind, t0: now(), end: () => { state = s }, dur: plan.total, plan, label }; syncUi(); request()
   }
-  const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
+  void import('./craft').then((m) => { craft = m.craft({ host, view, fly, focusOn, back, request, project, clampState, now }) })
   const offSettings = onSettings(request)
   import('./backdrop').then((m) => m.sky(view, host, request, settings)) // L2: the star backdrop, after the page is up
   // PR 6 Stage B: the craft layer (its own lazy chunk): markers, find list and info card. `fly` is a flight to a free-camera state (the planets' flight, ending in that state).
@@ -290,7 +301,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
         view.bodies?.setRingTexture(tex, RING_TEXTURE.r0Km, RING_TEXTURE.r1Km)
         ringTextured = true
         syncUi()
-        request()
+    const travel = flightMs(len(sub(toP.pos, from.pos))), plan = viaEarth ? undefined : lockPlan(from, toP, travel) // A13 (T1): target lock, then fly (the Earth hand-off flights keep their own motion)
+    flight = { from, to: toP, kind, t0: now(), end: () => { focus = to }, body: name, fromBody, dur: plan ? plan.total : viaEarth ? undefined : travel, plan, label: `Flying to ${name}` }
       })
     }
     // PR 4d: every body lands with its disc filling half the view height (never wider than 80% of the view).
@@ -305,7 +317,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     syncUi()
     request()
   }
-  /** Fly back to the whole-system view. */
+    const travel = flightMs(len(sub(toW.pos, from.pos))), plan = body ? undefined : lockPlan(from, toW, travel, 0) // A13 (T1): from a free camera or a craft the way home is lock, then fly
+    flight = { from, to: toW, kind: body ? 'out' : 'direct', t0: now(), end: () => { state = whole }, body, home: true, dur: plan ? plan.total : body === 'Earth' ? undefined : travel, plan, label: 'Flying back to the whole-system view' }
   const back = (): void => {
     if (earth?.shown) return leaveEngine(true, back)
     const whole = wholeSystem(aspect())
@@ -345,7 +358,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
 
   // Pointers: one drags (turn, or pan with shift or the right button), two pinch (zoom) and move together (pan).
   const pointers = new Map<number, { x: number; y: number; type: string }>()
-  let down: { x: number; y: number; moved: number; pan: boolean } | null = null
+    const pose = currentPose(), panning = !!flight!.plan && lockAt(flight!.plan, now() - flight!.t0)[0] === 0, fb = flight!.kind !== 'out' && !panning ? flight!.body : undefined // A13: mid-pan the view is not on the body yet, so it stays where it is as a free camera
   const onDown = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId)
     const [x, y] = local(e)
@@ -459,6 +472,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   focusSel.addEventListener('change', onFocus)
   backBtn.addEventListener('click', back)
 
+    /** DEV (the gates read it): the plan's phases. */
+    plan: import.meta.env.DEV ? () => flight?.plan ?? null : undefined,
   // L1: the top navigation row. A chip opens a panel; its Navigate here button calls focusOn, exactly what the drop-down did.
   if (opts.topNav) {
     nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: back })
