@@ -329,8 +329,8 @@ export function craft(api: CraftApi) {
   let liveEl: HTMLElement | null = null
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
   /** A13 (T4): no visible readout while a flight runs (the AU counter is gone); the visually hidden polite live region carries one message at the start and one at arrival. */
-  let flying = ''
-  type Fl = { from: Vec3; to: Vec3; label: string; hold: number; body?: string; calm: boolean }
+  let flying = '', appear = -1 // appear: the travel progress at which the craft flown to first appeared
+  type Fl = { from: Vec3; to: Vec3; label: string; p: number; hold: number; body?: string; calm: boolean }
   function flightNote(fl: Fl | null | undefined) {
     if (!liveEl) return
     const key = fl ? fl.label : ''
@@ -344,6 +344,7 @@ export function craft(api: CraftApi) {
     if (pulsed && (pulse === undefined || pulsed.textContent !== fl?.body)) { pulsed.style.opacity = ''; pulsed = null }
     if (pulse !== undefined && fl?.body && !pulsed) pulsed = [...host.querySelectorAll<HTMLElement>('.sp2-pname')].find((e) => e.textContent === fl.body) ?? null
     if (pulsed) pulsed.style.opacity = String(pulse)
+    if (!fl) appear = -1
     last = { pose, w, h }
     lastFocused = focused
     if (!cv || !cx) return
@@ -377,14 +378,19 @@ export function craft(api: CraftApi) {
     nameRect = null
     for (const d of drawn) {
       const sel = !!selected && d.m.includes(selected)
+      // A13 (T3): the craft being flown to is drawn at half size and grows to full size by arrival: over the last 30% of the travel, or from its first appearance if that is later. T2: while the lock holds its icon, ring and name pulse.
+      if (fl && sel && appear < 0) appear = fl.p
+      const q = Math.max(appear, 0.7), gt = fl && sel && !fl.calm ? Math.min(1, Math.max(0, (fl.p - q) / (1 - q))) : 1, gs = fl && sel && !fl.calm ? 0.5 + 0.5 * gt * gt * (3 - 2 * gt) : 1
       cx.globalAlpha = sel && pulse !== undefined ? pulse : 1
-      drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y) // A4: the craft's class icon; a merged group is the generic one
-      if (sel) { cx.beginPath(); cx.arc(d.x, d.y, HALF + 6, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
+      cx.font = `600 ${11 * gs}px system-ui, sans-serif`
+      drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y, gs) // A4: the craft's class icon; a merged group is the generic one
+      if (sel) { cx.beginPath(); cx.arc(d.x, d.y, (HALF + 6) * gs, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
       const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name : ''
       if (text && sel && d.m.length === 1) { const tw = cx.measureText(text).width; nameRect = [d.x + HALF + 9, d.y - 8, d.x + HALF + 9 + tw, d.y + 7] }
       if (text) { cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.fillStyle = sel ? '#ffd24a' : '#e8eefc'; cx.strokeText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4); cx.fillText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4) }
       cx.globalAlpha = 1
     }
+    cx.font = '600 11px system-ui, sans-serif'
     // B5 (L1, L2): every other visible craft shows its name beside its marker, unless the label would overlap something. Priority: the selected craft's name (drawn above), then the planet names (DOM),
     // then the other craft names in marker order. Hidden when it would cross a marker, the chip bar, a button, a panel or card, the view's edge, or an earlier label.
     labelRects = []
