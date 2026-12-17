@@ -319,28 +319,7 @@
   margin: 4px 0 8px;
 }
 
-/* A9 (O2): the readout shown only while a flight runs (not a card, not a control), and the screen-reader-only live message. */
-.sp2-flight {
-  position: absolute;
-  left: 50%;
-  bottom: 56px;
-  z-index: 3;
-  max-width: calc(100% - 24px);
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgb(5 7 13 / 88%);
-  color: #e8eefc;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: center;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.sp2-flight[hidden] {
-  display: none;
-}
-
+/* A13 (T4): the screen-reader-only live message (the visible flight readout is gone). */
 .sp2-sr {
   position: absolute;
   width: 1px;
