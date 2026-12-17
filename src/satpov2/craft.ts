@@ -456,7 +456,7 @@ export function craft(api: CraftApi) {
   /** O1: undefined with nothing selected; else the planet the selected craft goes round (its chip), or null for a craft in deep space or round the Sun. */
   const selectedHome = (): string | null | undefined => (selected ? (world.planets.some((q) => q.name === selected!.chip) ? selected.chip : null) : undefined)
   /** A13 (T5): after the view has rendered, the distance spheres (long-haul flights, camera beyond 30 AU), clear of the boxes the page draws. */
-  const shells = api.now ? createShells({ host, view, now: api.now }) : null
+  const shells = api.now ? createShells({ host, view, now: api.now, request: api.request }) : null
   function shellPass(pose: Pose, w: number, h: number) {
     if (!shells) return
     shells.render(pose, w, h, lastFl, () => {

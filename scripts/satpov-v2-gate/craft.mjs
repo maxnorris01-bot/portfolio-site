@@ -521,17 +521,18 @@ async function run() {
       await front(start)
       const A = await hp.evaluate(() => JSON.parse(JSON.stringify(window.M.pose())))
       await go()
-      const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 500 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); const p = window.M.pose(); o.push([p.pos[0], p.pos[1], p.pos[2]]) } return o })
+      const plan = await hp.evaluate(() => (window.M.plan ? window.M.plan() : null)), skip = plan ? plan.pan + plan.hold : 0 // A13 amendment (labelled): a flight is a pan, a 1.2 s hold and then the travel; the 3 to 6 s limit is the travel's
+      const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 900 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); const p = window.M.pose(); o.push([p.pos[0], p.pos[1], p.pos[2]]) } return o })
       const D = await hp.evaluate(dest), ds = poses.map((p) => L(sub(p, D)))
       let rise = 0; for (let i = 1; i < ds.length; i++) rise = Math.max(rise, ds[i] / ds[i - 1] - 1)
       const B = await hp.evaluate(() => JSON.parse(JSON.stringify(window.M.pose())))
       const old = await hp.evaluate(async ([a, b, d]) => { const { flightPose } = await import('/src/satpov2/camera.ts'); let r = 0, prev = null; for (let i = 0; i <= 240; i++) { const q = flightPose(a, b, i / 240, 'across'), x = Math.hypot(q.pos[0] - d[0], q.pos[1] - d[1], q.pos[2] - d[2]); if (prev !== null) r = Math.max(r, x / prev - 1); prev = x } return r }, [A, B, D])
-      return { rise, seconds: (poses.length * 1000) / 60 / 1000, old, n: poses.length }
+      return { rise, seconds: (poses.length * 1000 - skip * 60) / 60 / 1000, old, n: poses.length }
     }
     const f1 = await flightRun(() => { window.M.focusAt('Jupiter', 3) }, () => hp.evaluate(() => window.M.focusOn('Mars')), () => window.M.view.world.planets.find((p) => p.name === 'Mars').pos)
     const f2 = await flightRun(() => { window.M.focusAt('Mars', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos)
     const f3 = await flightRun(() => { window.M.focusAt('Mercury', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'juno').pos) /* A8: Navigate here on Juno flies to Juno, not to Jupiter */
-    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), duration ${f.seconds.toFixed(2)} s (at most 6: A9 amendment, a flight now lasts 3 to 6 s by its distance)`, f.rise <= 0.02 && f.seconds <= 6.02, `${f.n} frames`)
+    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), travel ${f.seconds.toFixed(2)} s (at most 6: A9 amendment, a flight's travel lasts 3 to 6 s by its distance; A13: the pan and the 1.2 s hold come before it)`, f.rise <= 0.02 && f.seconds <= 6.02, `${f.n} frames`)
     check('CONTROL N1 (A9 amendment of the duration limit) a 6.5 s flight FAILS the 6 s limit', !(6.5 <= 6.02))
     check('CONTROL N1 (B2 zoom-out-then-in flight): the old "across" flight FAILS the 2% rule on the same legs', [f1, f2, f3].every((f) => f.old > 0.02), [f1, f2, f3].map((f) => (f.old * 100).toFixed(1) + '%').join(', '))
 

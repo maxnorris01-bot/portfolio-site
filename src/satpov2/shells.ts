@@ -23,7 +23,7 @@ function graticule() {
   return new Float32Array(v)
 }
 
-export function createShells(api: { host: HTMLElement; view: SolarView; now: () => number }) {
+export function createShells(api: { host: HTMLElement; view: SolarView; now: () => number; request: () => void }) {
   const { host, view } = api
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.02, 1500)
   const grat = graticule(), gg = new THREE.BufferGeometry()
@@ -53,11 +53,12 @@ export function createShells(api: { host: HTMLElement; view: SolarView; now: () 
   const info = { lines: [0, 0, 0, 0] as number[], flash: [0, 0, 0, 0] as number[], on: false, alpha: 0, fill: 0, line: 0, approached: null as number | null, p: 0, out: true, dist: 0, onScreen: 0, flashing: 0, label: null as Rect | null, text: '' }
 
   function render(pose: Pose, w: number, h: number, fl: { from: Vec3; to: Vec3; label: string; calm: boolean; fromR: number; toR: number } | null, avoid: () => Rect[]) {
-    const t = api.now(), dt = tPrev < 0 ? 1 / 60 : Math.min(0.1, Math.max(0, (t - tPrev) / 1000)); tPrev = t
+    const t = api.now(), tick = tPrev < 0 || t > tPrev, dt = tPrev < 0 ? 1 / 60 : Math.min(0.1, Math.max(0, (t - tPrev) / 1000)); tPrev = t
     const dc = len(pose.pos), longHaul = !!fl && !fl.calm && (len(fl.from) > 20 || len(fl.to) > 20)
     const fk = fl ? fl.label + '|' + fl.fromR + '|' + fl.toR : ''
     if (fk !== key) { key = fk; if (fl) { dm = dc; out = fl.toR >= fl.fromR; for (const s of shells) s.side = Math.sign(dc - s.R) } }
     a += Math.max(-dt / SHELL_STYLE.fade, Math.min(dt / SHELL_STYLE.fade, (longHaul ? 1 : 0) - a))
+    if (tick && a !== (longHaul ? 1 : 0)) api.request() // the fade in or out takes a few frames: a flight that has ended must still be drawn until the spheres are gone
     const eff = a * smooth((dc - SHELL_STYLE.from) / (SHELL_STYLE.full - SHELL_STYLE.from)) // faded in between 30 and 40 AU, out inside 30
     info.on = eff > 0.002; info.alpha = eff; info.dist = dc; info.out = out
     for (const s of shells) s.lines.visible = s.fill.visible = false
