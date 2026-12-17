@@ -208,7 +208,7 @@ async function b5(hp) {
     await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusAt('Jupiter', 3); window.CH.fly() }); await settle(hp)
     const fl5 = await hp.evaluate(() => { const C = window.__craft, errs = [], prev = {}; let frames = 0, lagMax = 0, withLabel = 0
       window.M.focusOn('Mars') // A9: Jupiter to Mars (was Mars to Jupiter: the steadier flight path no longer shows Juno on the way, and Mars's MRO is on screen for 58 frames)
-      for (let i = 0; i < 400 && (i === 0 || window.M.flying); i++) {
+      for (let i = 0; i < 1000 && (i === 0 || window.M.flying); i++) { // A13 amendment (labelled): a flight is now a pan, a 1.2 s hold and the travel (about 550 frames for Jupiter to Mars); the old 400-frame cap ended before Mars's MRO came on screen at the end of the travel
         window.CH.step(1000 / 60); frames++
         for (const l of C.labelRects) { const d = C.drawn.find((x) => x.m.length === 1 && x.m[0].e.slug === l.slug); if (!d) { errs.push('label without marker ' + l.slug + ' at frame ' + i); continue } withLabel++; const e = Math.hypot(l.rect[0] - (d.x + 7 + 4), (l.rect[1] + 8) - d.y); if (e > 0.01) errs.push('offset ' + e.toFixed(2) + ' ' + l.slug); if (prev[l.slug]) lagMax = Math.max(lagMax, Math.hypot(prev[l.slug][0] - d.x, prev[l.slug][1] - d.y)); prev[l.slug] = [d.x, d.y] }
       }
