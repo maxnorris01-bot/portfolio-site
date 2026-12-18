@@ -5,12 +5,12 @@ export const FLIGHTS = [
   { id: 'System view to Voyager 2', from: 'system', to: 'voyager-2' }, { id: 'Voyager 2 to system', from: 'voyager-2', to: 'system' }, { id: 'System view to New Horizons', from: 'system', to: 'new-horizons' },
   { id: 'Earth to Mars', from: 'Earth', to: 'Mars' }, { id: 'Juno to Earth', from: 'juno', to: 'Earth' }, { id: 'Juno to JWST', from: 'juno', to: 'jwst' },
 ]
-export const EXTRA = [{ id: 'System view to Voyager 1', from: 'system', to: 'voyager-1' }]
+export const EXTRA = [{ id: 'System view to Voyager 1', from: 'system', to: 'voyager-1' }, { id: 'Voyager 2 to Sun', from: 'voyager-2', to: 'Sun' }, { id: 'Voyager 1 to Sun', from: 'voyager-1', to: 'Sun' }, { id: 'New Horizons to Earth', from: 'new-horizons', to: 'Earth' }]
 export const isLong = (fl) => /voyager|new-horizons/.test(fl.from + ' ' + fl.to)
 export async function record(browser, errors, OURS, url, fl, extra = '', ctxOpts = {}) {
   const w = 1280, h = 720, ctx = await browser.newContext({ viewport: { width: w, height: h }, ...ctxOpts }), p = await ctx.newPage()
-  p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1${extra}`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
+  const reqs = []; p.on('request', (q) => reqs.push(q.url())); p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html${extra === '?wire' ? '?shells=wire' : `?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1${extra}`}`); if (extra === '?wire') await p.waitForTimeout(1500); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
   const r = await p.evaluate(async ([fl]) => {
     const { project } = await import('/src/satpov2/camera.ts'), M = window.M, sz = M.size, W = M.view.world
     const isPlanet = (k) => k === 'Sun' || W.planets.some((q) => q.name === k)
@@ -37,17 +37,18 @@ export async function record(browser, errors, OURS, url, fl, extra = '', ctxOpts
       const boxes = [...document.querySelectorAll('.sp2-nav, .sp2-bar > :not([hidden]), .sp2-panel:not([hidden]), .sp2-ccard:not([hidden]), .sp2-clist:not([hidden]), .sp2-credit:not([hidden]), .sp2-skycredit, .sp2-time')].map((e) => { const b = e.getBoundingClientRect(); return [b.left - hr.left, b.top - hr.top, b.right - hr.left, b.bottom - hr.top] })
       const tn = nameEl(), nb = tn && !tn.hidden ? (() => { const b = tn.getBoundingClientRect(); return [b.left - hr.left, b.top - hr.top, b.right - hr.left, b.bottom - hr.top] })() : null
       const nr = window.__craft.nameRect, tb = nb ?? nr
-      const lb = sh && sh.label ? sh.label : null
-      const overlap = lb ? boxes.some((o) => lb[0] < o[2] && lb[2] > o[0] && lb[1] < o[3] && lb[3] > o[1]) || (tb && lb[0] < tb[2] && lb[2] > tb[0] && lb[1] < tb[3] && lb[3] > tb[1]) : false
-      const le = document.querySelector('.sp2-shell-label'), cs = le && !le.hidden ? getComputedStyle(le) : null
-      rec.push({ t: window.__T - T0, pos: q.pos, look: f, up: q.up ?? null, eD: Math.hypot(...q.pos.map((v, i) => v - earthPos[i])), sunD: Math.hypot(...q.pos), dist: Math.hypot(...d), z, inside: z > 0 && inside(pr), pr, bodies, scale: sc.length ? Math.min(...sc) : null, pulse: window.__craft.pulse ?? null, nameOp: tn && !tn.hidden ? +getComputedStyle(tn).opacity : null, nameShown: !!(tn && !tn.hidden), sh, overlap, labelCss: cs ? { color: cs.color, bg: cs.backgroundColor, text: le.textContent } : null, xf: +(document.querySelector('canvas.sp2-xf')?.style.opacity ?? -1), live: document.querySelector('[aria-live]')?.textContent ?? null, flightEl: !!document.querySelector('.sp2-flight') })
+      const lbs = sh && sh.labels ? sh.labels.map((l) => l.rect) : [] // A14a: a label for the active band and one for the final shell
+      const hit = (a, o) => a[0] < o[2] && a[2] > o[0] && a[1] < o[3] && a[3] > o[1]
+      const overlap = lbs.some((lb) => boxes.some((o) => hit(lb, o)) || (tb && hit(lb, tb))) || (lbs.length > 1 && hit(lbs[0], lbs[1]))
+      const labelCss = [...document.querySelectorAll('.sp2-shell-label:not([hidden])')].map((le) => { const cs = getComputedStyle(le); return { color: cs.color, bg: cs.backgroundColor, text: le.textContent, op: +cs.opacity } })
+      rec.push({ t: window.__T - T0, pos: q.pos, look: f, up: q.up ?? null, eD: Math.hypot(...q.pos.map((v, i) => v - earthPos[i])), sunD: Math.hypot(...q.pos), dist: Math.hypot(...d), z, inside: z > 0 && inside(pr), pr, bodies, scale: sc.length ? Math.min(...sc) : null, pulse: window.__craft.pulse ?? null, nameOp: tn && !tn.hidden ? +getComputedStyle(tn).opacity : null, nameShown: !!(tn && !tn.hidden), sh, overlap, labelCss, xf: +(document.querySelector('canvas.sp2-xf')?.style.opacity ?? -1), live: document.querySelector('[aria-live]')?.textContent ?? null, flightEl: !!document.querySelector('.sp2-flight') })
     }
     P.scale = sOrig
     const total = window.__T - T0, after = []
     for (let i = 0; i < 90; i++) { window.__T += 1000 / 60; M.draw(); after.push({ t: (i + 1) * (1000 / 60), live: document.querySelector('[aria-live]')?.textContent ?? null, alpha: window.__craft.shells ? window.__craft.shells.alpha : null, on: window.__craft.shells ? window.__craft.shells.on : null }) }
     return { rec, total, w: sz.w, h: sz.h, after, plan }
   }, [fl])
-  await ctx.close(); return r
+  r.reqs = reqs; await ctx.close(); return r
 }
 // the largest screen movement of any body in the viewport, per frame
 export const motionOf = (rec, w, h) => rec.map((x, i) => { if (!i) return 0; let best = 0; const prev = rec[i - 1].bodies; for (const k in x.bodies) { const a = prev[k], b = x.bodies[k]; if (!a || !b || a[0] < 0 || a[0] > w || a[1] < 0 || a[1] > h || b[0] < 0 || b[0] > w || b[1] < 0 || b[1] > h) continue; best = Math.max(best, Math.hypot(a[0] - b[0], a[1] - b[1])) } return best })

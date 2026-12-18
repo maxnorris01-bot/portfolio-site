@@ -239,9 +239,13 @@ async function run() {
     const dir = join(dist, 'assets'), files = readdirSync(dir).filter((f) => f.endsWith('.js')), size = (f) => statSync(join(dir, f)).size, str = (f) => readFileSync(join(dir, f), 'utf8')
     const html = readFileSync(join(dist, 'index.html'), 'utf8'), entry = /assets\/(index-[^"]+\.js)/.exec(html)?.[1], v2 = files.find((f) => f.startsWith('SatpovV2Page-')), cr = files.find((f) => f.startsWith('craft-'))
     check('B1 main (entry) chunk is 244,772 B (+0)', size(entry) === 244772, `${entry} ${size(entry)} B`)
-    const CRAFT_LIMIT = 30000 // A13 (labelled amendment): the distance spheres (shells.ts, in this chunk so the v2 chunk stays small) take the craft chunk from 22,158 B to 27,394 B, over the old 25,000 B limit; the A13 brief budgets 30,000 B
-    check('B1 (amended A12) craft lazy chunk at most 30,000 B raw', cr && size(cr) <= CRAFT_LIMIT, `${cr} ${size(cr)} B (margin ${CRAFT_LIMIT - size(cr)} B)`)
-    check('CONTROL B1 (a craft chunk of 30,001 B) FAILS the amended limit', !(30001 <= CRAFT_LIMIT))
+    const CRAFT_LIMIT = 32000 // A14a (labelled amendment 30,000 -> 32,000 B, control at 32,001 B): the one-band meshes shader and its labels (shells.ts) take the craft chunk to 30,4xx B; the A14a brief allows 32,000 B. A13 (labelled amendment): the distance spheres (shells.ts, in this chunk so the v2 chunk stays small) take the craft chunk from 22,158 B to 27,394 B, over the old 25,000 B limit; the A13 brief budgets 30,000 B
+    check('B1 (amended A12) craft lazy chunk at most 32,000 B raw', cr && size(cr) <= CRAFT_LIMIT, `${cr} ${size(cr)} B (margin ${CRAFT_LIMIT - size(cr)} B)`)
+    check('CONTROL B1 (a craft chunk of 32,001 B) FAILS the amended limit', !(32001 <= CRAFT_LIMIT))
+    const wire = files.find((f) => f.startsWith('shells-wire-')), WIRE_LIMIT = 6000 // A14a (S5): the disabled wireframe back-up has its own lazy chunk
+    check('B1 (A14a S5) the wireframe back-up (shells-wire) is its own lazy chunk of at most 6,000 B raw', wire && size(wire) <= WIRE_LIMIT, `${wire} ${wire ? size(wire) : '-'} B (margin ${wire ? WIRE_LIMIT - size(wire) : '-'} B)`)
+    check('CONTROL B1 (a wire chunk of 6,001 B) FAILS the limit', !(6001 <= WIRE_LIMIT))
+    check('B1 (A14a S5) the default craft chunk carries none of the wire code (the wire chunk has the marker data-shells-wire, the craft chunk does not)', cr && wire && str(wire).includes('shellsWire') && !str(cr).includes('shellsWire'))
     const V2_LIMIT = 58500 // A13 (labelled amendment): target lock then fly (the pan, hold and travel pose, the reduced-motion crossfade) lives with the mount in the v2 chunk and takes it from 56,495 B (4caa411) to 58,491 B, over the 57,500 B limit; the A13 brief allows 58,500 B; the control below shows it still fails an oversize chunk
     check(`B1 (amended A9) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
     check('CONTROL B1 (a v2 chunk of 58,501 B) FAILS the amended limit', !(58501 <= V2_LIMIT))
