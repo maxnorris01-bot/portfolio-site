@@ -88,8 +88,10 @@ try {
     for (const x of tr) for (const b of x.sh.bands) { if (b.final || b.gone || !b.lineOn) continue; const q = (bands[b.R] ??= { first: tOf(r, x), last: tOf(r, x), frames: 0, wNext: [], wAt: [], apex: [] }); q.last = tOf(r, x); q.frames++ ; if (nextOf(x)?.R === b.R && b.apex[1] <= r.h * 0.85) q.wNext.push(b.width), q.wAt.push([+tOf(r, x).toFixed(2), Math.round(b.apex[1]), +b.width.toFixed(2)]); if (q.frames % 30 === 1) q.apex.push(`${f1(tOf(r, x))}s:${Math.round(b.apex[1])}`) }
     report[id] = bands
   }
-  const dur = W.map(({ id }) => Object.entries(report[id]).map(([R, q]) => ({ id, R: +R, s: q.last - q.first + FR / 1000, first: q.first })))
-  check(`B3 each band is on screen at least 2.0 s, first visible frame to the frame its line leaves the screen (seconds per band): ${dur.map((d) => `${d[0]?.id} ${d.map((q) => `${q.R} AU ${f2(q.s)}`).join(', ')}`).join('; ')}`, dur.every((d) => d.length >= (RADII[d[0]?.id]?.length ?? 99) && d.every((q) => q.s >= 2.0)))
+  // A15 (O0a, labelled amendment of A14a2 B3): each band is on screen at least min(2.0 s, the time available before its crossing), counted from its first visible frame to the frame its line leaves the screen; the crossing times are the plan's (s into the travel)
+  const crossOf = (r, i) => r.rec.find((x) => x.sh?.sched)?.sh.sched.c[i]
+  const dur = W.map(({ id, r }) => Object.entries(report[id]).map(([R, q], i) => ({ id, R: +R, s: q.last - q.first + FR / 1000, first: q.first, need: Math.min(2.0, crossOf(r, i) ?? 2.0) })))
+  check(`B3 (amended A15) each band is on screen at least min(2.0 s, time before its crossing), first visible frame to the frame its line leaves the screen (seconds on screen / required, per band): ${dur.map((d) => `${d[0]?.id} ${d.map((q) => `${q.R} AU ${f2(q.s)}/${f2(q.need)}`).join(', ')}`).join('; ')}`, dur.every((d) => d.length >= (RADII[d[0]?.id]?.length ?? 99) && d.every((q) => q.s >= q.need)))
   const wid = W.map(({ id }) => Object.entries(report[id]).map(([R, q]) => ({ id, R: +R, min: Math.min(...q.wNext), at: q.wAt.find((a) => a[2] === Math.min(...q.wNext)), med: q.wNext.sort((a, b) => a - b)[q.wNext.length >> 1] ?? 0, n: q.wNext.length })))
   check(`B1 a band spans at least 70% of the screen width while it is the next band (line's horizontal extent over the screen width, lowest while next and before it slides out, i.e. its apex above 85% of the screen height, median): ${wid.map((d) => `${d[0]?.id} ${d.map((q) => `${q.R} AU ${f1(q.min * 100)}% / ${f1(q.med * 100)}%`).join(', ')}`).join('; ')}`, wid.every((d) => d.every((q) => q.n > 10 && q.min >= 0.7)))
   const blue = W.map(({ id, r }) => ({ id, max: Math.max(...r.rec.map((x) => x.sh?.blue ?? 0)), all: Math.max(...r.rec.map((x) => (x.sh?.bands?.length ?? 0))), hist: [0, 1, 2, 3].map((k) => r.rec.filter((x) => x.sh?.on && x.sh.alpha > 0.999 && (x.sh.blue ?? 0) === k).length) }))
@@ -164,8 +166,9 @@ try {
     const c = await record(URL_CTL, by('System view to Voyager 2'), ''), tr = c.rec.filter((x) => phaseOf(c, x) === 'travel')
     // the old spheres have no line extent of their own: a band counts as on screen from the first to the last frame its mesh is drawn as the active band
     const per = {}; for (const x of tr) for (const b of x.sh?.bands ?? []) if (!b.final && !b.gone) { const q = (per[b.R] ??= { a: tOf(c, x), z: tOf(c, x) }); q.z = tOf(c, x) }
-    const ds = Object.entries(per).map(([R, q]) => ({ R, s: q.z - q.a + FR / 1000 }))
-    check(`CONTROL c678870 FAILS the duration check: seconds each band is on screen there: ${ds.map((q) => `${q.R} AU ${f2(q.s)}`).join(', ')} (the check wants every band at least 2.0 s)`, ds.length > 0 && !ds.every((q) => q.s >= 2.0))
+    const sysV2 = W.find((x) => x.id === 'System view to Voyager 2'), needs = sysV2.r.rec.find((x) => x.sh?.sched).sh.sched.c.map((c) => Math.min(2.0, c))
+    const ds = Object.entries(per).map(([R, q], i) => ({ R, s: q.z - q.a + FR / 1000, need: needs[i] ?? 2.0 }))
+    check(`CONTROL c678870 FAILS the amended duration check: seconds each band is on screen there against the required min(2.0 s, time before its crossing): ${ds.map((q) => `${q.R} AU ${f2(q.s)}/${f2(q.need)}`).join(', ')}`, ds.length > 0 && !ds.every((q) => q.s >= q.need))
     const gc = await grabs(URL_CTL, 'system', 'voyager-2', [{ tag: 'ctl', src: "sh.on && sh.alpha > 0.99 && sh.bands.some(b => !b.final && !b.gone && b.s >= 0.9)" }])
     const q = gc[0]
     check(`CONTROL c678870 FAILS the width check: the pixels its band adds span ${q?.ok ? f1(colCover(q.an, 25) * 100) : '-'}% of the screen width at strength 0.9 (columns with a line: the layer adds at least 25 of 255 over the column's own median) (the check wants at least 70%)`, !q?.ok || colCover(q.an, 25) < 0.7)

@@ -251,9 +251,9 @@ async function run() {
     check('CONTROL B10 (a shells chunk of 12,001 B) FAILS the limit', !(12001 <= SHELLS_LIMIT))
     const sph = files.find((f) => f.startsWith('shells-sphere-')), SPHERE_LIMIT = 12000 // A14a2 (B7): the sphere back-up is its own lazy chunk
     check('B10 (A14a2 B7) the sphere back-up (shells-sphere) is its own lazy chunk of at most 12,000 B raw', sph && size(sph) <= SPHERE_LIMIT, `${sph} ${sph ? size(sph) : '-'} B (margin ${sph ? SPHERE_LIMIT - size(sph) : '-'} B)`)
-    const V2_LIMIT = 58500 // A13 (labelled amendment): target lock then fly (the pan, hold and travel pose, the reduced-motion crossfade) lives with the mount in the v2 chunk and takes it from 56,495 B (4caa411) to 58,491 B, over the 57,500 B limit; the A13 brief allows 58,500 B; the control below shows it still fails an oversize chunk
+    const V2_LIMIT = 60500 // A15 (labelled amendment 58,500 -> 60,500 B, control at 60,501 B): the view-dependent orbit-line refinement (smoothline.ts, with its use in strips, tails and view) takes the v2 chunk from 58,490 B (7b7c42e) to 60,025 B; the A15 brief allows the limit to be raised with a failing control. A13 (labelled amendment): target lock then fly (the pan, hold and travel pose, the reduced-motion crossfade) lives with the mount in the v2 chunk and takes it from 56,495 B (4caa411) to 58,491 B, over the 57,500 B limit; the A13 brief allows 58,500 B; the control below shows it still fails an oversize chunk
     check(`B1 (amended A9) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
-    check('CONTROL B1 (a v2 chunk of 58,501 B) FAILS the amended limit', !(58501 <= V2_LIMIT))
+    check('CONTROL B1 (a v2 chunk of 60,501 B) FAILS the amended limit', !(60501 <= V2_LIMIT))
     const holders = files.filter((f) => /craft\/v1\//.test(str(f)))
     check('C1 craft code and bucket path live only in the craft chunk (not in the entry or the v2 chunk)', holders.length === 1 && holders[0] === cr, holders.join(','))
     check('C1 the v2 chunk loads the craft chunk lazily (a dynamic import, not in index.html)', /import\(["'`]\.\/craft-/.test(str(v2)) && !html.includes(cr), '')

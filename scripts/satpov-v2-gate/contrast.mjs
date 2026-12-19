@@ -37,7 +37,7 @@ try {
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) }); page.on('pageerror', (e) => errors.push(String(e)))
       await routeBucket(ctx)
       if (RING_CONTROL) await ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '.sp2-bar > *:focus-visible, .sp2-ccard-nav:focus-visible { outline-color: rgb(5, 7, 13) !important }'; document.head.append(st) }) })
-      await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas')
+      await page.goto(`${base}/satpov-v2?nav=select&t=${T}`, { waitUntil: 'load' }); await page.waitForSelector('.sp2-canvas', { timeout: 30000 }).catch(() => { console.error('the build has no /satpov-v2 page (.sp2-canvas never appeared): --dist must be a build made with VITE_SHOW_SATPOV_V2=true (A15: a plain `npm run build` dist made the gate die with an uncaught TimeoutError)'); process.exit(2) })
       if (view !== 'solar') {
         await page.selectOption('.sp2-focus', view === 'earth' ? 'Earth' : 'Jupiter')
         const t0 = await page.evaluate(() => performance.now())
