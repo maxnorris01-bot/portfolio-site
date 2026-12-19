@@ -9,7 +9,6 @@ import { CRAFT_IMAGES, imageCredit } from './craftimages'
 import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
-import { createShells } from './shells'
 import './craft.css'
 
 export type CraftApi = {
@@ -452,14 +451,15 @@ export function craft(api: CraftApi) {
   })  .catch(() => { if (!off && gl.isConnected) note('Spacecraft data unavailable.') })
 
   // DEV hook for the gates: set by the instance that is on the page (React StrictMode mounts twice in dev; the first, disposed instance must not own it).
-  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, get shells() { return shells?.info }, setShells(v: boolean) { shells?.setOff?.(!v); api.request() }, get pulse() { return pulse }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
+  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, get shells() { return shells?.info }, setShells(v: boolean) { shells?.setOff?.(!v); api.request() }, setFinalOnly(v: boolean) { shells?.setFinalOnly?.(v); api.request() }, get pulse() { return pulse }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
   /** O1: undefined with nothing selected; else the planet the selected craft goes round (its chip), or null for a craft in deep space or round the Sun. */
   const selectedHome = (): string | null | undefined => (selected ? (world.planets.some((q) => q.name === selected!.chip) ? selected.chip : null) : undefined)
   /** A13 (T5): after the view has rendered, the distance spheres (long-haul flights, camera beyond 30 AU), clear of the boxes the page draws. */
-  type ShellLayer = { render(pose: Pose, w: number, h: number, fl: Fl | null, avoid: () => Rect[]): void; info: unknown; setOff?(v: boolean): void; dispose(): void }
+  type ShellLayer = { render(pose: Pose, w: number, h: number, fl: Fl | null, avoid: () => Rect[]): void; info: unknown; setOff?(v: boolean): void; setFinalOnly?(v: boolean): void; dispose(): void }
   const sa = { host, view, now: api.now!, request: api.request }
-  let shells: ShellLayer | null = api.now ? (createShells(sa) as unknown as ShellLayer) : null
-  if (api.now && location.search === '?shells=wire') import('./shells-wire').then((m) => { if (off) return; shells?.dispose(); shells = m.createShells(sa) as unknown as ShellLayer; api.request() }) // A14a (S5): the disabled wireframe back-up, its own chunk, only for exactly ?shells=wire
+  let shells: ShellLayer | null = null
+  // A14a2: the bands (default), the wireframe back-up (exactly ?shells=wire) and the sphere back-up (exactly ?shells=sphere) are each their own lazy chunk
+  if (api.now) (location.search === '?shells=wire' ? import('./shells-wire') : location.search === '?shells=sphere' ? import('./shells-sphere') : import('./shells')).then((m) => { if (off) return; shells = m.createShells(sa) as unknown as ShellLayer; api.request() })
   function shellPass(pose: Pose, w: number, h: number) {
     if (!shells) return
     shells.render(pose, w, h, lastFl, () => {
