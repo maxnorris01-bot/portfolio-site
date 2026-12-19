@@ -246,6 +246,11 @@ async function run() {
     check('B1 (A14a S5) the wireframe back-up (shells-wire) is its own lazy chunk of at most 6,000 B raw', wire && size(wire) <= WIRE_LIMIT, `${wire} ${wire ? size(wire) : '-'} B (margin ${wire ? WIRE_LIMIT - size(wire) : '-'} B)`)
     check('CONTROL B1 (a wire chunk of 6,001 B) FAILS the limit', !(6001 <= WIRE_LIMIT))
     check('B1 (A14a S5) the default craft chunk carries none of the wire code (the wire chunk has the marker data-shells-wire, the craft chunk does not)', cr && wire && str(wire).includes('shellsWire') && !str(cr).includes('shellsWire'))
+    const shl = files.find((f) => /^shells-[A-Za-z0-9_-]{8}\.js$/.test(f)) , SHELLS_LIMIT = 12000 // A14a2 (labelled amendment, new limit): the distance bands (shells.ts) are their own lazy chunk of 9,018 B (the craft chunk fell from 30,496 B to 23,667 B); the A14a2 brief allows up to 12,000 B
+    check('B10 (A14a2) the bands (shells) are their own lazy chunk of at most 12,000 B raw', shl && size(shl) <= SHELLS_LIMIT, `${shl} ${shl ? size(shl) : '-'} B (margin ${shl ? SHELLS_LIMIT - size(shl) : '-'} B)`)
+    check('CONTROL B10 (a shells chunk of 12,001 B) FAILS the limit', !(12001 <= SHELLS_LIMIT))
+    const sph = files.find((f) => f.startsWith('shells-sphere-')), SPHERE_LIMIT = 12000 // A14a2 (B7): the sphere back-up is its own lazy chunk
+    check('B10 (A14a2 B7) the sphere back-up (shells-sphere) is its own lazy chunk of at most 12,000 B raw', sph && size(sph) <= SPHERE_LIMIT, `${sph} ${sph ? size(sph) : '-'} B (margin ${sph ? SPHERE_LIMIT - size(sph) : '-'} B)`)
     const V2_LIMIT = 58500 // A13 (labelled amendment): target lock then fly (the pan, hold and travel pose, the reduced-motion crossfade) lives with the mount in the v2 chunk and takes it from 56,495 B (4caa411) to 58,491 B, over the 57,500 B limit; the A13 brief allows 58,500 B; the control below shows it still fails an oversize chunk
     check(`B1 (amended A9) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
     check('CONTROL B1 (a v2 chunk of 58,501 B) FAILS the amended limit', !(58501 <= V2_LIMIT))

@@ -10,7 +10,7 @@ export const isLong = (fl) => /voyager|new-horizons/.test(fl.from + ' ' + fl.to)
 export async function record(browser, errors, OURS, url, fl, extra = '', ctxOpts = {}) {
   const w = 1280, h = 720, ctx = await browser.newContext({ viewport: { width: w, height: h }, ...ctxOpts }), p = await ctx.newPage()
   const reqs = []; p.on('request', (q) => reqs.push(q.url())); p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html${extra === '?wire' ? '?shells=wire' : `?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1${extra}`}`); if (extra === '?wire') await p.waitForTimeout(1500); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html${extra === '?wire' ? '?shells=wire' : extra === '?sphere' ? '?shells=sphere' : `?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1${extra}`}`); if (extra === '?wire' || extra === '?sphere') await p.waitForTimeout(1500); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
   const r = await p.evaluate(async ([fl]) => {
     const { project } = await import('/src/satpov2/camera.ts'), M = window.M, sz = M.size, W = M.view.world
     const isPlanet = (k) => k === 'Sun' || W.planets.some((q) => q.name === k)
