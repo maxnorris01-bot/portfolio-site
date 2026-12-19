@@ -51,11 +51,15 @@ const SATS = [
 export function computeSatellites(time: Date, planets: Planet[]): Satellite[] {
   return SATS.map((s) => {
     const at = (d: Date): Vec3 => mapV(s.key ? (JupiterMoons(d) as unknown as Record<string, Vector>)[s.key] : GeoMoon(d), d)
-    // P3: each segment of the path is split in eight on a Catmull-Rom curve through the vertices, so the line turns by a fraction of a degree at every vertex (180 chords turned 2 degrees each). The vertices stay on the ephemeris path.
-    // A perturbed orbit does not close after one period (the Moon misses by thousands of km), so the curve is not carried across the closing chord, which stays one straight segment.
-    const N = SAT_VERTICES, c = Array.from({ length: N }, (_, k) => at(new Date(time.getTime() + (k * s.days * 86400000) / N))), track: Vec3[] = []
-    for (let i = 0; i <= (N - 1) * 8; i++) {
-      const j = i >> 3, t = (i & 7) / 8, b = c[j], e = c[Math.min(j + 1, N - 1)], a = c[Math.max(j - 1, 0)], d = c[Math.min(j + 2, N - 1)]
+    // P3: each segment of the path is split in eight on a Catmull-Rom curve through the vertices, so the line turns by a fraction of a degree at every vertex (180 chords turned 2 degrees each).
+    // A15 (O2): the loop is sampled half a period either side of the moon (vertex 0 the moon now, then the next half period, then the half period before it), so the one place where the path does not close (a perturbed orbit misses
+    // by thousands of km after a period) is on the far side of the orbit, not at the moon.
+    const N = SAT_VERTICES, uOf = (k: number) => (k <= N / 2 ? k : k - N) / N, c = Array.from({ length: N }, (_, k) => at(new Date(time.getTime() + uOf(k) * s.days * 86400000))), track: Vec3[] = []
+    // the miss is shared between the two ends of the far side and faded in over the outer quarter of each half (zero within a quarter period of the moon), so the loop closes without a jump
+    const m1 = at(new Date(time.getTime() + 0.5 * s.days * 86400000)), m2 = at(new Date(time.getTime() - 0.5 * s.days * 86400000)), sm = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
+    for (let k = 1; k < N; k++) { const w = sm((Math.abs(uOf(k)) - 0.25) / 0.25) * (k <= N / 2 ? -0.5 : 0.5); for (let m = 0; m < 3; m++) c[k][m] += w * (m1[m] - m2[m]) }
+    for (let i = 0; i < N * 8; i++) {
+      const j = i >> 3, t = (i & 7) / 8, b = c[j], e = c[(j + 1) % N], a = c[(j + N - 1) % N], d = c[(j + 2) % N]
       track.push([0, 1, 2].map((m) => b[m] + t * (0.5 * (e[m] - a[m]) + t * (a[m] - 2.5 * b[m] + 2 * e[m] - 0.5 * d[m] + t * 0.5 * (3 * b[m] - a[m] - 3 * e[m] + d[m])))) as Vec3)
     }
     return { host: s.host, name: s.name, color: s.color, radiusKm: s.radiusKm, pos: add(planets.find((p) => p.name === s.host)!.pos, track[0]), offset: track[0], track }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Vec3 } from './world'
 import { createStrips } from './strips'
+import { hermite4 } from './smoothline'
 import { TAIL_WIDTH_CSS, settings, tailOf } from './settings'
 // L3b look: a flat ring on every orbit and a short, wider, whiter tail behind each body (the side it has just travelled over).
 
@@ -59,7 +60,7 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
         if (!end) break
         const m = Math.max(1, Math.ceil(Math.hypot(end[0] - prev[0], end[1] - prev[1]) / 2))
         for (let u = 1; u <= m && s < L && k < MAXS - 1; u++) {
-          const t = u / m, q: Vec3 = linear ? [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t, p1[2] + (p2[2] - p1[2]) * t] : [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t), cr(p0[2], p1[2], p2[2], p3[2], t)], sq = screen(q)
+          const t = u / m, q: Vec3 = linear ? hermite4(p0, p1, p2, p3, t) : [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t), cr(p0[2], p1[2], p2[2], p3[2], t)], sq = screen(q)
           if (!sq) break
           const d = Math.hypot(sq[0] - prev[0], sq[1] - prev[1]), full = s + d <= L, w = full || d === 0 ? 1 : (L - s) / d
           const e: Vec3 = full ? q : [last[0] + (q[0] - last[0]) * w, last[1] + (q[1] - last[1]) * w, last[2] + (q[2] - last[2]) * w]

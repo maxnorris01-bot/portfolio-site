@@ -10,7 +10,7 @@ import type { Vec3 } from './world'
 export type ShellFlight = { from: Vec3; to: Vec3; label: string; p: number; hold: number; calm: boolean; fromR: number; toR: number }
 /** Bands exist only in the travel of an outbound flight to somewhere beyond 30 AU (the destination is farther from the Sun than the start). */
 export const shellRun = (fl: ShellFlight | null): boolean => !!fl && !fl.calm && fl.p > 0 && fl.hold < 0 && len(fl.to) > 30 && len(fl.to) > len(fl.from)
-export const BAND = { from: 30, fade: 0.4, flash: 0.25, flashMs: 300, edge: [0.04, 0.34], line: [0.18, 0.75], px: [1, 1.3], lab: [0.35, 0.65], faint: 0.235, finalFill: 0.1, tilt: 0.26, dur: 2.1, lag: 0.22, grad: 1.0, gradF: 0.2, curve: 1.25, blue: [70, 130, 210], gold: [255, 215, 100], fg: '#e8eefc', gfg: '#ffe9a8' } as const
+export const BAND = { from: 30, fade: 0.4, flash: 0.25, flashMs: 300, edge: [0.04, 0.34], line: [0.18, 0.75], px: [1, 1.3], lab: [0.35, 0.65], faint: 0.235, finalFill: 0.1, tilt: 0.26, dur: 2.03, lag: 0.22, grad: 1.0, gradF: 0.2, curve: 1.25, blue: [70, 130, 210], gold: [255, 215, 100], fg: '#e8eefc', gfg: '#ffe9a8' } as const
 type Rect = [number, number, number, number]
 function len(a: Vec3) { return Math.hypot(a[0], a[1], a[2]) }
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
@@ -41,7 +41,7 @@ export function bandRadii(A: Vec3, T: Vec3, rB: number) {
   const pc = radii.map((R) => { let a = 0, b = 1; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (D(m) < R) a = m; else b = m } return (a + b) / 2 })
   return { radii, pc, pl }
 }
-/** When (in s from the travel's start) each band shows and when its line has left the screen: a band shows BAND.dur before its line leaves; the line leaves BAND.lag before the camera crosses it, or earlier when that keeps a third band from showing (E[k+2] - dur). */
+/** When (in s from the travel's start) each band shows and when its line has left the screen: a band shows BAND.dur (2.03 s: the 2.0 s of the gate and a frame) before its line leaves; the line leaves BAND.lag before the camera crosses it, or earlier when that keeps a third band from showing (E[k+2] - dur). */
 function schedule(c: number[]) {
   const n = c.length, E: number[] = []
   for (let k = n - 1; k >= 0; k--) E[k] = Math.min(c[k] - BAND.lag, k + 2 < n ? E[k + 2] - BAND.dur : 1e9)
