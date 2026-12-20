@@ -424,7 +424,7 @@ export function craft(api: CraftApi) {
     if (nudge || !nameRect) { const hr = host.getBoundingClientRect(); for (const e of host.querySelectorAll<HTMLElement>('.sp2-pname')) { e.style.visibility = ''; if (!nameRect || !nudge || e.hidden) continue; const r = e.getBoundingClientRect(), x0 = r.left - hr.left, x1 = r.right - hr.left, y0 = r.top - hr.top, y1 = r.bottom - hr.top; if (x0 < nameRect[2] && x1 > nameRect[0] && y0 < nameRect[3] && y1 > nameRect[1]) e.style.visibility = 'hidden' } }
     if (card && !card.hidden) placeSheet(card)
   }
-  /** A tap on a diamond: one craft opens its card; a merged diamond flies to the home planet and opens its panel. true when it hit one. */
+  /** A tap on a diamond: one craft opens its card; a merged diamond opens the home planet's panel (no flight). true when it hit one. */
   function tap(x: number, y: number, type: string) {
     let best: (typeof drawn)[number] | null = null, bd = type === 'mouse' ? 14 : 22
     for (const d of drawn) { const k = Math.hypot(d.x - x, d.y - y); if (k < bd) { bd = k; best = d } }
@@ -433,7 +433,7 @@ export function craft(api: CraftApi) {
     const chip = best.m.slice().sort((a, b) => rank(a.e) - rank(b.e))[0].chip
     listOpen = false
     if (chip === 'System') return true // the System chip is the reset, not a panel
-    api.focusOn(chip) // the mount ignores a name that is not a body (the Sun)
+    // C1 (N1): a click selects, it does not fly: the home planet's panel opens (its Navigate here flies)
     openPanel(chip)
     sync()
     return true

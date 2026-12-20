@@ -11,6 +11,8 @@ export type TopNavDeps = {
   /** The focused body (or the flight's destination), null in the solar view. */
   getFocused: () => string | null
   navigate: (name: string) => void
+  /** C1: facts for a body with no chip (the Moon and the other moons): their title lines, or null when the name is not one. */
+  extra?: (name: string) => [string, string][] | null
   reset: () => void
 }
 
@@ -76,7 +78,7 @@ export function createTopNav(d: TopNavDeps) {
     const head = document.createElement('div')
     head.className = 'sp2-panel-head'
     const dot = document.createElement('span')
-    dot.className = 'sp2-dot'; dot.style.background = name === 'System' ? '#8fa3c4' : hex(dotColor(name as NavBody)); dot.setAttribute('aria-hidden', 'true')
+    dot.className = 'sp2-dot'; dot.style.background = name === 'System' ? '#8fa3c4' : chips.has(name) ? hex(dotColor(name as NavBody)) : '#c8c8c8'; dot.setAttribute('aria-hidden', 'true')
     const h = document.createElement('h2')
     h.id = titleId; h.className = 'sp2-panel-title'; h.textContent = name
     head.append(dot, h)
@@ -89,7 +91,8 @@ export function createTopNav(d: TopNavDeps) {
       head.append(b)
       const p = document.createElement('p'); p.className = 'sp2-panel-note'; p.textContent = `The Sun and ${NAV_BODIES.length - 1} planets, as they are at ${d.time.toISOString().slice(0, 16).replace('T', ' ')} UTC. The whole-system view fits Neptune's orbit.`; panel.append(p); return
     }
-    const f = bodyFacts(name as NavBody, d.time)
+    const f = chips.has(name) ? bodyFacts(name as NavBody, d.time) : { sunAU: null, earthAU: null, periodDays: null, periodYears: null }
+    for (const [a, b] of d.extra?.(name) ?? []) panel.append(line(a, b, 'extra', 0))
     if (f.sunAU !== null) panel.append(line('Distance from the Sun', `${fmt(f.sunAU, 3)} AU`, 'sunAu', f.sunAU))
     if (f.earthAU !== null) panel.append(line('Distance from the Earth', `${fmt(f.earthAU, 3)} AU`, 'earthAu', f.earthAU))
     if (f.periodDays !== null) panel.append(line('Orbital period', `${fmt(f.periodDays, 1)} days (${fmt(f.periodYears!, 2)} years)`, 'periodDays', f.periodDays))
@@ -108,7 +111,7 @@ export function createTopNav(d: TopNavDeps) {
     if (narrow) {
       panel.style.left = '8px'; panel.style.width = `${hw - 16}px`; panel.style.top = `${belowBar}px`
     } else {
-      const hr = d.host.getBoundingClientRect(), cr = chips.get(open)!.getBoundingClientRect(), w = Math.min(300, hw - 16)
+      const hr = d.host.getBoundingClientRect(), cr = (chips.get(open) ?? chips.get('Earth')!).getBoundingClientRect(), w = Math.min(300, hw - 16)
       const left = Math.max(8, Math.min(cr.left - hr.left, hw - w - 8))
       panel.style.width = `${w}px`; panel.style.left = `${left}px`
       // Under its chip, unless that would cross the Back, Reset and Grid row (the panel then sits below the row, so it never covers a button).
@@ -126,16 +129,16 @@ export function createTopNav(d: TopNavDeps) {
   }
   function close(returnFocus: boolean) {
     if (!open) return
-    const c = chips.get(open)!
-    c.setAttribute('aria-expanded', 'false'); c.classList.remove('sp2-chip-open')
+    const c = chips.get(open)
+    c?.setAttribute('aria-expanded', 'false'); c?.classList.remove('sp2-chip-open')
     open = null; panel.hidden = true
-    if (returnFocus) c.focus()
+    if (returnFocus) c?.focus()
   }
   function show(name: string, fromKeyboard: boolean) {
     if (open) close(false)
     open = name
-    const c = chips.get(name)!
-    c.setAttribute('aria-expanded', 'true'); c.classList.add('sp2-chip-open'); c.setAttribute('aria-controls', panel.id)
+    const c = chips.get(name)
+    c?.setAttribute('aria-expanded', 'true'); c?.classList.add('sp2-chip-open'); c?.setAttribute('aria-controls', panel.id)
     render(name); panel.hidden = false; place(); reveal(name); place()
     if (fromKeyboard) (panel.querySelector('.sp2-navigate') as HTMLElement | null ?? panel).focus()
   }
@@ -162,6 +165,8 @@ export function createTopNav(d: TopNavDeps) {
 
   return {
     el: nav,
+    /** C1: a click on a body in the view selects it: its panel opens (a body with no chip gets the same panel); the camera does not move. */
+    select(name: string) { if (open !== name) show(name, false) },
     /** The focus changed: the active chip (System when nothing is focused), and an open panel re-reads whether its body is focused. */
     update() {
       const f = d.getFocused()

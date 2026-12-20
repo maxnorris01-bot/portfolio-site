@@ -72,6 +72,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const sats = world.satellites ?? []
   const satHost = new Map(sats.map((s) => [s.name, s.host as string]))
   let moonsOn: string | null = null
+  const SAT_DAYS: Record<string, number> = { Moon: 27.32, Io: 1.769, Europa: 3.551, Ganymede: 7.155, Callisto: 16.689 }
+  const satFacts = (n: string): [string, string][] | null => { const s = sats.find((q) => q.name === n); return s ? [[`Distance from ${s.host}`, `${Math.round(len(s.offset) * AU_KM).toLocaleString('en-US')} km`], ['Orbital period', `${SAT_DAYS[n]} days`]] : null }
   const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), ...sats.map((s) => ({ name: s.name as string, pos: s.pos }))]
   const centre = (n: string): Vec3 => (n === 'Sun' ? [0, 0, 0] : n === 'Moon' ? world.moon!.pos : world.planets.find((p) => p.name === n)!.pos)
   const rAU = (n: string) => (n === 'Sun' ? SUN_RADIUS_AU : (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM)
@@ -419,7 +421,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
       const t = craft?.tap(p.x, p.y, p.type) ? null : pick(p.x, p.y)
       if (p.type !== 'mouse') labelFor = t
-      if (t) focusOn(t.name)
+      if (t) nav?.select(t.name) // C1 (N1): a click selects (its info panel opens); only Navigate here flies
       request()
     }
     if (!pointers.size) down = null
@@ -463,7 +465,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
 
   // L1: the top navigation row. A chip opens a panel; its Navigate here button calls focusOn, exactly what the drop-down did.
   if (opts.topNav) {
-    nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: back })
+    nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: back, extra: satFacts })
     nav.update()
   }
 

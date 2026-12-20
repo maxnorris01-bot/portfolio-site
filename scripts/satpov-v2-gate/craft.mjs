@@ -806,7 +806,7 @@ async function run() {
     await hp.mouse.click(m.x, m.y + (await hp.evaluate(() => document.getElementById('host').getBoundingClientRect().top)))
     await hp.evaluate(() => window.CH.fly()); await hp.waitForTimeout(200)
     const mm = await hp.evaluate(() => ({ body: window.M.focus?.body, panel: !document.querySelector('.sp2-panel').hidden, title: document.querySelector('.sp2-panel-title')?.textContent, sel: window.__craft.selected?.e.slug ?? null }))
-    check('C3 a click on a merged diamond (JWST + Europa Clipper, both shown for this check) flies to the home planet (Earth) and opens its panel', mm.body === 'Earth' && mm.panel && mm.title === 'Earth' && mm.sel === null, JSON.stringify(mm))
+    check('C3 a click on a merged diamond (JWST + Europa Clipper, both shown for this check) opens the home planet (Earth)\'s panel and does not fly (A16 C1 amendment 3, labelled: it used to fly)', mm.body !== 'Earth' && mm.panel && mm.title === 'Earth' && mm.sel === null, JSON.stringify(mm))
   }
   await H.ctx.close()
   // ============ V7c accuracy at the finer near-side scale ============
