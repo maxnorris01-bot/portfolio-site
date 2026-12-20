@@ -303,9 +303,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const fromBody = focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined) // PR 5e: a flight from Earth is not grabbed
     const kind = 'direct' // B3 (N1): straight at the new target. P2: from a free camera too (the 'in' path slid the look-at point and looked away from the destination for a good part of the flight); the Earth hand-off still runs on the pose it is handed
     focus = null
-    const toP = focusPose(to, centre(name), rAU(name)), viaEarth = name === 'Earth' || fromBody === 'Earth' // O2: the Earth hand-off flights keep their fixed 4 s
-    const travel = flightMs(len(sub(toP.pos, from.pos))), plan = viaEarth ? undefined : lockPlan(from, toP, travel) // A13 (T1): target lock, then fly (the Earth hand-off flights keep their own motion)
-    flight = { from, to: toP, kind, t0: now(), end: () => { focus = to }, body: name, fromBody, dur: plan ? plan.total : viaEarth ? undefined : travel, plan, label: `Flying to ${name}` }
+    const toP = focusPose(to, centre(name), rAU(name)), viaEarth = name === 'Earth' || fromBody === 'Earth'
+    const travel = flightMs(len(sub(toP.pos, from.pos))), plan = lockPlan(from, toP, travel) // A13 (T1): target lock, then fly; A16 (E1): a flight to or from Earth is the same motion (the engine takes over at 25 radii on the way in)
+    flight = { from, to: toP, kind, t0: now(), end: () => { focus = to }, body: name, fromBody, dur: plan.total, plan, label: `Flying to ${name}` }
     syncUi()
     request()
   }

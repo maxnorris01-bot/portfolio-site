@@ -36,5 +36,7 @@ window.SH = {
     for (let t = 0; t < ms; t += 1000 / 60) { window.__T += 1000 / 60; M.draw(); const p = M.pose(); flew ||= M.flying; worst = Math.max(worst, Math.hypot(...sub(p.pos, p0.pos)) / d0, Math.hypot(...sub(p.target, p0.target)) / d0) }
     return { worst, flew, focus: M.focus?.body ?? null }
   },
+  /** A body's true heliocentric position (v2 axes, AU). */
+  pos: (n) => truePos(n),
   fly() { let n = 0; while (M.flying && n++ < 2000) { window.__T += 1000 / 60; M.draw() } for (let i = 0; i < 20; i++) { window.__T += 1000 / 60; M.draw() } },
 }
