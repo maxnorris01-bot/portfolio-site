@@ -181,14 +181,15 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
   const native = new Set(attachments) // the planet and Moon markers; probes attached later are never gated
 
   // Moons A: each moon's path over one period (fading, in its host's pass) and, for the Galilean moons, a glow marker; shown only while `moonsFor` is the host.
-  const sats = (world.satellites ?? []).map((s) => {
+  const mkSat = (s: NonNullable<typeof world.satellites>[number]) => {
     const k = AU_KM / rKm(s.host), scene = passes.get(s.host)!.scene
     const pts = s.track.map((v) => mul(v, k)), line = stripLoop(pts, dim(s.color), RING_ALPHA, arcsFrom(pts, 0)), tail = createTail(pts, s.color, 'Jupiter')
     const marker = s.name === 'Moon' ? null : pointMarker(s.color, markerPx)
     scene.add(line.obj, tail.obj)
     if (marker) scene.add(marker)
     return { name: s.name, host: s.host as BodyName, off: mul(s.offset, k), line, tail, marker }
-  })
+  }
+  const sats = (world.satellites ?? []).map(mkSat)
   const lastOwn: string[] = []; const lastMoons: string[] = [] // DEV read-outs of the last pass
   let moonsFor: string | null = null
 
@@ -209,6 +210,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity and its own tail is hidden. */
     setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
     sats,
+    /** A16 (C3): a moon read later (the moons chunk) joins the host's pass. */
+    addSat(s: Parameters<typeof mkSat>[0]) { sats.push(mkSat(s)) },
     /** DEV (the orbit gate): the planet whose own pass drew its orbit line last, and the moon lines drawn. */
     drawn: () => ({ own: [...lastOwn], moons: [...lastMoons] }),
     /** The focused planet's own tail (the gate reads its level). */

@@ -39,7 +39,7 @@ export type World = { time: Date; planets: Planet[]; moon?: MoonBody; satellites
 
 // ---- Moons A: the Moon and the four Galilean moons, each with its path over one period ----
 /** A moon: `offset` is its position from its host (AU, v2 axes), `pos` heliocentric; `track` the host-relative path over one period, vertex 0 the moon now. */
-export type Satellite = { host: PlanetName; name: string; color: number; radiusKm: number; pos: Vec3; offset: Vec3; track: Vec3[] }
+export type Satellite = { host: PlanetName; name: string; color: number; radiusKm: number; pos: Vec3; offset: Vec3; track: Vec3[]; days?: number }
 export const SAT_VERTICES = 180
 const SATS = [
   { host: 'Earth', name: 'Moon', key: '', color: 0xc8c8c8, radiusKm: 1737.4, days: 27.321661 },

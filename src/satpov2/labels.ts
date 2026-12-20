@@ -12,10 +12,13 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
   layer.className = 'sp2-names'
   layer.setAttribute('aria-hidden', 'true')
   host.append(layer)
-  const els = new Map(targets.map((t) => { const e = document.createElement('div'); e.className = 'sp2-pname'; e.textContent = t.name; layer.append(e); return [t.name, e] as const }))
+  const els = new Map<string, HTMLElement>(), mk = (t: LabelTarget) => { const e = document.createElement('div'); e.className = 'sp2-pname'; e.textContent = t.name; layer.append(e); els.set(t.name, e) }
+  targets.forEach(mk)
   const widths = new Map<string, number>()
   return {
     hide() { layer.hidden = true },
+    /** A16 (C3): a name added later (a moon read from the moons chunk). */
+    add(t: LabelTarget) { targets.push(t); markers.push(t); mk(t) },
     /** Place the names for this frame; returns the names shown. `top` is the chip bar's bottom edge (px from the view's top). */
     update(a: { pose: Pose; w: number; h: number; fov: number; hovered: string | null; focused: string | null; moons: string | null; top: number; avoid?: Rect[]; flip?: boolean }): Set<string> {
       layer.hidden = false

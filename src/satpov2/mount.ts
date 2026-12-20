@@ -72,8 +72,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const sats = world.satellites ?? []
   const satHost = new Map(sats.map((s) => [s.name, s.host as string]))
   let moonsOn: string | null = null
-  const SAT_DAYS: Record<string, number> = { Moon: 27.32, Io: 1.769, Europa: 3.551, Ganymede: 7.155, Callisto: 16.689 }
-  const satFacts = (n: string): [string, string][] | null => { const s = sats.find((q) => q.name === n); return s ? [[`Distance from ${s.host}`, `${Math.round(len(s.offset) * AU_KM).toLocaleString('en-US')} km`], ['Orbital period', `${SAT_DAYS[n]} days`]] : null }
+  let moonMod: typeof import('./moons') | null = null
+  void import('./moons').then((m) => { moonMod = m })
+  // A16 (C3): the moons of Mars, Saturn, Uranus and Neptune come from the pipeline's MOON files (the moons chunk), read when that planet is the focus or the flight's destination.
+  const moonsRead = new Set<string>(), moonHosts = () => ['Earth', 'Jupiter', ...(moonMod?.HOSTS ?? [])]
   const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), ...sats.map((s) => ({ name: s.name as string, pos: s.pos }))]
   const centre = (n: string): Vec3 => (n === 'Sun' ? [0, 0, 0] : n === 'Moon' ? world.moon!.pos : world.planets.find((p) => p.name === n)!.pos)
   const rAU = (n: string) => (n === 'Sun' ? SUN_RADIUS_AU : (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM)
@@ -216,8 +218,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     }
     // Moons A: moons show while their host is the focus, and in flight within 50 radii of it.
     moonsOn = focus ? (focus.body === 'Moon' ? 'Earth' : focus.body) : null
-    if (!moonsOn && flight) for (const hn of ['Earth', 'Jupiter']) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
-    if (moonsOn !== 'Earth' && moonsOn !== 'Jupiter') moonsOn = null
+    if (!moonsOn && flight) for (const hn of moonHosts()) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
+    if (!moonsOn || !moonHosts().includes(moonsOn)) moonsOn = null
+    const fbm = focusedBody()
+    if (fbm && moonMod?.HOSTS.includes(fbm) && !moonsRead.has(fbm)) { moonsRead.add(fbm); void moonMod.read(fbm, time.getTime(), centre(fbm), sats, targets, satHost, (s) => view.bodies?.addSat(s), (t) => names.add(named(t))).then(request) }
     view.bodies?.setMoonsFor(moonsOn)
     // Planet tails fade by the distance to the body being flown to or focused on (a flight between two bodies uses both; Back uses the one it leaves).
     // O1: orbit lines follow the focus. A planet focus (a flight to one included), a Moon focus (Earth's), and a selected craft (the planet it goes round) each allow only their own chain; the whole-system view with nothing selected shows all.
@@ -465,7 +469,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
 
   // L1: the top navigation row. A chip opens a panel; its Navigate here button calls focusOn, exactly what the drop-down did.
   if (opts.topNav) {
-    nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: back, extra: satFacts })
+    nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: back, extra: (n) => moonMod?.facts(sats, n) ?? null })
     nav.update()
   }
 
