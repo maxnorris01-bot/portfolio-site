@@ -349,3 +349,10 @@
 .sp2-shell-label[hidden] {
   display: none;
 }
+
+.sp2-ccard-datanote {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b9c6df;
+}

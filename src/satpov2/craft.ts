@@ -5,7 +5,7 @@
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
 import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
-import { CRAFT_IMAGES, imageCredit } from './craftimages'
+import { CRAFT_IMAGES, CRAFT_NOTES, imageCredit } from './craftimages'
 import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
@@ -64,7 +64,7 @@ export function craft(api: CraftApi) {
   let card: HTMLElement | null = null, list: HTMLElement | null = null, findBtn: HTMLButtonElement | null = null, panel: HTMLElement | null = null, noteEl: HTMLElement | null = null
   let manifest: Manifest | null = null, off = false
 
-  const planetPos = (n: string) => world.planets.find((p) => p.name === n)?.pos
+  const planetPos = (n: string) => (n === 'Moon' ? world.moon?.pos : world.planets.find((p) => p.name === n)?.pos) // A16 (Q3): a craft centred on the Moon hangs on the viewer's Moon position; an unknown centre leaves the craft absent
   const earthPos = planetPos('Earth')!
 
   async function load() {
@@ -210,6 +210,7 @@ export function craft(api: CraftApi) {
     }
     card!.append(
       head, nb, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`),
+      ...(CRAFT_NOTES[e.slug] ? [el('p', 'sp2-ccard-datanote', CRAFT_NOTES[e.slug])] : []),
       ...graphics(c, s),
       row('Launched', e.launch), row('Distance from the Sun', dist(s.sunKm), 'sunKm', s.sunKm), row('Distance from the Earth', dist(s.earthKm), 'earthKm', s.earthKm),
       row(c.centred ? `Speed relative to ${c.planet}` : 'Speed relative to the Sun', `${fmt(c.speed, 2)} km/s`, 'speed', c.speed), row('Light time to Earth', lightTime(s.light), 'lightS', s.light),
@@ -326,7 +327,7 @@ export function craft(api: CraftApi) {
   let lastFocused: string | undefined, backOnDeselect = true // the focus of the last frame; DEV: backOnDeselect false is the B4 behaviour (the gate's control)
   let showAll = false // DEV only (the gate's control and geometry checks)
   let pinned: string | null = null // 'Show spacecraft' in the Sun view keeps the Sun's craft drawn after the camera leaves the Sun's focus
-  const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && c.chip === focused) || (!!pinned && c.chip === pinned))
+  const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && c.chip === focused) || (!!pinned && c.chip === pinned) || (!!lastFl && c.centred)) // A16 (Q5): the markers of craft that orbit a planet or the Moon stay during flights
   let nameRect: [number, number, number, number] | null = null, nudge = true // nudge: DEV control switch for the B2 behaviour
   let liveEl: HTMLElement | null = null, lastFl: Fl | null = null
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
