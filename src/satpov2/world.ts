@@ -96,11 +96,16 @@ export function moonPos(date: Date): Vec3 {
 /** A planet's orbit as one closed loop of offsets (AU) from its position at the clock time: dense near the planet, coarse far away. */
 function trackOf(name: PlanetName, time: Date, pos: Vec3): { pts: Vec3[]; us: number[] } {
   const periodMs = PlanetOrbitalPeriod(Body[name]) * 86400000
+  // A15b (Q3): ONE parametrisation, not two tracks joined at a junction (log-spaced out to 2.5e-3 of a period, then 1/360): the step to the next vertex is du = 1 / (1 / (0.12 u) + 360), which is 12% of u close to the planet and
+  // eases smoothly into 1/360 of a period (one degree of orbit) far from it, so the spacing changes by at most 12% from one vertex to the next all along the line.
   const us = new Set<number>([0])
-  for (let k = 0; k <= 48; k++) { const g = 1e-9 * Math.pow(2.5e6, k / 48); us.add(g); us.add(-g) } // 1e-9 to 2.5e-3 of a period
-  for (let k = -180; k < 180; k++) if (Math.abs(k / 360) > 2.5e-3) us.add(k / 360)
+  for (const sg of [1, -1]) { let u = 1e-9; while (u < 0.5 - 1e-9) { us.add(sg * u); u += 1 / (1 / (0.12 * u) + 360) } }
+  us.add(-0.5)
   const sorted = [...us].sort((a, b) => a - b)
-  return { us: sorted, pts: sorted.map((u) => (u === 0 ? [0, 0, 0] : sub(helio(name, new Date(time.getTime() + u * periodMs)), pos))) }
+  // A15b: the Earth's own path wobbles by about 4,700 km a month round the Earth-Moon centre; seen end-on that wobble is a hook in the line. The line is the path of the centre (the wobble removed, the line carried through the Earth's present position).
+  const wob = (d: Date): Vec3 => (name === 'Earth' ? // EMB - Earth = Moon / 82.3, so the centre's path is Earth's plus the change of this
+     mul(mapV(GeoMoon(d), d), 1 / 82.30056) : [0, 0, 0]), w0 = wob(time)
+  return { us: sorted, pts: sorted.map((u) => { if (u === 0) return [0, 0, 0] as Vec3; const d = new Date(time.getTime() + u * periodMs); return add(sub(helio(name, d), pos), sub(wob(d), w0)) }) }
 }
 /** computeWorld plus what the focus view needs: orientation and orbit tracks for the planets, and the Moon. */
 export function computeFocusWorld(time: Date): World {

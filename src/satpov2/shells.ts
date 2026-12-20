@@ -10,7 +10,7 @@ import type { Vec3 } from './world'
 export type ShellFlight = { from: Vec3; to: Vec3; label: string; p: number; hold: number; calm: boolean; fromR: number; toR: number }
 /** Bands exist only in the travel of an outbound flight to somewhere beyond 30 AU (the destination is farther from the Sun than the start). */
 export const shellRun = (fl: ShellFlight | null): boolean => !!fl && !fl.calm && fl.p > 0 && fl.hold < 0 && len(fl.to) > 30 && len(fl.to) > len(fl.from)
-export const BAND = { from: 30, fade: 0.4, flash: 0.25, flashMs: 300, edge: [0.04, 0.34], line: [0.18, 0.75], px: [1, 1.3], lab: [0.35, 0.65], faint: 0.235, finalFill: 0.1, tilt: 0.26, dur: 2.03, lag: 0.22, grad: 1.0, gradF: 0.2, curve: 1.25, blue: [70, 130, 210], gold: [255, 215, 100], fg: '#e8eefc', gfg: '#ffe9a8' } as const
+export const BAND = { from: 30, fade: 0.2, flash: 0.25, flashMs: 300, edge: [0.04, 0.34], line: [0.18, 0.75], px: [1, 1.3], lab: [0.35, 0.65], faint: 0.235, finalFill: 0.1, tilt: 0.26, dur: 2.03, lag: 0.22, grad: 1.0, gradF: 0.2, curve: 1.25, blue: [70, 130, 210], gold: [255, 215, 100], fg: '#e8eefc', gfg: '#ffe9a8' } as const
 type Rect = [number, number, number, number]
 function len(a: Vec3) { return Math.hypot(a[0], a[1], a[2]) }
 const smooth = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }

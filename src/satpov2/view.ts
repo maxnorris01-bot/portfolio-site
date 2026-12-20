@@ -2,7 +2,7 @@
 // double-precision position minus the camera's (so nothing large ever reaches float32). Near and far planes are set every frame from the
 // nearest and farthest things; orbit lines are clipped against the near plane in doubles on the CPU and written camera-relative.
 // Sun, lines and markers share the one pass, so the depth test sorts them.
-import { refine } from './smoothline'
+import { arcsFrom, pathFade, refine } from './smoothline'
 import { sunTint, tintHex } from './suntint'
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
@@ -198,7 +198,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     /** The orbit lines and their tails (the gate reads and dims them). */
     parts: { orbits, tails },
     /** The view-dependent line refinement (A15), for the craft layer (a lazy chunk that must not import smoothline itself, or the module becomes a chunk of its own and the main chunk grows by its preload). */
-    refine,
+    refine, arcsFrom, pathFade,
     /** DEV (the A15 gate): the body passes (their own-pass lines keep the vertices they drew last). */
     get bodiesDev() { return import.meta.env.DEV ? bodies : null },
     attach: (body: BodyName, color: number, px: number, offset?: Vec3) => bodies!.attach(body, color, px * ratio, offset),

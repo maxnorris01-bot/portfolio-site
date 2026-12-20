@@ -30,9 +30,11 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
   const cr = (a: number, b: number, c2: number, d: number, t: number) => 0.5 * (2 * b + (-a + c2) * t + (2 * a - 5 * b + 4 * c2 - d) * t * t + (-a + 3 * b - 3 * c2 + d) * t * t * t)
   const self = {
     obj, mat: strips.mat, level: 0,
+    /** DEV (the A15b gate): the 3D path length (frame units) of the tail written last. */
+    path3: 0,
     /** Rebuild the tail for this frame (`dev`: the drawing buffer in device px). Returns the orbit's on-screen radius (px). */
     update(cam: Vec3, f: Vec3, screen: Screen, visible: boolean, dev: [number, number], ratio: number, fade = 1, rOverride?: number): number {
-      obj.visible = false; self.level = 0
+      obj.visible = false; self.level = 0; if (import.meta.env.DEV) self.path3 = 0
       const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]]
       if (rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2] <= 0) return 0
       // The orbit's on-screen radius: half the longest width of its projected path (its semi-major axis on screen; an edge-on orbit keeps its long path).
@@ -50,6 +52,9 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
       const L = tailLength(rPx) * size, bright = ts.bright
       let prev = screen(rel0), k = 0, s = 0
       if (!prev) return rPx
+      // A15b (Q6): the focused planet's tail (`linear`: its path is the track round the planet) fades by PATH distance: s counts the 3D path walked, in px at the planet's own depth, so the tail does not stretch or shrink with the angle it is seen at
+      let pxu = 0, prev3: Vec3 = rel0
+      if (linear) { const ex = Math.hypot(f[0], f[2]) > 1e-9 ? [-f[2] / Math.hypot(f[0], f[2]), 0, f[0] / Math.hypot(f[0], f[2])] : [1, 0, 0], dl = 1e-3 * Math.max(1e-9, prev[2]), q1 = screen([rel0[0] + ex[0] * dl, rel0[1] + ex[1] * dl, rel0[2] + ex[2] * dl]); if (q1) pxu = Math.hypot(q1[0] - prev[0], q1[1] - prev[1]) / dl }
       const alphaAt = (arc: number) => Math.pow(Math.max(0, 1 - arc / L), TAIL_FADE) * ramp * fade
       let last: Vec3 = rel0, lastAlpha = alphaAt(0), lastS = 0
       // Walk back along the path, a Catmull-Rom curve through the orbit's vertices, a point at least every 2 css px of arc, and cut at length L.
@@ -62,13 +67,13 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
         for (let u = 1; u <= m && s < L && k < MAXS - 1; u++) {
           const t = u / m, q: Vec3 = linear ? hermite4(p0, p1, p2, p3, t) : [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t), cr(p0[2], p1[2], p2[2], p3[2], t)], sq = screen(q)
           if (!sq) break
-          const d = Math.hypot(sq[0] - prev[0], sq[1] - prev[1]), full = s + d <= L, w = full || d === 0 ? 1 : (L - s) / d
+          const d = linear && pxu > 0 ? Math.hypot(q[0] - prev3[0], q[1] - prev3[1], q[2] - prev3[2]) * pxu : Math.hypot(sq[0] - prev[0], sq[1] - prev[1]), full = s + d <= L, w = full || d === 0 ? 1 : (L - s) / d
           const e: Vec3 = full ? q : [last[0] + (q[0] - last[0]) * w, last[1] + (q[1] - last[1]) * w, last[2] + (q[2] - last[2]) * w]
           const arc = full ? s + d : L, al = alphaAt(arc)
-          if (full && arc - lastS < 1.5) { s = arc; prev = sq; continue } // a dense run of vertices (the focused planet's track): one segment per 1.5 px
-          tp.set(last, k * 6); tp.set(e, k * 6 + 3)
+          if (full && arc - lastS < 1.5) { s = arc; prev = sq; prev3 = q; continue } // a dense run of vertices (the focused planet's track): one segment per 1.5 px
+          tp.set(last, k * 6); tp.set(e, k * 6 + 3); if (import.meta.env.DEV) self.path3 += Math.hypot(e[0] - last[0], e[1] - last[1], e[2] - last[2])
           tc.set([c.r, c.g, c.b, lastAlpha, c.r, c.g, c.b, al], k * 8); k++
-          last = e; lastAlpha = al; lastS = arc; s = arc; prev = sq
+          last = e; lastAlpha = al; lastS = arc; s = arc; prev = sq; prev3 = q
         }
       }
       if (!k) return rPx

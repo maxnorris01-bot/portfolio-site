@@ -375,7 +375,12 @@ export function craft(api: CraftApi) {
     for (const c of vis) {
       const raw = pathOf(c), k = c === selected ? 1 : 0.4
       // A15 (O2): the path is refined for the view (points added where the projected line would turn by more than 0.3 degrees)
-      const rf = view.refine(raw.map((q) => q.p), raw.map((q) => q.a), false, (p) => { const s = project(pose, p, w, h, view.fov); return s ? [s[0], s[1]] : null }, w, h, 2400), pts = rf.p.map((p, i) => ({ p, a: rf.a[i] }))
+      // and fades out with the PATH distance from the craft (5 camera distances), so the far part of a loop, a hook at the vanishing point in an end-on view, is not drawn (A15b)
+      const rp = raw.map((q) => q.p), i0 = rp.reduce((bi, q, i) => (Math.hypot(q[0] - c.pos[0], q[1] - c.pos[1], q[2] - c.pos[2]) < Math.hypot(rp[bi][0] - c.pos[0], rp[bi][1] - c.pos[1], rp[bi][2] - c.pos[2]) ? i : bi), 0)
+      const cum = [0]; for (let i = 1; i < rp.length; i++) cum.push(cum[i - 1] + Math.hypot(rp[i][0] - rp[i - 1][0], rp[i][1] - rp[i - 1][1], rp[i][2] - rp[i - 1][2]))
+      const fl = 5 * Math.max(1e-9, Math.hypot(pose.pos[0] - c.pos[0], pose.pos[1] - c.pos[1], pose.pos[2] - c.pos[2]))
+      const rf0 = view.refine(rp, raw.map((q) => q.a), false, (p) => { const s = project(pose, p, w, h, view.fov); return s ? [s[0], s[1]] : null }, w, h, 2400, cum.map((v) => Math.abs(v - cum[i0]))), keep = rf0.p.map((_, i) => view.pathFade(rf0.b[i], fl))
+      const rf = { p: rf0.p.filter((_, i) => keep[i] > 0), a: rf0.a.map((a, i) => a * keep[i]).filter((_, i) => keep[i] > 0) }, pts = rf.p.map((p, i) => ({ p, a: rf.a[i] }))
       if (import.meta.env.DEV) (lineDbg[c.e.slug] = rf.p)
       const sp = pts.map((q) => { const p = project(pose, q.p, w, h, view.fov); return p && !spheres.some(([s, r]) => hidden(pose.pos, q.p, s, r)) ? p : null })
       for (let i = 0; i + 1 < pts.length; i++) { const a = sp[i], b = sp[i + 1]; if (!a || !b) continue; cx.strokeStyle = `rgba(228,247,255,${(((pts[i].a + pts[i + 1].a) / 2) * k).toFixed(3)})`; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke() }
