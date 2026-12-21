@@ -68,7 +68,8 @@ try {
   await p.evaluate(() => { for (let i = 0; i < 4; i++) { window.__T += 16; window.M.draw() } })
   check(`focusing Saturn (a planet) still requests no globe module (${reqs.filter((u) => /moonglobe/.test(u)).length})`, reqs.filter((u) => /moonglobe/.test(u)).length === 0)
   // orientation and shape, moon by moon
-  const names = Object.keys(O), bad = [], shapeBad = [], worst = { v: 0, n: '' }; let checked = 0
+  const names = OLD ? ['Titan', 'Phobos', 'Io'] : Object.keys(O) // the control only needs to be seen failing: three moons, not the 21
+  const bad = [], shapeBad = [], worst = { v: 0, n: '' }; let checked = 0
   const settle = () => p.evaluate(() => { for (let i = 0; i < 400 && window.M.flying; i++) { window.__T += 120; window.M.draw() } for (let i = 0; i < 6; i++) { window.__T += 16; window.M.draw() } })
   for (const n of names) {
     await p.evaluate((h) => { window.M.focusOn(h) }, HOST[n]); await settle()
@@ -89,8 +90,8 @@ try {
     if (!info?.scale || info.scale.some((x, i) => Math.abs(x - wantScale[i]) > 1e-9)) shapeBad.push(`${n} ${info?.scale?.map((x) => x.toFixed(3)).join(',') ?? 'no globe'}`)
     await p.evaluate(() => window.M.reset())
   }
-  check(`orientation: ${checked} bases (${names.length - 1} moons with a model, two times each) within 0.001 degree of the independent computation from the docs; worst ${worst.v.toFixed(5)} deg (${worst.n}); failing: ${bad.slice(0, 6).join(', ') || 'none'}`, bad.length === 0 && checked >= 2 * (names.length - 1))
-  check(`shapes: the six ellipsoids carry the docs' semi-axes (a, c, b over the mean radius), the other ${names.length - 6} moons are unit spheres; failing: ${shapeBad.slice(0, 5).join('; ') || 'none'}`, shapeBad.length === 0)
+  check(`orientation: ${checked} bases (${names.length - 1} moons with a model, two times each) within 0.001 degree of the independent computation from the docs; worst ${worst.v.toFixed(5)} deg (${worst.n}); failing: ${bad.slice(0, 6).join(', ') || 'none'}`, bad.length === 0 && checked >= 2 * (names.length - (OLD ? 0 : 1)))
+  check(`shapes: the six ellipsoids carry the docs' semi-axes (a, c, b over the mean radius), the other moons are unit spheres; failing: ${shapeBad.slice(0, 5).join('; ') || 'none'}`, shapeBad.length === 0)
   const requested = reqs.filter((u) => /moonglobe/.test(u))
   check(`the globe module is requested once a moon is flown to (${requested.length} request)`, requested.length >= 1)
   // the cards
