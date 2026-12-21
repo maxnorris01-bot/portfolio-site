@@ -111,3 +111,43 @@ The v2 chunk is 496 B over its 62,000 B limit and inside the labelled raise to 6
 - A3: v2 chunk 62,496 B (limit raised to 62,500 B as the brief allows for hooks).
 - A4: no textures (T4, see above); no texture slot or credit line was built.
 - A5: periodic terms of the IAU report applied only for Mimas, Tethys, Rhea and Triton (list above); the others are linear terms only.
+
+## A17b: arrival pulse for moons, easier selection, real moon maps
+
+### U1 Arrival pulse
+A flight to a moon has the A13 lock: during the 1.2 s hold the moon's name (DOM opacity, craft.ts's pulse) and marker (its shader's `uDim`, set by `moons.ts lock`) ease between 100% and 45%, 2.5 pulses a second, three pulses; the marker is drawn at half size and grows to full over the last 30% of the travel (`userData.k`, read by bodies.ts); none under reduced motion. The target moon's host shows its moons from the start of the flight (`moons.ts on`; the Moon's own flights are unchanged), so the marker and name are there. The pulse formula is `1 - 0.55 (0.5 - 0.5 cos(6 pi h))` as in craft.ts (the craft chunk is at its limit, so the marker's copy lives in the moons chunk). Gate: `scripts/satpov-v2-gate/moonlock.mjs`.
+
+### U2 Selecting moons
+`moons.ts pick`: a moon is hit within its marker radius (9 css px times the marker-scale setting) + 14 px, at least 22 px for touch, or on its name's text box; planets and the Sun keep 12 px; where areas overlap the nearest marker centre wins; a drag (6 px or more) still drags and does not select. Gate: `moonlock.mjs`.
+
+### U3 Maps
+Files in `public/textures/moons/<moon>.jpg` (19; none for Hyperion, Phoebe, Proteus; the Moon keeps its LROC map), loaded the first time a moon's globe is drawn (focused or flown to); a failed load keeps the plain shaded globe. Sources, credits, hashes and sizes: `docs/imagery-credits.md`. The six Saturn moons use the Cassini colour maps (all six passed; no greyscale fallback shipped). Phobos and Deimos: greyscale maps times the constant multiplier `REDDISH` = (1.00, 0.86, 0.74) in moonglobe.ts (one place, applied to the linear colour; indicative, not measured colour). Hyperion, Phoebe, Proteus: plain grey (0x808080, 0x484848, 0x484848). Gate: `moontex.mjs`.
+
+Orientation. The gazetteer (planetarynames.wr.usgs.gov, read on 2026-12-20) lists Saturn, Jupiter and Mars moons in planetographic west longitude and the Uranus moons (planetocentric) and Triton (planetographic) in east longitude; east = -west. Each map is equirectangular, north up. "Left edge" is the east longitude at the map's left edge (east to the right); the offsets are read by eye from overlays of the gazetteer features on the map (crater circles at true size), so they are good to about 2 to 3 degrees. The centre of every map is the left edge + 180 degrees.
+
+| Moon | Map | Left edge (east, adopted) | Features used (gazetteer lat, lon) | Offset measured from the adopted edge | Status |
+|---|---|---|---|---|---|
+| Mimas | Cassini colour 2048x1024 | 0 | Herschel (1.38 S, 111.76 W), Arthur (35.4 S, 196.04 W), Morgan, Lucas | within 1 deg | confirmed |
+| Enceladus | Cassini colour | 0 | Zumurrud (22.23 S, 182.05 W), Mustafa (30.76 S, 184.95 W), Hassan (31.57 S, 188.91 W) | about 2 deg in longitude, 3 deg in latitude (small craters) | confirmed, lower confidence |
+| Tethys | Cassini colour | 0 | Odysseus (32.82 N, 128.89 W), Penelope (10.83 S, 249.22 W), Melanthius, Antinous | within 1 deg | confirmed |
+| Dione | Cassini colour | 0 | Evander (57.0 S, 145.0 W), Andromache (5.85 N, 288.36 W) | within 3 deg | confirmed |
+| Rhea | Cassini colour | 0 | Mamaldi (14.0 N, 184.0 W; basin rim), Inktomi (14.1 S, 112.1 W) | within 4 deg | confirmed, lower confidence |
+| Iapetus | Cassini colour | 0 | Engelier (40.5 S, 264.7 W), Gerin (45.6 S, 233.0 W), Namon | within 3 deg | confirmed |
+| Titan | JPL/USGS grey | 0 | albedo features only: Xanadu (15 S, 100 W), Shangri-La (10 S, 165 W), Belet (5 S, 255 W) | within about 10 deg (no sharp features) | confirmed coarsely |
+| Io | JPL | -180 | Pele (18.71 S, 255.28 W), Loki Patera (13.01 N, 308.79 W) | within 2 deg | confirmed |
+| Europa | JPL | -180 | Callanish (16.7 S, 334.5 W), Pwyll (25.2 S, 271.4 W) | within 3 deg | confirmed |
+| Ganymede | JPL | -180 | Tros (11.14 N, 27.26 W), Osiris (38.0 S, 166.31 W) | within 3 deg | confirmed |
+| Callisto | JPL | -180 | Valhalla (14.7 N, 56 W), Asgard (32.2 N, 139.9 W) | within 2 deg | confirmed |
+| Phobos | JPL | -175 | Stickney (1 N, 49 W), Reldresal, Clustril, Drunlo | the map is 5 deg east of -180 (Stickney read 5 deg off; the shape is not a sphere); adopted -175 | confirmed, 5 deg shift applied |
+| Deimos | JPL | -180 | Voltaire (22.0 N, 3.5 W), Swift (12.5 N, 1.8 W) | within 3 deg; direction taken from the series (the two craters are 2 deg apart in longitude) | confirmed, direction UNCONFIRMED |
+| Ariel | JPL partial | -180 | none at crater level; 26 of 26 gazetteer features fall on imaged pixels at -180 (38% at 0), the canyon system lies where Kewpie, Korrigan, Brownie and Pixie Chasmata put it | not measured | UNCONFIRMED |
+| Umbriel | JPL partial | -180 | Wunda (7.9 S, 273.6 E), Vuver (4.7 S, 311.6 E) | within 3 deg | confirmed |
+| Titania | JPL partial | -180 | none at crater level; 17 of 18 features on imaged pixels at -180 (28% at 0); the linear scarps near Rousillon Rupes and Messina Chasmata are about right | not measured (10 deg or worse) | UNCONFIRMED |
+| Oberon | JPL partial | -180 | Hamlet (46.1 S, 44.4 E), Othello (66.0 S, 42.9 E), Macbeth (58.4 S, 112.5 E) | within 3 deg | confirmed |
+| Miranda | JPL partial | -180 | Elsinore Corona (24.8 S, 257.1 E), Arden Corona (29.1 S, 73.7 E), Inverness Corona (66.9 S, 325.7 E) | within 4 deg (coronae are large) | confirmed |
+| Triton | JPL partial | -180 | none identified; 59% of the 64 named features fall on imaged pixels at -180 (64% at -165, 0% at 0) | not measured | UNCONFIRMED |
+
+Direction (east to the right) was confirmed by two features well apart in longitude for every map above except Deimos, Ariel, Titania and Triton.
+
+### Chunks (production build, bytes)
+Main 244,772 (limit 244,772); SatpovV2Page see the report (limit 62,500); moon globes (limit 14,000); moons (limit 12,000); craft 26,328 (limit 26,328).
