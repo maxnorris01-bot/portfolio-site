@@ -151,3 +151,41 @@ Direction (east to the right) was confirmed by two features well apart in longit
 
 ### Chunks (production build, bytes)
 Main 244,772 (limit 244,772); SatpovV2Page see the report (limit 62,500); moon globes (limit 14,000); moons (limit 12,000); craft 26,328 (limit 26,328).
+
+## A17c: voids filled, colour for the greyscale maps, brightness check
+
+### V1 Voids
+`scripts/moon-maps/build.mjs` detects each map's unmapped pixels (near-black, all channels <= 8, regions of at least 0.05% of the map; Callisto and Deimos also their flat blank areas) and fills them with the mean tone of the mapped pixels, the edge feathered over 6 px; no detail is invented. Mask previews (white = unmapped) are in `~/Desktop/Projects/moon-imagery-src/masks/<moon>.png`, outside the repo. Unmapped share: Iapetus 0.20%, Callisto 34.53%, Deimos 22.03%, Ariel 61.25%, Umbriel 58.86%, Titania 62.32%, Oberon 61.27%, Miranda 56.83%, Triton 79.82%. Every other map has no void (0.00%): Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Io, Europa, Ganymede, Phobos. Europa, Ganymede and Titan have large smooth, low-detail areas, but they are mapped (blurred low-resolution data), not blank, and are kept as they are. Info boxes of the filled maps add "Partial coverage: unmapped areas shown as a plain average tone."
+
+### V2 Indicative colour
+Titan, Europa, Ganymede, Callisto and the five Uranian moons are recoloured from their greyscale maps with the constants at the top of `build.mjs` (basis for each in `docs/imagery-credits.md` and in the info box row). Unchanged: the six Cassini colour maps, Io, Triton, Phobos and Deimos (tint at render time), the Moon, Hyperion, Phoebe, Proteus. The rule that left the greyscale maps grey is withdrawn by the owner (2026-12-20).
+
+### V3 Brightness (report only, no change)
+Mean luminance (0..255, Rec. 601 on sRGB values) of the shipped map, of the rendered disc (central square, 30% of the view height, at the landing view: lit and shaded parts together), and the cosine of the phase angle at that view (+1 = the camera sees the lit side; the camera arrives from the host's direction, so the Saturn moons are seen mostly on their night side). Published visual geometric albedo: NASA NSSDC Planetary Fact Sheets, Jovian, Saturnian, Uranian and Neptunian satellites (https://nssdc.gsfc.nasa.gov/planetary/factsheet/joviansatfact.html and the saturniansatfact, uraniansatfact and neptuniansatfact pages), read 2026-12-21; Phobos and Deimos: UNCONFIRMED (no page read).
+
+| Moon | Map luminance | Rendered disc luminance | cos(phase) at the landing view | Visual geometric albedo (NSSDC) |
+|---|---|---|---|---|
+| Mimas | 123.3 | 32.3 | -0.71 | 0.6 |
+| Enceladus | 120.7 | 29.6 | -0.72 | 1.0 |
+| Tethys | 116.5 | 26.2 | -0.80 | 0.8 |
+| Dione | 123.3 | 36.1 | -0.70 | 0.7 |
+| Rhea | 115.2 | 30.5 | -0.37 | 0.7 |
+| Iapetus | 106.0 | 12.2 | -0.71 | 0.05 / 0.5 |
+| Titan | 128.3 | 46.0 | -0.19 | 0.22 |
+| Io | 143.4 | 122.0 | 0.55 | 0.62 |
+| Europa | 192.2 | 141.9 | 0.90 | 0.68 |
+| Ganymede | 152.4 | 114.8 | 0.90 | 0.44 |
+| Callisto | 89.2 | 65.3 | 0.86 | 0.19 |
+| Phobos | 98.2 | 72.0 | 0.78 | UNCONFIRMED |
+| Deimos | 107.5 | 78.5 | 0.80 | UNCONFIRMED |
+| Ariel | 114.8 | 61.2 | 0.22 | 0.39 |
+| Umbriel | 161.8 | 107.5 | 0.45 | 0.21 |
+| Titania | 103.2 | 92.8 | 0.95 | 0.27 |
+| Oberon | 100.3 | 59.0 | 0.34 | 0.23 |
+| Miranda | 134.0 | 85.9 | 0.41 | 0.32 |
+| Triton | 113.3 | 75.3 | 0.50 | 0.72 |
+
+The Saturn moons' maps average 105 to 125 yet their discs render at 12 to 36 because the view is of the night side; the maps themselves are not darker than the others. Albedo and map brightness do not track each other (the maps are contrast-stretched by their makers); no brightness change was made.
+
+### V4 Arrival pulse flake
+Five more runs of `moonlock.mjs --only Titan,Mimas,Phobos,Io,Triton` (25 flights, machine load 1.9 to 11): the name and the marker pulsed three times in every flight; the flake did not reproduce and no code was changed. The most likely cause is the A13 label rule, which hides a name that would overlap another marker or name during the pan (the gate turns the view until the name shows before it flies).
