@@ -91,7 +91,7 @@ export function createMoonGlobes(d: Deps) {
       const s = host(n)
       if (!s || n === 'Moon') return false
       const c = pos(n) ?? s.pos, r = s.radiusKm / AU_KM, rel = [(c[0] - pose.pos[0]) / r, (c[1] - pose.pos[1]) / r, (c[2] - pose.pos[2]) / r] as Vec3, dist = Math.hypot(...rel)
-      for (const [k, g] of globes) g.visible = false // only the focused moon's globe is placed each frame
+      for (const g of globes.values()) g.visible = false // only the focused moon's globe is placed each frame
       const m = globe(n, s), ax = ROWS[n]?.[6], ext = ax ? Math.max(...ax) / s.radiusKm : 1
       m.visible = dist < 400
       if (!m.visible) return false

@@ -97,3 +97,17 @@ No moon texture is shipped in A17, and `docs/imagery-credits.md` has no new reco
 The viewer's clock does not run on the page: the positions are those of the `?t=` time, so a landed view has nothing to follow on the live page. The follow is built in anyway: a landed moon's centre is asked for every frame, and the dev-only `__sp2.clock(ms)` (loads the globes chunk, then moves the moons to that time while the planets stay where the viewer has them) is what the gate uses to show the focus frame follows (A17 T2: 6 h on, the disc is still centred). For the Moon and the Galilean moons the dev clock uses astronomy-engine through `computeSatellites`; for the 18 table moons it uses the MOON v1 table kept by the moons chunk (`offsetAt`).
 
 Limits of the globe pass: it is drawn after the view with the depth cleared, only for the moon focused or being flown to and only within 400 of its radii; so the host planet is never drawn in front of the moon's globe (a moon passing behind its planet near the camera would be drawn wrongly), and the moon's orbit line is covered by the disc where it passes the globe.
+
+## Chunk record (production build, bytes; baseline c555150 in brackets)
+
+main 244,772 [244,772]; v2 (SatpovV2Page) 62,496 [61,996]; moon globes (new, lazy) 4,397 [none]; moons 3,806 [2,896]; craft 26,328 [26,328]; shells 9,019 [9,019]; sphere 7,052 [7,052]; wire 4,433 [4,433].
+
+The v2 chunk is 496 B over its 62,000 B limit and inside the labelled raise to 62,500 B: the hooks are in mount.ts (centre and radius of a moon from its record, reading a table moon's host before the flight, the focused moon's host for the moon markers, the globe pass call, the lazy globe load, dev-only clock setter) and topnav.ts (the Navigate here button for every moon the viewer knows). The globe chunk may not import look.ts or three's WebGL module itself (either would split the shared chunks and move main by 39 B), so mount passes look.ts's `softLambert` in.
+
+## Amendments (for approval)
+
+- A1: for the six ellipsoids the "disc centred within 2 px" pixel check is 36 px (5 percent of the view height), because a close-up silhouette of a tilted ellipsoid is not symmetric about its centre (measured worst 22.3 px, Deimos). The projection of the true position is centred within 0.01 px for all 23, and the 17 spheres are within 0.01 px in the pixels too.
+- A2: for the six ellipsoids the pixel size check accepts any disc between the shortest and longest published semi-axis over the mean radius (+/- 0.05 of the view height); the pose-based check, which uses the mean radius, is +/- 0.05 for all 23.
+- A3: v2 chunk 62,496 B (limit raised to 62,500 B as the brief allows for hooks).
+- A4: no textures (T4, see above); no texture slot or credit line was built.
+- A5: periodic terms of the IAU report applied only for Mimas, Tethys, Rhea and Triton (list above); the others are linear terms only.
