@@ -52,17 +52,19 @@ export const CHIP_ORDER = ['Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter'
  */
 export function chipOf(e: Entry): string {
   const centre = e.table_centred && (e.centre?.name ?? e.table_centred.centre)
-  if (centre) return centre
+  if (centre) return centre === 'Moon' ? 'Earth' : centre // A16 (Q3): a Moon orbiter counts on the Earth chip
   if (e.status === 'cruising' || /outer solar system/i.test(e.home)) return 'System'
   if (/^sun-earth/i.test(e.home)) return 'Earth'
-  if (/^sun\b/i.test(e.home)) return 'Sun'
+  if (/^sun\b/i.test(e.home) || /solar orbit/i.test(e.home)) return 'Sun' // A16 (Q2): STEREO-A (Earth-leading solar orbit) counts on the Sun
   return CHIP_ORDER.includes(e.home) ? e.home : 'System'
 }
 
 /** The one in-transit rule (A1): a craft that counts on System, i.e. not at a planet or the Sun. The System panel and the find list both use it. */
 export const inTransit = (e: Entry) => chipOf(e) === 'System'
 export const TRANSIT_GROUP = 'In transit'
-const groupOf = (e: Entry) => (inTransit(e) ? TRANSIT_GROUP : e.home)
+const centreOf = (e: Entry) => (e.table_centred ? (e.centre?.name ?? e.table_centred.centre) : undefined)
+/** A16 (Q1 to Q3): a craft that orbits a planet is listed under that planet's name, one that orbits the Moon under "Moon orbit", STEREO-A under "Sun orbit"; the rest under the manifest's home. */
+const groupOf = (e: Entry) => (inTransit(e) ? TRANSIT_GROUP : centreOf(e) === 'Moon' ? 'Moon orbit' : centreOf(e) ?? (/solar orbit/i.test(e.home) ? 'Sun orbit' : e.home))
 
 /** Craft grouped by manifest home, with every in-transit craft in one group "In transit" (groups in chip order, then by label), each group active first, then by name. */
 export function groupCraft<T extends Entry>(list: T[]): { home: string; items: T[] }[] {
@@ -72,7 +74,7 @@ export function groupCraft<T extends Entry>(list: T[]): { home: string; items: T
 }
 
 /** GM (km^3/s^2) of the central bodies: the Sun, and the planets that have an orbiter table. */
-export const GM: Record<string, number> = { Sun: 1.32712e11, Jupiter: 1.26687e8, Mars: 4.2828e4, Mercury: 2.2032e4 }
+export const GM: Record<string, number> = { Sun: 1.32712e11, Jupiter: 1.26687e8, Mars: 4.2828e4, Mercury: 2.2032e4, Moon: 4902.8 }
 /** Osculating period (s) from the distance r (km) and speed v (km/s) about a body of GM; Infinity when the orbit is unbound (or the body is unknown). */
 export function period(r: number, v: number, gm: number | undefined): number {
   if (!gm) return Infinity

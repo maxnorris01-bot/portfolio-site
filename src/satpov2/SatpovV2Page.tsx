@@ -24,6 +24,7 @@ export default function SatpovV2Page() {
     // L1: the top navigation row is the default; ?nav=select brings the old focus drop-down back (the earlier PRs' gates drive the page through it).
     const topNav = new URLSearchParams(window.location.search).get('nav') !== 'select'
     const mounted = mountSolarView(host, renderer, clockFrom(window.location.search), undefined, { topNav })
+    if (import.meta.env.DEV) (window as unknown as { __sp2: unknown }).__sp2 = mounted // A15 (O4): the orbit-line gate reads the real page's view
     return () => {
       mounted.dispose()
       renderer.dispose()

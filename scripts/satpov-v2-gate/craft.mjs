@@ -24,7 +24,8 @@ const shots = opt('--shots'); if (shots) mkdirSync(shots, { recursive: true })
 let chromium
 try { const require = createRequire(import.meta.url); ({ chromium } = require(require.resolve('playwright', process.env.PLAYWRIGHT_DIR ? { paths: [process.env.PLAYWRIGHT_DIR] } : undefined))) } catch { console.error('needs Playwright (set PLAYWRIGHT_DIR).'); process.exit(2) }
 const results = [], errors = []
-const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
+const T_START = Date.now() // A12: every check logs its number and the seconds since the gate started, so a gate that dies leaves the check where it died in the log
+const check = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`[#${results.length} ${Math.round((Date.now() - T_START) / 1000)}s] ${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
 const dev = await createServer({ root, server: { watch: null, hmr: false, port: PORT, strictPort: true, host: part === 'live' ? 'localhost' : '127.0.0.1' }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await dev.listen()
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED|net::/.test(t) // network noise is the browser's, not our code's
@@ -207,7 +208,7 @@ async function b5(hp) {
     await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusAt('Jupiter', 3); window.CH.fly() }); await settle(hp)
     const fl5 = await hp.evaluate(() => { const C = window.__craft, errs = [], prev = {}; let frames = 0, lagMax = 0, withLabel = 0
       window.M.focusOn('Mars') // A9: Jupiter to Mars (was Mars to Jupiter: the steadier flight path no longer shows Juno on the way, and Mars's MRO is on screen for 58 frames)
-      for (let i = 0; i < 400 && (i === 0 || window.M.flying); i++) {
+      for (let i = 0; i < 1000 && (i === 0 || window.M.flying); i++) { // A13 amendment (labelled): a flight is now a pan, a 1.2 s hold and the travel (about 550 frames for Jupiter to Mars); the old 400-frame cap ended before Mars's MRO came on screen at the end of the travel
         window.CH.step(1000 / 60); frames++
         for (const l of C.labelRects) { const d = C.drawn.find((x) => x.m.length === 1 && x.m[0].e.slug === l.slug); if (!d) { errs.push('label without marker ' + l.slug + ' at frame ' + i); continue } withLabel++; const e = Math.hypot(l.rect[0] - (d.x + 7 + 4), (l.rect[1] + 8) - d.y); if (e > 0.01) errs.push('offset ' + e.toFixed(2) + ' ' + l.slug); if (prev[l.slug]) lagMax = Math.max(lagMax, Math.hypot(prev[l.slug][0] - d.x, prev[l.slug][1] - d.y)); prev[l.slug] = [d.x, d.y] }
       }
@@ -238,10 +239,21 @@ async function run() {
     const dir = join(dist, 'assets'), files = readdirSync(dir).filter((f) => f.endsWith('.js')), size = (f) => statSync(join(dir, f)).size, str = (f) => readFileSync(join(dir, f), 'utf8')
     const html = readFileSync(join(dist, 'index.html'), 'utf8'), entry = /assets\/(index-[^"]+\.js)/.exec(html)?.[1], v2 = files.find((f) => f.startsWith('SatpovV2Page-')), cr = files.find((f) => f.startsWith('craft-'))
     check('B1 main (entry) chunk is 244,772 B (+0)', size(entry) === 244772, `${entry} ${size(entry)} B`)
-    check('B1 craft lazy chunk at most 25,000 B raw', cr && size(cr) <= 25000, `${cr} ${size(cr)} B (margin ${25000 - size(cr)} B)`)
-    const V2_LIMIT = 56500 // A9 (labelled amendment): the A9 brief sets the v2 chunk limit at 56,500 B (A8: 55,500 B; A6: 54,000 B; main's 52,102 B + 600 B before that); the control below shows the new limit still fails an oversize chunk
+    const CRAFT_LIMIT = 32000 // A14a (labelled amendment 30,000 -> 32,000 B, control at 32,001 B): the one-band meshes shader and its labels (shells.ts) take the craft chunk to 30,4xx B; the A14a brief allows 32,000 B. A13 (labelled amendment): the distance spheres (shells.ts, in this chunk so the v2 chunk stays small) take the craft chunk from 22,158 B to 27,394 B, over the old 25,000 B limit; the A13 brief budgets 30,000 B
+    check('B1 (amended A12) craft lazy chunk at most 32,000 B raw', cr && size(cr) <= CRAFT_LIMIT, `${cr} ${size(cr)} B (margin ${CRAFT_LIMIT - size(cr)} B)`)
+    check('CONTROL B1 (a craft chunk of 32,001 B) FAILS the amended limit', !(32001 <= CRAFT_LIMIT))
+    const wire = files.find((f) => f.startsWith('shells-wire-')), WIRE_LIMIT = 6000 // A14a (S5): the disabled wireframe back-up has its own lazy chunk
+    check('B1 (A14a S5) the wireframe back-up (shells-wire) is its own lazy chunk of at most 6,000 B raw', wire && size(wire) <= WIRE_LIMIT, `${wire} ${wire ? size(wire) : '-'} B (margin ${wire ? WIRE_LIMIT - size(wire) : '-'} B)`)
+    check('CONTROL B1 (a wire chunk of 6,001 B) FAILS the limit', !(6001 <= WIRE_LIMIT))
+    check('B1 (A14a S5) the default craft chunk carries none of the wire code (the wire chunk has the marker data-shells-wire, the craft chunk does not)', cr && wire && str(wire).includes('shellsWire') && !str(cr).includes('shellsWire'))
+    const shl = files.find((f) => /^shells-[A-Za-z0-9_-]{8}\.js$/.test(f)) , SHELLS_LIMIT = 12000 // A14a2 (labelled amendment, new limit): the distance bands (shells.ts) are their own lazy chunk of 9,018 B (the craft chunk fell from 30,496 B to 23,667 B); the A14a2 brief allows up to 12,000 B
+    check('B10 (A14a2) the bands (shells) are their own lazy chunk of at most 12,000 B raw', shl && size(shl) <= SHELLS_LIMIT, `${shl} ${shl ? size(shl) : '-'} B (margin ${shl ? SHELLS_LIMIT - size(shl) : '-'} B)`)
+    check('CONTROL B10 (a shells chunk of 12,001 B) FAILS the limit', !(12001 <= SHELLS_LIMIT))
+    const sph = files.find((f) => f.startsWith('shells-sphere-')), SPHERE_LIMIT = 12000 // A14a2 (B7): the sphere back-up is its own lazy chunk
+    check('B10 (A14a2 B7) the sphere back-up (shells-sphere) is its own lazy chunk of at most 12,000 B raw', sph && size(sph) <= SPHERE_LIMIT, `${sph} ${sph ? size(sph) : '-'} B (margin ${sph ? SPHERE_LIMIT - size(sph) : '-'} B)`)
+    const V2_LIMIT = 62000 // A15b (labelled amendment 60,500 -> 62,000 B, control at 62,001 B): the path-distance fade, the smooth parametrisation and the partial buffer uploads take the v2 chunk from 60,350 B (3f0326a) to 61,461 B. A15 (labelled amendment 58,500 -> 60,500 B, control at 60,501 B): the view-dependent orbit-line refinement (smoothline.ts, with its use in strips, tails and view) takes the v2 chunk from 58,490 B (7b7c42e) to 60,025 B; the A15 brief allows the limit to be raised with a failing control. A13 (labelled amendment): target lock then fly (the pan, hold and travel pose, the reduced-motion crossfade) lives with the mount in the v2 chunk and takes it from 56,495 B (4caa411) to 58,491 B, over the 57,500 B limit; the A13 brief allows 58,500 B; the control below shows it still fails an oversize chunk
     check(`B1 (amended A9) v2 chunk at most ${V2_LIMIT} B (main's was 52,102 B)`, v2 && size(v2) <= V2_LIMIT, `${v2} ${size(v2)} B (+${size(v2) - 52102} against main, margin ${V2_LIMIT - size(v2)} B)`)
-    check('CONTROL B1 (a v2 chunk of 56,501 B) FAILS the amended limit', !(56501 <= V2_LIMIT))
+    check('CONTROL B1 (a v2 chunk of 62,001 B) FAILS the amended limit', !(62001 <= V2_LIMIT))
     const holders = files.filter((f) => /craft\/v1\//.test(str(f)))
     check('C1 craft code and bucket path live only in the craft chunk (not in the entry or the v2 chunk)', holders.length === 1 && holders[0] === cr, holders.join(','))
     check('C1 the v2 chunk loads the craft chunk lazily (a dynamic import, not in index.html)', /import\(["'`]\.\/craft-/.test(str(v2)) && !html.includes(cr), '')
@@ -518,17 +530,18 @@ async function run() {
       await front(start)
       const A = await hp.evaluate(() => JSON.parse(JSON.stringify(window.M.pose())))
       await go()
-      const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 500 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); const p = window.M.pose(); o.push([p.pos[0], p.pos[1], p.pos[2]]) } return o })
+      const plan = await hp.evaluate(() => (window.M.plan ? window.M.plan() : null)), skip = plan ? plan.pan + plan.hold : 0 // A13 amendment (labelled): a flight is a pan, a 1.2 s hold and then the travel; the 3 to 6 s limit is the travel's
+      const poses = await hp.evaluate(() => { const o = []; for (let i = 0; i < 900 && (i === 0 || window.M.flying); i++) { window.CH.step(1000 / 60); const p = window.M.pose(); o.push([p.pos[0], p.pos[1], p.pos[2]]) } return o })
       const D = await hp.evaluate(dest), ds = poses.map((p) => L(sub(p, D)))
       let rise = 0; for (let i = 1; i < ds.length; i++) rise = Math.max(rise, ds[i] / ds[i - 1] - 1)
       const B = await hp.evaluate(() => JSON.parse(JSON.stringify(window.M.pose())))
       const old = await hp.evaluate(async ([a, b, d]) => { const { flightPose } = await import('/src/satpov2/camera.ts'); let r = 0, prev = null; for (let i = 0; i <= 240; i++) { const q = flightPose(a, b, i / 240, 'across'), x = Math.hypot(q.pos[0] - d[0], q.pos[1] - d[1], q.pos[2] - d[2]); if (prev !== null) r = Math.max(r, x / prev - 1); prev = x } return r }, [A, B, D])
-      return { rise, seconds: (poses.length * 1000) / 60 / 1000, old, n: poses.length }
+      return { rise, seconds: (poses.length * 1000 - skip * 60) / 60 / 1000, old, n: poses.length }
     }
     const f1 = await flightRun(() => { window.M.focusAt('Jupiter', 3) }, () => hp.evaluate(() => window.M.focusOn('Mars')), () => window.M.view.world.planets.find((p) => p.name === 'Mars').pos)
     const f2 = await flightRun(() => { window.M.focusAt('Mars', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos)
     const f3 = await flightRun(() => { window.M.focusAt('Mercury', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'juno').pos) /* A8: Navigate here on Juno flies to Juno, not to Jupiter */
-    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), duration ${f.seconds.toFixed(2)} s (at most 6: A9 amendment, a flight now lasts 3 to 6 s by its distance)`, f.rise <= 0.02 && f.seconds <= 6.02, `${f.n} frames`)
+    for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), travel ${f.seconds.toFixed(2)} s (at most 6: A9 amendment, a flight's travel lasts 3 to 6 s by its distance; A13: the pan and the 1.2 s hold come before it)`, f.rise <= 0.02 && f.seconds <= 6.02, `${f.n} frames`)
     check('CONTROL N1 (A9 amendment of the duration limit) a 6.5 s flight FAILS the 6 s limit', !(6.5 <= 6.02))
     check('CONTROL N1 (B2 zoom-out-then-in flight): the old "across" flight FAILS the 2% rule on the same legs', [f1, f2, f3].every((f) => f.old > 0.02), [f1, f2, f3].map((f) => (f.old * 100).toFixed(1) + '%').join(', '))
 
@@ -793,7 +806,7 @@ async function run() {
     await hp.mouse.click(m.x, m.y + (await hp.evaluate(() => document.getElementById('host').getBoundingClientRect().top)))
     await hp.evaluate(() => window.CH.fly()); await hp.waitForTimeout(200)
     const mm = await hp.evaluate(() => ({ body: window.M.focus?.body, panel: !document.querySelector('.sp2-panel').hidden, title: document.querySelector('.sp2-panel-title')?.textContent, sel: window.__craft.selected?.e.slug ?? null }))
-    check('C3 a click on a merged diamond (JWST + Europa Clipper, both shown for this check) flies to the home planet (Earth) and opens its panel', mm.body === 'Earth' && mm.panel && mm.title === 'Earth' && mm.sel === null, JSON.stringify(mm))
+    check('C3 a click on a merged diamond (JWST + Europa Clipper, both shown for this check) opens the home planet (Earth)\'s panel and does not fly (A16 C1 amendment 3, labelled: it used to fly)', mm.body !== 'Earth' && mm.panel && mm.title === 'Earth' && mm.sel === null, JSON.stringify(mm))
   }
   await H.ctx.close()
   // ============ V7c accuracy at the finer near-side scale ============

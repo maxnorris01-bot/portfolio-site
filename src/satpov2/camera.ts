@@ -65,9 +65,46 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 function slerpDir(a: Vec3, b: Vec3, t: number): Vec3 {
   const d = Math.min(1, Math.max(-1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(d)
   if (w < 1e-9) return a
+  if (Math.PI - w < 1e-6) { const q = norm(cross(a, Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])); return add(mul(a, Math.cos(Math.PI * t)), mul(q, Math.sin(Math.PI * t))) } // opposite directions: turn through any perpendicular
   const s = Math.sin(w), ka = Math.sin((1 - t) * w) / s, kb = Math.sin(t * w) / s
   return norm([a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb])
 }
+/** O2: the share of the way from A's camera to B's that a flight has covered at progress s: the distance to the destination falls steadily in its log (a gentle ease at the ends). */
+const travelE = (A: Pose, B: Pose, s: number) => {
+  const u = 0.7 * s + 0.3 * smooth(0, 1, s), d0 = len(sub(A.pos, B.target)), d1 = len(sub(B.pos, B.target))
+  return d0 > d1 * 1.0001 ? (d0 - Math.exp((1 - u) * Math.log(d0) + u * Math.log(d1))) / (d0 - d1) : smooth(0, 1, s)
+}
+
+// ---- A13 (T1): target lock, then fly. One motion at a time: a pan (the camera stays put and turns to centre the target), a hold (the lock, while the label pulses), then a straight travel with the look direction fixed. ----
+export const PAN = { peakDps: 39.5, minMs: 1000, maxMs: 4500, minDeg: 3, holdMs: 1200 }
+export type LockPlan = { dA: Vec3; dF: Vec3; r: number; pan: number; hold: number; travel: number; total: number }
+/** The phases of a lock-then-fly flight, in ms: the pan (none under 3 degrees; max(1 s, the time the 40 degree/s cap needs), at most 4.5 s), the hold while the label pulses (none on the way home to the system view, which has no label to pulse), and the travel (`travelMs`). */
+export function lockPlan(A: Pose, B: Pose, travelMs: number, hold: number = PAN.holdMs): LockPlan {
+  const dA = norm(sub(A.target, A.pos)), dF = norm(sub(B.target, B.pos)), th = Math.acos(Math.min(1, Math.max(-1, dA[0] * dF[0] + dA[1] * dF[1] + dA[2] * dF[2]))) / D2R
+  let r = 0.2, pan = th / (PAN.peakDps * (1 - r)) * 1000
+  if (pan > PAN.maxMs) { r = 0.1; pan = th / (PAN.peakDps * (1 - r)) * 1000 } // a very large turn gets shorter ramps before the 4.5 s limit is hit
+  pan = th < PAN.minDeg ? 0 : Math.round(Math.min(PAN.maxMs, Math.max(PAN.minMs, pan)))
+  return { dA, dF, r, pan, hold, travel: travelMs, total: pan + hold + travelMs }
+}
+/** Where `t` ms into the flight is: the phase (0 pan, 1 hold, 2 travel) and the progress (0 to 1) within it. */
+export const lockAt = (p: LockPlan, t: number): [number, number] => (t < p.pan ? [0, t / p.pan] : t < p.pan + p.hold ? [1, (t - p.pan) / p.hold] : [2, Math.min(1, (t - p.pan - p.hold) / p.travel)])
+/** The pan's progress (0 to 1) at x in [0, 1]: the turn rate ramps up and down smoothly (ramps of share r each end) with a flat middle. */
+const panEase = (x: number, r: number) => {
+  const g = (y: number) => { const a = Math.min(1, y / r); return r * (a * a * a - (a * a * a * a) / 2) }
+  const v = x < r ? g(x) : x > 1 - r ? 1 - r - g(1 - x) : x - r / 2
+  return Math.min(1, Math.max(0, v / (1 - r)))
+}
+/** The pose `t` ms into a lock-then-fly flight. The pan holds A's position; the travel holds the look direction. The look-at distance is the distance to the target throughout. */
+export function lockPose(A: Pose, B: Pose, p: LockPlan, t: number): Pose {
+  const [ph, q] = lockAt(p, t)
+  if (ph === 2) {
+    const e = travelE(A, B, q), pos = add(mul(A.pos, 1 - e), mul(B.pos, e))
+    return { pos, target: add(pos, mul(p.dF, Math.max(len(sub(B.target, pos)), 1e-12))) }
+  }
+  const x = ph ? 1 : panEase(q, p.r), dT = Math.max(len(sub(B.target, A.pos)), 1e-12), dA0 = Math.max(len(sub(A.target, A.pos)), 1e-12)
+  return { pos: A.pos, target: add(A.pos, mul(slerpDir(p.dA, p.dF, x), Math.exp((1 - x) * Math.log(dA0) + x * Math.log(dT)))) }
+}
+
 /**
  * A flight from pose A to pose B at progress s in [0, 1]. The camera looks at an anchor that moves from A's target to B's target, at a
  * distance interpolated in log space (with a hump when both ends are close to different targets, so the flight passes through the
@@ -79,9 +116,12 @@ export function flightPose(A: Pose, B: Pose, s: number, kind: 'in' | 'out' | 'ac
   // comes from), so the distance to the target only falls; the look-at point moves from A's target to B's.
   if (kind === 'direct') {
     // O2: the camera's distance to the destination falls steadily in its LOG (a gentle ease at the ends), so a long flight shows its motion all the way instead of covering most of it in the middle and creeping at the end.
-    const w = smooth(0, 0.8, s), u = 0.7 * s + 0.3 * smooth(0, 1, s), d0 = len(sub(A.pos, B.target)), d1 = len(sub(B.pos, B.target))
-    const e = d0 > d1 * 1.0001 ? (d0 - Math.exp((1 - u) * Math.log(d0) + u * Math.log(d1))) / (d0 - d1) : smooth(0, 1, s)
-    return { pos: add(mul(A.pos, 1 - e), mul(B.pos, e)), target: add(mul(A.target, 1 - w), mul(B.target, w)) }
+    const e = travelE(A, B, s)
+    const pos = add(mul(A.pos, 1 - e), mul(B.pos, e))
+    // P2: the look direction swings to the destination early. The old look-at point slid from A's target to B's (w, over 80% of the flight), so while the camera moved towards B it kept looking back at the start (or at nothing). Now the look direction turns from A's to the direction of B's target seen from the camera in the first eighth of the flight, and from then on aims at it; the look-at distance goes from A's to the true distance in log space, so the pose is continuous at both ends.
+    const k = smooth(0, 0.12, s), toB = sub(B.target, pos), dB = Math.max(len(toB), 1e-12), dA = Math.max(len(sub(A.target, A.pos)), 1e-12)
+    const dir = slerpDir(norm(sub(A.target, A.pos)), norm(toB), k), ld = Math.exp((1 - k) * Math.log(dA) + k * Math.log(dB))
+    return { pos, target: add(pos, mul(dir, ld)) }
   }
   if (kind === 'out') { const p = flightPose(B, A, 1 - s, 'in'); return p }
   const dA = len(sub(A.pos, A.target)), dB = len(sub(B.pos, B.target))

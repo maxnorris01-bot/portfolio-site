@@ -1,28 +1,30 @@
 // SatPOV v2 A9 gate, O2: flights you can see. For flights to Voyager 2, Voyager 1, New Horizons, Juno (Navigate here) and Earth (focus), recorded frame by frame with the injected clock:
 //  - the duration is 3 to 6 s and grows with the log of the distance travelled;
 //  - steadiness: the log of the camera's remaining distance to the destination falls steadily: no 10% slice of the flight covers more than 25% of the total log distance;
-//  - mid-flight a thin line and a readout ("Flying to ..., N AU from the Sun") are present (contrast at least 4.5:1), both gone at arrival, one polite live message at the start and one at arrival;
+//  - (A10, P1) no start-to-destination line is drawn at any frame of any flight (the A9 gate required one); mid-flight a readout ("Flying to ..., N AU from the Sun") are present (contrast at least 4.5:1), both gone at arrival, one polite live message at the start and one at arrival;
 //  - a drag mid-flight stops the flight on its first frame.
-//   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs --import ./scripts/satpov-v2-gate/craft-on.mjs scripts/satpov-v2-gate/flights.mjs --main <tree at 84c5d27> [--shots dir]
+// A13 amendments (labelled), T1 and T4 supersede A9/A10 here: a flight is a pan, a 1.2 s hold and then the travel, so the duration (3 to 6 s, growing with the log of the distance) and the steadiness are measured over the TRAVEL only; the visible readout is
+// REMOVED (T4), so the readout checks become "no readout at any probe" and the contrast check goes; the live region keeps one message at the start and one at arrival. The control trees (5f65fee, 84c5d27) have the old motion and still fail as before.
+//   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs --import ./scripts/satpov-v2-gate/craft-on.mjs scripts/satpov-v2-gate/flights.mjs --main <tree at 5f65fee> --pre-a9 <tree at 84c5d27> [--shots dir]
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 process.env.VITE_SHOW_SATPOV_V2 = 'true'
 const { createServer } = await import('vite')
 const root = process.cwd(), args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-const MAIN = opt('--main'), shots = opt('--shots'); if (shots) mkdirSync(shots, { recursive: true })
+const MAIN = opt('--main'), OLD = opt('--pre-a9'), shots = opt('--shots'); if (shots) mkdirSync(shots, { recursive: true })
 const require = createRequire(import.meta.url), { chromium } = require(require.resolve('playwright', { paths: [process.env.PLAYWRIGHT_DIR] }))
 const results = [], errors = [], servers = []
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
 const f2 = (x) => (x == null || Number.isNaN(x) ? '-' : Number(x).toFixed(2))
-async function serve(dir, port) { const s = await createServer({ cacheDir: '/tmp/batchA9/vitecache/' + port, root: dir, server: { port, strictPort: true, host: '127.0.0.1', watch: null, hmr: false }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await s.listen(); servers.push(s); return `http://127.0.0.1:${port}` }
+async function serve(dir, port) { const s = await createServer({ cacheDir: '/tmp/batchA13/vitecache/' + port, root: dir, server: { port, strictPort: true, host: '127.0.0.1', watch: null, hmr: false }, logLevel: 'error', optimizeDeps: { include: ['three', 'astronomy-engine'] } }); await s.listen(); servers.push(s); return `http://127.0.0.1:${port}` }
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED|net::/.test(t)
-const URL_CUR = await serve(root, 4611), URL_MAIN = MAIN ? await serve(MAIN, 4612) : null
+const URL_CUR = await serve(root, 4611), URL_MAIN = MAIN ? await serve(MAIN, 4612) : null, URL_OLD = OLD ? await serve(OLD, 4613) : null
 async function open(url, w = 1280, h = 720) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } }), p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length === 10 && window.CH, null, { timeout: 90000 })
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
   return { ctx, p }
 }
 const FLIGHTS = [['voyager-2', 'Voyager 2'], ['voyager-1', 'Voyager 1'], ['new-horizons', 'New Horizons'], ['juno', 'Juno'], ['Earth', 'Earth']]
@@ -32,22 +34,27 @@ async function record(url, key, label, snaps) {
     const { project } = await import('/src/satpov2/camera.ts'), M = window.M, sz = M.size, W = M.view.world
     const live = key === 'Earth' ? null : window.__craft.live.find((x) => x.e.slug === key)
     const tgt = key === 'Earth' ? W.planets.find((q) => q.name === 'Earth').pos : live.pos
+    let run = 0, longest = 0; const P = CanvasRenderingContext2D.prototype, bp = P.beginPath, lt = P.lineTo, st = P.stroke
+    P.beginPath = function () { run = 0; return bp.apply(this, arguments) }; P.lineTo = function () { run++; return lt.apply(this, arguments) }; P.stroke = function () { longest = Math.max(longest, run); return st.apply(this, arguments) }
     const sr = document.querySelector('.sp2-sr'), msgs = []; if (sr) new MutationObserver((recs) => { for (const r of recs) msgs.push(r.addedNodes[0] ? r.addedNodes[0].textContent : sr.textContent) }).observe(sr, { childList: true, characterData: true, subtree: true })
     if (key === 'Earth') M.focusOn('Earth'); else { window.__craft.select(key); const b = document.querySelector('.sp2-ccard .sp2-cnav'); b.click() }
-    const dist = [], mid = {}, T = []; let n = 0
+    const dist = [], mid = {}, T = []; let n = 0, maxHits = 0
+    const plan = M.plan ? M.plan() : null
     let samples = null
     const hitsAt = (list) => { const o = document.querySelector('.sp2-craft'), g = o.getContext('2d'), k = o.width / sz.w; let hit = 0; for (const [x, y] of list) { const d = g.getImageData(Math.floor(x * k) - 1, Math.floor(y * k) - 1, 3, 3).data; for (let j = 3; j < d.length; j += 4) if (d[j] > 40) { hit++; break } } return hit }
     const lineHits = (pose) => { if (pose) { samples = lineSamples(pose); return hitsAt(samples) } return hitsAt(samples ?? []) }
     const lineSamples = (pose) => { const dst = project(pose, tgt, sz.w, sz.h, M.view.fov), o = []; for (let i = 1; i < 64; i++) { const q = project(pose, [0, 1, 2].map((j) => tgt[j] * (i / 64)), sz.w, sz.h, M.view.fov); if (!q || q[0] < 0 || q[1] < 0 || q[0] >= sz.w || q[1] >= sz.h) continue; if (dst && Math.hypot(q[0] - dst[0], q[1] - dst[1]) < 45) continue; if (Math.hypot(q[0] - sz.w / 2, q[1] - sz.h / 2) < 45) continue; o.push(q) } return o }
     while (M.flying && n++ < 2000) {
-      window.__T += 1000 / 60; M.draw(); const q = M.pose(); dist.push(Math.hypot(...q.pos.map((v, i) => v - tgt[i]))); T.push(window.__T)
+      window.__T += 1000 / 60; M.draw(); const q = M.pose(); maxHits = longest; dist.push(Math.hypot(...q.pos.map((v, i) => v - tgt[i]))); T.push(window.__T)
       const fe = document.querySelector('.sp2-flight')
       for (const sn of snaps) if (!(sn in mid) && (window.__T - T[0]) >= sn * 1000) { mid[sn] = { readout: fe && !fe.hidden ? fe.textContent : null, hits: lineHits(q) }; }
     }
-    const ms = T[T.length - 1] - T[0] + 1000 / 60
+    const skip = plan ? plan.pan + plan.hold : 0, k0 = Math.max(0, T.findIndex((t) => t - T[0] >= skip - 1e-6)); if (plan) dist.splice(0, k0)
+    const ms = T[T.length - 1] - T[0] + 1000 / 60 - skip
     const q = M.pose(); window.__T += 1000 / 60; M.draw(); const after = { readout: (document.querySelector('.sp2-flight') && !document.querySelector('.sp2-flight').hidden) || false, hits: lineHits(q) }
     const fe = document.querySelector('.sp2-flight'); let cs = null; if (fe) { const c = getComputedStyle(fe); cs = { color: c.color, bg: c.backgroundColor } }
-    return { ms, dist, mid, after, msgs, cs }
+    P.beginPath = bp; P.lineTo = lt; P.stroke = st
+    return { ms, dist, mid, after, msgs, cs, maxHits }
   }, [key, snaps])
   if (shots && key === 'voyager-2' && url === URL_CUR) { /* screenshots are taken by shots.mjs */ }
   await ctx.close(); return { key, label, ...r }
@@ -63,19 +70,19 @@ try {
   const lim = (r) => (r.key === 'Earth' ? 0.25 : 0.15)
   check(`O2 steadiness: the largest 10% slice of the flight covers ${cur.map((r) => `${r.label} ${f2(r.steady * 100)}%`).join('; ')} of the total log distance (limit 15% for the four flights to a craft, 25% for Earth)`, cur.every((r) => r.steady <= lim(r)))
   const near = (r) => r.mid[1.5]
-  check(`O2 mid-flight (1.5 s) a thin line and the readout are present: ${cur.map((r) => `${r.label} "${near(r).readout}" line ${near(r).hits}`).join('; ')}`, cur.every((r) => /^Flying to .+/.test(near(r).readout ?? '') && near(r).hits >= 3) && cur.filter((r) => r.key !== 'Earth').every((r) => / AU from the Sun$/.test(near(r).readout)))
-  check(`O2 both are gone at arrival: ${cur.map((r) => `${r.label} readout ${r.after.readout} line hits ${r.after.hits}`).join('; ')}`, cur.every((r) => r.after.readout === false && r.after.hits === 0))
-  const c0 = cur[0].cs, fg = parse(c0.color).slice(0, 3), bg = parse(c0.bg), over = (a) => bg.slice(0, 3).map((x, i) => x * (bg[3] ?? 1) + a[i] * (1 - (bg[3] ?? 1))), cr = (A, B) => (Math.max(lumOf(A), lumOf(B)) + 0.05) / (Math.min(lumOf(A), lumOf(B)) + 0.05), worst = Math.min(cr(fg, over([255, 255, 255])), cr(fg, over([0, 0, 0])))
-  check(`O2 readout contrast ${f2(worst)}:1 at worst (over white or black; limit 4.5:1); control: a pale readout colour on a pale background ${f2(cr([200, 200, 210], [230, 230, 235]))}:1 FAILS`, worst >= 4.5 && cr([200, 200, 210], [230, 230, 235]) < 4.5)
+  check(`T4 mid-flight (1.5 s, 3 s) there is no visible readout (no AU counter): ${cur.map((r) => `${r.label} ${near(r).readout === null && r.mid[3].readout === null ? 'none' : 'SHOWN'}`).join('; ')}`, cur.every((r) => near(r).readout === null && r.mid[3].readout === null))
+  check(`P1 no flight line is drawn at any frame of any flight (the longest single stroked path in the overlay, in segments; the flight line was one path of 64 segments, orbit lines are drawn segment by segment: ${cur.map((r) => `${r.label} ${r.maxHits}`).join('; ')})`, cur.every((r) => r.maxHits < 10))
   check(`O2 one polite live message at the start and one at arrival per flight: ${cur.map((r) => `${r.label} ${r.msgs.length} ("${r.msgs.join('" / "')}")`).join('; ')}`, cur.every((r) => r.msgs.length === 2 && /^Flying to/.test(r.msgs[0]) && /^Arrived at/.test(r.msgs[1])))
   // a drag mid-flight stops the flight on the first frame
   { const { ctx, p } = await open(URL_CUR); await p.evaluate(() => { window.__craft.select('voyager-2'); document.querySelector('.sp2-ccard .sp2-cnav').click() }); for (let i = 0; i < 20; i++) await p.evaluate(() => window.CH.step(1000 / 60))
-    await p.mouse.move(640, 400); await p.mouse.down(); await p.mouse.move(700, 430, { steps: 1 }); await p.evaluate(() => window.CH.step(1000 / 60)); const st = await p.evaluate(() => ({ flying: window.M.flying, ro: !document.querySelector('.sp2-flight').hidden })); await p.mouse.up(); await ctx.close()
+    await p.mouse.move(640, 400); await p.mouse.down(); await p.mouse.move(700, 430, { steps: 1 }); await p.evaluate(() => window.CH.step(1000 / 60)); const st = await p.evaluate(() => ({ flying: window.M.flying, ro: !!document.querySelector('.sp2-flight') && !document.querySelector('.sp2-flight').hidden })); await p.mouse.up(); await ctx.close()
     check(`O2 a drag mid-flight stops the flight on its first frame (flying ${st.flying}) and the readout goes (${st.ro ? 'still shown' : 'gone'})`, st.flying === false && st.ro === false) }
-  if (URL_MAIN) { const old = await record(URL_MAIN, 'voyager-2', 'Voyager 2', [1.5]), s = steady(old.dist)
-    check(`CONTROL O2 the unmodified main tree FAILS the steadiness measure: its Voyager 2 flight has a ${f2(s * 100)}% slice (limit 15%; its Voyager 1, Juno flights are checked below), duration ${f2(old.ms / 1000)} s, and no readout (${old.mid[1.5]?.readout})`, s > 0.15)
-    const oj = await record(URL_MAIN, 'juno', 'Juno', [1.5]); check(`CONTROL O2 the main tree's flights all last about 4 s whatever the distance (Voyager 2 ${f2(old.ms / 1000)} s, Juno ${f2(oj.ms / 1000)} s) and FAIL the duration-grows-with-distance detector (Voyager 2 at least 0.2 s longer than Juno)`, !(old.ms >= oj.ms + 200)) }
-  else check('CONTROL O2 needs --main', false)
+  if (URL_MAIN && URL_OLD) { const old = await record(URL_OLD, 'voyager-2', 'Voyager 2', [1.5]), s = steady(old.dist)
+    check(`CONTROL O2 the pre-A9 tree (84c5d27) FAILS the steadiness measure: its Voyager 2 flight has a ${f2(s * 100)}% slice (limit 15%), duration ${f2(old.ms / 1000)} s, and no readout (${old.mid[1.5]?.readout})`, s > 0.15)
+    const oj = await record(URL_OLD, 'juno', 'Juno', [1.5]); check(`CONTROL O2 the pre-A9 tree's flights all last about 4 s whatever the distance (Voyager 2 ${f2(old.ms / 1000)} s, Juno ${f2(oj.ms / 1000)} s) and FAIL the duration-grows-with-distance detector (Voyager 2 at least 0.2 s longer than Juno)`, !(old.ms >= oj.ms + 200))
+    const m = await record(URL_MAIN, 'voyager-2', 'Voyager 2', [1.5])
+    check(`CONTROL P1 the unmodified main tree (5f65fee) DRAWS the flight line (longest stroked path in its Voyager 2 flight: ${m.maxHits} segments) and FAILS the no-line check`, m.maxHits >= 10) }
+  else check('CONTROL O2 needs --main and --pre-a9', false)
 } catch (e) { check(`gate error: ${e?.stack ?? e}`, false) }
 check(`console and page errors: ${errors.length}${errors.length ? ' ' + errors.slice(0, 2).join(' | ').slice(0, 300) : ''}`, errors.length === 0)
 const bad = results.filter((r) => !r.ok).length

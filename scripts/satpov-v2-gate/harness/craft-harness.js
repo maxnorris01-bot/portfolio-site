@@ -26,7 +26,7 @@ const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 
 const lum = (d, i) => 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2])
 window.CH = {
   dpr,
-  fly() { let n = 0; while (M.flying && n++ < 2000) { window.__T += 1000 / 60; M.draw() } M.draw(); return n },
+  fly() { let n = 0; while (M.flying && n++ < 2000) { window.__T += 1000 / 60; M.draw() } if (n > 1) for (let i = 0; i < 30; i++) { window.__T += 1000 / 60; M.draw() } /* A13: the distance spheres fade out over 0.4 s after a long-haul flight; the injected clock only moves when the gate moves it */ M.draw(); const gl = M.view.renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)) /* A13: a flight is hundreds of frames drawn in one JS loop; wait for the GPU to finish them, or the page's rAF (and a click's stability check) stalls behind the backlog */; return n },
   /** One frame of a flight (the injected clock moves by `ms`). */
   step(ms) { window.__T += ms; M.draw() },
   wheel(dy, n = 1) { for (let i = 0; i < n; i++) { cv.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true })); M.draw() } },

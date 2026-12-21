@@ -39,7 +39,7 @@ export type World = { time: Date; planets: Planet[]; moon?: MoonBody; satellites
 
 // ---- Moons A: the Moon and the four Galilean moons, each with its path over one period ----
 /** A moon: `offset` is its position from its host (AU, v2 axes), `pos` heliocentric; `track` the host-relative path over one period, vertex 0 the moon now. */
-export type Satellite = { host: PlanetName; name: string; color: number; radiusKm: number; pos: Vec3; offset: Vec3; track: Vec3[] }
+export type Satellite = { host: PlanetName; name: string; color: number; radiusKm: number; pos: Vec3; offset: Vec3; track: Vec3[]; days?: number }
 export const SAT_VERTICES = 180
 const SATS = [
   { host: 'Earth', name: 'Moon', key: '', color: 0xc8c8c8, radiusKm: 1737.4, days: 27.321661 },
@@ -51,7 +51,17 @@ const SATS = [
 export function computeSatellites(time: Date, planets: Planet[]): Satellite[] {
   return SATS.map((s) => {
     const at = (d: Date): Vec3 => mapV(s.key ? (JupiterMoons(d) as unknown as Record<string, Vector>)[s.key] : GeoMoon(d), d)
-    const track = Array.from({ length: SAT_VERTICES }, (_, k) => at(new Date(time.getTime() + (k * s.days * 86400000) / SAT_VERTICES)))
+    // P3: each segment of the path is split in eight on a Catmull-Rom curve through the vertices, so the line turns by a fraction of a degree at every vertex (180 chords turned 2 degrees each).
+    // A15 (O2): the loop is sampled half a period either side of the moon (vertex 0 the moon now, then the next half period, then the half period before it), so the one place where the path does not close (a perturbed orbit misses
+    // by thousands of km after a period) is on the far side of the orbit, not at the moon.
+    const N = SAT_VERTICES, uOf = (k: number) => (k <= N / 2 ? k : k - N) / N, c = Array.from({ length: N }, (_, k) => at(new Date(time.getTime() + uOf(k) * s.days * 86400000))), track: Vec3[] = []
+    // the miss is shared between the two ends of the far side and faded in over the outer quarter of each half (zero within a quarter period of the moon), so the loop closes without a jump
+    const m1 = at(new Date(time.getTime() + 0.5 * s.days * 86400000)), m2 = at(new Date(time.getTime() - 0.5 * s.days * 86400000)), sm = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t) }
+    for (let k = 1; k < N; k++) { const w = sm((Math.abs(uOf(k)) - 0.25) / 0.25) * (k <= N / 2 ? -0.5 : 0.5); for (let m = 0; m < 3; m++) c[k][m] += w * (m1[m] - m2[m]) }
+    for (let i = 0; i < N * 8; i++) {
+      const j = i >> 3, t = (i & 7) / 8, b = c[j], e = c[(j + 1) % N], a = c[(j + N - 1) % N], d = c[(j + 2) % N]
+      track.push([0, 1, 2].map((m) => b[m] + t * (0.5 * (e[m] - a[m]) + t * (a[m] - 2.5 * b[m] + 2 * e[m] - 0.5 * d[m] + t * 0.5 * (3 * b[m] - a[m] - 3 * e[m] + d[m])))) as Vec3)
+    }
     return { host: s.host, name: s.name, color: s.color, radiusKm: s.radiusKm, pos: add(planets.find((p) => p.name === s.host)!.pos, track[0]), offset: track[0], track }
   })
 }
@@ -86,11 +96,16 @@ export function moonPos(date: Date): Vec3 {
 /** A planet's orbit as one closed loop of offsets (AU) from its position at the clock time: dense near the planet, coarse far away. */
 function trackOf(name: PlanetName, time: Date, pos: Vec3): { pts: Vec3[]; us: number[] } {
   const periodMs = PlanetOrbitalPeriod(Body[name]) * 86400000
+  // A15b (Q3): ONE parametrisation, not two tracks joined at a junction (log-spaced out to 2.5e-3 of a period, then 1/360): the step to the next vertex is du = 1 / (1 / (0.12 u) + 360), which is 12% of u close to the planet and
+  // eases smoothly into 1/360 of a period (one degree of orbit) far from it, so the spacing changes by at most 12% from one vertex to the next all along the line.
   const us = new Set<number>([0])
-  for (let k = 0; k <= 48; k++) { const g = 1e-9 * Math.pow(2.5e6, k / 48); us.add(g); us.add(-g) } // 1e-9 to 2.5e-3 of a period
-  for (let k = -180; k < 180; k++) if (Math.abs(k / 360) > 2.5e-3) us.add(k / 360)
+  for (const sg of [1, -1]) { let u = 1e-9; while (u < 0.5 - 1e-9) { us.add(sg * u); u += 1 / (1 / (0.12 * u) + 360) } }
+  us.add(-0.5)
   const sorted = [...us].sort((a, b) => a - b)
-  return { us: sorted, pts: sorted.map((u) => (u === 0 ? [0, 0, 0] : sub(helio(name, new Date(time.getTime() + u * periodMs)), pos))) }
+  // A15b: the Earth's own path wobbles by about 4,700 km a month round the Earth-Moon centre; seen end-on that wobble is a hook in the line. The line is the path of the centre (the wobble removed, the line carried through the Earth's present position).
+  const wob = (d: Date): Vec3 => (name === 'Earth' ? // EMB - Earth = Moon / 82.3, so the centre's path is Earth's plus the change of this
+     mul(mapV(GeoMoon(d), d), 1 / 82.30056) : [0, 0, 0]), w0 = wob(time)
+  return { us: sorted, pts: sorted.map((u) => { if (u === 0) return [0, 0, 0] as Vec3; const d = new Date(time.getTime() + u * periodMs); return add(sub(helio(name, d), pos), sub(wob(d), w0)) }) }
 }
 /** computeWorld plus what the focus view needs: orientation and orbit tracks for the planets, and the Moon. */
 export function computeFocusWorld(time: Date): World {

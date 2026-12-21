@@ -319,28 +319,7 @@
   margin: 4px 0 8px;
 }
 
-/* A9 (O2): the readout shown only while a flight runs (not a card, not a control), and the screen-reader-only live message. */
-.sp2-flight {
-  position: absolute;
-  left: 50%;
-  bottom: 56px;
-  z-index: 3;
-  max-width: calc(100% - 24px);
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgb(5 7 13 / 88%);
-  color: #e8eefc;
-  font-size: 12px;
-  line-height: 1.4;
-  text-align: center;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.sp2-flight[hidden] {
-  display: none;
-}
-
+/* A13 (T4): the screen-reader-only live message (the visible flight readout is gone). */
 .sp2-sr {
   position: absolute;
   width: 1px;
@@ -349,4 +328,31 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A13 (T5): the label of the distance sphere being approached: small, light on a dark backing, upper centre (placed by shells.ts clear of the page's boxes). */
+.sp2-shell-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(5 7 13 / 85%);
+  color: #e8eefc;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sp2-shell-label[hidden] {
+  display: none;
+}
+
+.sp2-ccard-datanote {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #b9c6df;
 }

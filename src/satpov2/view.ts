@@ -2,6 +2,7 @@
 // double-precision position minus the camera's (so nothing large ever reaches float32). Near and far planes are set every frame from the
 // nearest and farthest things; orbit lines are clipped against the near plane in doubles on the CPU and written camera-relative.
 // Sun, lines and markers share the one pass, so the depth test sorts them.
+import { arcsFrom, pathFade, refine } from './smoothline'
 import { sunTint, tintHex } from './suntint'
 import * as THREE from 'three'
 import { type Pose, VFOV_DEG } from './camera'
@@ -164,7 +165,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
         // B3 (O1): the planets that are not the focus (or the flight's ends) have their orbit lines faded out with the same smooth fade as the tails (g), and back in on the whole-system view.
         const hide = !!orbitAllow && !orbitAllow.includes(p.name), op = hide ? 0 : dimK[i] * (tailTargets.includes(p.name) ? 1 : g); (orbits[i].obj.material as THREE.Material).opacity = op
         orbits[i].obj.visible = layers.orbits && op > 0.002 && !(frames && frames.planet === p.name)
-        if (orbits[i].obj.visible) { const st = isInner(p.name) ? settings.inner : settings.outer; orbits[i].style(st.thick, st.bright, ratio, dev); orbits[i].write(cam, f, near * 1.01) }
+        if (orbits[i].obj.visible) { const st = isInner(p.name) ? settings.inner : settings.outer; orbits[i].style(st.thick, st.bright, ratio, dev); orbits[i].write(cam, f, near * 1.01, scr, sz.x, sz.y) }
         // Planet tails belong to the solar-system view: every planet's tail is multiplied by `g` (below), which is 0 in a focus view.
         const r = tails[i].update(cam, f, scr, orbits[i].obj.visible, dev, ratio, hide ? 0 : g)
         if (!orbits[i].obj.visible) tailInfo[p.name] = { r, fade: g }
@@ -196,6 +197,10 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     setSunLook(attach: (s: THREE.Mesh, sc: THREE.Scene, rAU: number) => NonNullable<typeof sunFx>) { sunFx = attach(sun, scene, SUN_RADIUS_AU) },
     /** The orbit lines and their tails (the gate reads and dims them). */
     parts: { orbits, tails },
+    /** The view-dependent line refinement (A15), for the craft layer (a lazy chunk that must not import smoothline itself, or the module becomes a chunk of its own and the main chunk grows by its preload). */
+    refine, arcsFrom, pathFade,
+    /** DEV (the A15 gate): the body passes (their own-pass lines keep the vertices they drew last). */
+    get bodiesDev() { return import.meta.env.DEV ? bodies : null },
     attach: (body: BodyName, color: number, px: number, offset?: Vec3) => bodies!.attach(body, color, px * ratio, offset),
     dispose() {
       bodies?.dispose()

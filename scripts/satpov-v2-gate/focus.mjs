@@ -130,7 +130,7 @@ try {
     await p.click('.sp2-back'); await p.evaluate(() => window.HM.fly()); const sBack = await st()
     const kb = await p.evaluate(() => { const el = document.querySelector('.sp2-focus'); return el.tabIndex >= 0 && !el.disabled })
     const jp = await p.evaluate(() => window.HM.proj(window.HM.truePos('Jupiter')))
-    await p.mouse.click(jp[0], jp[1]); await p.evaluate(() => window.HM.fly()); const sJ = await st()
+    await p.mouse.click(jp[0], jp[1]); const sClick = await st(); /* A16 C1 amendment 2 (labelled): a click only selects (this harness has no panel); the flight Navigate here starts is focusOn, called here */ report.f9click = { flewOnClick: sClick.flying || !!sClick.focus }; await p.evaluate(() => window.M.focusOn('Jupiter')); await p.evaluate(() => window.HM.fly()); const sJ = await st()
     const f0 = (await st()).focus
     await p.mouse.move(320, 180); await p.mouse.down(); await p.mouse.move(400, 150, { steps: 4 }); await p.mouse.up(); const fDrag = (await st()).focus
     const cdp = await m.ctx.newCDPSession(p), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) })

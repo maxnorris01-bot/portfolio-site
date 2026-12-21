@@ -9,6 +9,7 @@ import { EARTH_FRAGMENT_SHADER, EARTH_VERTEX_SHADER } from '../globe/daynight'
 import { axesAt } from './earthaxes'
 import { RING_ALPHA, createTail, screenOf } from './tails'
 import { stripLoop } from './strips'
+import { arcsFrom } from './smoothline'
 import { isInner, settings } from './settings'
 import { AMBIENT, KEY_LIGHT, MARKER_FRAGMENT, MARKER_VERTEX, orbitAlpha, softLambert } from './look'
 import { AU_KM, len, mul, norm, sub, type BodyName, type Orientation, type Vec3, type World } from './world'
@@ -134,6 +135,8 @@ function engineEarth(time: Date, sunDirV2: Vec3) {
   return { group, mesh, uniforms, ready: () => !!((day.image as HTMLImageElement | undefined)?.complete && (night.image as HTMLImageElement | undefined)?.complete) }
 }
 
+/** A15b (Q6): an orbit line drawn in a body's own pass fades out over this many camera distances of path from its object (a planet's line 12, a moon's loop 5). */
+const LINE_FADE_K = 6, SAT_FADE_K = 5 // a moon's loop is tight, its far part is a hook in an end-on view much sooner
 export function createBodyPasses(world: World, frames: Frames, solarScene: THREE.Scene, markerPx: number, dim: (c: number) => number) {
   const moon = world.moon!
   const bodies = [...world.planets.map((p) => ({ name: p.name as BodyName, color: p.color, rKm: p.radiusKm, orient: p.orient!, track: p.track, trackU: p.trackU })), { name: 'Moon' as BodyName, color: moon.color, rKm: moon.radiusKm, orient: moon.orient, trackU: undefined as number[] | undefined, track: undefined as Vec3[] | undefined }]
@@ -146,7 +149,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     const light = new THREE.DirectionalLight(0xffffff, b.name === 'Earth' ? 2.6 : KEY_LIGHT)
     scene.add(g, light, light.target, new THREE.AmbientLight(0xffffff, b.name === 'Earth' ? 0.35 : AMBIENT))
     const entry: { scene: THREE.Scene; globe: THREE.Mesh; light: THREE.DirectionalLight; line?: ReturnType<typeof stripLoop>; tail?: ReturnType<typeof createTail>; ring?: THREE.Mesh; moonCopy?: THREE.Mesh } = { scene, globe: g, light }
-    if (b.track) { entry.line = stripLoop(b.track.map((v) => mul(v, AU_KM / b.rKm)), dim(b.color), b.trackU?.map((u) => orbitAlpha(u < 0 ? -u : 1 - u))); scene.add(entry.line.obj)
+    if (b.track) { const tp = b.track.map((v) => mul(v, AU_KM / b.rKm)); entry.line = stripLoop(tp, dim(b.color), b.trackU?.map((u) => orbitAlpha(u < 0 ? -u : 1 - u)), arcsFrom(tp, b.trackU!.indexOf(0))); scene.add(entry.line.obj)
       // The focused planet's own tail (the solar-pass tail cannot be drawn this near the camera): its path is the track, body first, walking back through the negative offsets.
       const i0 = b.trackU!.indexOf(0), tr = b.track.map((v) => mul(v, AU_KM / b.rKm)); entry.tail = createTail([...tr.slice(i0), ...tr.slice(0, i0)], b.color, b.name, true); scene.add(entry.tail.obj) }
     if (b.name === 'Saturn') {
@@ -178,14 +181,15 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
   const native = new Set(attachments) // the planet and Moon markers; probes attached later are never gated
 
   // Moons A: each moon's path over one period (fading, in its host's pass) and, for the Galilean moons, a glow marker; shown only while `moonsFor` is the host.
-  const sats = (world.satellites ?? []).map((s) => {
+  const mkSat = (s: NonNullable<typeof world.satellites>[number]) => {
     const k = AU_KM / rKm(s.host), scene = passes.get(s.host)!.scene
-    const pts = s.track.map((v) => mul(v, k)), line = stripLoop(pts, dim(s.color), RING_ALPHA), tail = createTail(pts, s.color, 'Jupiter')
+    const pts = s.track.map((v) => mul(v, k)), line = stripLoop(pts, dim(s.color), RING_ALPHA, arcsFrom(pts, 0)), tail = createTail(pts, s.color, 'Jupiter')
     const marker = s.name === 'Moon' ? null : pointMarker(s.color, markerPx)
     scene.add(line.obj, tail.obj)
     if (marker) scene.add(marker)
     return { name: s.name, host: s.host as BodyName, off: mul(s.offset, k), line, tail, marker }
-  })
+  }
+  const sats = (world.satellites ?? []).map(mkSat)
   const lastOwn: string[] = []; const lastMoons: string[] = [] // DEV read-outs of the last pass
   let moonsFor: string | null = null
 
@@ -206,11 +210,14 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity and its own tail is hidden. */
     setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
     sats,
+    /** A16 (C3): a moon read later (the moons chunk) joins the host's pass. */
+    addSat(s: Parameters<typeof mkSat>[0]) { sats.push(mkSat(s)) },
     /** DEV (the orbit gate): the planet whose own pass drew its orbit line last, and the moon lines drawn. */
     drawn: () => ({ own: [...lastOwn], moons: [...lastMoons] }),
     /** The focused planet's own tail (the gate reads its level). */
     ownTail: (n: string) => passes.get(n as BodyName)?.tail,
     ownLine: (n: string) => passes.get(n as BodyName)?.line,
+    satLine: (n: string) => sats.find((q) => q.name === n)?.line,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
       for (const a of attachments) {
@@ -267,10 +274,10 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         const ratio = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
         if (e.line && layers.orbits) lastOwn.push(id)
-        if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) { const st = isInner(id) ? settings.inner : settings.outer; e.line.style(st.thick, st.bright, ratio, dev); e.line.write(cam, f, camera.near * 1.01) } }
+        if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) { const st = isInner(id) ? settings.inner : settings.outer; e.line.style(st.thick, st.bright, ratio, dev); e.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, LINE_FADE_K * Math.max(1e-3, len(cam))) } }
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         if (e.tail) { const ti = layers.tails?.[id]; e.tail.update(cam, f, scr, layers.orbits && !!ti, dev, ratio, ti?.fade, ti?.r) }
-        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { lastMoons.push(s.name as string); const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio) }
+        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { lastMoons.push(s.name as string); const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, SAT_FADE_K * Math.max(1e-3, len(sub(cam, s.off)))) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }
