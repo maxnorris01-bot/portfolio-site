@@ -22,6 +22,16 @@ const ROWS: Record<string, Row> = {
   Titania: [...U, 77.74, -41.3514316, null] as unknown as Row, Oberon: [...U, 6.77, -26.7394932, null] as unknown as Row,
   Triton: [299.36, 0, 41.17, 0, 296.53, -61.2572637, null, TRITON], Proteus: [299.27, 0, 42.91, 0, 93.38, 320.7654228, [218, 208, 201]],
 }
+/** A17b U3: the global maps (public/textures/moons/<name>.jpg, equirectangular, north up), each with the east longitude of its left edge, east running to the right (measured against IAU Gazetteer features: docs/satpov-v2-a17.md).
+ *  A moon not listed has no map (Hyperion, Phoebe and Proteus: a plain grey globe, indicative only). Loaded the first time the moon's globe is drawn (focused or flown to), never at first load; a failed load keeps the plain shaded globe. */
+const LEFT: Record<string, number> = {
+  Mimas: 0, Enceladus: 0, Tethys: 0, Dione: 0, Rhea: 0, Iapetus: 0, Titan: 0, Io: -180, Europa: -180, Ganymede: -180, Callisto: -180, Phobos: -175, Deimos: -180,
+  Ariel: -180, Umbriel: -180, Titania: -180, Oberon: -180, Miranda: -180, Triton: -180,
+}
+/** The mild reddish tint of Phobos' and Deimos' greyscale maps: a constant multiplier on the map (r, g, b); the owner's to adjust. Not measured colour. */
+const REDDISH = [1.0, 0.86, 0.74]
+/** The grey of the three moons with no map. */
+const PLAIN: Record<string, number> = { Hyperion: 0x808080, Phoebe: 0x484848, Proteus: 0x484848 }
 const cr = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const nm = (a: Vec3): Vec3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
 const EPS = 23.4392911 * D, CE = Math.cos(EPS), SE = Math.sin(EPS)
@@ -50,6 +60,8 @@ export type Deps = {
   satsAt?(ms: number): Satellite[]
   /** look.ts's smooth-terminator patch (passed in: importing it here, or three's WebGL module, would split the shared chunks). */
   soft(m: THREE.MeshLambertMaterial): void
+  /** A map arrived: draw a frame. */
+  redraw?(): void
 }
 export function createMoonGlobes(d: Deps) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 1e-4, 1e3), light = new THREE.DirectionalLight(0xffffff, 2.75)
@@ -70,8 +82,14 @@ export function createMoonGlobes(d: Deps) {
   function globe(n: string, s: Satellite) {
     let m = globes.get(n)
     if (!m) {
-      const mat = new THREE.MeshLambertMaterial({ color: s.color })
+      const mat = new THREE.MeshLambertMaterial({ color: PLAIN[n] ?? s.color })
       d.soft(mat)
+      if (LEFT[n] !== undefined) {
+        new THREE.TextureLoader().load(`/textures/moons/${n.toLowerCase()}.jpg`, (t) => {
+          t.wrapS = THREE.RepeatWrapping; t.offset.x = -(0.5 + LEFT[n] / 360); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+          mat.map = t; mat.color.setRGB(...((n === 'Phobos' || n === 'Deimos' ? REDDISH : [1, 1, 1]) as [number, number, number])); mat.needsUpdate = true; d.redraw?.()
+        }, undefined, () => {})
+      }
       m = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), mat)
       const ax = ROWS[n]?.[6]
       if (ax) m.scale.set(ax[0] / s.radiusKm, ax[2] / s.radiusKm, ax[1] / s.radiusKm) // local X the prime meridian (a), Y the pole (c), Z = X cross Y (minus b's axis)
@@ -108,8 +126,8 @@ export function createMoonGlobes(d: Deps) {
       return true
     },
     /** DEV (the gates): the orientation basis at the clock and the globe's scale. */
-    info: (n: string) => ({ basis: basisOf(n, clock), scale: globes.get(n)?.scale.toArray() ?? null }),
-    dispose() { scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.() }) },
+    info: (n: string) => { const m = globes.get(n), t = (m?.material as THREE.MeshLambertMaterial | undefined) ?? null; return { basis: basisOf(n, clock), scale: m?.scale.toArray() ?? null, map: t?.map ? [t.map.offset.x, t.map.repeat.x] : null, color: t ? t.color.toArray() : null } },
+    dispose() { scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.MeshLambertMaterial | undefined)?.map?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.() }) },
   }
 }
 export type MoonGlobes = ReturnType<typeof createMoonGlobes>

@@ -12,7 +12,6 @@ import { softLambert } from './look'
 import { createLabels } from './labels'
 import { onSettings, settings } from './settings'
 
-const PICK_PX = 12
 const TAP_PX = 6
 
 /** Mount into `host` with a renderer the caller owns (the caller disposes it after `dispose()`). */
@@ -77,7 +76,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   void import('./moons').then((m) => { moonMod = m })
   // A17: the moon globes (their own lazy chunk), fetched when a moon is first flown to.
   let mg: import('./moonglobe').MoonGlobes | null = null, mgP: Promise<unknown> | null = null
-  const loadMg = () => (mgP ??= import('./moonglobe').then((g) => { mg = g.createMoonGlobes({ renderer, world, time, sats, soft: softLambert, ...(import.meta.env.DEV ? { offsetAt: moonMod!.offsetAt, satsAt: (ms: number) => computeSatellites(new Date(ms), world.planets) } : {}) }); syncUi(); request() }))
+  const loadMg = () => (mgP ??= import('./moonglobe').then((g) => { mg = g.createMoonGlobes({ renderer, world, time, sats, soft: softLambert, redraw: request, ...(import.meta.env.DEV ? { offsetAt: moonMod!.offsetAt, satsAt: (ms: number) => computeSatellites(new Date(ms), world.planets) } : {}) }); syncUi(); request() }))
   // A16 (C3): the moons of Mars, Saturn, Uranus and Neptune come from the pipeline's MOON files (the moons chunk), read when that planet is the focus or the flight's destination.
   const moonsRead = new Map<string, Promise<void>>(), moonHosts = () => ['Earth', 'Jupiter', ...(moonMod?.HOSTS ?? [])]
   const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), ...sats.map((s) => ({ name: s.name as string, pos: s.pos }))]
@@ -211,6 +210,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     view.setFov(60 - 20 * k * k * (3 - 2 * k))
     const lk = flight?.plan ? lockAt(flight.plan, Math.max(0, now() - flight.t0)) : null // A13: [phase, progress]: the travel's progress feeds the marker growth, the hold's the targeting pulse (craft chunk)
     craft?.draw(pose, w, h, focusedBody(), flight ? { from: flight.from.target, to: flight.to.target, label: flight.label ?? '', p: lk ? (lk[0] === 2 ? lk[1] : 0) : Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), hold: lk && lk[0] === 1 ? lk[1] : -1, body: flight.body, calm: !!flight.calm, fromR: len(flight.from.pos), toR: len(flight.to.pos) } : null)
+    moonMod?.lock(view.bodies?.sats, focusedBody(), lk, !!flight?.calm) // A17b U1: a moon's marker pulses in the lock and grows on the way in
     if (near && dE < 100) { if (!linesOff) { view.setLayers({ orbits: false }); linesOff = true } } else if (linesOff) { view.setLayers({ orbits: true }); linesOff = false }
     if (earth?.shown) {
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
@@ -224,10 +224,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       if (more) request()
       return
     }
-    // Moons A: moons show while their host is the focus, and in flight within 50 radii of it.
-    moonsOn = focus ? satHost.get(focus.body) ?? focus.body : null
-    if (!moonsOn && flight) for (const hn of moonHosts()) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
-    if (!moonsOn || !moonHosts().includes(moonsOn)) moonsOn = null
+    moonsOn = moonMod?.on(focus, flight, satHost, moonHosts(), (h) => len(sub(pose.pos, centre(h))) / rAU(h)) ?? null // Moons A: moons show while their host is the focus, and in flight within 50 radii of it or to one of them
     const fbm = focusedBody()
     if (fbm && !moonsRead.has(moonMod?.HOST_OF[fbm] ?? fbm)) void readHost(fbm)?.then(request)
     view.bodies?.setMoonsFor(moonsOn)
@@ -354,12 +351,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   ro?.observe(host)
   resize()
 
-  const pick = (x: number, y: number) => {
-    const pose = currentPose() // Moons A: in a focus the moons are picked where they are drawn
-    let best: (typeof targets)[number] | null = null, bd = PICK_PX
-    for (const t of targets) { if (satHost.has(t.name) && satHost.get(t.name) !== moonsOn) continue; const p = project(pose, t.pos, w, h); if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t } } }
-    return best
-  }
+  const pick = (x: number, y: number, touch = false) => { const pose = currentPose(); return moonMod?.pick(targets, (t) => project(pose, t.pos, w, h), satHost, moonsOn, x, y, touch, settings.markerOuter, host) ?? null } // A17b U2: the moons' larger hit areas (the moons chunk)
   const local = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const }
 
   // Pointers: one drags (turn, or pan with shift or the right button), two pinch (zoom) and move together (pan).
@@ -434,7 +426,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     pointers.delete(e.pointerId)
     if (p && down && down.moved < TAP_PX) {
       // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
-      const t = craft?.tap(p.x, p.y, p.type) ? null : pick(p.x, p.y)
+      const t = craft?.tap(p.x, p.y, p.type) ? null : pick(p.x, p.y, p.type !== 'mouse')
       if (p.type !== 'mouse') labelFor = t
       if (t) nav?.select(t.name) // C1 (N1): a click selects (its info panel opens); only Navigate here flies
       request()

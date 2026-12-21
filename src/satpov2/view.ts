@@ -34,7 +34,7 @@ function marker(color: number, px: number) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
   const c = new THREE.Color(color)
   const m = new THREE.ShaderMaterial({
-    uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
+    uniforms: { uSize: { value: px }, uDim: { value: 0 }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
     transparent: true,
     depthWrite: false,
     vertexShader: MARKER_VERTEX,

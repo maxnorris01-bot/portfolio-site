@@ -64,7 +64,7 @@ export function pointMarker(color: number, px: number) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
   const c = new THREE.Color(color)
   const m = new THREE.ShaderMaterial({
-    uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
+    uniforms: { uSize: { value: px }, uDim: { value: 0 }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
     transparent: true,
     depthWrite: false,
     vertexShader: MARKER_VERTEX,
@@ -203,7 +203,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** Per frame: each marker's size from the settings (planets and the Moon by inner or outer, the Galilean moons outer). */
     applyMarkers() {
       for (const a of attachments) for (const p of a.copies.values()) (p.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * (isInner(a.body) ? settings.markerInner : settings.markerOuter)
-      for (const s of sats) if (s.marker) (s.marker.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * settings.markerOuter
+      for (const s of sats) if (s.marker) (s.marker.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * settings.markerOuter * (s.marker.userData.k ?? 1)
     },
     /** The host whose moons are shown (null: none). */
     setMoonsFor(host: string | null) { moonsFor = host },

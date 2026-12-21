@@ -14,7 +14,17 @@ const COLOR: Record<string, number> = { Mars: 0xb59c86, Saturn: 0xd8cfae, Uranus
 export const HOSTS = Object.keys(GM)
 /** A17: the host of each table moon (so a flight to a moon can read its host's table first), and the moons whose shape is drawn as a triaxial ellipsoid, and those with a global map. */
 export const HOST_OF: Record<string, string> = { Phobos: 'Mars', Deimos: 'Mars', Mimas: 'Saturn', Enceladus: 'Saturn', Tethys: 'Saturn', Dione: 'Saturn', Rhea: 'Saturn', Titan: 'Saturn', Hyperion: 'Saturn', Iapetus: 'Saturn', Phoebe: 'Saturn', Miranda: 'Uranus', Ariel: 'Uranus', Umbriel: 'Uranus', Titania: 'Uranus', Oberon: 'Uranus', Triton: 'Neptune', Proteus: 'Neptune' }
-export const TEX: string[] = [] // the moons with a global map (T4)
+/** A17b U3: the info box's imagery row of every moon that has one (the credits record, docs/imagery-credits.md, has the sources). */
+const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA/JPL-Caltech/SSI/LPI', JPL = 'Caltech/JPL/USGS', NONE = 'No global imagery. Colour indicative.'
+const grey = (src: string, credit: string, partial = false) => `Global map: ${src}, ${credit}. Greyscale map.${partial ? ' Partial coverage.' : ''}`
+const U = grey('Voyager 2', JPL, true), VIK = `Global map: Viking, ${JPL}. Greyscale map with an indicative reddish tint; not measured colour.`
+const IMG: Record<string, string> = {
+  Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS, Hyperion: NONE, Phoebe: NONE, Proteus: NONE, Phobos: VIK, Deimos: VIK,
+  Titan: grey('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors'),
+  Io: 'Global map: Voyager with Galileo false-colour mosaic (violet, green, near-infrared), NASA/JPL-Caltech/USGS. Enhanced colour.',
+  Europa: grey('Voyager and Galileo', JPL), Ganymede: grey('Voyager and Galileo', JPL), Callisto: grey('Voyager and Galileo', JPL),
+  Ariel: U, Umbriel: U, Titania: U, Oberon: U, Miranda: U, Triton: `Global map: Voyager 2, ${JPL}. Partial coverage; colour approximate.`,
+}
 export const SIMPLE = ['Phobos', 'Deimos', 'Hyperion', 'Proteus', 'Phoebe', 'Mimas']
 /** The tables read so far, kept so a moon's place can be asked at any time (the landed view follows it). */
 const TBL = new Map<string, { tb: MoonTable; names: string[] }>()
@@ -77,9 +87,50 @@ const fmt = (v: number, d = 0) => v.toLocaleString('en-US', { maximumFractionDig
 /** The info box lines of a moon (the Moon and the Galilean moons too): parent, mean radius, distance from the parent, period. */
 export function facts(sats: Satellite[], n: string): [string, string][] | null {
   const s = sats.find((q) => q.name === n)
-  return s ? [['Orbits', s.host], ['Mean radius', `${fmt(s.radiusKm, 1)} km`], [`Distance from ${s.host}`, `${fmt(Math.hypot(...s.offset) * AU_KM)} km`], ['Orbital period', `${fmt(s.days ?? PERIOD[n], 2)} days`], ['Orbit line shown', s.days != null ? 'A two-body ellipse through the table position' : 'The path over one period, from the ephemeris'], ...(n === 'Moon' ? [] : [['Shape', SIMPLE.includes(n) ? 'Simplified shape' : 'Sphere of the mean radius'], ...(n === 'Hyperion' ? [['Orientation', 'Orientation not modelled']] : []), ...(TEX.includes(n) ? [] : [['Imagery', 'No global imagery']])] as [string, string][])] : null
+  return s ? [['Orbits', s.host], ['Mean radius', `${fmt(s.radiusKm, 1)} km`], [`Distance from ${s.host}`, `${fmt(Math.hypot(...s.offset) * AU_KM)} km`], ['Orbital period', `${fmt(s.days ?? PERIOD[n], 2)} days`], ['Orbit line shown', s.days != null ? 'A two-body ellipse through the table position' : 'The path over one period, from the ephemeris'], ...(n === 'Moon' ? [] : [['Shape', SIMPLE.includes(n) ? 'Simplified shape' : 'Sphere of the mean radius'], ...(n === 'Hyperion' ? [['Orientation', 'Orientation not modelled']] : []), ['Imagery', IMG[n] ?? 'No global imagery']] as [string, string][])] : null
 }
 /** Read the host's moons and add them to the viewer's lists (satellites, targets, hosts) and, through the callbacks, the scene and the names. */
 export async function read(host: string, ms: number, hostPos: Vec3, sats: Satellite[], targets: { name: string; pos: Vec3 }[], hosts: Map<string, string>, add: (s: Satellite) => void, label: (t: { name: string; pos: Vec3 }) => void): Promise<void> {
   try { for (const s of await loadMoons(host, ms, hostPos)) { const t = { name: s.name, pos: s.pos }; sats.push(s); targets.push(t); hosts.set(s.name, host); add(s); label(t) } } catch { /* the moons stay absent */ }
+}
+
+/** A17b U1: the lock on a moon (A13: craft.ts's pulse and growth). While the flight's target is a moon its marker pulses with the hold (opacity eased 100% to 45%, three times: `uDim` is the share taken off) and is drawn at half size, growing to full over the last 30% of the travel
+ *  (`userData.k`, read by bodies.ts's applyMarkers); none under reduced motion. `lk` is camera.ts's lockAt: [phase (1 the hold, 2 the travel), progress]. */
+export function lock(sats: { name: string; marker: unknown }[] | undefined, n: string | undefined, lk: number[] | null, calm: boolean) {
+  for (const s of sats ?? []) {
+    const m = s.marker as { userData: { k?: number }; material: { uniforms: { uDim: { value: number } } } } | null
+    if (!m) continue
+    const on = s.name === n && !!lk && !calm, g = on ? Math.min(1, Math.max(0, ((lk![0] === 2 ? lk![1] : 0) - 0.7) / 0.3)) : 1
+    m.material.uniforms.uDim.value = on && lk![0] === 1 ? 0.55 * (0.5 - 0.5 * Math.cos(6 * Math.PI * lk![1])) : 0
+    m.userData.k = on ? 0.5 + 0.5 * g * g * (3 - 2 * g) : 1
+  }
+}
+
+/**
+ * A17b U2: the target under a click or tap. A moon is hit within its marker radius (9 css px times the marker scale setting) plus 14 css px (a touch: at least 22 px), or on its name's text box; a planet or the Sun within 12 px as before.
+ * Where areas overlap the nearest marker centre wins. `at` projects a target to css px (null: behind the camera); the names are the DOM labels of `host`.
+ */
+export function pick<T extends { name: string }>(ts: T[], at: (t: T) => number[] | null, hosts: Map<string, string>, on: string | null, x: number, y: number, touch: boolean, scale: number, host: HTMLElement): T | null {
+  const o = host.getBoundingClientRect(), box = new Map<string, DOMRect>()
+  for (const e of host.querySelectorAll<HTMLElement>('.sp2-pname:not([hidden])')) box.set(e.textContent ?? '', e.getBoundingClientRect())
+  let best: T | null = null, bd = 1e9
+  for (const t of ts) {
+    const m = hosts.has(t.name)
+    if (m && hosts.get(t.name) !== on) continue
+    const p = at(t)
+    if (!p) continue
+    const d = Math.hypot(p[0] - x, p[1] - y), b = m ? box.get(t.name) : undefined
+    if (d < bd && (m ? d <= Math.max(9 * scale + 14, touch ? 22 : 0) || (!!b && x >= b.left - o.left && x <= b.right - o.left && y >= b.top - o.top && y <= b.bottom - o.top) : d < 12)) { bd = d; best = t }
+  }
+  return best
+}
+
+/**
+ * Moons A, A17b: the host whose moons show: the focus's (a moon's host, or the planet itself); in a flight, the host of the moon it flies to (a table moon or a Galilean one, so the marker and name that pulse in the lock are there
+ * from the start; the Moon's own flights are as before), else a host the camera is within 50 radii of. `hs` are the hosts that have moons; `rel(h)` is the camera's distance from h in its radii.
+ */
+export function on(focus: { body: string } | null, flight: { kind: string; body?: string } | null, hosts: Map<string, string>, hs: string[], rel: (h: string) => number): string | null {
+  let o: string | null = focus ? hosts.get(focus.body) ?? focus.body : null
+  if (!o && flight) { const b = flight.kind !== 'out' && flight.body ? hosts.get(flight.body) : undefined; o = b && b !== 'Earth' ? b : hs.find((h) => rel(h) <= 50) ?? null }
+  return o && hs.includes(o) ? o : null
 }
