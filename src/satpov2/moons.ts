@@ -12,6 +12,13 @@ const GM: Record<string, number> = { Mars: 42828.37, Saturn: 37931207.8, Uranus:
 const R: Record<string, number> = { Phobos: 11.08, Deimos: 6.2, Mimas: 198.2, Enceladus: 252.1, Tethys: 531.1, Dione: 561.4, Rhea: 763.5, Titan: 2574.76, Hyperion: 135, Iapetus: 734.3, Phoebe: 106.5, Miranda: 235.8, Ariel: 578.9, Umbriel: 584.7, Titania: 788.9, Oberon: 761.4, Triton: 1352.6, Proteus: 208 }
 const COLOR: Record<string, number> = { Mars: 0xb59c86, Saturn: 0xd8cfae, Uranus: 0xa8c8d0, Neptune: 0x9eb0d8 }
 export const HOSTS = Object.keys(GM)
+/** A17: the host of each table moon (so a flight to a moon can read its host's table first), and the moons whose shape is drawn as a triaxial ellipsoid, and those with a global map. */
+export const HOST_OF: Record<string, string> = { Phobos: 'Mars', Deimos: 'Mars', Mimas: 'Saturn', Enceladus: 'Saturn', Tethys: 'Saturn', Dione: 'Saturn', Rhea: 'Saturn', Titan: 'Saturn', Hyperion: 'Saturn', Iapetus: 'Saturn', Phoebe: 'Saturn', Miranda: 'Uranus', Ariel: 'Uranus', Umbriel: 'Uranus', Titania: 'Uranus', Oberon: 'Uranus', Triton: 'Neptune', Proteus: 'Neptune' }
+export const TEX: string[] = [] // the moons with a global map (T4)
+export const SIMPLE = ['Phobos', 'Deimos', 'Hyperion', 'Proteus', 'Phoebe', 'Mimas']
+/** The tables read so far, kept so a moon's place can be asked at any time (the landed view follows it). */
+const TBL = new Map<string, { tb: MoonTable; names: string[] }>()
+
 /** Orbital period (days) of a moon from its position (km) and speed (km/s) about a body of GM: the osculating one. */
 const days = (r: number, v: number, gm: number) => (2 * Math.PI * Math.sqrt((1 / (2 / r - (v * v) / gm)) ** 3 / gm)) / 86400
 
@@ -43,6 +50,7 @@ export async function loadMoons(host: string, ms: number, hostPos: Vec3): Promis
   if (!pa) return []
   const tb = parse(await (await fetch(BASE + pa.file)).arrayBuffer()), out: (Satellite & { days: number; kmFromHost: number })[] = []
   if (!tb) return []
+  TBL.set(host, { tb, names: pa.moons.map((q) => q.name) })
   pa.moons.forEach((mo, m) => {
     const h = at(tb, m, ms)
     if (!h) return
@@ -59,12 +67,17 @@ export async function loadMoons(host: string, ms: number, hostPos: Vec3): Promis
   return out
 }
 
+/** A17: a table moon's offset from its host (AU, v2 axes) at `ms`, null when the table is not read or does not cover that time. */
+export function offsetAt(name: string, ms: number): Vec3 | null {
+  const e = TBL.get(HOST_OF[name]), m = e ? e.names.indexOf(name) : -1, h = e && m >= 0 ? at(e.tb, m, ms) : null
+  return h ? ax(h.p) : null
+}
 const PERIOD: Record<string, number> = { Moon: 27.321661, Io: 1.769138, Europa: 3.551181, Ganymede: 7.154553, Callisto: 16.689018 } // the Moon and the Galilean moons (the viewer's own table, world.ts)
 const fmt = (v: number, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d })
 /** The info box lines of a moon (the Moon and the Galilean moons too): parent, mean radius, distance from the parent, period. */
 export function facts(sats: Satellite[], n: string): [string, string][] | null {
   const s = sats.find((q) => q.name === n)
-  return s ? [['Orbits', s.host], ['Mean radius', `${fmt(s.radiusKm, 1)} km`], [`Distance from ${s.host}`, `${fmt(Math.hypot(...s.offset) * AU_KM)} km`], ['Orbital period', `${fmt(s.days ?? PERIOD[n], 2)} days`], ['Orbit line shown', s.days != null ? 'A two-body ellipse through the table position' : 'The path over one period, from the ephemeris']] : null
+  return s ? [['Orbits', s.host], ['Mean radius', `${fmt(s.radiusKm, 1)} km`], [`Distance from ${s.host}`, `${fmt(Math.hypot(...s.offset) * AU_KM)} km`], ['Orbital period', `${fmt(s.days ?? PERIOD[n], 2)} days`], ['Orbit line shown', s.days != null ? 'A two-body ellipse through the table position' : 'The path over one period, from the ephemeris'], ...(n === 'Moon' ? [] : [['Shape', SIMPLE.includes(n) ? 'Simplified shape' : 'Sphere of the mean radius'], ...(n === 'Hyperion' ? [['Orientation', 'Orientation not modelled']] : []), ...(TEX.includes(n) ? [] : [['Imagery', 'No global imagery']])] as [string, string][])] : null
 }
 /** Read the host's moons and add them to the viewer's lists (satellites, targets, hosts) and, through the callbacks, the scene and the names. */
 export async function read(host: string, ms: number, hostPos: Vec3, sats: Satellite[], targets: { name: string; pos: Vec3 }[], hosts: Map<string, string>, add: (s: Satellite) => void, label: (t: { name: string; pos: Vec3 }) => void): Promise<void> {
