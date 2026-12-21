@@ -103,7 +103,7 @@ try {
   // first-load requests against the control tree's: saved by a --old run (/tmp/a17/first-load-old.json) and compared on the next run
   const { writeFileSync, existsSync } = await import('node:fs')
   const fileName = OLD ? '/tmp/a17/first-load-old.json' : '/tmp/a17/first-load-new.json'
-  writeFileSync(fileName, JSON.stringify(fileSet.filter((u) => !/\/src\/satpov2\/moonglobe/.test(u)).map((u) => u.replace(/^\/@fs.*\/node_modules\//, '')).sort()))
+  writeFileSync(fileName, JSON.stringify(fileSet.filter((u) => !/\/src\/satpov2\/moonglobe/.test(u)).map((u) => (/\/@fs\/|\/node_modules\//.test(u) ? u.split('/').pop().replace(/-[A-Za-z0-9_]{8}\.js$/, '.js') : u)).sort()))
   if (existsSync('/tmp/a17/first-load-old.json') && existsSync('/tmp/a17/first-load-new.json') && !OLD) {
     const a = JSON.parse(readFileSync('/tmp/a17/first-load-old.json', 'utf8')), b = JSON.parse(readFileSync('/tmp/a17/first-load-new.json', 'utf8')), onlyNew = b.filter((u) => !a.includes(u)), onlyOld = a.filter((u) => !b.includes(u))
     check(`first-load requests equal the control's (new only: ${onlyNew.join(', ') || 'none'}; control only: ${onlyOld.join(', ') || 'none'})`, onlyNew.length === 0 && onlyOld.length === 0)
@@ -113,7 +113,7 @@ try {
 } finally { await browser.close(); await s.close() }
 // the chunk record, from a production build (env unset, as the live site)
 if (!OLD && !NOBUILD) {
-  execSync('npx vite build --outDir /tmp/a17/dist --emptyOutDir', { cwd: root, stdio: 'ignore', env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('VITE_'))) })
+  execSync('npx vite build --outDir /tmp/a17/dist --emptyOutDir', { cwd: root, stdio: 'ignore', env: { PATH: process.env.PATH, HOME: process.env.HOME } }) // a clean environment: the gate's own VITE_ and NODE_ settings must not reach the build
   const A = '/tmp/a17/dist/assets', size = (re) => { const f = readdirSync(A).find((x) => re.test(x)); return f ? statSync(`${A}/${f}`).size : -1 }
   const rec = { main: size(/^index-.*\.js$/), v2: size(/^SatpovV2Page-.*\.js$/), moonglobe: size(/^moonglobe-.*\.js$/), moons: size(/^moons-.*\.js$/), craft: size(/^craft-.*\.js$/), shells: size(/^shells-[^sw].*\.js$/), sphere: size(/^shells-sphere-.*\.js$/), wire: size(/^shells-wire-.*\.js$/) }
   console.log('chunk record (bytes):', JSON.stringify(rec))
