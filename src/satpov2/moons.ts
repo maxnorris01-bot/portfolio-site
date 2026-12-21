@@ -9,7 +9,7 @@ type Ent = { name: string; id: number; index: number }
 type Parent = { parent: string; file: string; count: number; step_s: number; start: string; coverage_end: string; moons: Ent[] }
 /** Mean radius (km) and GM of the planet (km^3/s^2), for the info box and the osculating orbit line. */
 const GM: Record<string, number> = { Mars: 42828.37, Saturn: 37931207.8, Uranus: 5793951.3, Neptune: 6835099.5 }
-const R: Record<string, number> = { Phobos: 11.08, Deimos: 6.2, Mimas: 198.2, Enceladus: 252.1, Tethys: 531.1, Dione: 561.4, Rhea: 763.8, Titan: 2574.7, Hyperion: 135, Iapetus: 734.5, Phoebe: 106.5, Miranda: 235.8, Ariel: 578.9, Umbriel: 584.7, Titania: 788.9, Oberon: 761.4, Triton: 1353.4, Proteus: 210 }
+const R: Record<string, number> = { Phobos: 11.08, Deimos: 6.2, Mimas: 198.2, Enceladus: 252.1, Tethys: 531.1, Dione: 561.4, Rhea: 763.5, Titan: 2574.76, Hyperion: 135, Iapetus: 734.3, Phoebe: 106.5, Miranda: 235.8, Ariel: 578.9, Umbriel: 584.7, Titania: 788.9, Oberon: 761.4, Triton: 1352.6, Proteus: 208 }
 const COLOR: Record<string, number> = { Mars: 0xb59c86, Saturn: 0xd8cfae, Uranus: 0xa8c8d0, Neptune: 0x9eb0d8 }
 export const HOSTS = Object.keys(GM)
 /** Orbital period (days) of a moon from its position (km) and speed (km/s) about a body of GM: the osculating one. */
@@ -64,7 +64,7 @@ const fmt = (v: number, d = 0) => v.toLocaleString('en-US', { maximumFractionDig
 /** The info box lines of a moon (the Moon and the Galilean moons too): parent, mean radius, distance from the parent, period. */
 export function facts(sats: Satellite[], n: string): [string, string][] | null {
   const s = sats.find((q) => q.name === n)
-  return s ? [['Orbits', s.host], ['Mean radius', `${fmt(s.radiusKm, 1)} km`], [`Distance from ${s.host}`, `${fmt(Math.hypot(...s.offset) * AU_KM)} km`], ['Orbital period', `${fmt(s.days ?? PERIOD[n], 2)} days`]] : null
+  return s ? [['Orbits', s.host], ['Mean radius', `${fmt(s.radiusKm, 1)} km`], [`Distance from ${s.host}`, `${fmt(Math.hypot(...s.offset) * AU_KM)} km`], ['Orbital period', `${fmt(s.days ?? PERIOD[n], 2)} days`], ['Orbit line shown', s.days != null ? 'A two-body ellipse through the table position' : 'The path over one period, from the ephemeris']] : null
 }
 /** Read the host's moons and add them to the viewer's lists (satellites, targets, hosts) and, through the callbacks, the scene and the names. */
 export async function read(host: string, ms: number, hostPos: Vec3, sats: Satellite[], targets: { name: string; pos: Vec3 }[], hosts: Map<string, string>, add: (s: Satellite) => void, label: (t: { name: string; pos: Vec3 }) => void): Promise<void> {
