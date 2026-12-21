@@ -16,14 +16,16 @@ export const HOSTS = Object.keys(GM)
 export const HOST_OF: Record<string, string> = { Phobos: 'Mars', Deimos: 'Mars', Mimas: 'Saturn', Enceladus: 'Saturn', Tethys: 'Saturn', Dione: 'Saturn', Rhea: 'Saturn', Titan: 'Saturn', Hyperion: 'Saturn', Iapetus: 'Saturn', Phoebe: 'Saturn', Miranda: 'Uranus', Ariel: 'Uranus', Umbriel: 'Uranus', Titania: 'Uranus', Oberon: 'Uranus', Triton: 'Neptune', Proteus: 'Neptune' }
 /** A17b U3: the info box's imagery row of every moon that has one (the credits record, docs/imagery-credits.md, has the sources). */
 const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA/JPL-Caltech/SSI/LPI', JPL = 'Caltech/JPL/USGS', NONE = 'No global imagery. Colour indicative.'
-const grey = (src: string, credit: string, partial = false) => `Global map: ${src}, ${credit}. Greyscale map.${partial ? ' Partial coverage.' : ''}`
-const U = grey('Voyager 2', JPL, true), VIK = `Global map: Viking, ${JPL}. Greyscale map with an indicative reddish tint; not measured colour.`
+const FILL = ' Partial coverage: unmapped areas shown as a plain average tone.' // A17c: the maps whose voids the build filled (scripts/moon-maps/build.mjs)
+const coloured = (src: string, credit: string, basis: string, fill = false) => `Global map: ${src}, ${credit}. Greyscale map with indicative colour (${basis}); not measured colour.${fill ? FILL : ''}`
+const URA = 'grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)', U = coloured('Voyager 2', JPL, URA, true), VIK = `Global map: Viking, ${JPL}. Greyscale map with an indicative reddish tint; not measured colour.`
+const GAL = (basis: string, fill = false) => coloured('Voyager and Galileo', JPL, basis, fill)
 const IMG: Record<string, string> = {
-  Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS, Hyperion: NONE, Phoebe: NONE, Proteus: NONE, Phobos: VIK, Deimos: VIK,
-  Titan: grey('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors'),
+  Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS + FILL, Hyperion: NONE, Phoebe: NONE, Proteus: NONE, Phobos: VIK, Deimos: VIK + FILL,
+  Titan: coloured('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors', 'orange from the atmospheric haze; surface map (infrared, seen through the haze) shown faintly'),
   Io: 'Global map: Voyager with Galileo false-colour mosaic (violet, green, near-infrared), NASA/JPL-Caltech/USGS. Enhanced colour.',
-  Europa: grey('Voyager and Galileo', JPL), Ganymede: grey('Voyager and Galileo', JPL), Callisto: grey('Voyager and Galileo', JPL),
-  Ariel: U, Umbriel: U, Titania: U, Oberon: U, Miranda: U, Triton: `Global map: Voyager 2, ${JPL}. Partial coverage; colour approximate.`,
+  Europa: GAL('blue-white water ice, reddish-brown where non-ice material is concentrated'), Ganymede: GAL('brownish-grey rock and ice mixture'), Callisto: GAL('dark ice-poor material with brighter ice; hue assumed', true),
+  Ariel: U, Umbriel: U, Titania: U, Oberon: U, Miranda: U, Triton: `Global map: Voyager 2, ${JPL}. Partial coverage; colour approximate.${FILL}`,
 }
 export const SIMPLE = ['Phobos', 'Deimos', 'Hyperion', 'Proteus', 'Phoebe', 'Mimas']
 /** The tables read so far, kept so a moon's place can be asked at any time (the landed view follows it). */

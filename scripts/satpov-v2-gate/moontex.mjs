@@ -103,10 +103,14 @@ if (existsSync(SRC)) { const o = { mimas: 'color/PIA18437.jpg', enceladus: 'colo
 const src = execSync(`grep -rn "0\\.86" ${root}/src/satpov2 | grep -c REDDISH || true`).toString().trim(), all = execSync(`grep -rn "0\\.86, 0\\.74" ${root}/src | wc -l`).toString().trim()
 check(`U3 the tint constants appear exactly once (REDDISH lines in src/satpov2: ${src}; '0.74' anywhere in src: ${all})`, src === '1' && all === '1')
 // ---- the rows ----
-const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA/JPL-Caltech/SSI/LPI', G = (s, c, part) => `Global map: ${s}, ${c}. Greyscale map.${part ? ' Partial coverage.' : ''}`, V = 'Global map: Viking, Caltech/JPL/USGS. Greyscale map with an indicative reddish tint; not measured colour.', J = 'Caltech/JPL/USGS', NO = 'No global imagery. Colour indicative.'
-const ROW = { Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS, Hyperion: NO, Phoebe: NO, Proteus: NO, Phobos: V, Deimos: V, Titan: G('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors'),
-  Io: 'Global map: Voyager with Galileo false-colour mosaic (violet, green, near-infrared), NASA/JPL-Caltech/USGS. Enhanced colour.', Europa: G('Voyager and Galileo', J), Ganymede: G('Voyager and Galileo', J), Callisto: G('Voyager and Galileo', J),
-  Ariel: G('Voyager 2', J, true), Umbriel: G('Voyager 2', J, true), Titania: G('Voyager 2', J, true), Oberon: G('Voyager 2', J, true), Miranda: G('Voyager 2', J, true), Triton: `Global map: Voyager 2, ${J}. Partial coverage; colour approximate.` }
+const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA/JPL-Caltech/SSI/LPI', J = 'Caltech/JPL/USGS', NO = 'No global imagery. Colour indicative.', FILL = ' Partial coverage: unmapped areas shown as a plain average tone.'
+const C = (s, c, basis, fill) => `Global map: ${s}, ${c}. Greyscale map with indicative colour (${basis}); not measured colour.${fill ? FILL : ''}`, V = 'Global map: Viking, Caltech/JPL/USGS. Greyscale map with an indicative reddish tint; not measured colour.'
+const UR = 'grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)'
+const ROW = { Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS + FILL, Hyperion: NO, Phoebe: NO, Proteus: NO, Phobos: V, Deimos: V + FILL,
+  Titan: C('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors', 'orange from the atmospheric haze; surface map (infrared, seen through the haze) shown faintly'),
+  Io: 'Global map: Voyager with Galileo false-colour mosaic (violet, green, near-infrared), NASA/JPL-Caltech/USGS. Enhanced colour.',
+  Europa: C('Voyager and Galileo', J, 'blue-white water ice, reddish-brown where non-ice material is concentrated'), Ganymede: C('Voyager and Galileo', J, 'brownish-grey rock and ice mixture'), Callisto: C('Voyager and Galileo', J, 'dark ice-poor material with brighter ice; hue assumed', true),
+  Ariel: C('Voyager 2', J, UR, true), Umbriel: C('Voyager 2', J, UR, true), Titania: C('Voyager 2', J, UR, true), Oberon: C('Voyager 2', J, UR, true), Miranda: C('Voyager 2', J, UR, true), Triton: `Global map: Voyager 2, ${J}. Partial coverage; colour approximate.${FILL}` }
 const ALLM = [...MAPPED, ...PLAIN]
 try {
   const { ctx, p } = await open()
@@ -121,9 +125,9 @@ try {
     await p.keyboard.press('Escape'); await p.evaluate((n) => window.M.focusOn(n), name); await settle(p); await frames(p, 6)
     await p.waitForTimeout(MAPPED.includes(name) ? 700 : 100); await frames(p, 4)
     reqOf[name] = tex().slice(n0)
-    if (['Phobos', 'Deimos', 'Mimas'].includes(name)) {
-      const m = await p.evaluate(() => { const cv = window.M.view.renderer.domElement, { w, h } = window.M.size, t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const g = t.getContext('2d'); g.drawImage(cv, 0, 0); const s = Math.round(h * 0.3), d = g.getImageData(Math.round(cv.width / 2 - s / 2), Math.round(cv.height / 2 - s / 2), s, s).data; let r = 0, gg = 0, b = 0, c = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; c++ } return [r / c, gg / c, b / c] })
-      reqOf[name + '#mean'] = m.map((x) => +x.toFixed(1))
+    if (MAPPED.includes(name)) {
+      await p.evaluate((n) => { window.__n = n }, name); const m = await p.evaluate(() => { const cv = window.M.view.renderer.domElement, { w, h } = window.M.size, t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const g = t.getContext('2d'); g.drawImage(cv, 0, 0); const s = Math.round(h * 0.3), d = g.getImageData(Math.round(cv.width / 2 - s / 2), Math.round(cv.height / 2 - s / 2), s, s).data; let r = 0, gg = 0, b = 0, c = 0; const ls = []; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; c++; ls.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) } ls.sort((a, z) => a - z); const M = window.M, P = M.pose(), sat = M.view.world.satellites.find((q) => q.name === window.__n), pos = M.mgDev().pos(window.__n) ?? sat.pos, u = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l) }, su = u(pos.map((x) => -x)), cu = u(P.pos.map((x, i) => x - pos[i])); return [r / c, gg / c, b / c, ls[Math.floor(ls.length * 0.95)], su[0] * cu[0] + su[1] * cu[1] + su[2] * cu[2]] })
+      reqOf[name + '#mean'] = m.slice(0, 3).map((x) => +x.toFixed(1)); reqOf[name + '#lit'] = [+m[3].toFixed(1), +m[4].toFixed(2)]
     }
     const info = await p.evaluate((n) => window.M.mgDev().info(n), name); reqOf[name + '#info'] = info
   }
@@ -136,10 +140,26 @@ try {
   const col = (n) => reqOf[n + '#info'].color, tint = (c) => near(c[0], 1, 1e-6) && near(c[1], 0.86, 1e-6) && near(c[2], 0.74, 1e-6)
   const white = MAPPED.filter((n) => n !== 'Phobos' && n !== 'Deimos').every((n) => col(n).every((x) => near(x, 1, 1e-6)))
   check(`U3 only Phobos and Deimos carry the tint (1.00, 0.86, 0.74); every other map has an untinted material; Hyperion/Phoebe/Proteus are plain grey (Hyperion ${col('Hyperion').map((x) => x.toFixed(3))}, Phoebe ${col('Phoebe').map((x) => x.toFixed(3))}, Proteus ${col('Proteus').map((x) => x.toFixed(3))})`, tint(col('Phobos')) && tint(col('Deimos')) && white && col('Hyperion')[0] > col('Phoebe')[0] && col('Phoebe')[0] === col('Proteus')[0] && reqOf.Hyperion['#'] === undefined)
-  console.log('rendered mean RGB of the central 30% square at the landing view (lit and shaded parts together):', JSON.stringify({ Phobos: reqOf['Phobos#mean'], Deimos: reqOf['Deimos#mean'], 'Mimas (untinted, for reference)': reqOf['Mimas#mean'] }))
+  console.log('rendered mean RGB of the central 30% square at the landing view (lit and shaded parts together):', JSON.stringify(Object.fromEntries(Object.keys(reqOf).filter((k) => k.endsWith('#mean')).map((k) => [k.replace('#mean', ''), reqOf[k]]))))
   // the longitude mapping on the sphere: a vertex on the equator at east longitude L has u = 0.5 + L/360 (so the map's fraction from its left edge is (L - left)/360)
   const uv = await p.evaluate(async () => { const T = await import('/node_modules/.vite/deps/three.js').catch(() => null); const g = window.M.mgDev().scene.children.find((o) => o.geometry)?.geometry; if (!g) return null; const P = g.attributes.position, U = g.attributes.uv; let worst = 0; for (let i = 0; i < P.count; i++) { if (Math.abs(P.getY(i)) > 1e-6) continue; const lon = (Math.atan2(-P.getZ(i), P.getX(i)) * 180) / Math.PI, d = (((U.getX(i) - 0.5) * 360 - lon) % 360 + 540) % 360 - 180; worst = Math.max(worst, Math.abs(d)) } return { worst, T: !!T } })
   check(`U3 on the globe, east longitude lambda (local +X the prime meridian, east towards -Z) has u = 0.5 + lambda/360 (worst equator vertex ${uv ? uv.worst.toFixed(4) : 'n/a'} degrees)`, !!uv && uv.worst < 0.01)
+  // voids in the shipped files: the largest connected region of near-black pixels (all channels <= 8), and flat light grey in Deimos and Callisto
+  const voids = {}
+  for (const m of MAPPED) {
+    voids[m] = await p.evaluate(async (u) => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const W = c.width, H = c.height, d = g.getImageData(0, 0, W, H).data, N = W * H
+      const cand = new Uint8Array(N); for (let i = 0; i < N; i++) cand[i] = d[4 * i] <= 8 && d[4 * i + 1] <= 8 && d[4 * i + 2] <= 8 ? 1 : 0
+      const seen = new Uint8Array(N), st = []; let best = 0; for (let s0 = 0; s0 < N; s0++) { if (!cand[s0] || seen[s0]) continue; let n = 0; st.push(s0); seen[s0] = 1; while (st.length) { const i = st.pop(); n++; const x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < N - W ? i + W : -1]) if (j >= 0 && cand[j] && !seen[j]) { seen[j] = 1; st.push(j) } } best = Math.max(best, n) }
+      // flat: 7 x 7 windows (stride 7) with a luminance standard deviation under 2.5 and a mean above 165 (the unimaged sky of the JPL maps), as a share of the map
+      let flat = 0, tot = 0; for (let y = 0; y + 7 <= H; y += 7) for (let x = 0; x + 7 <= W; x += 7) { let a = 0, a2 = 0; for (let v = 0; v < 7; v++) for (let u2 = 0; u2 < 7; u2++) { const k = 4 * ((y + v) * W + x + u2), l = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2]; a += l; a2 += l * l } const mn = a / 49; tot++; if (Math.sqrt(Math.max(0, a2 / 49 - mn * mn)) < 2.5 && mn > 165) flat++ }
+      let L = 0; for (let i = 0; i < N; i++) L += 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]; return { black: best / N, flat: flat / tot, lum: L / N } }, 'data:image/jpeg;base64,' + readFileSync(`${D}/${m.toLowerCase()}.jpg`).toString('base64'))
+  }
+  const lumOf = (m) => 0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]
+  console.log('brightness (0..255): moon, mean luminance of the shipped map, mean luminance of the rendered disc (central 30% square at the landing view, lit and shaded together)')
+  for (const m of MAPPED) console.log('  ', m.padEnd(10), voids[m].lum.toFixed(1).padStart(6), reqOf[m + '#mean'] ? lumOf(reqOf[m + '#mean']).toFixed(1).padStart(6) + '  95th percentile ' + reqOf[m + '#lit'][0] + '  cos(phase) ' + reqOf[m + '#lit'][1] : 'n/a')
+  const worstBlack = Math.max(...MAPPED.map((m) => voids[m].black))
+  check(`U3 voids: no connected near-black region (all channels <= 8) over 0.2% of any shipped map (largest ${(worstBlack * 100).toFixed(3)}%: ${MAPPED.filter((m) => voids[m].black > 0.001).map((m) => `${m} ${(voids[m].black * 100).toFixed(3)}%`).join(', ') || 'all under 0.1%'})`, worstBlack <= 0.002)
+  check(`U3 voids: no flat light-grey void left (Deimos ${(voids.Deimos.flat * 100).toFixed(2)}%, Callisto ${(voids.Callisto.flat * 100).toFixed(2)}% of the map in flat bright windows; limit 0.5%)`, voids.Deimos.flat <= 0.005 && voids.Callisto.flat <= 0.005)
   await ctx.close()
   // blocked maps: Titan answered 404, Mimas aborted
   const e0 = errors.length, b = await open()
