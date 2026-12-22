@@ -97,6 +97,8 @@ for (const m of MAPPED) {
   if (!r || r.slice(1, 13).some((c) => !c) || !r[12].includes('2026-12-20') || !r[8].includes(OWNER[f]) || !r[9].includes(existsSync(`${D}/${f}.jpg`) ? sha(`${D}/${f}.jpg`) : 'x')) bad.push(m)
 }
 check(`U3 credits record: every map has page, direct URL, archive URL, credit, licence, sha256 of the original (the owner's list) and of the shipped file (matches the file), sizes, date (failing: ${bad.join(', ') || 'none'})`, bad.length === 0 && rec.length === MAPPED.length)
+const mirrored = ['Ariel', 'Umbriel', 'Titania', 'Oberon', 'Miranda'].map((m) => { const r = rec.find((c) => c[2] === `\`public/textures/moons/${m.toLowerCase()}.jpg\``), x = r?.[11].match(/mirror fill: reflection row median (\d+) \(range (\d+) to (\d+)\); real ([\d.]+)%, mirrored ([\d.]+)%, plain tone ([\d.]+)%/); return [m, x ? +x[6] : null] })
+check(`U3 mirror fill: the credits record gives the real, mirrored and plain-tone share of each of the five Uranian maps, plain tone at most 5% (${mirrored.map(([m, v]) => `${m} ${v}%`).join(', ')})`, mirrored.every(([, v]) => v !== null && v <= 5))
 const SRC = `${process.env.HOME}/Desktop/Projects/moon-imagery-src`
 if (existsSync(SRC)) { const o = { mimas: 'color/PIA18437.jpg', enceladus: 'color/PIA18435.jpg', tethys: 'color/PIA18439.jpg', dione: 'color/PIA18434.jpg', rhea: 'color/PIA18438.jpg', iapetus: 'color/PIA18436.jpg', titan: 'Titan_ISS_P19658_Mosaic_Global_4km.tif', io: 'jup1vss2.jpg', europa: 'jup2vss2.jpg', ganymede: 'jup3vss2.jpg', callisto: 'jup4vss2.jpg', phobos: 'mar1kuu2.jpg', deimos: 'mar2kuu2.jpg', ariel: 'ura1vuu2.jpg', umbriel: 'ura2vuu2.jpg', titania: 'ura3vuu2.jpg', oberon: 'ura4vuu2.jpg', miranda: 'ura5vuu2.jpg', triton: 'nep1vuu2.jpg' }, mis = Object.entries(o).filter(([k, v]) => sha(`${SRC}/${v}`) !== OWNER[k]).map(([k]) => k); check(`U3 the downloaded originals match the owner's sha256 list (mismatches: ${mis.join(', ') || 'none'})`, mis.length === 0) }
 // ---- the tint constants ----
@@ -105,12 +107,13 @@ check(`U3 the tint constants appear exactly once (REDDISH lines in src/satpov2: 
 // ---- the rows ----
 const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA/JPL-Caltech/SSI/LPI', J = 'Caltech/JPL/USGS', NO = 'No global imagery. Colour indicative.', FILL = ' Partial coverage: unmapped areas shown as a plain average tone.'
 const C = (s, c, basis, fill) => `Global map: ${s}, ${c}. Greyscale map with indicative colour (${basis}); not measured colour.${fill ? FILL : ''}`, V = 'Global map: Viking, Caltech/JPL/USGS. Greyscale map with an indicative reddish tint; not measured colour.'
+const MIR = `Global map: Voyager 2, ${'Caltech/JPL/USGS'}. Greyscale map with indicative colour (grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)). Voyager 2 imaged mainly the southern hemisphere; the rest is a mirrored copy, not real imagery.`
 const UR = 'grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)'
 const ROW = { Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS + FILL, Hyperion: NO, Phoebe: NO, Proteus: NO, Phobos: V, Deimos: V + FILL,
   Titan: C('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors', 'orange from the atmospheric haze; surface map (infrared, seen through the haze) shown faintly'),
   Io: 'Global map: Voyager with Galileo false-colour mosaic (violet, green, near-infrared), NASA/JPL-Caltech/USGS. Enhanced colour.',
   Europa: C('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', 'blue-white water ice, reddish-brown where non-ice material is concentrated'), Ganymede: C('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', 'brownish-grey rock and ice mixture'), Callisto: C('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', 'dark ice-poor material with brighter ice; hue assumed', true),
-  Ariel: C('Voyager 2', J, UR, true), Umbriel: C('Voyager 2', J, UR, true), Titania: C('Voyager 2', J, UR, true), Oberon: C('Voyager 2', J, UR, true), Miranda: C('Voyager 2', J, UR, true), Triton: `Global map: Voyager 2, ${J}. Partial coverage; colour approximate.${FILL}` }
+  Ariel: MIR, Umbriel: MIR, Titania: MIR, Oberon: MIR, Miranda: MIR, Triton: `Global map: Voyager 2, ${J}. Partial coverage; colour approximate.${FILL}` }
 const ALLM = [...MAPPED, ...PLAIN]
 try {
   const { ctx, p } = await open()

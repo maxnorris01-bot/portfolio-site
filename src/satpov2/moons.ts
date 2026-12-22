@@ -18,7 +18,7 @@ export const HOST_OF: Record<string, string> = { Phobos: 'Mars', Deimos: 'Mars',
 const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA/JPL-Caltech/SSI/LPI', JPL = 'Caltech/JPL/USGS', NONE = 'No global imagery. Colour indicative.'
 const FILL = ' Partial coverage: unmapped areas shown as a plain average tone.' // A17c: the maps whose voids the build filled (scripts/moon-maps/build.mjs)
 const coloured = (src: string, credit: string, basis: string, fill = false) => `Global map: ${src}, ${credit}. Greyscale map with indicative colour (${basis}); not measured colour.${fill ? FILL : ''}`
-const URA = 'grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)', U = coloured('Voyager 2', JPL, URA, true), VIK = `Global map: Viking, ${JPL}. Greyscale map with an indicative reddish tint; not measured colour.`
+const URA = 'grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)', U = `Global map: Voyager 2, ${JPL}. Greyscale map with indicative colour (${URA}). Voyager 2 imaged mainly the southern hemisphere; the rest is a mirrored copy, not real imagery.`, VIK = `Global map: Viking, ${JPL}. Greyscale map with an indicative reddish tint; not measured colour.`
 const GAL = (basis: string, fill = false) => coloured('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', basis, fill)
 const IMG: Record<string, string> = {
   Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS + FILL, Hyperion: NONE, Phoebe: NONE, Proteus: NONE, Phobos: VIK, Deimos: VIK + FILL,
