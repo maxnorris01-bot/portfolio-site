@@ -189,3 +189,29 @@ The Saturn moons' maps average 105 to 125 yet their discs render at 12 to 36 bec
 
 ### V4 Arrival pulse flake
 Five more runs of `moonlock.mjs --only Titan,Mimas,Phobos,Io,Triton` (25 flights, machine load 1.9 to 11): the name and the marker pulsed three times in every flight; the flake did not reproduce and no code was changed. The most likely cause is the A13 label rule, which hides a name that would overlap another marker or name during the pan (the gate turns the view until the name shows before it flies).
+
+## A17d: clicks, mirror fill, arrival direction
+
+### D1/D2 Clicks (owner: hovering a name enlarges it, the click does nothing, several tries)
+Both suspected causes reproduce (scripted mouse events, 23 moons in their host views and 8 planets in the system view, `scripts/satpov-v2-gate/clickjitter.mjs`; the page's own per-press trace, kept out of every commit, read `moved`, the hovered name and the pick at release):
+1. **Drift.** A press-to-release path of 6 px or more was dropped as a drag (`moved >= TAP_PX`).
+2. **The hovered name's hit box vanishes.** A hovered name is replaced by the highlight label, whose box is not where the name was; the hover pick then failed at the same pointer position (trace: hovered "Mimas", moved 0, pick at release null), the label went away, the name came back, and a click in between was lost. The same happened to the view turning under a drifting pointer (the release pick found another target or none).
+Control (ce83989), moons selected after hovering the name (of 23): 0 px of jitter 7, 2 px 7, 4 px 8, 6 px 3, 8 px 0, 9 px 0, 1 px wiggle 23, 6 px with wiggle 8. Planet markers (of 8): 0 to 4 px 8, 9 px 0. Planet names (of 5): 0.
+Fix: a mouse click may drift 10 px (touch stays 6); what is under the pointer at the press is what a click selects; a hovered name's box is the union of the label's box and the name's last box; planet names are targets too (moons chunk `pick`, plus 4 lines in mount.ts). All moons, planet markers and planet names select at every tested drift from 0 to 9 px; drags of 12 and 20 px select nothing and turn the view; no click flew the camera.
+
+### D3 Mirror fill for the five Uranian maps
+Each column is reflected about its own top edge (median over 51 columns), folded again at the last row, the seam smoothed, then recoloured. Before/after previews: `~/Desktop/Projects/moon-imagery-src/masks/<moon>-before-after.png`. The mirrored part is a copy, not imagery.
+
+| Moon | Reflection row, median (range) of 720 | Real | Mirrored | Plain tone | Shipped |
+|---|---|---|---|---|---|
+| Ariel | 409 (375 to 592) | 38.75% | 61.03% | 0.22% | 169189 B (quality 0.6) |
+| Umbriel | 410 (345 to 509) | 41.14% | 58.58% | 0.27% | 102109 B (quality 0.6) |
+| Titania | 428 (381 to 536) | 37.68% | 62.09% | 0.23% | 150782 B (quality 0.6) |
+| Oberon | 418 (362 to 562) | 38.73% | 61.04% | 0.24% | 108178 B (quality 0.6) |
+| Miranda | 406 (367 to 458) | 43.17% | 56.57% | 0.26% | 146544 B (quality 0.6) |
+
+### D4 Arrival direction (report)
+45 Navigate here flights (23 from the system view, 22 from the host's landed view; the Moon from the system view only): from the start of travel to landing the camera's azimuth sweep about the destination is 0.00 degrees in every flight, the elevation sweep 0.00 degrees except Ariel from Uranus (0.64), and the view direction does not turn at all in the travel (largest per-frame turn 0.000 degrees; no flip). The lock before the travel (pan and hold) turns the view by up to 131 degrees in total (Rhea from Saturn; 119 Iapetus, 112 Umbriel) at the existing cap of 0.63 degrees per frame (about 40 degrees a second); that is the A13 target lock, not a flip. Script: `scripts/satpov-v2-gate/moonarrive.mjs`.
+
+### D6/D7
+`select.mjs` now runs its control step against a tree built at 25f8a8c under /tmp: 4 of 4 checks (the control fails the click detector in 6 of 7 views). Europa, Ganymede and Callisto rows now read "JPL Solar System Simulator texture, NASA/JPL-Caltech" with no spacecraft names.
