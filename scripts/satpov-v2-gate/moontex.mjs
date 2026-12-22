@@ -109,7 +109,7 @@ const UR = 'grey, slightly reddened with distance from Uranus (Miranda least, Ti
 const ROW = { Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS + FILL, Hyperion: NO, Phoebe: NO, Proteus: NO, Phobos: V, Deimos: V + FILL,
   Titan: C('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors', 'orange from the atmospheric haze; surface map (infrared, seen through the haze) shown faintly'),
   Io: 'Global map: Voyager with Galileo false-colour mosaic (violet, green, near-infrared), NASA/JPL-Caltech/USGS. Enhanced colour.',
-  Europa: C('Voyager and Galileo', J, 'blue-white water ice, reddish-brown where non-ice material is concentrated'), Ganymede: C('Voyager and Galileo', J, 'brownish-grey rock and ice mixture'), Callisto: C('Voyager and Galileo', J, 'dark ice-poor material with brighter ice; hue assumed', true),
+  Europa: C('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', 'blue-white water ice, reddish-brown where non-ice material is concentrated'), Ganymede: C('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', 'brownish-grey rock and ice mixture'), Callisto: C('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', 'dark ice-poor material with brighter ice; hue assumed', true),
   Ariel: C('Voyager 2', J, UR, true), Umbriel: C('Voyager 2', J, UR, true), Titania: C('Voyager 2', J, UR, true), Oberon: C('Voyager 2', J, UR, true), Miranda: C('Voyager 2', J, UR, true), Triton: `Global map: Voyager 2, ${J}. Partial coverage; colour approximate.${FILL}` }
 const ALLM = [...MAPPED, ...PLAIN]
 try {

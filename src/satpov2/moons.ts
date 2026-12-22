@@ -19,7 +19,7 @@ const CASS = 'Global map: Cassini enhanced colour (extends into UV and IR), NASA
 const FILL = ' Partial coverage: unmapped areas shown as a plain average tone.' // A17c: the maps whose voids the build filled (scripts/moon-maps/build.mjs)
 const coloured = (src: string, credit: string, basis: string, fill = false) => `Global map: ${src}, ${credit}. Greyscale map with indicative colour (${basis}); not measured colour.${fill ? FILL : ''}`
 const URA = 'grey, slightly reddened with distance from Uranus (Miranda least, Titania and Oberon most)', U = coloured('Voyager 2', JPL, URA, true), VIK = `Global map: Viking, ${JPL}. Greyscale map with an indicative reddish tint; not measured colour.`
-const GAL = (basis: string, fill = false) => coloured('Voyager and Galileo', JPL, basis, fill)
+const GAL = (basis: string, fill = false) => coloured('JPL Solar System Simulator texture', 'NASA/JPL-Caltech', basis, fill)
 const IMG: Record<string, string> = {
   Mimas: CASS, Enceladus: CASS, Tethys: CASS, Dione: CASS, Rhea: CASS, Iapetus: CASS + FILL, Hyperion: NONE, Phoebe: NONE, Proteus: NONE, Phobos: VIK, Deimos: VIK + FILL,
   Titan: coloured('Cassini ISS mosaic', 'NASA/JPL-Caltech/SSI (Cassini ISS Team), published by USGS Astrogeology; please cite the authors', 'orange from the atmospheric haze; surface map (infrared, seen through the haze) shown faintly'),
