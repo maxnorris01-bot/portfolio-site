@@ -67,7 +67,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   let w = 1, h = 1
   const aspect = () => w / h
   let state: CameraState = wholeSystem(1)
-  let labelFor: { name: string; pos: Vec3 } | null = null
+  let labelFor: { name: string; pos: Vec3 } | null | undefined = null
   // Moons A: the Moon and the Galilean moons are targets, labels and markers only while their host is the focus (moonsOn, set each draw).
   const sats = world.satellites ?? []
   const satHost = new Map(sats.map((s) => [s.name, s.host as string]))
@@ -351,17 +351,17 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   ro?.observe(host)
   resize()
 
-  const pick = (x: number, y: number, touch = false) => { const pose = currentPose(); return moonMod?.pick(targets, (t) => project(pose, t.pos, w, h), satHost, moonsOn, x, y, touch, settings.markerOuter, host) ?? null } // A17b U2: the moons' larger hit areas (the moons chunk)
+  const pick = (x: number, y: number, ty = 'mouse') => { const pose = currentPose(); return moonMod?.pick(targets, (t) => project(pose, t.pos, w, h), satHost, moonsOn, x, y, ty !== 'mouse', settings, host) } // A17b U2: the moons' larger hit areas (the moons chunk)
   const local = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const }
 
   // Pointers: one drags (turn, or pan with shift or the right button), two pinch (zoom) and move together (pan).
   const pointers = new Map<number, { x: number; y: number; type: string }>()
-  let down: { x: number; y: number; moved: number; pan: boolean } | null = null
+  let down: { x: number; y: number; moved: number; pan: boolean; t?: (typeof targets)[number] | null } | null = null
   const onDown = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId)
     const [x, y] = local(e)
     pointers.set(e.pointerId, { x, y, type: e.pointerType })
-    down = pointers.size === 1 ? { x, y, moved: 0, pan: e.shiftKey || e.button === 2 } : null
+    down = pointers.size === 1 ? { x, y, moved: 0, pan: e.shiftKey || e.button === 2, t: pick(x, y, e.pointerType) } : null // A17d: what is under the pointer at the press is what a click selects (the view turns a little under a drifting pointer)
     e.preventDefault()
   }
   // A flight toward a body can be grabbed; so can the Show moons move (also at Earth, where it starts outside the hand-in), but not the move back in to Earth's hand-in.
@@ -424,9 +424,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const onUp = (e: PointerEvent) => {
     const p = pointers.get(e.pointerId)
     pointers.delete(e.pointerId)
-    if (p && down && down.moved < TAP_PX) {
+    if (p && down && down.moved < (p.type === 'mouse' ? 10 : TAP_PX)) { // A17d: a mouse click may drift up to 10 px between press and release
       // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
-      const t = craft?.tap(p.x, p.y, p.type) ? null : pick(p.x, p.y, p.type !== 'mouse')
+      const t = craft?.tap(p.x, p.y, p.type) ? null : down.t
       if (p.type !== 'mouse') labelFor = t
       if (t) nav?.select(t.name) // C1 (N1): a click selects (its info panel opens); only Navigate here flies
       request()

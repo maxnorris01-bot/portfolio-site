@@ -109,20 +109,26 @@ export function lock(sats: { name: string; marker: unknown }[] | undefined, n: s
 }
 
 /**
- * A17b U2: the target under a click or tap. A moon is hit within its marker radius (9 css px times the marker scale setting) plus 14 css px (a touch: at least 22 px), or on its name's text box; a planet or the Sun within 12 px as before.
+ * A17b U2: the target under a click or tap. A moon is hit within its marker radius (9 css px times the marker scale setting) plus 14 css px (a touch: at least 22 px), or on its name's text box (or the highlight label that replaces a hovered name); a planet or the Sun within 12 px of its marker or on its name's text box.
  * Where areas overlap the nearest marker centre wins. `at` projects a target to css px (null: behind the camera); the names are the DOM labels of `host`.
  */
-export function pick<T extends { name: string }>(ts: T[], at: (t: T) => number[] | null, hosts: Map<string, string>, on: string | null, x: number, y: number, touch: boolean, scale: number, host: HTMLElement): T | null {
-  const o = host.getBoundingClientRect(), box = new Map<string, DOMRect>()
-  for (const e of host.querySelectorAll<HTMLElement>('.sp2-pname:not([hidden])')) box.set(e.textContent ?? '', e.getBoundingClientRect())
+const NAMES = new Map<string, number[]>()
+export function pick<T extends { name: string }>(ts: T[], at: (t: T) => number[] | null, hosts: Map<string, string>, on: string | null, x: number, y: number, touch: boolean, scale: { markerOuter: number }, host: HTMLElement): T | null {
+  const o = host.getBoundingClientRect(), box = new Map<string, number[]>()
+  // A17d: the boxes are kept in the host's coordinates; a hovered name is replaced by its highlight label, so its box is the label's together with the name's last box (the pointer is still where the name was)
+  for (const e of host.querySelectorAll<HTMLElement>('.sp2-pname:not([hidden]), .sp2-label:not([hidden])')) {
+    const r = e.getBoundingClientRect(), k = e.textContent ?? '', n = [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top], was = e.className === 'sp2-label' ? NAMES.get(k) : undefined
+    if (e.className !== 'sp2-label') NAMES.set(k, n)
+    box.set(k, was ? [Math.min(n[0], was[0]), Math.min(n[1], was[1]), Math.max(n[2], was[2]), Math.max(n[3], was[3])] : n)
+  }
   let best: T | null = null, bd = 1e9
   for (const t of ts) {
     const m = hosts.has(t.name)
     if (m && hosts.get(t.name) !== on) continue
     const p = at(t)
     if (!p) continue
-    const d = Math.hypot(p[0] - x, p[1] - y), b = m ? box.get(t.name) : undefined
-    if (d < bd && (m ? d <= Math.max(9 * scale + 14, touch ? 22 : 0) || (!!b && x >= b.left - o.left && x <= b.right - o.left && y >= b.top - o.top && y <= b.bottom - o.top) : d < 12)) { bd = d; best = t }
+    const d = Math.hypot(p[0] - x, p[1] - y), b = box.get(t.name)
+    if (d < bd && ((m ? d <= Math.max(9 * scale.markerOuter + 14, touch ? 22 : 0) : d < 12) || (!!b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]))) { bd = d; best = t }
   }
   return best
 }
