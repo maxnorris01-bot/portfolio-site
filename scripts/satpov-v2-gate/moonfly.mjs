@@ -11,7 +11,7 @@ import { gunzipSync } from 'node:zlib'
 import { execSync } from 'node:child_process'
 process.env.VITE_SHOW_SATPOV_V2 = 'true'
 const { createServer } = await import('vite')
-const root = process.cwd(), args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined), OLD = opt('--old'), ONLY = opt('--only')?.split(','), SKIPPERF = args.includes('--skip-perf')
+const root = process.cwd(), args = process.argv.slice(2), opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined), OLD = opt('--old'), ONLY = opt('--only')?.split(','), SKIPPERF = args.includes('--skip-perf'), PERFONLY = args.includes('--perf-only')
 const DIR = process.env.MOONS_DIR ?? '/tmp/batchB1a/stage/moons/v1'
 const require = createRequire(import.meta.url), { chromium } = require(require.resolve('playwright', { paths: [process.env.PLAYWRIGHT_DIR] }))
 const results = [], errors = []
@@ -19,7 +19,7 @@ const check = (name, ok, detail = '') => { results.push({ name, ok }); console.l
 const man = JSON.parse(readFileSync(`${DIR}/manifest.json`, 'utf8')), tables = Object.fromEntries(man.parents.map((p) => [p.parent, gunzipSync(readFileSync(`${DIR}/${p.file}`))]))
 const TABLE = Object.fromEntries(man.parents.flatMap((p) => p.moons.map((m, i) => [m.name, [p.parent, i]])))
 const HOST = { Moon: 'Earth', Io: 'Jupiter', Europa: 'Jupiter', Ganymede: 'Jupiter', Callisto: 'Jupiter', ...Object.fromEntries(Object.entries(TABLE).map(([n, [h]]) => [n, h])) }
-const ALL = Object.keys(HOST).filter((n) => !ONLY || ONLY.includes(n))
+const ALL = PERFONLY ? [] : Object.keys(HOST).filter((n) => !ONLY || ONLY.includes(n)) // --perf-only: only the frame-time check (for a quiet machine)
 /** The file's own offset of a table moon from its host (AU, v2 axes) at ms: cubic Hermite, as the file's format says. */
 function truth(name, ms) {
   const [host, mi] = TABLE[name], b = tables[host], dv = new DataView(b.buffer, b.byteOffset, b.byteLength), n = dv.getUint32(8, true), t0 = dv.getFloat64(16, true), h = dv.getFloat64(24, true)
@@ -169,8 +169,10 @@ try {
       await q.locator('.sp2-back').click(); await settle(q, 16); const h = await home(q)
       fl.push({ label, ok, h, ms: Math.round(ms) }); console.log(JSON.stringify({ label, ok, h, flightMs: Math.round(ms) }))
     }
+    if (!PERFONLY) {
     await run('Titan from the system view', null, 'Titan'); await run('Titan from Saturn', 'Saturn', 'Titan'); await run('Phobos from the system view', null, 'Phobos'); await run('the Moon from the system view', null, 'Moon')
     check(`flights run and return with Back to solar system: ${fl.map((f) => `${f.label} ${f.ok && f.h ? 'ok' : 'FAILED'} (${f.ms} ms)`).join('; ')}`, fl.length === 4 && fl.every((f) => f.ok && f.h && f.ms >= 4000 && f.ms <= 14000))
+    }
     // frame time: a Titan landed view against a Saturn landed view, interleaved, median of 5 (software GL: relative only)
     if (!SKIPPERF) {
       const load = Number(execSync('uptime').toString().match(/averages?: ([\d.]+)/)[1]); console.log('load before the frame-time run', load)
