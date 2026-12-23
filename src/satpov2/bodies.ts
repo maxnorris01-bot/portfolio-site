@@ -236,7 +236,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
     render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
-      lastOwn.length = 0; lastMoons.length = 0
+      if (import.meta.env.DEV) { lastOwn.length = 0; lastMoons.length = 0 }
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
       if (frames.moon) ids.push('Moon')
@@ -273,11 +273,11 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.updateMatrixWorld()
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         const ratio = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
-        if (e.line && layers.orbits) lastOwn.push(id)
+        if (import.meta.env.DEV && e.line && layers.orbits) lastOwn.push(id)
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) { const st = isInner(id) ? settings.inner : settings.outer; e.line.style(st.thick, st.bright, ratio, dev); e.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, LINE_FADE_K * Math.max(1e-3, len(cam))) } }
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         if (e.tail) { const ti = layers.tails?.[id]; e.tail.update(cam, f, scr, layers.orbits && !!ti, dev, ratio, ti?.fade, ti?.r) }
-        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { lastMoons.push(s.name as string); const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, SAT_FADE_K * Math.max(1e-3, len(sub(cam, s.off)))) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio) }
+        for (const s of sats) if (s.host === id) { const fl = SAT_FADE_K * Math.max(1e-3, len(sub(cam, s.off))); s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { if (import.meta.env.DEV) lastMoons.push(s.name as string); const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, fl) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio, 1, undefined, fl) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }

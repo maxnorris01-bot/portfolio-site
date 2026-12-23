@@ -33,7 +33,7 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
     /** DEV (the A15b gate): the 3D path length (frame units) of the tail written last. */
     path3: 0,
     /** Rebuild the tail for this frame (`dev`: the drawing buffer in device px). Returns the orbit's on-screen radius (px). */
-    update(cam: Vec3, f: Vec3, screen: Screen, visible: boolean, dev: [number, number], ratio: number, fade = 1, rOverride?: number): number {
+    update(cam: Vec3, f: Vec3, screen: Screen, visible: boolean, dev: [number, number], ratio: number, fade = 1, rOverride?: number, cap = 0): number {
       obj.visible = false; self.level = 0; if (import.meta.env.DEV) self.path3 = 0
       const rel0: Vec3 = [pts[0][0] - cam[0], pts[0][1] - cam[1], pts[0][2] - cam[2]]
       if (rel0[0] * f[0] + rel0[1] * f[1] + rel0[2] * f[2] <= 0) return 0
@@ -58,7 +58,7 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
       const alphaAt = (arc: number) => Math.pow(Math.max(0, 1 - arc / L), TAIL_FADE) * ramp * fade
       let last: Vec3 = rel0, lastAlpha = alphaAt(0), lastS = 0
       // Walk back along the path, a Catmull-Rom curve through the orbit's vertices, a point at least every 2 css px of arc, and cut at length L.
-      for (let j = 1; j <= n && s < L && k < MAXS - 4; j++) {
+      walk: for (let j = 1; j <= n && s < L && k < MAXS - 4; j++) {
         const i1 = (n - j + 1) % n, i2 = (n - j) % n, i0 = (i1 + 1) % n, i3 = (i2 + n - 1) % n
         const P = (i: number): Vec3 => [pts[i][0] - cam[0], pts[i][1] - cam[1], pts[i][2] - cam[2]]
         const p0 = P(i0), p1 = P(i1), p2 = P(i2), p3 = P(i3), end = screen(p2)
@@ -66,8 +66,9 @@ export function createTail(pts: Vec3[], color: number, owner: string, linear = f
         const m = Math.max(1, Math.ceil(Math.hypot(end[0] - prev[0], end[1] - prev[1]) / 2))
         for (let u = 1; u <= m && s < L && k < MAXS - 1; u++) {
           const t = u / m, q: Vec3 = linear ? hermite4(p0, p1, p2, p3, t) : [cr(p0[0], p1[0], p2[0], p3[0], t), cr(p0[1], p1[1], p2[1], p3[1], t), cr(p0[2], p1[2], p2[2], p3[2], t)], sq = screen(q)
-          if (!sq) break
+          if (!sq || (cap && sq[2] > cap)) break walk // A17f: a moon's tail goes no deeper than `cap` (5 camera distances, the orbit line's own limit): a camera near the orbit would otherwise see its far part, end on, fold into a hook; `break walk` leaves both loops: leaving only the inner one joined the later vertices to the last sample with a long streak
           const d = linear && pxu > 0 ? Math.hypot(q[0] - prev3[0], q[1] - prev3[1], q[2] - prev3[2]) * pxu : Math.hypot(sq[0] - prev[0], sq[1] - prev[1]), full = s + d <= L, w = full || d === 0 ? 1 : (L - s) / d
+          if (!full && d > 8) break walk // A17f: the cut falls inside a long step (near the camera plane the curve flares thousands of px in one step): a 3D fraction of it by a px fraction lands far off, so the tail ends at the last sample
           const e: Vec3 = full ? q : [last[0] + (q[0] - last[0]) * w, last[1] + (q[1] - last[1]) * w, last[2] + (q[2] - last[2]) * w]
           const arc = full ? s + d : L, al = alphaAt(arc)
           if (full && arc - lastS < 1.5) { s = arc; prev = sq; prev3 = q; continue } // a dense run of vertices (the focused planet's track): one segment per 1.5 px
