@@ -10,7 +10,7 @@ import { gunzipSync } from 'node:zlib'
 process.env.VITE_SHOW_SATPOV_V2 = 'true'
 const { createServer } = await import('vite')
 const args = process.argv.slice(2), opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d)
-const DUMP = args.includes('--dump'), DATES = opt('--dates')?.split(','), ROOT = opt('--root', process.cwd()), ONLY = opt('--only')?.split(','), QUICK = args.includes('--quick')
+const PIXEL = args.includes('--pixel'), DUMP = args.includes('--dump'), DATES = opt('--dates')?.split(','), ROOT = opt('--root', process.cwd()), ONLY = opt('--only')?.split(','), QUICK = args.includes('--quick')
 const require = createRequire(import.meta.url), { chromium } = require(require.resolve('playwright', { paths: [process.env.PLAYWRIGHT_DIR] }))
 const results = [], errors = []
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
@@ -67,6 +67,24 @@ const MEASURE = async ([c]) => {
   return { worst, plain, cusps, fails: fails.slice(0, 3), nFail: fails.length, thru, dev, fade, tail3, dist: M.focus?.dist ?? M.state?.dist, nverts: P.length }
 }
 
+/** Rendered pixels around a failing vertex: the frame with and without the moon's line (and tail); within +-40 css px of (x, y) the difference is the stroke. Its centre line is binned along the principal axis (2 css px), the turn is the change of direction between consecutive 6 css px chords, the width is the stroke's thickness across the bins. */
+const PIXW = ([name, x0, y0]) => {
+  const M = window.__sp2, cv = M.view.renderer.domElement, sat = M.view.bodiesDev.satLine(name), hide = { on: false }
+  let v = sat.obj.visible; Object.defineProperty(sat.obj, 'visible', { configurable: true, get: () => (hide.on ? false : v), set: (q) => { v = q } })
+  const grab = () => { M.draw(); const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0); return g.getImageData(0, 0, cv.width, cv.height).data }
+  const A = grab(); hide.on = true; const B = grab(); hide.on = false
+  const w = cv.width, r = w / M.size.w, R = 40 * r, xs = [], ys = []
+  for (let y = Math.max(0, Math.floor(y0 * r - R)); y < Math.min(cv.height, y0 * r + R); y++) for (let x = Math.max(0, Math.floor(x0 * r - R)); x < Math.min(w, x0 * r + R); x++) { const i = y * w + x; if (Math.abs(A[4 * i] - B[4 * i]) + Math.abs(A[4 * i + 1] - B[4 * i + 1]) + Math.abs(A[4 * i + 2] - B[4 * i + 2]) > 3) { xs.push(x); ys.push(y) } }
+  if (xs.length < 30) return { n: xs.length, bend: 0, width: 0 }
+  let mx = 0, my = 0; for (let i = 0; i < xs.length; i++) { mx += xs[i]; my += ys[i] } mx /= xs.length; my /= xs.length
+  let sxx = 0, sxy = 0, syy = 0; for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy }
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th), bw = 2 * r, bins = new Map()
+  for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my, u = dx * ux + dy * uy, q = -dx * uy + dy * ux, k = Math.floor(u / bw), b = bins.get(k) ?? { n: 0, v: 0, lo: 1e9, hi: -1e9 }; b.n++; b.v += q; b.lo = Math.min(b.lo, q); b.hi = Math.max(b.hi, q); bins.set(k, b) }
+  const run = [...bins.keys()].sort((a, b) => a - b).map((k) => ({ u: (k + 0.5) * bw, v: bins.get(k).v / bins.get(k).n, wd: (bins.get(k).hi - bins.get(k).lo + 1) / r })), m = 3
+  let bend = 0; for (let k = 0; k + 2 * m < run.length; k++) { const a1 = Math.atan2(run[k + m].v - run[k].v, run[k + m].u - run[k].u), a2 = Math.atan2(run[k + 2 * m].v - run[k + m].v, run[k + 2 * m].u - run[k + m].u); let d = a2 - a1; d = Math.atan2(Math.sin(d), Math.cos(d)); bend = Math.max(bend, Math.abs(d) * 180 / Math.PI) }
+  const wds = run.map((q) => q.wd).sort((a, b) => a - b)
+  return { n: xs.length, bend: +bend.toFixed(1), width: +(wds[wds.length >> 1] ?? 0).toFixed(1), bins: run.length }
+}
 const ALL = ['Phobos', 'Deimos', 'Mimas', 'Enceladus', 'Tethys', 'Dione', 'Rhea', 'Titan', 'Hyperion', 'Iapetus', 'Phoebe', 'Miranda', 'Ariel', 'Umbriel', 'Titania', 'Oberon', 'Triton', 'Proteus', 'Moon', 'Io', 'Europa', 'Ganymede', 'Callisto']
 const HOSTOF = { Phobos: 'Mars', Deimos: 'Mars', Mimas: 'Saturn', Enceladus: 'Saturn', Tethys: 'Saturn', Dione: 'Saturn', Rhea: 'Saturn', Titan: 'Saturn', Hyperion: 'Saturn', Iapetus: 'Saturn', Phoebe: 'Saturn', Miranda: 'Uranus', Ariel: 'Uranus', Umbriel: 'Uranus', Titania: 'Uranus', Oberon: 'Uranus', Triton: 'Neptune', Proteus: 'Neptune', Moon: 'Earth', Io: 'Jupiter', Europa: 'Jupiter', Ganymede: 'Jupiter', Callisto: 'Jupiter' }
 const V0 = ([name]) => { const M = window.__sp2, W = M.view.world, s = W.satellites.find((q) => q.name === name), AUK = 149597870.7, T = s.track, off = s.offset; return Math.hypot(T[0][0] - off[0], T[0][1] - off[1], T[0][2] - off[2]) * AUK }
@@ -93,7 +111,9 @@ async function session(w, t) {
       await p.evaluate(([n, ds, a]) => { const M = window.__sp2; M.focusAt(n, ds); M.turn(a); M.draw() }, [name, d0 ?? 3.6, (k * Math.PI) / 4])
       if (k === 3 || k === 6) { await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + (k === 3 ? 120 : -120), { steps: 4 }); await p.mouse.up() }
       await p.waitForTimeout(80)
-      const r = await p.evaluate(MEASURE, [c]); dirs.push({ k, worst: r.worst, plain: r.plain, cusps: r.cusps, nFail: r.nFail, fails: r.fails.slice(0, 1), thru: r.thru })
+      const r = await p.evaluate(MEASURE, [c]); let pix = null
+      if (PIXEL && r.nFail > 0) { pix = await p.evaluate(PIXW, [name, r.fails[0].x, r.fails[0].y]); const path = `/tmp/a17h/pix-${name}-${t ? t.slice(0, 10) : 'today'}-${w}-dir${k}.png`; await p.screenshot({ path }); pix.shot = path; console.log('    PIXEL', name, 'dir', k, JSON.stringify({ vertexTurn: r.fails[0].t, at: [r.fails[0].x, r.fails[0].y], ...pix })) }
+      dirs.push({ k, worst: r.worst, plain: r.plain, cusps: r.cusps, nFail: r.nFail, fails: r.fails.slice(0, 1), thru: r.thru, pix })
     }
     rows.push({ name, v0, dirs })
     if (DUMP) for (const d of dirs) if (d.fails[0]) console.log('    DUMP', name, 'dir', d.k, JSON.stringify(d.fails[0]))
@@ -112,6 +132,7 @@ try {
     check(`${s.label}: no corner over the limit on the ${ok.length} moon lines in 8 directions each (${bad.length} views over${bad[0] ? `, worst ${bad[0].name} ${bad[0].fails[0].t} degrees (limit ${bad[0].fails[0].lim}) on segments of ${bad[0].fails[0].lu} and ${bad[0].fails[0].lv} px, ${bad[0].fails[0].fromPlanetPx} px from the moon` : ''}; plain worst ${f2(plain)}, cusps ${cusp}${na.length ? `; n/a (not in the table on this date): ${na.join(', ')}` : ''})`, ok.length > 0 && bad.length === 0)
     check(`${s.label}: vertex 0 of every line is within 0.01 km of its moon (worst ${v0.toFixed(5)} km) and every line passes within 1 px of it (worst ${f2(thru)} px)`, v0 <= 0.01 && thru <= 1)
   }
+  if (PIXEL) { const pv = sets.flatMap((q) => q.rows.filter((r) => !r.na).flatMap((r) => r.dirs.filter((d) => d.pix).map((d) => ({ set: q.label, name: r.name, turn: d.fails[0]?.t, ...d.pix })))); console.log(`INFO  rendered pixels at the ${pv.length} views the vertex measure flags: ${pv.filter((q) => q.bend > 10).length} show a bend over 10 degrees in drawn pixels (largest ${Math.max(0, ...pv.map((q) => q.bend)).toFixed(1)}); stroke width median ${pv.length ? pv.map((q) => q.width).sort((a, b) => a - b)[pv.length >> 1] : '-'} px`) }
 } catch (e) { check(`gate error: ${e?.stack ?? e}`, false) }
 check(`console and page errors: ${errors.length}${errors.length ? ' ' + errors.slice(0, 2).join(' | ').slice(0, 300) : ''}`, errors.length === 0)
 const badN = results.filter((r) => !r.ok).length
