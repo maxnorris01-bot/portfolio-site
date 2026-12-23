@@ -98,7 +98,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     /** O1: with a focus or a selection, only these planets' orbit lines (and tails) are drawn: the focused object's and those of the bodies it goes round. null: every planet, as in the whole-system view. */
     setOrbitAllow(names: string[] | null) { orbitAllow = names },
     /** DEV (the orbit gate reads it): the planet orbit lines drawn now, in the solar pass and in the focused planet's own pass, and the moon lines. */
-    drawnOrbits: import.meta.env.DEV ? () => ({ planets: world.planets.filter((_, i) => orbits[i].obj.visible).map((p) => p.name as string), ...(bodies ? bodies.drawn() : { own: [] as string[], moons: [] as string[] }) }) : undefined,
+    drawnOrbits: import.meta.env.DEV ? () => ({ planets: world.planets.filter((_, i) => orbits[i].obj.visible).map((p) => p.name as string), ...(bodies ? bodies.drawn!() : { own: [] as string[], moons: [] as string[] }) }) : undefined,
     setTailTargets(names: string[]) { tailTargets.length = 0; tailTargets.push(...names) },
     /** Show moons: the other planets' orbit lines and tails, and the focused planet's own line, drop to 0.05 opacity (null: all back to normal). */
     setDimOthers(host: string | null) {

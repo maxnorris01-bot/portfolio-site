@@ -213,11 +213,11 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** A16 (C3): a moon read later (the moons chunk) joins the host's pass. */
     addSat(s: Parameters<typeof mkSat>[0]) { sats.push(mkSat(s)) },
     /** DEV (the orbit gate): the planet whose own pass drew its orbit line last, and the moon lines drawn. */
-    drawn: () => ({ own: [...lastOwn], moons: [...lastMoons] }),
+    drawn: import.meta.env.DEV ? () => ({ own: [...lastOwn], moons: [...lastMoons] }) : undefined, // DEV read-outs (the gates run on the dev server)
     /** The focused planet's own tail (the gate reads its level). */
-    ownTail: (n: string) => passes.get(n as BodyName)?.tail,
-    ownLine: (n: string) => passes.get(n as BodyName)?.line,
-    satLine: (n: string) => sats.find((q) => q.name === n)?.line,
+    ownTail: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.tail : undefined,
+    ownLine: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.line : undefined,
+    satLine: import.meta.env.DEV ? (n: string) => sats.find((q) => q.name === n)?.line : undefined,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
       for (const a of attachments) {

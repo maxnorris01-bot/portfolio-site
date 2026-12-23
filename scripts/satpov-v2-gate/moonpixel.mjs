@@ -1,6 +1,6 @@
 // SatPOV v2 A17f gate: the moon's orbit line and tail as RENDERED (pixels), on the real /satpov-v2 route (the owner's flow: the Mars chip, Navigate here, then Deimos), moon tables served from MOONS_DIR. At each camera state the frame is
-// drawn with and without the moon's line and again with and without its tail; the differences are the line's and the tail's own pixels (stars, the globe and other lines cancel). The verdict is the TAIL's own pixels (its pieces cannot cross themselves; the line's two limbs cross each other and would be merged by the fit, so the line is reported, not judged). Each connected piece (at least 120 px) is binned along its principal
-// axis (4 css px bins), and the turn is the change of direction between consecutive 20 css px chords of its centre line. A state is bent when a piece turns more than 10 degrees over runs of 20 px or more. States: azimuth about the moon in 10 degree
+// drawn with and without the moon's line and again with and without its tail; the differences are the line's and the tail's own pixels (stars, the globe and other lines cancel). Checks: no bend over 10 degrees; the tail's vertex opacity at its free end at most 5% of its peak and no step over 15% of the peak between neighbouring vertices (the rendered brightness profile along the centre line is reported too, but its per-bin maxima include the feather and the blend, so it is not the verdict). The verdict is the TAIL's own pixels (its pieces cannot cross themselves; the line's two limbs cross each other and would be merged by the fit, so the line is reported, not judged). Each connected piece (at least 120 px) is binned along its principal
+// axis (4 css px bins), the brightness (the largest difference at the piece's pixels, per bin) gives the free end against the peak and the largest step along it, and the turn is the change of direction between consecutive 20 css px chords of its centre line. A state is bent when a piece turns more than 10 degrees over runs of 20 px or more. States: azimuth about the moon in 10 degree
 // steps over the full circle, elevation -60 to +60 in 10 degree steps (setState on a freed camera, then focusAt), at the landing distance and at 0.55 and 0.4 of it (the owner's disc is about 880 px on a 1576 px canvas: 0.55), for the moons named.
 // The camera is set from a free state (M.reset(), setState): setState is ignored while a body is focused. The A17e tangent sweeps did not do this.
 //   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs --import ./scripts/satpov-v2-gate/craft-on.mjs scripts/satpov-v2-gate/moonpixel.mjs [--root <tree>] [--moons Deimos,Phobos] [--azstep 10] [--w 1650] [--dpr 1] [--shots 3]
@@ -79,8 +79,8 @@ const PIX = async ([name]) => {
   const tan = nrm([T[1][0] - T[T.length - 1][0], T[1][1] - T[T.length - 1][1], T[1][2] - T[T.length - 1][2]]), f = nrm([P.target[0] - P.pos[0], P.target[1] - P.pos[1], P.target[2] - P.pos[2]])
   const ang = (Math.acos(Math.min(1, Math.abs(f[0] * tan[0] + f[1] * tan[1] + f[2] * tan[2]))) * 180) / Math.PI
   const analyse = (Bx) => {
-    const mask = new Uint8Array(w * h); let n = 0
-    for (let i = 0; i < w * h; i++) { const d = Math.abs(A[4 * i] - Bx[4 * i]) + Math.abs(A[4 * i + 1] - Bx[4 * i + 1]) + Math.abs(A[4 * i + 2] - Bx[4 * i + 2]); if (d > 36) { mask[i] = 1; n++ } }
+    const mask = new Uint8Array(w * h), dm = new Uint16Array(w * h); let n = 0
+    for (let i = 0; i < w * h; i++) { const d = Math.abs(A[4 * i] - Bx[4 * i]) + Math.abs(A[4 * i + 1] - Bx[4 * i + 1]) + Math.abs(A[4 * i + 2] - Bx[4 * i + 2]); if (d > 3) { mask[i] = 1; dm[i] = d; n++ } /* the two frames are identical wherever the object does not draw, so any difference is the object */ }
     const seen = new Uint8Array(w * h), comps = []
     for (let i0 = 0; i0 < w * h; i0++) {
       if (!mask[i0] || seen[i0]) continue
@@ -88,29 +88,39 @@ const PIX = async ([name]) => {
       while (st.length) { const i = st.pop(), x = i % w, y = (i / w) | 0; xs.push(x); ys.push(y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const j = yy * w + xx; if (mask[j] && !seen[j]) { seen[j] = 1; st.push(j) } } }
       if (xs.length >= 120) comps.push({ xs, ys })
     }
-    let best = { bend: 0, at: null, from: null, len: 0 }
+    let best = { bend: 0, at: null, from: null, len: 0 }, prof = { len: 0 }
     for (const c of comps) {
       const { xs, ys } = c; let mx = 0, my = 0; for (let i = 0; i < xs.length; i++) { mx += xs[i]; my += ys[i] } mx /= xs.length; my /= xs.length
       let sxx = 0, sxy = 0, syy = 0; for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy }
       const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th), vx = -uy, vy = ux, bw = 4 * r, bins = new Map()
-      for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my, u = dx * ux + dy * uy, v = dx * vx + dy * vy, k = Math.floor(u / bw), b = bins.get(k) ?? { n: 0, v: 0 }; b.n++; b.v += v; bins.set(k, b) }
-      const ks = [...bins.keys()].sort((a, b) => a - b), run = []; for (const k of ks) { const b = bins.get(k); if (b.n >= 2) run.push({ k, u: (k + 0.5) * bw, v: b.v / b.n }) }
+      for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my, u = dx * ux + dy * uy, v = dx * vx + dy * vy, k = Math.floor(u / bw), b = bins.get(k) ?? { n: 0, v: 0, m: 0 }; b.n++; b.v += v; b.m = Math.max(b.m, dm[ys[i] * w + xs[i]]); bins.set(k, b) }
+      const ks = [...bins.keys()].sort((a, b) => a - b), run = []; for (const k of ks) { const b = bins.get(k); if (b.n >= 2) run.push({ k, u: (k + 0.5) * bw, v: b.v / b.n, m: b.m }) }
       const m = Math.ceil((20 * r) / bw); if (run.length < 2 * m + 1) continue
       const len = (run[run.length - 1].u - run[0].u) / r
+      if (len >= 40) { // brightness along the piece: its free end (the one further from the moon) against its peak, and the largest step between neighbouring bins
+        const sm = run.map((q, i) => (run[Math.max(0, i - 1)].m + q.m + run[Math.min(run.length - 1, i + 1)].m) / 3), peak = Math.max(...sm), pos = (q) => [mx + q.u * ux + q.v * vx, my + q.u * uy + q.v * vy]
+        const d0 = mo ? Math.hypot(pos(run[0])[0] / r - mo[0], pos(run[0])[1] / r - mo[1]) : 0, d1 = mo ? Math.hypot(pos(run[run.length - 1])[0] / r - mo[0], pos(run[run.length - 1])[1] / r - mo[1]) : 1
+        const freeFirst = d0 > d1, eq = freeFirst ? run.slice(0, 3) : run.slice(-3), ep = pos(freeFirst ? run[0] : run[run.length - 1]), edge = ep[0] / r < 8 || ep[1] / r < 8 || ep[0] / r > cv.clientWidth - 8 || ep[1] / r > cv.clientHeight - 8
+        let step = 0; for (let i = 1; i < sm.length; i++) step = Math.max(step, Math.abs(sm[i] - sm[i - 1]) / peak)
+        if (len > prof.len) prof = { bins: sm.map(Math.round), len: Math.round(len), peak: Math.round(peak), endRatio: +(eq.reduce((a, q) => a + q.m, 0) / eq.length / peak).toFixed(3), step: +step.toFixed(3), atEdge: edge, endAt: [Math.round(ep[0] / r), Math.round(ep[1] / r)] }
+      }
       for (let k = 0; k + 2 * m < run.length; k++) { const a1 = Math.atan2(run[k + m].v - run[k].v, run[k + m].u - run[k].u), a2 = Math.atan2(run[k + 2 * m].v - run[k + m].v, run[k + 2 * m].u - run[k + m].u); let d = a2 - a1; d = Math.atan2(Math.sin(d), Math.cos(d)); const deg = Math.abs(d) * 180 / Math.PI
         if (deg > best.bend) { const q = run[k + m], px = mx + q.u * ux + q.v * vx, py = my + q.u * uy + q.v * vy; best = { bend: deg, at: [Math.round(px / r), Math.round(py / r)], from: mo ? Math.round(Math.hypot(px / r - mo[0], py / r - mo[1])) : null, len: Math.round(len) } } }
     }
-    return { n, comps: comps.length, ...best }
+    return { n, comps: comps.length, ...best, prof }
   }
+  // the tail's own vertex alphas (the strip's colour attribute): opacity at its free end against its peak, and the largest step between neighbouring vertices
+  const tg = entry?.tail?.obj.geometry, cnt = tg ? tg.drawRange.count / 6 : 0; let geo = null
+  if (cnt >= 10) { const col = tg.attributes.color.array, a = [col[3]]; for (let q = 0; q < cnt; q++) a.push(col[(q * 6 + 2) * 4 + 3]); const pk = Math.max(...a); let st = 0; for (let q = 1; q < a.length; q++) st = Math.max(st, Math.abs(a[q] - a[q - 1]) / pk); geo = { n: cnt, peak: +pk.toFixed(3), end: +(a[a.length - 1] / pk).toFixed(4), step: +st.toFixed(4) } }
   const L = analyse(Bn), Tl = analyse(Bt) // Bn: the frame without the line (so A - Bn is the line), Bt: without the tail
-  return { angleToTangent: ang, n: L.n + Tl.n, line: L, tail: Tl, bend: Math.max(L.bend, Tl.bend), bendAt: L.bend >= Tl.bend ? L.at : Tl.at, bendFromMoonPx: L.bend >= Tl.bend ? L.from : Tl.from, which: L.bend >= Tl.bend ? 'line' : 'tail' }
+  return { geo, angleToTangent: ang, n: L.n + Tl.n, line: L, tail: Tl, bend: Math.max(L.bend, Tl.bend), bendAt: L.bend >= Tl.bend ? L.at : Tl.at, bendFromMoonPx: L.bend >= Tl.bend ? L.from : Tl.from, which: L.bend >= Tl.bend ? 'line' : 'tail' }
 }
 const idle = async (p) => { await p.waitForFunction(() => window.__sp2.flying, null, { timeout: 30000 }).catch(() => {}); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 120000 }); await p.waitForTimeout(800) }
 const CFG = { w: +opt('--w', 1576), dpr: +opt('--dpr', 1), root: opt('--root') }
 const MOONS = (opt('--moons', 'Deimos')).split(',')
 const EL = (opt('--els', '-60,-50,-40,-30,-20,-10,0,10,20,30,40,50,60')).split(',').map(Number), AZSTEP = +opt('--azstep', 10), ZOOMS = (opt('--zooms', '1,0.55,0.3')).split(',').map(Number)
 const TANBAND = +opt('--tanband', 0) // >0: only azimuths within +-TANBAND degrees of the orbit tangent (both directions), step AZSTEP
-const out = [], worstShots = []
+const out = [], ENDS = []
 try {
   const ctx = await browser.newContext({ viewport: { width: CFG.w, height: 900 }, deviceScaleFactor: CFG.dpr }), p = await ctx.newPage(), errs = []
   p.on('pageerror', (e) => errs.push(String(e)))
@@ -123,17 +133,28 @@ try {
     await p.evaluate((n) => window.__sp2.focusOn(n), name); await p.waitForFunction((n) => window.__sp2.view.world.satellites.some((q) => q.name === n), name, { timeout: 40000 }); await idle(p)
     const d0 = await p.evaluate(() => window.__sp2.focus.dist), tg = await p.evaluate((n) => { const M = window.__sp2, s = M.view.world.satellites.find((q) => q.name === n), T = s.track, l = (a) => Math.hypot(...a), t = [T[1][0] - T[T.length - 1][0], T[1][1] - T[T.length - 1][1], T[1][2] - T[T.length - 1][2]], L = l(t); return { az: (Math.atan2(t[2], t[0]) * 180) / Math.PI, el: (Math.asin(t[1] / L) * 180) / Math.PI } }, name)
     console.log(name, 'landing dist', d0.toFixed(2), 'tangent az/el', tg.az.toFixed(1), tg.el.toFixed(1))
-    const rows = []; let states = 0, bent = 0
+    const rows = [], profs = [], geos = []; let states = 0, bent = 0
     for (const zf of ZOOMS) for (const el of EL) {
       const azs = []; for (let a = -180; a < 180; a += AZSTEP) { if (TANBAND) { const dd = (x) => Math.abs(((x + 540) % 360) - 180); if (dd(a - tg.az) > TANBAND && dd(a - tg.az - 180) > TANBAND) continue } azs.push(a) }
       for (const az of azs) {
         const info = await p.evaluate(([n, dist, a, e]) => { const M = window.__sp2, s = M.view.world.satellites.find((q) => q.name === n); M.reset(); M.setState({ target: s.pos, dist: 1e-6, az: (a * Math.PI) / 180, el: (e * Math.PI) / 180 }); M.focusAt(n, dist); return M.focus.dist }, [name, d0 * zf, az, el])
         const r = await p.evaluate(PIX, [name]); states++
         const row = { name, zf, dist: info, el, az, ...r }
+        if (r.geo) geos.push({ zf, el, az, ...r.geo })
+        if (r.tail.prof.len > 0 && !r.tail.prof.atEdge) profs.push({ zf, el, az, ...r.tail.prof })
         if (r.tail.bend > 10) { bent++; rows.push({ ...row, bend: r.tail.bend, bendAt: r.tail.at, bendFromMoonPx: r.tail.from }) }
       }
     }
     rows.sort((a, b) => b.bend - a.bend)
+    const ends = profs.slice().sort((a, b) => b.endRatio - a.endRatio), over10 = profs.filter((q) => q.endRatio > 0.1).length, over5 = profs.filter((q) => q.endRatio > 0.05).length, stepsOver = profs.filter((q) => q.step > 0.15).length
+    console.log(JSON.stringify({ moon: name, tailPieces: profs.length, endOver10pct: over10, endOver5pct: over5, share10: +(over10 / Math.max(1, profs.length)).toFixed(3), stepOver15pct: stepsOver, worstEnds: ends.slice(0, 3), meanLenPx: Math.round(profs.reduce((a, q) => a + q.len, 0) / Math.max(1, profs.length)) }))
+    const gEnd = geos.filter((q) => q.end > 0.05), gStep = geos.filter((q) => q.step > 0.15)
+    console.log(JSON.stringify({ moon: name, tailsWithGeometry: geos.length, vertexEndOver5pct: gEnd.length, vertexStepOver15pct: gStep.length, worstEnd: geos.slice().sort((a, b) => b.end - a.end).slice(0, 2), worstStep: geos.slice().sort((a, b) => b.step - a.step).slice(0, 2) }))
+    ENDS.push({ name, n: profs.length, over5, over10, stepsOver, g: geos.length, gEnd: gEnd.length, gStep: gStep.length })
+    for (const q of ends.slice(0, +opt('--endshots', 0))) {
+      await p.evaluate(([n, dist, a, e]) => { const M = window.__sp2, s = M.view.world.satellites.find((x) => x.name === n); M.reset(); M.setState({ target: s.pos, dist: 1e-6, az: (a * Math.PI) / 180, el: (e * Math.PI) / 180 }); M.focusAt(n, dist); M.draw() }, [name, d0 * q.zf, q.az, q.el]); await p.waitForTimeout(150)
+      const path = `/tmp/a17g/end-${name}-z${q.zf}-el${q.el}-az${q.az}.png`; await p.screenshot({ path }); console.log('  end screenshot', path, 'end ratio', q.endRatio, 'at', JSON.stringify(q.endAt))
+    }
     console.log(JSON.stringify({ moon: name, w: CFG.w, dpr: CFG.dpr, states, bentOver10: bent, worst: rows.slice(0, 6).map((r) => ({ zf: r.zf, el: r.el, az: r.az, bend: +r.bend.toFixed(1), at: r.bendAt, fromMoonPx: r.bendFromMoonPx, angleToTangent: +r.angleToTangent.toFixed(2), maskPx: r.n })) }))
     out.push({ name, states, rows })
     // vertex measure and screenshots at the worst states
@@ -149,4 +170,9 @@ try {
 const bad = out.reduce((a, o) => a + o.rows.length, 0), states = out.reduce((a, o) => a + o.states, 0)
 console.log(`${bad > 0 ? 'FAIL' : 'PASS'}  rendered orbit line and tail: no piece turns over 10 degrees over runs of 20 px or more (${states} states, ${bad} bent; worst ${Math.max(0, ...out.flatMap((o) => o.rows.map((r) => r.bend))).toFixed(1)} degrees)`)
 if (opt('--json')) (await import('node:fs')).writeFileSync(opt('--json'), JSON.stringify(out))
-process.exit(bad > 0 ? 1 : 0)
+const pieces = ENDS.reduce((a, o) => a + o.n, 0), e5 = ENDS.reduce((a, o) => a + o.over5, 0), e10 = ENDS.reduce((a, o) => a + o.over10, 0), st = ENDS.reduce((a, o) => a + o.stepsOver, 0)
+const gN = ENDS.reduce((a, o) => a + o.g, 0), gE = ENDS.reduce((a, o) => a + o.gEnd, 0), gS = ENDS.reduce((a, o) => a + o.gStep, 0)
+console.log(`${gE > 0 ? 'FAIL' : 'PASS'}  the tail's opacity at its free end is at most 5% of its peak (vertex alphas of ${gN} tails of 10 segments or more; ${gE} above 5%)`)
+console.log(`${gS > 0 ? 'FAIL' : 'PASS'}  no step over 15% of the peak opacity between neighbouring vertices along a tail (${gS} tails with one)`)
+console.log(`INFO  rendered pixels, per bin maxima (they include the strip's feather and the blend over what lies beneath): ${pieces} tail pieces not cut by the view's edge, ${e5} end above 5% of the peak, ${e10} above 10%, ${st} with a step over 15%`)
+process.exit(bad > 0 || gE > 0 || gS > 0 ? 1 : 0)
