@@ -8,3 +8,6 @@ Branch `feat/satpov-v2-gates-a18` from main 9bf4283 (PR #107). The moon tables u
   2. `CONTROL M3 (B3 amendment)`: "main with its grid on differs from this build": 0 values differ, because main (c555150) no longer has the grid; the control no longer applies.
   3. `M5 the Moon`: expects a click to fly to the Moon; since A16 (C1 N2) a click selects and only Navigate here flies. The check is obsolete.
 - **Labels gate (`labels.mjs --old c6db3d1`): ALL PASSED, 6 of 6**; F1-2 at 1280: 115 markers in frame, 98 named, 17 blocked by the collision rule; at 390: 51, 38, 13; the control (no names on the background planets) fails with 96 unnamed markers of 115; the c6db3d1 tree on the same sweep has 18 unnamed of 115.
+
+## R2 Earthlook gate
+`earthlook.mjs` (builds served side by side from /tmp copies: this tree, the PR 6 behaviour as the failing control, main's src from c43e92e): **63 of 63 checks passed**, controls included (E2 PR 6 control: v2 4.32, fully in 7.01 (62.31%); E3 control: ramp 0.00 ms, pop 4.08 against 3 x 0.30; E4 control alpha 1.00; F1-1 control 4 unnamed markers; E8 old-tab control: 96.88% of pixels differ), console and page errors 0. Machine load 10 during the run.
