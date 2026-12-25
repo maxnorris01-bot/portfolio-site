@@ -98,7 +98,7 @@ export function createTopNav(d: TopNavDeps) {
     if (f.periodDays !== null) panel.append(line('Orbital period', `${fmt(f.periodDays, 1)} days (${fmt(f.periodYears!, 2)} years)`, 'periodDays', f.periodDays))
     if (d.getFocused() === name) {
       const p = document.createElement('span'); p.className = 'sp2-panel-note sp2-panel-viewing'; p.dataset.viewing = 'true'; p.textContent = "You're viewing this body"; head.append(p)
-    } else if (chips.has(name) || name === 'Moon') { // a moon the camera cannot fly to yet has no button
+    } else if (chips.has(name) || d.extra?.(name)) { // A17: every moon the viewer knows has the button
       const b = document.createElement('button')
       b.type = 'button'; b.className = 'sp2-navigate'; b.textContent = 'Navigate here'
       b.addEventListener('click', () => { d.navigate(name); close(false) })

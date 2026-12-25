@@ -43,9 +43,9 @@ export type Satellite = { host: PlanetName; name: string; color: number; radiusK
 export const SAT_VERTICES = 180
 const SATS = [
   { host: 'Earth', name: 'Moon', key: '', color: 0xc8c8c8, radiusKm: 1737.4, days: 27.321661 },
-  { host: 'Jupiter', name: 'Io', key: 'io', color: 0xe0c878, radiusKm: 1821.6, days: 1.769138 },
+  { host: 'Jupiter', name: 'Io', key: 'io', color: 0xe0c878, radiusKm: 1821.49, days: 1.769138 },
   { host: 'Jupiter', name: 'Europa', key: 'europa', color: 0xd8d0c0, radiusKm: 1560.8, days: 3.551181 },
-  { host: 'Jupiter', name: 'Ganymede', key: 'ganymede', color: 0xb8aa98, radiusKm: 2634.1, days: 7.154553 },
+  { host: 'Jupiter', name: 'Ganymede', key: 'ganymede', color: 0xb8aa98, radiusKm: 2631.2, days: 7.154553 },
   { host: 'Jupiter', name: 'Callisto', key: 'callisto', color: 0xa09484, radiusKm: 2410.3, days: 16.689018 },
 ] as const
 export function computeSatellites(time: Date, planets: Planet[]): Satellite[] {

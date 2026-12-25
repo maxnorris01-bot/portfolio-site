@@ -3,15 +3,15 @@
 import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, flightMs, lockPlan, lockPose, lockAt, type LockPlan, clampFocus, clampState, flightPose, landingDistance, moonFitDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
 import type { WebGLRenderer } from 'three'
 import { createSolarView, MARKER_PX, SUN_MARKER_PX } from './view'
-import { AU_KM, BODY_NAMES, SUN_RADIUS_AU, computeFocusWorld, len, mul, norm, sub, type Vec3 } from './world'
+import { AU_KM, BODY_NAMES, SUN_RADIUS_AU, computeFocusWorld, computeSatellites, len, mul, norm, sub, type Vec3 } from './world'
 import { EARTH_LOOK, HANDOFF_IN, createEarthHandoff } from './earthhandoff'
 import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from './textures'
 import { loadObjects } from '../globe/data'
 import { createTopNav } from './topnav'
+import { softLambert } from './look'
 import { createLabels } from './labels'
 import { onSettings, settings } from './settings'
 
-const PICK_PX = 12
 const TAP_PX = 6
 
 /** Mount into `host` with a renderer the caller owns (the caller disposes it after `dispose()`). */
@@ -67,18 +67,23 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   let w = 1, h = 1
   const aspect = () => w / h
   let state: CameraState = wholeSystem(1)
-  let labelFor: { name: string; pos: Vec3 } | null = null
+  let labelFor: { name: string; pos: Vec3 } | null | undefined = null
   // Moons A: the Moon and the Galilean moons are targets, labels and markers only while their host is the focus (moonsOn, set each draw).
   const sats = world.satellites ?? []
   const satHost = new Map(sats.map((s) => [s.name, s.host as string]))
   let moonsOn: string | null = null
   let moonMod: typeof import('./moons') | null = null
   void import('./moons').then((m) => { moonMod = m })
+  // A17: the moon globes (their own lazy chunk), fetched when a moon is first flown to.
+  let mg: import('./moonglobe').MoonGlobes | null = null, mgP: Promise<unknown> | null = null
+  const loadMg = () => (mgP ??= import('./moonglobe').then((g) => { mg = g.createMoonGlobes({ renderer, world, time, sats, soft: softLambert, redraw: request, ...(import.meta.env.DEV ? { offsetAt: moonMod!.offsetAt, satsAt: (ms: number) => computeSatellites(new Date(ms), world.planets) } : {}) }); syncUi(); request() }))
   // A16 (C3): the moons of Mars, Saturn, Uranus and Neptune come from the pipeline's MOON files (the moons chunk), read when that planet is the focus or the flight's destination.
-  const moonsRead = new Set<string>(), moonHosts = () => ['Earth', 'Jupiter', ...(moonMod?.HOSTS ?? [])]
+  const moonsRead = new Map<string, Promise<void>>(), moonHosts = () => ['Earth', 'Jupiter', ...(moonMod?.HOSTS ?? [])]
   const targets = [{ name: 'Sun', pos: [0, 0, 0] as Vec3 }, ...world.planets.map((p) => ({ name: p.name as string, pos: p.pos })), ...sats.map((s) => ({ name: s.name as string, pos: s.pos }))]
-  const centre = (n: string): Vec3 => (n === 'Sun' ? [0, 0, 0] : n === 'Moon' ? world.moon!.pos : world.planets.find((p) => p.name === n)!.pos)
-  const rAU = (n: string) => (n === 'Sun' ? SUN_RADIUS_AU : (n === 'Moon' ? world.moon!.radiusKm : world.planets.find((p) => p.name === n)!.radiusKm) / AU_KM)
+  // A17: a moon's centre and radius come from its satellite record (the globes chunk, once loaded, moves the centre with the clock).
+  const moonOf = (n: string) => sats.find((s) => s.name === n)
+  const centre = (n: string): Vec3 => (n === 'Sun' ? [0, 0, 0] : n === 'Moon' ? world.moon!.pos : mg?.pos(n) ?? moonOf(n)?.pos ?? world.planets.find((p) => p.name === n)!.pos)
+  const rAU = (n: string) => (n === 'Sun' ? SUN_RADIUS_AU : (n === 'Moon' ? world.moon!.radiusKm : (moonOf(n) ?? world.planets.find((p) => p.name === n)!).radiusKm) / AU_KM)
   /** Earth and Jupiter land far enough back for their outermost moon orbit to fit (null for every other body). */
   const fitOf = (n: string): number | null => {
     if (n !== 'Earth' && n !== 'Jupiter') return null
@@ -156,6 +161,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (flight) return flightPose(flight.from, flight.to, Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), flight.kind)
     return focus ? focusPose(focus, centre(focus.body), rAU(focus.body)) : poseOf(state)
   }
+  /** The moons of a planet (or of the planet a moon goes round) are read once, when it is the focus or the flight's destination. */
+  const readHost = (n: string) => { const hn = moonMod?.HOST_OF[n] ?? n; if (!moonMod?.HOSTS.includes(hn)) return; if (!moonsRead.has(hn)) moonsRead.set(hn, moonMod.read(hn, time.getTime(), centre(hn), sats, targets, satHost, (s) => view.bodies?.addSat(s), (t) => names.add(named(t)))); return moonsRead.get(hn) }
   let moonsShown = false, elBefore = 0 // M8: the toggle, and the elevation to restore on Hide moons
   /** The planet in focus, or flown to (not one being left): the craft layer shows that planet's craft. */
   const focusedBody = () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body : undefined)
@@ -203,6 +210,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     view.setFov(60 - 20 * k * k * (3 - 2 * k))
     const lk = flight?.plan ? lockAt(flight.plan, Math.max(0, now() - flight.t0)) : null // A13: [phase, progress]: the travel's progress feeds the marker growth, the hold's the targeting pulse (craft chunk)
     craft?.draw(pose, w, h, focusedBody(), flight ? { from: flight.from.target, to: flight.to.target, label: flight.label ?? '', p: lk ? (lk[0] === 2 ? lk[1] : 0) : Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), hold: lk && lk[0] === 1 ? lk[1] : -1, body: flight.body, calm: !!flight.calm, fromR: len(flight.from.pos), toR: len(flight.to.pos) } : null)
+    moonMod?.lock(view.bodies?.sats, focusedBody(), lk, !!flight?.calm) // A17b U1: a moon's marker pulses in the lock and grows on the way in
     if (near && dE < 100) { if (!linesOff) { view.setLayers({ orbits: false }); linesOff = true } } else if (linesOff) { view.setLayers({ orbits: true }); linesOff = false }
     if (earth?.shown) {
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
@@ -216,19 +224,16 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       if (more) request()
       return
     }
-    // Moons A: moons show while their host is the focus, and in flight within 50 radii of it.
-    moonsOn = focus ? (focus.body === 'Moon' ? 'Earth' : focus.body) : null
-    if (!moonsOn && flight) for (const hn of moonHosts()) if (len(sub(pose.pos, centre(hn))) / rAU(hn) <= 50) moonsOn = hn
-    if (!moonsOn || !moonHosts().includes(moonsOn)) moonsOn = null
+    moonsOn = moonMod?.on(focus, flight, satHost, moonHosts(), (h) => len(sub(pose.pos, centre(h))) / rAU(h)) ?? null // Moons A: moons show while their host is the focus, and in flight within 50 radii of it or to one of them
     const fbm = focusedBody()
-    if (fbm && moonMod?.HOSTS.includes(fbm) && !moonsRead.has(fbm)) { moonsRead.add(fbm); void moonMod.read(fbm, time.getTime(), centre(fbm), sats, targets, satHost, (s) => view.bodies?.addSat(s), (t) => names.add(named(t))).then(request) }
+    if (fbm && !moonsRead.has(moonMod?.HOST_OF[fbm] ?? fbm)) void readHost(fbm)?.then(request)
     view.bodies?.setMoonsFor(moonsOn)
     // Planet tails fade by the distance to the body being flown to or focused on (a flight between two bodies uses both; Back uses the one it leaves).
     // O1: orbit lines follow the focus. A planet focus (a flight to one included), a Moon focus (Earth's), and a selected craft (the planet it goes round) each allow only their own chain; the whole-system view with nothing selected shows all.
     {
       const fb = focus?.body, home = craft?.selectedHome() // a flight keeps the planet orbits' own smooth fade (the focus allows only its chain once it has landed)
       // A13 (T6): with no body focused (the system view, a flight, or a free camera) every planet's orbit line shows whatever craft is selected (the selected craft adds its own line, the craft layer's). Zoomed on a body, only that focus's chain: unchanged.
-      const allow = [...(fb && fb !== 'Sun' ? [fb === 'Moon' ? 'Earth' : fb] : []), ...(home ? [home] : [])]
+      const allow = [...(fb && fb !== 'Sun' ? [satHost.get(fb) ?? fb] : []), ...(home ? [home] : [])]
       view.setOrbitAllow(fb && fb !== 'Sun' ? allow : null)
     }
     view.setTailTargets(flight ? [flight.body, flight.kind === 'out' ? undefined : flight.fromBody].filter((x): x is string => !!x) : focus ? [focus.body] : [])
@@ -236,6 +241,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (flight?.calm && !flight.snap) { flight.snap = true; view.render(flight.from); xf.width = canvas.width; xf.height = canvas.height; xf.getContext('2d')?.drawImage(canvas, 0, 0) } // the start view, kept for the crossfade
     xf.style.opacity = flight?.calm ? String(Math.max(0, 1 - (now() - flight.t0) / CALM_MS)) : '0'
     view.render(pose)
+    const fm = focusedBody(); if (fm && mg) mg.draw(pose, fm, w, h, view.fov)
     craft?.shells(pose, w, h)
     if (near && earth && dE <= HANDOFF_IN && !(flight && (flight.kind === 'out' || flight.moons === 'show'))) {
       if (earth.ready()) earth.handIn(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
@@ -277,8 +283,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const landOf = (n: string) => (n === 'Earth' ? (earth ? EARTH_LAND : FOCUS_LIMITS.landDist) : landingDistance(w, h)) // PR 4d, unchanged
   /** Fly to a body and stay focused on it, 1.1 radii from its centre (0.1 radii above the surface), on the side the camera comes from. */
   const focusOn = (name: string) => {
-    if ((name !== 'Sun' && !(BODY_NAMES as readonly string[]).includes(name)) || (focus && focus.body === name && !flight)) return
+    if (moonMod && moonMod.HOST_OF[name] && !satHost.has(name)) return void readHost(name)?.then(() => satHost.has(name) && focusOn(name)) // A17: a table moon is known once its host's table is read
+    if ((name !== 'Sun' && !(BODY_NAMES as readonly string[]).includes(name) && !satHost.has(name)) || (focus && focus.body === name && !flight)) return
     if (earth?.shown) return leaveEngine(true, () => focusOn(name))
+    if (moonOf(name)) void loadMg()
     const from = currentPose(), d = norm(sub(from.pos, centre(name)))
     const el = Math.asin(Math.max(-1, Math.min(1, d[1]))), az = Math.atan2(d[2], d[0])
     if (name === 'Earth' && earth) void earth.ensure(() => loadObjects('current'))
@@ -343,22 +351,17 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   ro?.observe(host)
   resize()
 
-  const pick = (x: number, y: number) => {
-    const pose = currentPose() // Moons A: in a focus the moons are picked where they are drawn
-    let best: (typeof targets)[number] | null = null, bd = PICK_PX
-    for (const t of targets) { if (satHost.has(t.name) && satHost.get(t.name) !== moonsOn) continue; const p = project(pose, t.pos, w, h); if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = t } } }
-    return best
-  }
+  const pick = (x: number, y: number, ty = 'mouse') => { const pose = currentPose(); return moonMod?.pick(targets, (t) => project(pose, t.pos, w, h), satHost, moonsOn, x, y, ty !== 'mouse', settings, host) } // A17b U2: the moons' larger hit areas (the moons chunk)
   const local = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] as const }
 
   // Pointers: one drags (turn, or pan with shift or the right button), two pinch (zoom) and move together (pan).
   const pointers = new Map<number, { x: number; y: number; type: string }>()
-  let down: { x: number; y: number; moved: number; pan: boolean } | null = null
+  let down: { x: number; y: number; moved: number; pan: boolean; t?: (typeof targets)[number] | null } | null = null
   const onDown = (e: PointerEvent) => {
     canvas.setPointerCapture(e.pointerId)
     const [x, y] = local(e)
     pointers.set(e.pointerId, { x, y, type: e.pointerType })
-    down = pointers.size === 1 ? { x, y, moved: 0, pan: e.shiftKey || e.button === 2 } : null
+    down = pointers.size === 1 ? { x, y, moved: 0, pan: e.shiftKey || e.button === 2, t: pick(x, y, e.pointerType) } : null // A17d: what is under the pointer at the press is what a click selects (the view turns a little under a drifting pointer)
     e.preventDefault()
   }
   // A flight toward a body can be grabbed; so can the Show moons move (also at Earth, where it starts outside the hand-in), but not the move back in to Earth's hand-in.
@@ -421,9 +424,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const onUp = (e: PointerEvent) => {
     const p = pointers.get(e.pointerId)
     pointers.delete(e.pointerId)
-    if (p && down && down.moved < TAP_PX) {
+    if (p && down && down.moved < (p.type === 'mouse' ? 10 : TAP_PX)) { // A17d: a mouse click may drift up to 10 px between press and release
       // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
-      const t = craft?.tap(p.x, p.y, p.type) ? null : pick(p.x, p.y)
+      const t = craft?.tap(p.x, p.y, p.type) ? null : down.t
       if (p.type !== 'mouse') labelFor = t
       if (t) nav?.select(t.name) // C1 (N1): a click selects (its info panel opens); only Navigate here flies
       request()
@@ -481,6 +484,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     get flying() { return !!flight },
     /** DEV (the gates read it): the plan's phases. */
     plan: import.meta.env.DEV ? () => flight?.plan ?? null : undefined,
+    /** DEV (A17 gates): the moon globes' clock setter (loads their chunk), and the globes once loaded. */
+    clock: import.meta.env.DEV ? (ms: number) => loadMg().then(() => { mg!.setClock(ms); request() }) : undefined,
+    mgDev: import.meta.env.DEV ? () => mg : undefined,
     handoffs,
     focusOn,
     back,

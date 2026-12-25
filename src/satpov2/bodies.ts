@@ -64,7 +64,7 @@ export function pointMarker(color: number, px: number) {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
   const c = new THREE.Color(color)
   const m = new THREE.ShaderMaterial({
-    uniforms: { uSize: { value: px }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
+    uniforms: { uSize: { value: px }, uDim: { value: 0 }, uColor: { value: new THREE.Vector3(c.r, c.g, c.b) } },
     transparent: true,
     depthWrite: false,
     vertexShader: MARKER_VERTEX,
@@ -203,7 +203,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** Per frame: each marker's size from the settings (planets and the Moon by inner or outer, the Galilean moons outer). */
     applyMarkers() {
       for (const a of attachments) for (const p of a.copies.values()) (p.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * (isInner(a.body) ? settings.markerInner : settings.markerOuter)
-      for (const s of sats) if (s.marker) (s.marker.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * settings.markerOuter
+      for (const s of sats) if (s.marker) (s.marker.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * settings.markerOuter * (s.marker.userData.k ?? 1)
     },
     /** The host whose moons are shown (null: none). */
     setMoonsFor(host: string | null) { moonsFor = host },
@@ -213,11 +213,11 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     /** A16 (C3): a moon read later (the moons chunk) joins the host's pass. */
     addSat(s: Parameters<typeof mkSat>[0]) { sats.push(mkSat(s)) },
     /** DEV (the orbit gate): the planet whose own pass drew its orbit line last, and the moon lines drawn. */
-    drawn: () => ({ own: [...lastOwn], moons: [...lastMoons] }),
+    drawn: import.meta.env.DEV ? () => ({ own: [...lastOwn], moons: [...lastMoons] }) : undefined, // DEV read-outs (the gates run on the dev server)
     /** The focused planet's own tail (the gate reads its level). */
-    ownTail: (n: string) => passes.get(n as BodyName)?.tail,
-    ownLine: (n: string) => passes.get(n as BodyName)?.line,
-    satLine: (n: string) => sats.find((q) => q.name === n)?.line,
+    ownTail: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.tail : undefined,
+    ownLine: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.line : undefined,
+    satLine: import.meta.env.DEV ? (n: string) => sats.find((q) => q.name === n)?.line : undefined,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     placeAttachments(cam: Vec3, visible: boolean) {
       for (const a of attachments) {
@@ -236,7 +236,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
     render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
-      lastOwn.length = 0; lastMoons.length = 0
+      if (import.meta.env.DEV) { lastOwn.length = 0; lastMoons.length = 0 }
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
       if (frames.moon) ids.push('Moon')
@@ -273,11 +273,11 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.updateMatrixWorld()
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         const ratio = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), scr = screenOf(camera, sz.x, sz.y), dev: [number, number] = [sz.x * ratio, sz.y * ratio]
-        if (e.line && layers.orbits) lastOwn.push(id)
+        if (import.meta.env.DEV && e.line && layers.orbits) lastOwn.push(id)
         if (e.line) { e.line.obj.visible = layers.orbits; if (layers.orbits) { const st = isInner(id) ? settings.inner : settings.outer; e.line.style(st.thick, st.bright, ratio, dev); e.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, LINE_FADE_K * Math.max(1e-3, len(cam))) } }
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
         if (e.tail) { const ti = layers.tails?.[id]; e.tail.update(cam, f, scr, layers.orbits && !!ti, dev, ratio, ti?.fade, ti?.r) }
-        for (const s of sats) if (s.host === id) { s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { lastMoons.push(s.name as string); const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, SAT_FADE_K * Math.max(1e-3, len(sub(cam, s.off)))) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio) }
+        for (const s of sats) if (s.host === id) { const fl = SAT_FADE_K * Math.max(1e-3, len(sub(cam, s.off))); s.line.obj.visible = layers.orbits && moonsFor === id; if (s.line.obj.visible) { if (import.meta.env.DEV) lastMoons.push(s.name as string); const st = s.name === 'Moon' ? settings.inner : settings.outer; s.line.style(st.thick, st.bright, ratio, dev); s.line.write(cam, f, camera.near * 1.01, scr, sz.x, sz.y, fl) } s.tail.update(cam, f, scr, s.line.obj.visible, dev, ratio, 1, undefined, fl) }
         renderer.clearDepth()
         renderer.render(e.scene, camera)
       }
