@@ -32,9 +32,10 @@ const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED
 const watch = (page, tag) => { page.on('pageerror', (e) => errors.push(`${tag} page: ${e}`)); page.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`${tag} console: ${m.text()}`) }) }
 
 // ---------------- independent truth ----------------
-const DIR = '/tmp/craft', AU = 149597870.7
+const DIR = process.env.CRAFT_DIR ?? '/tmp/craft', AU = 149597870.7
 const manifest = JSON.parse(readFileSync(`${DIR}/manifest.json`, 'utf8'))
 const tabs = {}
+const NC = manifest.craft.length // A18 (R8): the counts in the C1 checks follow the manifest (10 for the fixture, 28 for the real build)
 for (const e of manifest.craft) {
   const ref = e.table ?? e.table_centred, raw = gunzipSync(readFileSync(`${DIR}/${ref.file}`)), dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), n = dv.getUint32(8, true)
   tabs[e.slug] = { e, centred: !e.table, centre: e.table_centred?.centre ?? e.centre?.name, n, t0: dv.getFloat64(16, true), step: dv.getFloat64(24, true), col: (k, i) => dv.getFloat64(32 + 8 * (n * k + i), true) }
@@ -66,7 +67,7 @@ function proj(pose, p, w, h, fov) {
   return [w / 2 + (dot(d, r) / z) * k, h / 2 - (dot(d, u) / z) * k]
 }
 const SLUGS = manifest.craft.map((e) => e.slug), NAMES = Object.fromEntries(manifest.craft.map((e) => [e.slug, e.name]))
-const T0 = '2026-12-06T12:00:00Z', date0 = new Date(T0)
+const T0 = process.env.CRAFT_T0 ?? '2026-12-06T12:00:00Z', date0 = new Date(T0)
 const HARN = '/scripts/satpov-v2-gate/harness/craft.html', PAGE = '/satpov-v2'
 
 const open = async (query, { w = 1280, h = 720, dpr = 2, hw = w, hh = h, page: real = false, route, wait = true } = {}) => {
@@ -261,7 +262,7 @@ async function run() {
   // ============ C1 loading ============
   {
     const ok = await open(`?t=${T0}`); const p = ok.page
-    check('C1 normal run: 10 craft load, one request per file (manifest + 10 tables)', (await p.evaluate(() => window.__craft.live.length)) === 10 && ok.reqs.length === 11 && new Set(ok.reqs).size === 11, `${ok.reqs.length} requests`)
+    check(`C1 normal run: ${NC} craft load, one request per file (manifest + ${NC} tables)`, (await p.evaluate(() => window.__craft.live.length)) === NC && ok.reqs.length === NC + 1 && new Set(ok.reqs).size === NC + 1, `${ok.reqs.length} requests`)
     check('C1 normal run: no fallback note', (await p.locator('.sp2-cnote').count()) === 0)
     await ok.ctx.close()
     const blocked = await open(`?t=${T0}`, { route: (c) => c.route('**/craft/v1/**', (r) => r.abort()), wait: false }); const b = blocked.page
@@ -275,11 +276,11 @@ async function run() {
     const one = await open(`?t=${T0}`, { route: (c) => c.route('**/craft/v1/tables/juno-*', (r) => r.fulfill({ status: 500, body: '' })) }); const o = one.page
     await o.waitForTimeout(1500)
     const names = await o.evaluate(() => window.__craft.live.map((c) => c.e.slug))
-    check('C1 one table fails (Juno 500): the other nine load, Juno is absent, the page works, at most 2 attempts', names.length === 9 && !names.includes('juno') && one.reqs.filter((r) => r.includes('juno')).length <= 2, `${names.length} craft; juno requests ${one.reqs.filter((r) => r.includes('juno')).length}`)
+    check(`C1 one table fails (Juno 500): the other ${NC - 1} load, Juno is absent, the page works, at most 2 attempts`, names.length === NC - 1 && !names.includes('juno') && one.reqs.filter((r) => r.includes('juno')).length <= 2, `${names.length} craft; juno requests ${one.reqs.filter((r) => r.includes('juno')).length}`)
     await one.ctx.close()
     const bad = await open(`?t=${T0}`, { route: (c) => c.route('**/craft/v1/tables/mro-*', (r) => r.fulfill({ status: 200, contentType: 'application/octet-stream', body: Buffer.from('not a table, and not gzip either') })) })
     const bn = await bad.page.evaluate(() => window.__craft.live.map((c) => c.e.slug))
-    check('C1 a corrupt table (not CRFT) drops only that craft', bn.length === 9 && !bn.includes('mro'), `${bn.length} craft`)
+    check('C1 a corrupt table (not CRFT) drops only that craft', bn.length === NC - 1 && !bn.includes('mro'), `${bn.length} craft`)
     await bad.ctx.close()
   }
   // ============ C2 positions ============

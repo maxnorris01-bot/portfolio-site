@@ -69,6 +69,31 @@ const MEASURE = async ([c]) => {
   }
   return { worst, plain, cusps, fails: fails.slice(0, 3), nFail: fails.length, thru, dev, fade, tail3, dist: M.focus?.dist ?? M.state?.dist, nverts: P.length }
 }
+/** A18 (R4): rendered pixels around a flagged vertex (PIXEL=1): the frame with and without the object's own line (a planet's or moon's line object, or the whole craft canvas); within +-40 css px of (x, y) the difference is the stroke.
+ *  Its centre line is binned along the principal axis (2 css px), the turn is the change of direction between consecutive 6 css px chords, the width is the stroke's thickness across the bins. n = 0: no stroke pixel there (outside the canvas, or hidden). */
+const PIXO = ([c, x0, y0]) => {
+  const M = window.__sp2, B = M.view.bodiesDev, cv = M.view.renderer.domElement, hide = { on: false }
+  let tgt = null
+  if (c.kind === 'planet') tgt = B?.ownLine?.(c.name)?.obj; else if (c.kind === 'moon' || c.kind === 'galilean') tgt = B?.satLine?.(c.kind === 'moon' ? 'Moon' : c.name)?.obj
+  const overlay = c.kind === 'craft' ? document.querySelector('canvas.sp2-craft') : null
+  if (tgt) { let v = tgt.visible; Object.defineProperty(tgt, 'visible', { configurable: true, get: () => (hide.on ? false : v), set: (q) => { v = q } }) }
+  const grab = () => { M.draw(); if (overlay) overlay.style.visibility = hide.on ? 'hidden' : ''; const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const g = t.getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0); if (overlay && overlay.width && !hide.on) { g.drawImage(overlay, 0, 0, cv.width, cv.height) } return g.getImageData(0, 0, cv.width, cv.height).data }
+  const A = (hide.on = false, grab()); hide.on = true; const Bd = grab(); hide.on = false; if (overlay) overlay.style.visibility = ''
+  const w = cv.width, r = w / M.size.w, R = 40 * r, xs = [], ys = []
+  for (let y = Math.max(0, Math.floor(y0 * r - R)); y < Math.min(cv.height, y0 * r + R); y++) for (let x = Math.max(0, Math.floor(x0 * r - R)); x < Math.min(w, x0 * r + R); x++) { const i = y * w + x; if (Math.abs(A[4 * i] - Bd[4 * i]) + Math.abs(A[4 * i + 1] - Bd[4 * i + 1]) + Math.abs(A[4 * i + 2] - Bd[4 * i + 2]) > 3) { xs.push(x); ys.push(y) } }
+  const X0 = Math.max(0, Math.floor(x0 * r - R)), Y0 = Math.max(0, Math.floor(y0 * r - R)), CW = Math.min(w, Math.floor(x0 * r + R)) - X0, CH = Math.min(cv.height, Math.floor(y0 * r + R)) - Y0; let diffPng = null
+  if (CW > 0 && CH > 0) { const t = document.createElement('canvas'); t.width = CW; t.height = CH; const g = t.getContext('2d'), im = g.createImageData(CW, CH); for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) { const i = (Y0 + y) * w + X0 + x, o = 4 * (y * CW + x), d = Math.abs(A[4 * i] - Bd[4 * i]) + Math.abs(A[4 * i + 1] - Bd[4 * i + 1]) + Math.abs(A[4 * i + 2] - Bd[4 * i + 2]) > 3; im.data[o] = d ? 255 : A[4 * i]; im.data[o + 1] = d ? 0 : A[4 * i + 1]; im.data[o + 2] = d ? 255 : A[4 * i + 2]; im.data[o + 3] = 255 } g.putImageData(im, 0, 0); diffPng = t.toDataURL('image/png') }
+  const dbg = { diffPng, hook: !!tgt, overlay: !!overlay, ovPx: overlay ? overlay.width : 0, canvasW: cv.width, cssW: M.size.w, kind: c.kind }
+  if (xs.length < 30) return { n: xs.length, bend: 0, width: 0, dbg }
+  let mx = 0, my = 0; for (let i = 0; i < xs.length; i++) { mx += xs[i]; my += ys[i] } mx /= xs.length; my /= xs.length
+  let sxx = 0, sxy = 0, syy = 0; for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my; sxx += dx * dx; sxy += dx * dy; syy += dy * dy }
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), ux = Math.cos(th), uy = Math.sin(th), bw = 2 * r, bins = new Map()
+  for (let i = 0; i < xs.length; i++) { const dx = xs[i] - mx, dy = ys[i] - my, u = dx * ux + dy * uy, q = -dx * uy + dy * ux, k = Math.floor(u / bw), b = bins.get(k) ?? { n: 0, v: 0, lo: 1e9, hi: -1e9 }; b.n++; b.v += q; b.lo = Math.min(b.lo, q); b.hi = Math.max(b.hi, q); bins.set(k, b) }
+  const run = [...bins.keys()].sort((a, b) => a - b).map((k) => ({ u: (k + 0.5) * bw, v: bins.get(k).v / bins.get(k).n, wd: (bins.get(k).hi - bins.get(k).lo + 1) / r })), m = 3
+  let bend = 0; for (let k = 0; k + 2 * m < run.length; k++) { const a1 = Math.atan2(run[k + m].v - run[k].v, run[k + m].u - run[k].u), a2 = Math.atan2(run[k + 2 * m].v - run[k + m].v, run[k + 2 * m].u - run[k + m].u); let d = a2 - a1; d = Math.atan2(Math.sin(d), Math.cos(d)); bend = Math.max(bend, Math.abs(d) * 180 / Math.PI) }
+  const wds = run.map((q) => q.wd).sort((a, b) => a - b)
+  return { n: xs.length, bend: +bend.toFixed(1), width: +(wds[wds.length >> 1] ?? 0).toFixed(1), bins: run.length, dbg }
+}
 const WHEEL = async ([dy]) => { const cv = document.querySelector('canvas'); cv.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 450)) }
 async function idle(p) { await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 120000 }); await p.waitForTimeout(1000) }
 async function landPlanet(p, name) { await p.click(`[data-chip="${name}"]`); await p.waitForTimeout(500); await p.locator('button', { hasText: 'Navigate here' }).first().click(); await p.waitForTimeout(400); await idle(p) }
@@ -85,7 +110,12 @@ async function runSession(url, { w, t, full }) {
   p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
   console.log(`  session ${w}px ${t ?? 'now'} ${full ? 'full' : 'light'} ${new Date().toISOString().slice(11, 19)}`)
   await p.goto(`${url}/satpov-v2${t ? `?t=${t}` : ''}`); await p.waitForFunction(() => window.__sp2, null, { timeout: 90000 }); await p.waitForFunction(() => window.__craft?.live?.length >= 1, null, { timeout: 120000 }).catch(() => {}); await p.waitForTimeout(2500)
-  const rec = async (c, label, ratio) => { const r = await p.evaluate(MEASURE, [c]); out.push({ id: `${c.id} ${label}`, base: c.id, kind: c.kind, ratio, ...r }) }
+  const rec = async (c, label, ratio) => {
+    const r = await p.evaluate(MEASURE, [c]); let pix = null
+    if (process.env.PIXEL && r.nFail > 0) { pix = await p.evaluate(PIXO, [c, r.fails[0].x, r.fails[0].y]); if (pix.dbg?.diffPng) { const { writeFileSync } = await import('node:fs'); pix.diff = `/tmp/a18/diff-${c.id}-${label.replace(/[^a-z0-9]+/gi, '_')}-${w}px-${t ? t.slice(0, 10) : 'today'}.png`; writeFileSync(pix.diff, Buffer.from(pix.dbg.diffPng.split(',')[1], 'base64')); delete pix.dbg.diffPng }
+      pix.shot = `/tmp/a18/corner-${c.id}-${label.replace(/[^a-z0-9]+/gi, '_')}-${w}px-${t ? t.slice(0, 10) : 'today'}.png`; await p.screenshot({ path: pix.shot }); console.log(`    PIXEL ${c.id} ${label} ${w}px ${t ?? 'today'}: vertex turn ${r.fails[0].t} at ${r.fails[0].x},${r.fails[0].y}: ${JSON.stringify(pix)}`) }
+    out.push({ id: `${c.id} ${label}`, base: c.id, kind: c.kind, ratio, pix, ...r })
+  }
   const planets = (full ? PLANETS : LIGHT_PLANETS).filter((n) => !ONLY || ONLY.includes(n))
   for (const name of planets) {
     const c = { id: name, kind: 'planet', name }

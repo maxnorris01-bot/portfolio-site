@@ -5,12 +5,13 @@
 // within 0.01 km of the moon, and the moon is within 1 px of the drawn line. The tables cover 2026-12-10 to 2027-01-20 only: outside it a table moon is n/a (not drawn); 2026-03-01 is kept for the Moon and the Galilean moons.
 //   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs --import ./scripts/satpov-v2-gate/craft-on.mjs scripts/satpov-v2-gate/moonorbit.mjs [--root <tree>] [--only Deimos,Phobos] [--quick]
 import { createRequire } from 'node:module'
-import { readFileSync } from 'node:fs'
+import { readFileSync, mkdirSync } from 'node:fs'
+mkdirSync('/tmp/a18', { recursive: true })
 import { gunzipSync } from 'node:zlib'
 process.env.VITE_SHOW_SATPOV_V2 = 'true'
 const { createServer } = await import('vite')
 const args = process.argv.slice(2), opt = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d)
-const PIXEL = args.includes('--pixel'), DUMP = args.includes('--dump'), DATES = opt('--dates')?.split(','), ROOT = opt('--root', process.cwd()), ONLY = opt('--only')?.split(','), QUICK = args.includes('--quick')
+const PIXEL = !args.includes('--vertex-only'), /* A18 R5a (A6): judged by drawn pixels by default; --vertex-only keeps only the vertex measure */ DUMP = args.includes('--dump'), DATES = opt('--dates')?.split(','), ROOT = opt('--root', process.cwd()), ONLY = opt('--only')?.split(','), QUICK = args.includes('--quick')
 const require = createRequire(import.meta.url), { chromium } = require(require.resolve('playwright', { paths: [process.env.PLAYWRIGHT_DIR] }))
 const results = [], errors = []
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  ' + detail : ''}`) }
@@ -112,7 +113,7 @@ async function session(w, t) {
       if (k === 3 || k === 6) { await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + (k === 3 ? 120 : -120), { steps: 4 }); await p.mouse.up() }
       await p.waitForTimeout(80)
       const r = await p.evaluate(MEASURE, [c]); let pix = null
-      if (PIXEL && r.nFail > 0) { pix = await p.evaluate(PIXW, [name, r.fails[0].x, r.fails[0].y]); const path = `/tmp/a17h/pix-${name}-${t ? t.slice(0, 10) : 'today'}-${w}-dir${k}.png`; await p.screenshot({ path }); pix.shot = path; console.log('    PIXEL', name, 'dir', k, JSON.stringify({ vertexTurn: r.fails[0].t, at: [r.fails[0].x, r.fails[0].y], ...pix })) }
+      if (PIXEL && r.nFail > 0) { pix = await p.evaluate(PIXW, [name, r.fails[0].x, r.fails[0].y]); const path = `/tmp/a18/pix-${name}-${t ? t.slice(0, 10) : 'today'}-${w}-dir${k}.png`; await p.screenshot({ path }); pix.shot = path; console.log('    PIXEL', name, 'dir', k, JSON.stringify({ vertexTurn: r.fails[0].t, at: [r.fails[0].x, r.fails[0].y], ...pix })) }
       dirs.push({ k, worst: r.worst, plain: r.plain, cusps: r.cusps, nFail: r.nFail, fails: r.fails.slice(0, 1), thru: r.thru, pix })
     }
     rows.push({ name, v0, dirs })
@@ -121,6 +122,7 @@ async function session(w, t) {
   await ctx.close(); return rows
 }
 const sets = []
+const info = (m) => console.log(`INFO  ${m}`)
 try {
   const plan = DATES ? DATES.map((t) => [1280, t === 'today' ? null : t]) : QUICK ? [[1280, null]] : [[1280, null], [640, null], [1280, '2026-12-12T06:00:00Z'], [1280, '2026-12-31T18:00:00Z'], [1280, '2027-01-15T00:00:00Z'], [1280, '2026-03-01T00:00:00Z']]
   for (const [w, t] of plan) { console.log(`  session ${w}px ${t ?? 'today'} ${new Date().toISOString().slice(11, 19)}`); sets.push({ label: `${t ? t.slice(0, 10) : 'today'} ${w}px`, rows: await session(w, t) }) }
@@ -129,9 +131,10 @@ try {
     const bad = ok.flatMap((r) => r.dirs.filter((d) => d.nFail > 0).map((d) => ({ name: r.name, ...d }))).sort((a, b) => b.fails[0].t - a.fails[0].t)
     const cusp = ok.reduce((a, r) => a + r.dirs.reduce((b, d) => b + d.cusps, 0), 0), plain = Math.max(0, ...ok.flatMap((r) => r.dirs.map((d) => d.plain))), v0 = Math.max(0, ...ok.map((r) => r.v0)), thru = Math.max(0, ...ok.flatMap((r) => r.dirs.map((d) => d.thru ?? 0)))
     for (const r of ok) console.log(`    ${s.label} ${r.name}: worst ${f2(Math.max(...r.dirs.map((d) => d.worst)))} plain ${f2(Math.max(...r.dirs.map((d) => d.plain)))}${r.dirs.some((d) => d.cusps) ? ` cusps ${r.dirs.reduce((a, d) => a + d.cusps, 0)}` : ''} v0 ${r.v0.toFixed(4)} km`)
-    check(`${s.label}: no corner over the limit on the ${ok.length} moon lines in 8 directions each (${bad.length} views over${bad[0] ? `, worst ${bad[0].name} ${bad[0].fails[0].t} degrees (limit ${bad[0].fails[0].lim}) on segments of ${bad[0].fails[0].lu} and ${bad[0].fails[0].lv} px, ${bad[0].fails[0].fromPlanetPx} px from the moon` : ''}; plain worst ${f2(plain)}, cusps ${cusp}${na.length ? `; n/a (not in the table on this date): ${na.join(', ')}` : ''})`, ok.length > 0 && bad.length === 0)
+    info(`${s.label}: no corner over the limit on the ${ok.length} moon lines in 8 directions each (${bad.length} views over${bad[0] ? `, worst ${bad[0].name} ${bad[0].fails[0].t} degrees (limit ${bad[0].fails[0].lim}) on segments of ${bad[0].fails[0].lu} and ${bad[0].fails[0].lv} px, ${bad[0].fails[0].fromPlanetPx} px from the moon` : ''}; plain worst ${f2(plain)}, cusps ${cusp}${na.length ? `; n/a (not in the table on this date): ${na.join(', ')}` : ''})`)
     check(`${s.label}: vertex 0 of every line is within 0.01 km of its moon (worst ${v0.toFixed(5)} km) and every line passes within 1 px of it (worst ${f2(thru)} px)`, v0 <= 0.01 && thru <= 1)
   }
+  if (PIXEL) { const pvAll = sets.map((q) => ({ label: q.label, pv: q.rows.filter((r) => !r.na).flatMap((r) => r.dirs.filter((d) => d.pix).map((d) => ({ name: r.name, turn: d.fails[0]?.t, ...d.pix }))), n: q.rows.filter((r) => !r.na).length })); for (const q of pvAll) { const vis = q.pv.filter((x) => x.bend > 10 && x.width >= 2); check(`${q.label}: no moon line shows a bend over 10 degrees on a stroke at least 2 px wide in drawn pixels (A6; ${q.pv.length} views flagged by the vertex measure, ${vis.length} visible${vis[0] ? `, worst ${vis.sort((a, b) => b.bend - a.bend)[0].name} ${vis[0].bend} degrees on ${vis[0].width} px` : ''})`, vis.length === 0) } }
   if (PIXEL) { const pv = sets.flatMap((q) => q.rows.filter((r) => !r.na).flatMap((r) => r.dirs.filter((d) => d.pix).map((d) => ({ set: q.label, name: r.name, turn: d.fails[0]?.t, ...d.pix })))); console.log(`INFO  rendered pixels at the ${pv.length} views the vertex measure flags: ${pv.filter((q) => q.bend > 10).length} show a bend over 10 degrees in drawn pixels (largest ${Math.max(0, ...pv.map((q) => q.bend)).toFixed(1)}); stroke width median ${pv.length ? pv.map((q) => q.width).sort((a, b) => a - b)[pv.length >> 1] : '-'} px`) }
 } catch (e) { check(`gate error: ${e?.stack ?? e}`, false) }
 check(`console and page errors: ${errors.length}${errors.length ? ' ' + errors.slice(0, 2).join(' | ').slice(0, 300) : ''}`, errors.length === 0)

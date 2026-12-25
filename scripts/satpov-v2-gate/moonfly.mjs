@@ -173,14 +173,20 @@ try {
     await run('Titan from the system view', null, 'Titan'); await run('Titan from Saturn', 'Saturn', 'Titan'); await run('Phobos from the system view', null, 'Phobos'); await run('the Moon from the system view', null, 'Moon')
     check(`flights run and return with Back to solar system: ${fl.map((f) => `${f.label} ${f.ok && f.h ? 'ok' : 'FAILED'} (${f.ms} ms)`).join('; ')}`, fl.length === 4 && fl.every((f) => f.ok && f.h && f.ms >= 4000 && f.ms <= 14000))
     }
-    // frame time: a Titan landed view against a Saturn landed view, interleaved, median of 5 (software GL: relative only)
+    // frame time (A18 R5b, owner-approved A7): a Titan landed view against a Saturn landed view, interleaved, 5 samples each, the ratio of the medians; THREE such runs, each started with the 1-minute load under 3 (waits up to 30 minutes for it); the verdict is the median of the three ratios, limit 1.10 (software GL: relative only)
     if (!SKIPPERF) {
-      const load = Number(execSync('uptime').toString().match(/averages?: ([\d.]+)/)[1]); console.log('load before the frame-time run', load)
+      const LOADMAX = +(process.env.LOAD_MAX ?? 3), loadNow = () => Number(execSync('uptime').toString().match(/averages?: ([\d.]+)/)[1])
+      const waitLoad = async () => { const t0 = Date.now(); while (loadNow() >= LOADMAX && Date.now() - t0 < 30 * 60 * 1000) await new Promise((r) => setTimeout(r, 15000)); return loadNow() }
       const time = async (n) => { await q.evaluate((n) => window.M.focusOn(n), n); await settle(q); await frames(q, 4); return q.evaluate(() => { const gl = window.M.view.renderer.getContext(), t = performance.now(); for (let i = 0; i < 25; i++) { window.__T += 16; window.M.draw(); gl.finish() } return (performance.now() - t) / 25 }) }
-      const a = [], b = []
-      for (let i = 0; i < 5; i++) { await q.evaluate(() => window.M.reset()); a.push(await time('Saturn')); await q.evaluate(() => window.M.reset()); b.push(await time('Titan')) }
-      const med = (x) => x.slice().sort((u, v) => u - v)[2]
-      check(`frame time, Titan landed ${med(b).toFixed(1)} ms against Saturn landed ${med(a).toFixed(1)} ms (software GL, relative; load ${load}): ratio ${(med(b) / med(a)).toFixed(3)} (limit 1.10)`, med(b) / med(a) <= 1.1, `all: Saturn ${a.map((x) => x.toFixed(1))} Titan ${b.map((x) => x.toFixed(1))}`)
+      const med = (x) => x.slice().sort((u, v) => u - v)[x.length >> 1]
+      const runs = []
+      for (let r = 0; r < 3; r++) {
+        const load = await waitLoad(), a = [], b = []
+        for (let i = 0; i < 5; i++) { await q.evaluate(() => window.M.reset()); a.push(await time('Saturn')); await q.evaluate(() => window.M.reset()); b.push(await time('Titan')) }
+        runs.push({ load, ratio: med(b) / med(a), sat: med(a), tit: med(b), a, b }); console.log(`  frame-time run ${r + 1}: load ${load}, Saturn ${med(a).toFixed(2)} ms, Titan ${med(b).toFixed(2)} ms, ratio ${(med(b) / med(a)).toFixed(3)}`)
+      }
+      const ratio = med(runs.map((x) => x.ratio)), worstLoad = Math.max(...runs.map((x) => x.load))
+      check(`frame time, Titan landed against Saturn landed: median of three runs of the ratio ${ratio.toFixed(3)} (limit 1.10; software GL, relative; runs ${runs.map((x) => x.ratio.toFixed(3)).join(', ')}; load at each run ${runs.map((x) => x.load).join(', ')}${worstLoad >= LOADMAX ? `; LOAD OVER ${LOADMAX}, not valid` : ''})`, ratio <= 1.1 && worstLoad < LOADMAX, runs.map((x) => `Saturn ${x.a.map((y) => y.toFixed(1))} Titan ${x.b.map((y) => y.toFixed(1))}`).join(' / '))
     }
     await c2.close()
   }
