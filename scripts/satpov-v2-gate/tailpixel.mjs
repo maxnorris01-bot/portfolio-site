@@ -109,7 +109,7 @@ const PIXT = async ([kind, name]) => {
   }
   // the tail's own vertex alphas (the strip's colour attribute): opacity at its free end against its peak, and the largest step between neighbouring vertices
   const tg = tobj.obj.geometry, cnt = tg ? tg.drawRange.count / 6 : 0; let geo = null
-  if (cnt >= 10) { const col = tg.attributes.color.array, a = [col[3]]; for (let q = 0; q < cnt; q++) a.push(col[(q * 6 + 2) * 4 + 3]); const pk = Math.max(...a); let st = 0; for (let q = 1; q < a.length; q++) st = Math.max(st, Math.abs(a[q] - a[q - 1]) / pk); geo = { n: cnt, peak: +pk.toFixed(3), end: +(a[a.length - 1] / pk).toFixed(4), step: +st.toFixed(4) } }
+  if (cnt >= 10) { const col = tg.attributes.color.array, a = [col[3]]; for (let q = 0; q < cnt; q++) a.push(col[(q * 6 + 2) * 4 + 3]); const pk = Math.max(...a); let st = 0, rise = 0; for (let q = 1; q < a.length; q++) { st = Math.max(st, Math.abs(a[q] - a[q - 1]) / pk); rise = Math.max(rise, (a[q] - a[q - 1]) / pk) } geo = { n: cnt, peak: +pk.toFixed(3), end: +(a[a.length - 1] / pk).toFixed(4), step: +st.toFixed(4), rise: +rise.toFixed(4) } }
   const Tl = analyse(Bt)
   return { visible: tobj.obj.visible, geo, tail: Tl }
 }
@@ -120,7 +120,7 @@ const rowsAll = []
 const summarise = (label, name, rs) => {
   const drawn = rs.filter((r) => r.visible && r.tail.ext > 0), geos = rs.filter((r) => r.geo), g = (f) => geos.map(f)
   const out = { view: label, planet: name, states: rs.length, drawn: drawn.length, meanLenPx: drawn.length ? Math.round(drawn.reduce((a, r) => a + r.tail.ext, 0) / drawn.length) : 0, maxLenPx: Math.round(Math.max(0, ...drawn.map((r) => r.tail.ext))),
-    vertexEndMaxPct: geos.length ? +(100 * Math.max(...g((q) => q.geo.end))).toFixed(1) : null, vertexStepMaxPct: geos.length ? +(100 * Math.max(...g((q) => q.geo.step))).toFixed(1) : null, vertexTailsOver5: geos.filter((q) => q.geo.end > 0.05).length,
+    vertexEndMaxPct: geos.length ? +(100 * Math.max(...g((q) => q.geo.end))).toFixed(1) : null, vertexStepMaxPct: geos.length ? +(100 * Math.max(...g((q) => q.geo.step))).toFixed(1) : null, vertexTailsOver5: geos.filter((q) => q.geo.end > 0.05).length, vertexRiseOver1pct: geos.filter((q) => q.geo.rise > 0.01).length, vertexStepOver15: geos.filter((q) => q.geo.step > 0.15).length, tailsWithGeometry: geos.length, worstRise: geos.length ? +Math.max(...geos.map((q) => q.geo.rise)).toFixed(4) : 0,
     bendsOver10: rs.filter((r) => r.tail.bend > 10).length, maxBend: +Math.max(0, ...rs.map((r) => r.tail.bend)).toFixed(1), pixelEndOver5: drawn.filter((r) => !r.tail.prof.atEdge && r.tail.prof.endRatio > 0.05).length, pixelPieces: drawn.filter((r) => !r.tail.prof.atEdge).length }
   console.log(JSON.stringify(out)); rowsAll.push(out); return out
 }
@@ -152,7 +152,9 @@ try {
   await ctx.close()
 } finally { await browser.close(); await s.close() }
 if (opt('--json')) (await import('node:fs')).writeFileSync(opt('--json'), JSON.stringify(rowsAll))
-const tot = rowsAll.reduce((a, r) => a + r.bendsOver10, 0), o5 = rowsAll.reduce((a, r) => a + r.vertexTailsOver5, 0)
+const tot = rowsAll.reduce((a, r) => a + r.bendsOver10, 0), o5 = rowsAll.reduce((a, r) => a + r.vertexTailsOver5, 0), ris = rowsAll.reduce((a, r) => a + r.vertexRiseOver1pct, 0), stp = rowsAll.reduce((a, r) => a + r.vertexStepOver15, 0)
 console.log(`${tot > 0 ? 'FAIL' : 'PASS'}  planet tails: no bend over 10 degrees in drawn pixels (${rowsAll.reduce((a, r) => a + r.states, 0)} states, ${tot} bent)`)
 console.log(`${o5 > 0 ? 'FAIL' : 'PASS'}  planet tails: vertex opacity at the end at most 5% of peak (${o5} tails above 5%)`)
-process.exit(tot > 0 || o5 > 0 ? 1 : 0)
+console.log(`${ris > 0 ? 'FAIL' : 'PASS'}  planet tails: the vertex opacity never rises along the path (${ris} tails with a rise over 1% of peak; worst ${Math.max(0, ...rowsAll.map((r) => r.worstRise))})`)
+console.log(`${stp > 0 ? 'FAIL' : 'PASS'}  planet tails: no step over 15% of peak between neighbouring vertices (${stp} tails)`)
+process.exit(tot > 0 || o5 > 0 || ris > 0 || stp > 0 ? 1 : 0)
