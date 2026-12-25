@@ -59,3 +59,33 @@ Gate edit: the vertex-alpha measure now also reports the largest rise between ne
 Result on HEAD, **4 of 4 tail checks pass**: the focused sweep (5 distances x 12 azimuths x 3 elevations, 180 states each) draws the planet's own tail in **52 of 180 (Mars), 96 (Jupiter), 59 (Earth)** states (the earlier round counted 52/97/61; the clock is real time). Over all 180 + 180 + 180 focused states plus the system and landed views: tails with geometry 615; **vertex opacity at the end 0% of peak in all** (0 tails above 5%); **rise along the path: 0 tails over 1% of peak (worst 0.0000)**; **steps over 15% of peak: 0** (largest step in the focused sweep 4.0% of peak for all three planets; the system view's largest is 13.5% Mars, 9.4% Jupiter, below 15%). Bends in drawn pixels: 0 over 10° (largest 8.7° Mars, 8.4° Jupiter, 6.9° Earth).
 Worst case: Mars system view, step 13.5% of peak (limit 15%).
 Not judged: the drawn-pixel view of the end (a stroke whose brightness at its last pixel is over 5% of its own peak) shows 24 of 52 (Mars), 45 of 96 (Jupiter), 6 of 59 (Earth) drawn focused states; that is the old A17h pixel measure and includes tails leaving the screen edge before they fade, so I did not use it as a verdict (UNCONFIRMED which). No failing control was built for the two new checks; the vertex measure is the one A17h used.
+
+## R7 Performance (headless software GL: RELATIVE numbers only, not device frame rates)
+Harness: new `scripts/satpov-v2-gate/perf3.mjs` (three trees side by side, 1280x720, DPR 1, injected clock, one draw + gl.finish per sample, 100 frames per run after 5 dropped, **warm**: Titan, the Moon and Io visited first so the moon globes are loaded; the Jupiter scene clicks Show moons). Three runs per tree and scene, interleaved by run; each run started with the 1-minute load under 2 (it was 1.64 to 1.97 at every start); the load AFTER the scene is higher (2.4 to 6.1) because the software renderer itself loads the machine. Trees 7b7c42e and 25f8a8c are /tmp worktrees; head = 9bf4283 (src identical).
+
+Numbers are ms, median over the three runs of each run's statistic. p95 = the boundary of the slowest 5% of frames; slowest-5% mean = mean of those frames.
+
+| commit | scene | median | 5th pct | 95th pct | slowest-5% mean | load at run starts (after) |
+|---|---|---|---|---|---|---|
+| 7b7c42e | Mars | 0.3 | 0.2 | 0.4 | 501.4 | 1.85 (3.33), 1.94 (2.58), 1.97 (3.36) |
+| 7b7c42e | Saturn | 0.2 | 0.1 | 0.4 | 525.3 | 1.85 (3.95), 1.94 (3.8), 1.97 (3.89) |
+| 7b7c42e | Jupiter (moons shown) | 1.2 | 1.1 | 1.7 | 53.0 | 1.85 (5.03), 1.94 (4.37), 1.97 (4.98) |
+| 7b7c42e | Earth | 0.2 | 0.2 | 0.5 | 323.4 | 1.85 (5.59), 1.94 (4.9), 1.97 (4.98) |
+| 25f8a8c | Mars | 0.6 | 0.5 | 0.8 | 0.8 | 1.64 (2.39), 1.94 (2.51), 1.85 (2.59) |
+| 25f8a8c | Saturn | 0.3 | 0.2 | 0.4 | 0.5 | 1.64 (3.08), 1.94 (3.19), 1.85 (3.88) |
+| 25f8a8c | Jupiter (moons shown) | 39.8 | 2.3 | 41.3 | 85.2 | 1.64 (4.83), 1.94 (4.92), 1.85 (4.97) |
+| 25f8a8c | Earth | 0.6 | 0.5 | 0.9 | 319.6 | 1.64 (5.33), 1.94 (5.4), 1.85 (5.46) |
+| 9bf4283 (head) | Mars | 0.7 | 0.5 | 0.8 | 0.8 | 1.87 (3.34), 1.78 (2.52), 1.95 (3.34) |
+| 9bf4283 (head) | Saturn | 2.0 | 1.5 | 40.6 | 607.4 | 1.87 (4.67), 1.78 (4.33), 1.95 (4.59) |
+| 9bf4283 (head) | Jupiter (moons shown) | 40.0 | 2.4 | 41.8 | 86.4 | 1.87 (5.64), 1.78 (4.86), 1.95 (5.57) |
+| 9bf4283 (head) | Earth | 0.6 | 0.5 | 1.0 | 488.9 | 1.87 (6.07), 1.78 (5.35), 1.95 (6.01) |
+
+Per-run values are in /tmp/a18/r7-warm.json and r7-warm.txt.
+**Reading (numbers, not a verdict on how it looks):**
+- The owner's limit, the slowest 5% of frames no more than 10% worse than 7b7c42e, is **not met as measured**, but the slowest-5% mean is dominated by rare stalls of 250 to 2,700 ms that occur in every tree including 7b7c42e (Mars 501 ms, Saturn 525 ms, Earth 323 ms there), so that statistic does not separate the trees (header: slowest-5% mean vs 7b7c42e: Earth 25f8a8c 0.99, head 1.51; Saturn head 1.16). I therefore also report the 95th percentile and the median.
+- On the median and the 95th percentile two scenes are clearly slower after 7b7c42e: **Jupiter with moons shown: median 1.2 ms at 7b7c42e, 39.8 ms at 25f8a8c and 40.0 ms at head** (95th percentile 1.7, 41.3, 41.8): the change came in between 7b7c42e and 25f8a8c (A15 era), not in A17; and **Saturn at head: median 2.0 ms and 95th percentile 40.6 ms against 0.2 and 0.4 at 7b7c42e and 0.3 and 0.4 at 25f8a8c**: this one came in between 25f8a8c and head (the A17 moon globes, loaded after a moon was visited). Mars and Earth: median 0.2/0.6/0.7 and 0.2/0.6/0.6.
+- The cost is in frame draws that include JavaScript on the main thread (the 40 ms frames recur), so it may not be only the software renderer; I did not find the cause and did not change any source (rule). UNCONFIRMED on a real device: needs a measurement on hardware, and the owner's decision whether it is a defect.
+- Cold page (no moon visited) probe, one run of 12 frames at load 4 to 7: head Saturn 0.3 ms, Jupiter moons shown 2.5 to 3.0 ms median, Earth 0.7, Mars 0.7 to 1.0 (rough; stalls included).
+- The Titan vs Saturn gate (`moonfly --perf-only`, A7) reads about 110 ms per frame because it averages 25 draws that include these stalls; a typical frame there is about 2 ms. That check measures stall luck as much as the cost of Titan, which is why its ratio is stable at 1.03 to 1.09 (UNCONFIRMED reading).
+
+**Titan vs Saturn under A7, load under 2** (`LOAD_MAX=2 moonfly.mjs --perf-only`): **PASS, median ratio 1.045** (runs 1.045, 1.084, 1.035 at load 1.93, 1.92, 1.94; Saturn 106.3 to 111.8 ms, Titan 115.2 to 116.8 ms). `moonfly.mjs` now reads `LOAD_MAX` (default 3).
