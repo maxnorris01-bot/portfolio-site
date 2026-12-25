@@ -40,3 +40,16 @@ Gate edit: `PIXEL=1` renders each flagged state with and without the object (pla
 
 ## R5a moonorbit exits by the drawn-pixel verdict (A6)
 `moonorbit.mjs`: the pixel measure is now on by default (`--vertex-only` turns it off); the verdict per session is "no moon line shows a bend over 10 degrees on a stroke at least 2 px wide in drawn pixels"; the vertex measure is an INFO line; screenshots go to /tmp/a18. HEAD: **ALL PASSED, 13 of 13**; the vertex measure flags 6 views (largest 59.7° Triton 2026-12-12, 102.3° Io 2027-01-15, 34.1° Europa 2026-03-01 on 1 to 3 px segments), none visible in drawn pixels (largest bend 7.7°). Failing control (a /tmp worktree of 9bf4283 with the line refinement switched off and the moon track decimated 1 in 14): **FAILS**, 85 views flagged, 8 visible, worst Ariel 75.3° on a 3.7 px stroke.
+
+## R5b `moonfly --perf-only`: frame time judged by the median of three runs at load under 3 (A7)
+`moonfly.mjs`: three runs of 5 interleaved samples (Saturn landed, Titan landed), each started with the 1-minute load under 3 (waits up to 30 min); the verdict is the median of the three ratios of medians against 1.10; a run at load 3 or more makes the check invalid (fails). HEAD: **PASS, median ratio 1.072** (runs 1.083, 1.072, 1.037 at load 2.88, 2.82, 2.80; Saturn 108.9 to 112.1 ms, Titan 116.3 to 117.9 ms; headless software GL, relative only). Failing control (a /tmp worktree of 9bf4283 with a 30 ms busy-wait while Titan is focused): **FAILS, median ratio 1.142** (runs 1.138, 1.142, 1.178 at load 2.87, 2.93, 2.81). A first control with a 6 ms wait passed (ratio 1.068): too small against 113 ms frames, so replaced. The first sample of a series can be an outlier (0.3 to 0.4 ms): the median ignores it.
+
+## R5c sha256 of the colour source files (read-only: ~/Desktop/Projects/moon-imagery-src/color), for the imagery licences record
+| file | bytes | sha256 |
+|---|---|---|
+| PIA18434.jpg | 10255303 | 5e885d0e3bac1e1ee36934063d5c9cdf609dc10ad44677cba31bc9e703b674ff |
+| PIA18435.jpg | 18915876 | 5b60d0161efd659f6d95281559ad4b30826fd02ee72944dbb3f8b7679f65ed4d |
+| PIA18436.jpg | 4989080 | 6e0e1d17a50343d9176912d047392c4f7cd67c48bdb30789918a4ff24d9f683b |
+| PIA18437.jpg | 1848860 | 303d5653875d507e8859a26d0afdedd0173c7d4e691f27c3266ca63d1aa4f97f |
+| PIA18438.jpg | 10389170 | 4a3f4c5cca6ec558a6dcd664ee818dd700df527fc07fe623d1c56d4e2ae81bc4 |
+| PIA18439.jpg | 10809057 | aa3c249de2432699157638dae11c6f5c5e22c3dda94dd803af8666269f1a3da4 |
