@@ -95,3 +95,15 @@
     max-height: calc(100% - 214px);
   }
 }
+
+/* C2d 2: what is not on screen, under the constellation's name in the star card */
+.sp2-conhint {
+  display: block;
+  margin-top: 4px;
+  color: #a9b4c6;
+  font-size: 12px;
+}
+
+.sp2-conhint:empty {
+  display: none;
+}

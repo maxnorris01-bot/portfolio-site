@@ -91,7 +91,14 @@ export function createSkyTools(c: SkyToolsCtx) {
   const simbadCache = new Map<number, string | null>()
   const eq = (i: number) => { const d = cat.dirJ2000, ra = ((Math.atan2(d[i * 3 + 1], d[i * 3]) * 180) / Math.PI + 360) % 360, dec = (Math.asin(Math.max(-1, Math.min(1, d[i * 3 + 2]))) * 180) / Math.PI; return { ra, dec } }
   const row = (l: string, v: string | Node[]): HTMLElement[] => { const dd = el('dd', 'sp2-scard-v'); if (typeof v === 'string') dd.textContent = v; else dd.append(...v); return [el('dt', 'sp2-scard-l', l), dd] }
-  const figOf = (i: number) => figures?.find((f) => f.stars.includes(i)) ?? null
+  // C2d 2: the figure of a star is the figure of the constellation its card names (the IAU boundary the card uses), not only a figure the star is one of the stars of: a star inside Ophiuchus that is not on its stick figure still lights Ophiuchus's lines.
+  let fcSel = -2, fcN = -1, fcFig: ResolvedFigure | null = null, conName = '', conHint: HTMLElement | null = null, hintText = ''
+  const figOf = (i: number) => {
+    if (!figures) return null
+    if (fcSel !== i || fcN !== figures.length) { const { ra, dec } = eq(i), cn = Constellation(ra / 15, dec); fcFig = figures.find((f) => f.abbr === cn.symbol) ?? null; fcSel = i; fcN = figures.length; conName = cn.name }
+    return fcFig
+  }
+  const setHint = (t: string) => { if (t === hintText) return; hintText = t; if (conHint) conHint.textContent = t }
   const fill = () => {
     if (sel < 0) return
     if (!old) { title.textContent = 'Star'; return }
@@ -102,7 +109,8 @@ export function createSkyTools(c: SkyToolsCtx) {
     const all = sd.starCardRows({ vmag: cat.mag[sel], bv: cat.bv[sel], raDeg: ra, decDeg: dec, constellation: { name: cn.name, symbol: cn.symbol }, record: rec, loading: !details && !failed, failed })
     const cells: HTMLElement[] = []
     const btn = el('button', 'sp2-skybtn sp2-conrow', conOn ? 'Hide all lines' : 'Show all lines'); btn.type = 'button'; btn.addEventListener('click', () => { viaCard = true; setCon(!conOn) })
-    cells.push(...row('Constellation', [document.createTextNode(cn.name + ' '), btn]))
+    conHint = el('span', 'sp2-conhint', hintText); conHint.setAttribute('role', 'note')
+    cells.push(...row('Constellation', [document.createTextNode(cn.name + ' '), btn, conHint]))
     for (const r of all) {
       if (r.label === 'Constellation' || r.label === 'Position') continue
       if (r.label === 'Magnitude') { const note = rec ? VAR_NOTE[rec.varFlag] : ''; cells.push(...row('Magnitude', `${cat.mag[sel].toFixed(2)} (visual)${note ? '. ' + note : ''}`)); continue }
@@ -130,7 +138,7 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (sel < 0) return
     sel = -1; selName = ''; ring.hidden = card.hidden = true
     if (viaCard && conBefore !== null) setCon(conBefore) // Deselect puts the switch back as it was before the card turned it on
-    conBefore = null; viaCard = false; hi.visible = false; hiFig = -1
+    conBefore = null; viaCard = false; hi.visible = false; hiFig = -1; hintText = ''; conHint = null; lastCover = null
     host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'star' } })); announce('Deselected'); label(); c.redraw()
   }
   x.addEventListener('click', clear)
@@ -238,19 +246,46 @@ export function createSkyTools(c: SkyToolsCtx) {
   // over the Earth too. The Constellations switch is not changed (the other figures stay behind the Earth).
   const ov = el('canvas', 'sp2-ovcv'); ov.setAttribute('aria-hidden', 'true'); host.append(ov)
   const og = ov.getContext('2d')!; let ovOn = false
+  // C2d 2: how much of a figure is on screen (percent of its length, sampled every 3 degrees along each segment: a segment is a straight line on the screen, a great circle through the camera's centre of projection), and the on-screen sample nearest the figure's centre (where its name goes when the centre itself is off screen).
+  const HEAD = 52, STEP = 3
+  type Cover = { pct: number; label: [number, number] | null }
+  let lastCover: Cover | null = null
+  const cover = (f: ResolvedFigure, w: number, h: number, centre?: THREE.Vector3): Cover => {
+    const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3()
+    let tot = 0, on = 0, best = Infinity, lab: [number, number] | null = null
+    for (let k = 0; k + 1 < f.segments.length; k += 2) {
+      const s0 = f.segments[k], s1 = f.segments[k + 1]; if (s0 >= cap || s1 >= cap) continue
+      a.set(pos[s0 * 3], pos[s0 * 3 + 1], pos[s0 * 3 + 2]).normalize(); b.set(pos[s1 * 3], pos[s1 * 3 + 1], pos[s1 * 3 + 2]).normalize()
+      const ang = a.angleTo(b), n = Math.max(1, Math.ceil((ang * 180) / Math.PI / STEP)), wg = ang / n
+      for (let j = 0; j < n; j++) {
+        p.copy(a).lerp(b, (j + 0.5) / n).normalize(); tot += wg
+        q.copy(p).applyQuaternion(qi); if (q.z >= 0) continue
+        const x = (q.x / -q.z / (t * asp) * 0.5 + 0.5) * w, y = (-q.y / -q.z / t * 0.5 + 0.5) * h
+        if (x >= 0 && x <= w && y >= HEAD && y <= h) { on += wg; if (centre) { const d = p.angleTo(centre); if (d < best) { best = d; lab = [x, y] } } }
+      }
+    }
+    return { pct: tot ? (100 * on) / tot : 0, label: lab }
+  }
   const drawOv = (w: number, h: number, fig: ResolvedFigure | null) => {
     const on = !!fig && host.classList.contains('sp2-eshown')
     if (!on) { if (ovOn) { og.clearRect(0, 0, ov.width, ov.height); ovOn = false } return }
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); ov.style.width = `${w}px`; ov.style.height = `${h}px` }
     og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, w, h); ovOn = true
-    const pts: ([number, number] | null)[] = []
-    for (const k of fig!.segments) { if (k >= cap) { pts.push(null); continue } const q = toPx(new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]).normalize(), w, h); pts.push(q ? [q[0], q[1]] : null) }
-    og.save(); og.beginPath(); og.rect(0, 52, w, h - 52); og.clip() // (nothing under the header)
+    // every segment that reaches the screen is drawn: its ends are taken to the near plane when one is behind the camera
+    const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, A = new THREE.Vector3(), B = new THREE.Vector3(), E = 0.02, segs: number[][] = []
+    for (let k = 0; k + 1 < fig!.segments.length; k += 2) {
+      const s0 = fig!.segments[k], s1 = fig!.segments[k + 1]; if (s0 >= cap || s1 >= cap) continue
+      A.set(pos[s0 * 3], pos[s0 * 3 + 1], pos[s0 * 3 + 2]).normalize().applyQuaternion(qi); B.set(pos[s1 * 3], pos[s1 * 3 + 1], pos[s1 * 3 + 2]).normalize().applyQuaternion(qi)
+      if (A.z > -E && B.z > -E) continue
+      if (A.z > -E) A.lerp(B, (-E - A.z) / (B.z - A.z)); else if (B.z > -E) B.lerp(A, (-E - B.z) / (A.z - B.z))
+      segs.push([(A.x / -A.z / (t * asp) * 0.5 + 0.5) * w, (-A.y / -A.z / t * 0.5 + 0.5) * h, (B.x / -B.z / (t * asp) * 0.5 + 0.5) * w, (-B.y / -B.z / t * 0.5 + 0.5) * h])
+    }
+    og.save(); og.beginPath(); og.rect(0, HEAD, w, h - HEAD); og.clip() // (nothing under the header)
     og.lineCap = 'round'
     for (const [lw, col] of [[5, 'rgba(5,7,13,0.85)'], [2, '#ffffff']] as const) {
       og.lineWidth = lw; og.strokeStyle = col; og.beginPath()
-      for (let k = 0; k + 1 < pts.length; k += 2) { const a = pts[k], b = pts[k + 1]; if (a && b) { og.moveTo(a[0], a[1]); og.lineTo(b[0], b[1]) } }
+      for (const g of segs) { og.moveTo(g[0], g[1]); og.lineTo(g[2], g[3]) }
       og.stroke()
     }
     og.restore()
@@ -262,9 +297,15 @@ export function createSkyTools(c: SkyToolsCtx) {
     drawOv(w, h, sel >= 0 ? figOf(sel) : null)
     if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
     const selFig = sel >= 0 ? figOf(sel) : null
+    const selLab = selFig ? labels.find((l) => l.fig.index === selFig.index) : undefined
+    lastCover = selFig && selFig.segments.length ? cover(selFig, w, h, selLab?.centre) : null
+    // C2d 2: the card says what is not on screen (nothing when all of it is)
+    setHint(sel < 0 || !figures ? '' : !selFig || !selFig.segments.length ? 'No figure drawn for this constellation' : !lastCover || lastCover.pct >= 99.9 ? '' : lastCover.pct < 0.05 ? `${conName} is off screen. Zoom out or drag to find it.` : `${conName} continues off screen. Zoom out to see all of it.`)
     for (const l of labels) {
-      const mine = selFig?.index === l.fig.index, show = conOn || mine, p = show && con && (mine || con.labelAllowedAtFov(l.extent, c.bcam.fov)) ? toPx(l.centre, w, h) : null
-      l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h || (!mine && (behindDisc(p[0], p[1], w, h) || (!!eDisc && l.centre.angleTo(eDisc.d) < eDisc.a + 0.03)))
+      const mine = selFig?.index === l.fig.index, show = conOn || mine
+      let p = show && con && (mine || con.labelAllowedAtFov(l.extent, c.bcam.fov)) ? toPx(l.centre, w, h) : null
+      if (mine && (!p || p[0] < 0 || p[1] < HEAD || p[0] > w || p[1] > h) && lastCover?.label) p = [lastCover.label[0], lastCover.label[1] + 10] // C2d 2: the centre is off screen: the name goes at the on-screen part of the figure nearest to it
+      l.e.hidden = !p || p[0] < 0 || p[1] < HEAD || p[0] > w || p[1] > h || (!mine && (behindDisc(p[0], p[1], w, h) || (!!eDisc && l.centre.angleTo(eDisc.d) < eDisc.a + 0.03)))
       l.e.classList.toggle('is-sel', mine)
       if (p && !l.e.hidden) l.e.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px)`
     }
@@ -293,6 +334,6 @@ export function createSkyTools(c: SkyToolsCtx) {
     get selected() { return sel },
     dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); mo.disconnect(); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); avoid.dispose(); host.removeEventListener('sp2-dropopen', onDrop); bar.remove(); findBtn.remove(); findBox.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
-    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null }),
+    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null, cover: lastCover ? Math.round(lastCover.pct * 10) / 10 : null, figSegs: sel >= 0 && figOf(sel) ? figOf(sel)!.segments.length / 2 : null, hint: hintText, figStats: figures?.map((f) => [f.abbr, f.segments.length / 2, f.missing.length]) ?? null }),
   }
 }
