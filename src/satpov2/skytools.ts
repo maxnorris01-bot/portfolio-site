@@ -59,8 +59,8 @@ export function createSkyTools(c: SkyToolsCtx) {
   // ---- the Escape stack: the most recently opened card closes first (a second Escape the next one) and focus returns to the control that opened it ----
   type Entry = { id: string; close: () => void; opener: HTMLElement | null }
   const stack: Entry[] = []
-  const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d) }
-  const onClose = (e: Event) => { const id = (e as CustomEvent<{ id: string }>).detail.id, i = stack.findIndex((q) => q.id === id); if (i >= 0) stack.splice(i, 1) }
+  const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d); if (d.id === 'sat') clear() } // B3: selecting a satellite clears the star card (a satellite is only selected outside View from here)
+  const onClose = (e: Event) => { const id = (e as CustomEvent<{ id: string }>).detail.id, i = stack.findIndex((q) => q.id === id); if (i >= 0) stack.splice(i, 1); if (id === 'satview') clear() } // B3: leaving View from here keeps the satellite card and clears the star card
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && !e.defaultPrevented && !findBox.hidden) { e.preventDefault(); findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); findBtn.focus(); return } // B6: Escape closes the star list wherever the focus is
     if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return
