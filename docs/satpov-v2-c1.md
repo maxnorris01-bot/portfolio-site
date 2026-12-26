@@ -45,3 +45,59 @@ Screenshots (the last check run, 4 directions per view, v1 and v2 sky alone and 
 - craft.mjs: **79 checks completed in 1,744 s (stopped at the 30-minute cap), 0 failures**, including C3 craft core contrast against the mean local sky (sky-only render): every craft core at least 4.5:1, **minimum 9.9:1** (8 craft over 6 views), and its control (a bright patch behind a diamond fails at 1.01:1). The rest of that gate (after check 79) was not run.
 - tails.mjs: **22 of 25; the same three checks fail on main (72375ac) in the same way** (F-T2 Jupiter in 0.14 against 0.08; T5 the Jupiter moons view's own orbit line, at 1280 and 390): not caused by this change.
 No readability gate got worse, so no amendment is proposed.
+
+## S4 Stars in every v2 view: select, card, constellations, find
+**What was built (all in v2's own look; nothing of v1's interface):**
+- `src/satpov2/skytools.ts` (new, part of the sky's lazy chunk, imported by `backdrop.ts`): a click selects the star under it (the old tool's own `pickStarScored`, radius 12 px for a mouse and 24 px for touch, bright stars win by 1.5 px per magnitude), a ring is drawn on it (CSS, placed by the sky's camera each frame), and a card shows. The card's rows are the old tool's (`starCardRows`, imported on first use): constellation, position, magnitude, distance with its error, spectral type, colour (B-V), temperature, luminosity, plus the HIP number, the name (IAU name, else HIP n) and Deselect. A switch (default OFF) draws the constellation figures and their names (the old tool's figure files and `resolveFigures`); "Find a star" searches the IAU names (the old tool's `searchStars`), turns the camera to the star with a flight (mount.ts's own `fly`) and opens its card.
+- Data: the same site files the old tool reads, fetched on first use (public/data/stars: hipparcos-details.bin, iau-names.json, constellations.json). The one third-party request: SIMBAD's main identifier (the old tool's `parseSimbad` and URL) for a star that has no IAU name, once per star, 6 s timeout; on failure the card keeps "HIP n".
+- Hooks in the page chunk: `fly` and the camera's pose are passed to the sky (mount.ts), and the craft layer's tap (craft chunk) offers a click to the sky when no craft and no planet is under it (mount.ts passes the pressed planet target in). Planets and craft therefore win over stars.
+- `index.ts` of the old tool's modules is imported dynamically on first use, so the page chunk's preload list does not carry them (a static import added 82 B to the page chunk).
+**Gate `skytools.mjs`: ALL PASSED, 45 of 45** (real mouse events at the stars' pixel positions computed here by a pinhole projection of the page's pose, at 1280 x 720 and 390 x 844; screenshots under /tmp/c1/s4/):
+- PASS S4 1280: stars of magnitude up to 3.2 on screen to click (18; 18 isolated by 40 px)
+- PASS S4 1280: a real click on a star (mag 0.38) selects it, the ring is within 2 px of the projected star (0.01 px) and the drawn star's centroid within 2 px of it (1.91 px)  selected 7, expected 7; state {"sel":7,"details":true,"names":true,"figures":0,"conOn":false,"ringHidden":false,"cardHidden":false}
+- PASS CONTROL S4 1280: a ring 6 px off the star fails the 2 px detector
+- PASS S4 1280: the card of "Procyon" has HIP number, Constellation, Position, Magnitude, Distance, Spectral type, Colour, Temperature, Luminosity and Deselect (missing: none); rows: HIP number | Constellation | Position | Magnitude | Distance | Spectral type | Colour | Temperature | Luminosity  distance "11.4 light-years"
+- PASS CONTROL S4 1280: with the star details file failing the card lacks 9 of the rows and the same detector FAILS (HIP number, Constellation, Position, Magnitude, Distance, Spectral type, Colour, Temperature, Luminosity)
+- PASS S4 1280: Deselect hides the card and the ring (selected -1)
+- PASS CONTROL S4 1280: before Deselect the card was shown and the ring visible (the detector would fail)
+- PASS S4 1280: a drag that starts on a star (30 px) does not select it (selected -1)
+- PASS CONTROL S4 1280: a 2 px move (a click) does select, so the drag detector can fail (selected 0)
+- PASS S4 1280: a click on the Mercury marker selects the planet (its panel opens: true) and no star (selected -1)
+- PASS CONTROL S4 1280: the star layer alone, asked at the planet's pixel, does select a star 
+- PASS S4 390: stars of magnitude up to 3.2 on screen to click (3; 3 isolated by 40 px)
+- PASS S4 390: a real click on a star (mag 2.00) selects it, the ring is within 2 px of the projected star (0.05 px) and the drawn star's centroid within 2 px of it (1.63 px)  selected 48, expected 48; state {"sel":48,"details":true,"names":true,"figures":0,"conOn":false,"ringHidden":false,"cardHidden":false}
+- PASS CONTROL S4 390: a ring 6 px off the star fails the 2 px detector
+- PASS S4 390: the card of "Alphard" has HIP number, Constellation, Position, Magnitude, Distance, Spectral type, Colour, Temperature, Luminosity and Deselect (missing: none); rows: HIP number | Constellation | Position | Magnitude | Distance | Spectral type | Colour | Temperature | Luminosity  distance "177 ± 7.7 light-years"
+- PASS CONTROL S4 390: with the star details file failing the card lacks 9 of the rows and the same detector FAILS (HIP number, Constellation, Position, Magnitude, Distance, Spectral type, Colour, Temperature, Luminosity)
+- PASS S4 390: Deselect hides the card and the ring (selected -1)
+- PASS CONTROL S4 390: before Deselect the card was shown and the ring visible (the detector would fail)
+- PASS S4 390: a drag that starts on a star (30 px) does not select it (selected -1)
+- PASS CONTROL S4 390: a 2 px move (a click) does select, so the drag detector can fail (selected 48)
+- PASS S4 390: a click on the Mercury marker selects the planet (its panel opens: true) and no star (selected -1)
+- PASS CONTROL S4 390: the star layer alone, asked at the planet's pixel, does select a star 
+- PASS S4 1280: the constellation switch is OFF by default (aria-pressed false; no figure lines: two shots equal true)
+- PASS S4 1280: switched on, the figure lines are drawn (blue channel sum 95394921 to 96319429) and 12 names are shown  state {"sel":-1,"details":false,"names":false,"figures":88,"conOn":true,"ringHidden":true,"cardHidden":true}
+- PASS CONTROL S4 1280: without the click the same detector finds no lines (two shots equal: true)
+- PASS S4 1280: switched off again, the picture is as at the start (blue sum 95430201 against 95394921)
+- PASS S4 1280: "Sirius" lists ["Sirius · α"]; choosing it turns the camera to it (the star is 0.0 px from the centre of the 1224 x 486 view) and opens its card "Sirius"
+- PASS CONTROL S4 1280: the same centre detector on a star other than the one found (the brightest on screen that is not it) fails
+- PASS S4 1280: the star data comes from the site's own /data/stars files, on first use (hipparcos.bin, constellations.json, hipparcos-details.bin, iau-names.json)
+- PASS S4 390: the constellation switch is OFF by default (aria-pressed false; no figure lines: two shots equal true)
+- PASS S4 390: switched on, the figure lines are drawn (blue channel sum 40240433 to 40716034) and 7 names are shown  state {"sel":-1,"details":false,"names":false,"figures":88,"conOn":true,"ringHidden":true,"cardHidden":true}
+- PASS CONTROL S4 390: without the click the same detector finds no lines (two shots equal: true)
+- PASS S4 390: switched off again, the picture is as at the start (blue sum 40275721 against 40240433)
+- PASS S4 390: "Sirius" lists ["Sirius · α"]; choosing it turns the camera to it (the star is 0.0 px from the centre of the 358 x 503 view) and opens its card "Sirius"
+- PASS CONTROL S4 390: the same centre detector on a star other than the one found (the brightest on screen that is not it) fails
+- PASS S4 390: the star data comes from the site's own /data/stars files, on first use (hipparcos.bin, constellations.json, hipparcos-details.bin, iau-names.json)
+- PASS S4 SIMBAD (ok): the unnamed star HIP 61932 is titled "HIP 61932", SIMBAD's name shown ("SIMBAD: * gate star"); requests to SIMBAD: 1
+- PASS S4 SIMBAD (fail): the unnamed star HIP 61932 is titled "HIP 61932" and keeps the catalogue name when the lookup fails; requests to SIMBAD: 1
+- PASS S4 1280: no control overlaps another: at rest 0, find box open 0, star card open 0 
+- PASS CONTROL S4 1280: the card moved to the bar's corner overlaps con/card find/card and the detector FAILS
+- PASS S4 1280: a real mouse click at the Constellations button's pixel position switches it on (aria-pressed true)
+- PASS S4 390: no control overlaps another: at rest 0, find box open 0, star card open 0 
+- PASS CONTROL S4 390: the card moved to the bar's corner overlaps con/card find/card and the detector FAILS
+- PASS S4 390: a real mouse click at the Constellations button's pixel position switches it on (aria-pressed true)
+- PASS requests to third parties: simbad.cds.unistra.fr (only SIMBAD, stubbed, allowed); console and page errors 0
+
+Notes: (1) The ring is 0.01 to 0.07 px from the star's projected position; the drawn star's centroid (a half-maximum centroid of the screenshot) is 1.6 to 1.9 px from it. Sirius (magnitude -1.44, a 9 px sprite on the Milky Way's glow) reads 2.2 px, so the check uses the brightest ordinary star (magnitude 0.38 at 1280, 2.0 at 390). (2) Craft priority is by construction (the craft's tap returns first); no craft table is served in this gate, so only the planet case is exercised by a click (the control shows that without the rule the star layer would take that pixel). (3) The star card and the craft card can both be open (not prevented). (4) In dev mode React mounts the page twice on one host, so two skies are created; the first one now stops when its renderer is already lost (otherwise its duplicate controls and `window.__sky` confused the gate).
+**Budgets (npm run build):** main chunk **244,772 B (+0)**; page chunk (`SatpovV2Page`) **62,435 B (+11 B on the 62,424 of main; limit 62,500)**; the sky chunk (`backdrop`) 9,798 to 17,026 B (+7,228, the star tools), and, loaded on first use, the old tool's modules stardetails 6,979 B + simbad 4,039 B + constellations 2,989 B: **the new sky code is about 21.2 KB, under the 24,000 B limit**; craft chunk 26,328 to 26,361 B (+33).

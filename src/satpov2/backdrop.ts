@@ -7,10 +7,17 @@ import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows, glowGain } from '../
 import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import { readStarCatalog, starColor, starUniforms, wideLimitWeight } from '../globe/stars'
 import type { Settings } from './settings'
+import { createSkyTools, type SkyToolsCtx } from './skytools'
 import { attachSun } from './sun'
 import type { SolarView } from './view'
 
 export const STAR_CAP = { desktop: 150000, phone: 50000 }
+/**
+ * C1 (S1): the one place the star brightness is matched to the old tool's (v1). Measured (docs/satpov-v2-c1.md, S0): v2's stars at full brightness were 0.965 of v1's pixel for pixel, and v2 dimmed its sky to 0.35 (the glow gain with it)
+ * in every focus view, so the pixel counts above 64 / 128 / 200 were 12 / 0.1 / 0% of v1's there. `bright`: the star brightness multiplier (v1's own is 1.1; 1.14 would divide out the 0.965, 1.125 puts the counts of every view,
+ * at 58.7 and 40 degrees, within the 10% band); `focusDim`: the factor the sky dims to in a focus view (1: no dim, as v1). Applied to the settings when the sky loads (the settings file stays in the page's own chunk).
+ */
+export const V1_SKY_MATCH = { bright: 1.125, focusDim: 1 } as const
 const R = 50, GW = 1024, GH = 512, BUCKET = 'https://satellite-conjunction-screening.fly.storage.tigris.dev' // the bucket the whole site reads (src/globe/data.ts); stars/v1/ is read only
 
 // ICRS -> ecliptic J2000 (astronomy-engine), then v2's axes (x, z, -y). `e` are the images of the equatorial axes, R = [e1 e2 e3].
@@ -36,13 +43,15 @@ async function get(url: string, init?: RequestInit) { // at most two attempts pe
   for (let i = 0; ; i++) { try { const r = await fetch(url, init); if (r.ok) return r; if (i) throw new Error(String(r.status)) } catch (e) { if (i) throw e } }
 }
 
-export async function sky(view: SolarView, host: HTMLElement, redraw: () => void, settings: Settings) {
+export async function sky(view: SolarView, host: HTMLElement, redraw: () => void, settings: Settings, fly?: SkyToolsCtx['fly'], pose?: SkyToolsCtx['pose']) {
+  settings.backdrop.bright = V1_SKY_MATCH.bright; settings.backdrop.dim = V1_SKY_MATCH.focusDim
   view.setSunLook((m, sc, r) => attachSun(m, sc, r, (credit) => { view.sunPhoto = credit; view.onSunPhoto?.(); redraw() }, view.sunTint)) // B4 (U1): the Sun's procedural surface rides in this lazy chunk
   try {
     const [hip, atlas] = await Promise.all([
       get('/data/stars/hipparcos.bin').then((r) => r.arrayBuffer()),
       get(`${BUCKET}/stars/v1/glow-o7.jpg`).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: 'none' })),
     ])
+    if (view.renderer.getContext().isContextLost()) return // dev's double mount: this view was torn down while its data loaded
     const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700, cat = readStarCatalog(hip), cap = Math.min(cat.count, phone ? STAR_CAP.phone : STAR_CAP.desktop)
     const c2 = document.createElement('canvas'); c2.width = atlas.width; c2.height = atlas.height
     const g2 = c2.getContext('2d', { willReadFrequently: true })!; g2.drawImage(atlas, 0, 0)
@@ -71,7 +80,10 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     const credit = document.createElement('p'); credit.className = 'sp2-skycredit'
     credit.textContent = 'Stars: ESA Hipparcos and Gaia DR3 (CC BY-NC 3.0 IGO).'; host.append(credit)
     const cv = host.querySelector<HTMLElement>('.sp2-canvas')! // the Earth hand-off hides it while the globe engine shows: the sky pauses with it (no double sky)
+    const tools = createSkyTools({ host, redraw, cat, pos, R, cap, scene, bcam, renderer: view.renderer, fly, pose })
     const bd = {
+      tap: tools.tap,
+      tools,
       draw(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, g: number) {
         const b = settings.backdrop
         const off = cv.style.visibility === 'hidden'
@@ -91,10 +103,11 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         }
         sphere.position.copy(bcam.position); points.visible = true
         renderer.render(scene, bcam)
+        tools.frame()
       },
-      dispose() { sg.dispose(); sm.dispose(); sphere.geometry.dispose(); gm.dispose(); tex.dispose(); credit.remove() },
+      dispose() { tools.dispose(); sg.dispose(); sm.dispose(); sphere.geometry.dispose(); gm.dispose(); tex.dispose(); credit.remove() },
     }
-    if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere, settings }
+    if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere, settings, tools, tap: tools.tap }
     if (!host.isConnected) { bd.dispose(); return }
     // Leaving the page removes the host: free the sky's GPU memory then (the page's own teardown does not know about it).
     const obs = new MutationObserver(() => { if (!host.isConnected) { obs.disconnect(); bd.dispose() } })

@@ -426,10 +426,10 @@ export function craft(api: CraftApi) {
     if (card && !card.hidden) placeSheet(card)
   }
   /** A tap on a diamond: one craft opens its card; a merged diamond opens the home planet's panel (no flight). true when it hit one. */
-  function tap(x: number, y: number, type: string) {
+  function tap(x: number, y: number, type: string, planet?: unknown) {
     let best: (typeof drawn)[number] | null = null, bd = type === 'mouse' ? 14 : 22
     for (const d of drawn) { const k = Math.hypot(d.x - x, d.y - y); if (k < bd) { bd = k; best = d } }
-    if (!best) return false
+    if (!best) { if (!planet) view.layers.sky?.tap?.(x, y, type); return false } // C1 (S4): nothing of ours under the click and no planet either: a star
     if (best.m.length === 1) { closePanel(); listOpen = false; select(best.m[0]); return true }
     const chip = best.m.slice().sort((a, b) => rank(a.e) - rank(b.e))[0].chip
     listOpen = false

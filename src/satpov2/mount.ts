@@ -261,9 +261,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   }
   const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
   const offSettings = onSettings(request)
-  import('./backdrop').then((m) => m.sky(view, host, request, settings)) // L2: the star backdrop, after the page is up
+  import('./backdrop').then((m) => m.sky(view, host, request, settings, fly, currentPose)) // L2: the star backdrop, after the page is up
   // PR 6 Stage B: the craft layer (its own lazy chunk): markers, find list and info card. `fly` is a flight to a free-camera state (the planets' flight, ending in that state).
-  let craft: { draw(pose: Pose, w: number, h: number, focused?: string, fl?: { from: Vec3; to: Vec3; label: string; p: number; hold: number; body?: string; calm: boolean; fromR: number; toR: number } | null): void; shells(pose: Pose, w: number, h: number): void; tap(x: number, y: number, type: string): boolean; selectedHome(): string | null | undefined } | null = null
+  let craft: { draw(pose: Pose, w: number, h: number, focused?: string, fl?: { from: Vec3; to: Vec3; label: string; p: number; hold: number; body?: string; calm: boolean; fromR: number; toR: number } | null): void; shells(pose: Pose, w: number, h: number): void; tap(x: number, y: number, type: string, planet?: unknown): boolean; selectedHome(): string | null | undefined } | null = null
   const fly = (s: CameraState, label?: string): void => {
     if (earth?.shown) return leaveEngine(false, () => fly(s, label))
     const from = currentPose(); const kind = 'direct' // O2: a flight to a craft goes straight at it with the log distance falling steadily (the 'in' flight, built for a planet's disc, spends its first third moving the look-at point)
@@ -426,7 +426,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     pointers.delete(e.pointerId)
     if (p && down && down.moved < (p.type === 'mouse' ? 10 : TAP_PX)) { // A17d: a mouse click may drift up to 10 px between press and release
       // A click or tap on a marker: its name (taps show the label; the mouse already shows it on hover) and, for a body, a flight to it.
-      const t = craft?.tap(p.x, p.y, p.type) ? null : down.t
+      const t = craft?.tap(p.x, p.y, p.type, down.t) ? null : down.t // C1 (S4): the craft layer also offers the click to a star when neither a craft nor a planet is under it
       if (p.type !== 'mouse') labelFor = t
       if (t) nav?.select(t.name) // C1 (N1): a click selects (its info panel opens); only Navigate here flies
       request()

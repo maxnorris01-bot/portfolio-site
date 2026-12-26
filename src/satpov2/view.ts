@@ -24,7 +24,7 @@ export const SUN_MARKER_PX = 24
 
 export type Layers = { orbits: boolean; markers: boolean; sun: boolean; bodies?: boolean; sky?: Backdrop | null }
 /** The L2 star backdrop (a lazy module, backdrop.ts): drawn first, from the view's orientation only. */
-type Backdrop = { draw(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera, g: number): void }
+type Backdrop = { draw(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera, g: number): void; tap?(x: number, y: number, type: string): boolean }
 /** PR 3: `bodies` adds the per-body frames and passes (globes, rings, the planet's own orbit line, the Moon). */
 export type ViewOptions = { bodies?: boolean }
 
