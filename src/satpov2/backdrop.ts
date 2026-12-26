@@ -88,7 +88,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         const b = settings.backdrop
         const off = cv.style.visibility === 'hidden'
         credit.hidden = off
-        if (off) return
+        if (off) { tools.frame(true); return }
         bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion); bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
         const dimV = 1 - (1 - g) * (1 - b.dim) // the focused dim (v2's own; the original dims only for the Earth in view)
         if (MINE) {

@@ -139,8 +139,8 @@ export function createSkyTools(c: SkyToolsCtx) {
     const v: number[] = []
     for (const f of figures) for (let k = 0; k < f.segments.length; k++) { const s = f.segments[k]; if (s < cap) v.push(pos[s * 3], pos[s * 3 + 1], pos[s * 3 + 2]) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
-    // U5: the general lines are brighter than before (colour 0xcfe3ff at opacity 0.9, where it was 0x8fb4e8 at 0.55); the selected star's figure is drawn over them in white
-    lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xcfe3ff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false })); lines.frustumCulled = false; lines.renderOrder = 5; lines.visible = conOn; c.scene.add(lines)
+    // U5: the general lines are brighter than before (colour 0xf0f6ff at opacity 1, where it was 0x8fb4e8 at 0.55); the selected star's figure is drawn over them in white
+    lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xf0f6ff, transparent: true, opacity: 1, depthTest: false, depthWrite: false })); lines.frustumCulled = false; lines.renderOrder = 5; lines.visible = conOn; c.scene.add(lines)
     labels = figures.filter((f) => f.stars.length).map((f) => {
       const dirs = f.stars.map((s): [number, number, number] => [pos[s * 3] / R, pos[s * 3 + 1] / R, pos[s * 3 + 2] / R]), fc = cm.figureCentre(dirs), e = el('div', 'sp2-conlabel', f.name); e.hidden = true; host.append(e)
       return { fig: f, e, centre: new THREE.Vector3(...fc.centre), extent: fc.extentDeg }
@@ -188,7 +188,8 @@ export function createSkyTools(c: SkyToolsCtx) {
   // ---- per frame: the ring, the figure names ----
   const v3 = new THREE.Vector3()
   const toPx = (dir: THREE.Vector3, w: number, h: number) => { v3.copy(dir).applyQuaternion(c.bcam.quaternion.clone().invert()); if (v3.z >= 0) return null; v3.copy(dir).project(c.bcam); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h] as const }
-  const frame = () => {
+  const frame = (off = false) => {
+    if (off) { ring.hidden = true; for (const l of labels) l.e.hidden = true; return } // the Earth engine is showing: its own sky; no names or ring of ours over it
     const s = view.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
     syncHi()
     if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }

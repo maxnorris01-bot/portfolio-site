@@ -945,3 +945,16 @@
     margin-top: 0;
   }
 }
+
+/* U5: the constellation names are brighter (and shadowed against the sky); the selected star's constellation is brighter still */
+.sp2-conlabel {
+  color: #e6efff;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 0 3px #05070d, 0 0 6px #05070d, 0 0 2px #05070d;
+}
+
+.sp2-conlabel.is-sel {
+  color: #fff;
+  font-size: 13px;
+}
