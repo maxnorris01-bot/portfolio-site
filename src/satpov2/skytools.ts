@@ -158,6 +158,12 @@ export function createSkyTools(c: SkyToolsCtx) {
   conBtn.addEventListener('click', () => { viaCard = false; if (sel < 0) conBefore = null; setCon(!conOn) })
 
   // ---- find a star: turn the view to it, keeping the focus, the chip and the buttons (U9) ----
+  // C2c 4: any change of focus (a chip, Navigate here, Find spacecraft, Back to solar system) clears every selection: the star (card, figure, ring), the satellite and its lines and View from here (earthsat.ts hears sp2-refocus), and the star list.
+  // Find a star never changes the focus, so it never clears. The signal is the nav's active chip.
+  const chipNow = () => host.querySelector('.sp2-chip[aria-current]')?.textContent ?? ''
+  let chip0 = chipNow()
+  const mo = new MutationObserver(() => { const n = chipNow(); if (n === chip0) return; chip0 = n; clear(); findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); host.dispatchEvent(new CustomEvent('sp2-refocus')) })
+  mo.observe(host, { subtree: true, attributes: true, attributeFilter: ['aria-current'] })
   // C2c 3: the turn is a pan with the duration and the easing of the pan phase of "Navigate here" (camera.ts: PAN = 39.5 degrees/s peak, 1.0 to 4.5 s, none under 3 degrees, ramps 0.2 of the time at each end (0.1 when it would pass 4.5 s), panEase;
   // copied here because camera.ts is in the page chunk). Any drag, wheel, tap or key on the page cancels it.
   const panEase = (x: number, r: number) => { const g = (y: number) => { const a = Math.min(1, y / r); return r * (a * a * a - (a * a * a * a) / 2) }; const v = x < r ? g(x) : x > 1 - r ? 1 - r - g(1 - x) : x - r / 2; return Math.min(1, Math.max(0, v / (1 - r))) }
@@ -278,7 +284,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   return {
     tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
-    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); mo.disconnect(); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
     state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null }),
   }

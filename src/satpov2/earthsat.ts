@@ -41,6 +41,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   // B5: Find a star in View from here turns the look to the star (its J2000 direction -> the engine's axes -> yaw and pitch against the Look's own frame)
   // B3: outside View from here a star selection replaces the satellite card (and its orbit and nadir line); inside the view both show
   host.addEventListener('sp2-cardopen', (e) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && mode !== 'view' && sel >= 0) deselect() })
+  host.addEventListener('sp2-refocus', () => deselect()) // C2c 4: a change of focus clears the satellite, its lines and View from here
   host.addEventListener('sp2-aim', (e) => { if (mode !== 'view' || !base) return; const q = (e as CustomEvent<V3>).detail, t: V3 = nrm([q[0], q[2], -q[1]]), r0 = nrm(cr(base[0], base[1])); yaw = Math.atan2(dot(t, r0), dot(t, base[0])); pitch = Math.asin(Math.max(-1, Math.min(1, dot(t, base[1])))) })
   // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
   const cloudBtn = el('button', 'btn btn-secondary sp2-clouds'), imgNote = el('p', 'sp2-imgnote'); cloudBtn.type = 'button'; imgNote.setAttribute('role', 'status'); imgNote.setAttribute('aria-live', 'polite'); imgNote.hidden = true; host.append(imgNote); host.querySelector('.sp2-bar')?.append(cloudBtn)
