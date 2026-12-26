@@ -45,7 +45,7 @@ const state = (p) => p.evaluate(() => window.__sky.tools.state())
 const ringCentre = (p) => p.evaluate(() => { const r = document.querySelector('.sp2-sring'), c = window.__sp2.view.renderer.domElement.getBoundingClientRect(), b = r.getBoundingClientRect(); return r.hidden ? null : [b.left + b.width / 2 - c.left, b.top + b.height / 2 - c.top] })
 const clickAt = async (p, x, y) => { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(500) }
 /** wait until the camera has stopped (the pose the same twice, 600 ms apart), at most 25 s */
-const settleCam = async (p) => { await p.waitForTimeout(800); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(500) }
+const settleCam = async (p) => { await p.waitForTimeout(800); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 30000 }).catch(() => {}); await p.waitForFunction(() => !window.__pan || performance.now() - window.__pan.t0 > window.__pan.ms + 300, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(500) } // (C2c 3: Find a star pans for 1 to 4.5 s; DEV window.__pan holds its start and length)
 const overlap = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)
 
 for (const [w, h] of [[1280, 720], [390, 844]]) {

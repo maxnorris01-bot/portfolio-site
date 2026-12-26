@@ -104,11 +104,11 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const select = (i: number) => {
     const o = objects()[i]; if (!o) return
     sel = i; obj = o; rec = twoline2satrec(o.tle_line1, o.tle_line2); if (rec.error) { deselect(); return }
-    card.hidden = false; mode = 'globe'; sync(); fill(); loop()
+    card.hidden = false; mode = 'globe'; preset = 'down'; sync(); fill(); loop() // (a new satellite is Down too)
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'sat', close: deselect, opener: null } })); note({ text: `Selected ${o.name}`, sat: o.name, look: null })
   }
   const enterView = () => {
-    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'; yaw = pitch = 0; setFov(FOV_DEF); applyClouds()
+    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'; preset = 'down'; yaw = pitch = 0; setFov(FOV_DEF); applyClouds() // C2c 5: View from here always opens looking Down
     e.setClock({ kind: 'scrub', speed: 1, anchorSimMs: e.simTimeMs(), anchorRealMs: Date.now() }, true) // the clock runs from here
     sync(); loop()
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
