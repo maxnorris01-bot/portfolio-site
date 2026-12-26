@@ -83,7 +83,17 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     const tools = createSkyTools({ host, redraw, cat, pos, R, cap, scene, bcam, view, pose, aim })
     // C2 (U6): while View from here is on, the engine's camera turns the sky too (its forward and up in the engine's axes: x, z, -y of the equatorial frame)
     let vc: { f: [number, number, number]; u: [number, number, number]; fov: number; p: [number, number, number] } | null = null
-    host.addEventListener('sp2-viewcam', (e) => { vc = (e as CustomEvent<typeof vc>).detail; if (vc) { const q = vc.p, n = Math.hypot(...q) || 1; tools.setEarth(new THREE.Vector3(...toScene(-q[0] / n, q[2] / n, -q[1] / n)), Math.asin(Math.min(1, 1 / n))) } else tools.setEarth(null, 0); redraw() })
+    host.addEventListener('sp2-viewcam', (e) => { vc = (e as CustomEvent<typeof vc>).detail; if (vc) { const q = vc.p, n = Math.hypot(...q) || 1; tools.setEarth(new THREE.Vector3(...toScene(-q[0] / n, q[2] / n, -q[1] / n)), Math.asin(Math.min(1, 1 / n))) } else tools.setEarth(null, 0); view.setLayers({ bodies: !vc }); redraw() }) // (v2's own globes stay out of the picture under the engine: its Earth is the only Earth)
+    // B1: v2's own picture under the engine (the other planets, the Sun, the names) used to be drawn at a fixed 40 degrees looking at the Earth's centre, so it showed a second, static Earth. While View from here is on it is drawn
+    // with the satellite's own camera (position, forward, up, zoom): one camera for the engine, the stars and this picture.
+    const ev = (v: [number, number, number]) => new THREE.Vector3(...toScene(v[0], -v[2], v[1])), render0 = view.render.bind(view), setFov0 = view.setFov.bind(view)
+    view.render = (po) => {
+      const e = view.world.planets.find((q) => q.name === 'Earth')
+      if (!vc || !e) return render0(po)
+      const f = ev(vc.f), pos = ev(vc.p).multiplyScalar(e.radiusKm / 149597870.7).add(new THREE.Vector3(...e.pos))
+      render0({ pos: pos.toArray(), target: pos.clone().add(f).toArray(), up: ev(vc.u).toArray() } as typeof po)
+    }
+    view.setFov = (d) => setFov0(vc ? vc.fov : d)
     const bd = {
       tap: tools.tap,
       tools,
@@ -93,6 +103,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         credit.hidden = off
         if (off) { tools.frame(true); return }
         bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion)
+        if (import.meta.env.DEV) (bd as unknown as { lastCam: unknown }).lastCam = { q: camera.quaternion.toArray(), fov: camera.fov } // (the check: v2's own camera against the satellite's)
         // (the up vector is squared against the forward one, as the engine's lookAt does)
         if (vc) { const sc = (v: [number, number, number]) => new THREE.Vector3(...toScene(v[0], -v[2], v[1])), f = sc(vc.f).normalize(), r = new THREE.Vector3().crossVectors(f, sc(vc.u)).normalize(), u = new THREE.Vector3().crossVectors(r, f); bcam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, u, f.clone().negate())); bcam.fov = vc.fov }
         bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
@@ -111,7 +122,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         renderer.render(scene, bcam)
         tools.frame()
       },
-      dispose() { tools.dispose(); sg.dispose(); sm.dispose(); sphere.geometry.dispose(); gm.dispose(); tex.dispose(); credit.remove() },
+      dispose() { view.render = render0; view.setFov = setFov0; tools.dispose(); sg.dispose(); sm.dispose(); sphere.geometry.dispose(); gm.dispose(); tex.dispose(); credit.remove() },
     }
     if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere, settings, tools, bcam, tap: tools.tap }
     if (!host.isConnected) { bd.dispose(); return }

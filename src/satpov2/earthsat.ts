@@ -63,6 +63,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   let raf = 0, last = 0, dev: { sat: [number, number] | null; centre: [number, number] | null; marker: [number, number] | null; orbit: ([number, number] | null)[]; orbitR: [number, number]; width: number; height: number } | null = null, centreOffset: V3 = [0, 0, 0] // (the offset is a DEV control: a line to the wrong centre)
   const E = () => engine
   const cloudTimer = setInterval(() => { cloudBtn.hidden = !shown() }, 300)
+  // B1, B2: the engine's frame starts with applyFovCap(), which put the camera back to its own 40 degrees every frame, so the Earth never followed the zoom (only v2's stars did). In View from here the cap gives way to ours.
+  const cap0 = (engine as unknown as { applyFovCap(): void }).applyFovCap.bind(engine); (engine as unknown as { applyFovCap(): void }).applyFovCap = () => { if (mode === 'view') { const c = eng().camera; if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix() } } else cap0() }
   const inView = (e: Event) => mode === 'view' && (e.target as Element | null)?.tagName === 'CANVAS'
   const shown = () => box.style.visibility !== 'hidden'
   const lookName = () => (preset === 'down' ? 'down' : preset === 'forward' ? 'ahead' : 'out')
