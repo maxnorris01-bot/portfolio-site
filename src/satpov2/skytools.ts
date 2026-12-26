@@ -195,15 +195,37 @@ export function createSkyTools(c: SkyToolsCtx) {
   const toPx = (dir: THREE.Vector3, w: number, h: number) => { v3.copy(dir).applyQuaternion(c.bcam.quaternion.clone().invert()); if (v3.z >= 0) return null; v3.copy(dir).project(c.bcam); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h] as const }
   let eDisc: { d: THREE.Vector3; a: number } | null = null // View from here: the Earth's disc as the satellite sees it (direction in scene axes, angular radius)
   const setEarth = (d: THREE.Vector3 | null, a: number) => { eDisc = d && { d, a } }
+  // C2c 2: while the Earth engine shows (View from here, the Earth view) its picture hides the sky beneath it, so the SELECTED star's figure is also drawn on a canvas above the engine: a dark halo under a light core so it reads over bright cloud, and its name
+  // over the Earth too. The Constellations switch is not changed (the other figures stay behind the Earth).
+  const ov = el('canvas', 'sp2-ovcv'); ov.setAttribute('aria-hidden', 'true'); host.append(ov)
+  const og = ov.getContext('2d')!; let ovOn = false
+  const drawOv = (w: number, h: number, fig: ResolvedFigure | null) => {
+    const on = !!fig && host.classList.contains('sp2-eshown')
+    if (!on) { if (ovOn) { og.clearRect(0, 0, ov.width, ov.height); ovOn = false } return }
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); ov.style.width = `${w}px`; ov.style.height = `${h}px` }
+    og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, w, h); ovOn = true
+    const pts: ([number, number] | null)[] = []
+    for (const k of fig!.segments) { if (k >= cap) { pts.push(null); continue } const q = toPx(new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]).normalize(), w, h); pts.push(q ? [q[0], q[1]] : null) }
+    og.save(); og.beginPath(); og.rect(0, 52, w, h - 52); og.clip() // (nothing under the header)
+    og.lineCap = 'round'
+    for (const [lw, col] of [[5, 'rgba(5,7,13,0.85)'], [2, '#ffffff']] as const) {
+      og.lineWidth = lw; og.strokeStyle = col; og.beginPath()
+      for (let k = 0; k + 1 < pts.length; k += 2) { const a = pts[k], b = pts[k + 1]; if (a && b) { og.moveTo(a[0], a[1]); og.lineTo(b[0], b[1]) } }
+      og.stroke()
+    }
+    og.restore()
+  }
   const frame = (off = false) => {
     if (off) { ring.hidden = true; for (const l of labels) l.e.hidden = true; return } // the Earth engine is showing: its own sky; no names or ring of ours over it
     const s = view.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
     syncHi()
+    drawOv(w, h, sel >= 0 ? figOf(sel) : null)
     if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
     const selFig = sel >= 0 ? figOf(sel) : null
     for (const l of labels) {
       const mine = selFig?.index === l.fig.index, show = conOn || mine, p = show && con && (mine || con.labelAllowedAtFov(l.extent, c.bcam.fov)) ? toPx(l.centre, w, h) : null
-      l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h || behindDisc(p[0], p[1], w, h) || (!!eDisc && l.centre.angleTo(eDisc.d) < eDisc.a + 0.03)
+      l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h || (!mine && (behindDisc(p[0], p[1], w, h) || (!!eDisc && l.centre.angleTo(eDisc.d) < eDisc.a + 0.03)))
       l.e.classList.toggle('is-sel', mine)
       if (p && !l.e.hidden) l.e.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px)`
     }
@@ -230,7 +252,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   return {
     tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
-    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
     state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null }),
   }

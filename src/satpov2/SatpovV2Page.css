@@ -1097,3 +1097,16 @@
     bottom: 70px;
   }
 }
+
+/* C2c 2: the selected star's figure above the Earth engine */
+.sp2-ovcv {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sp2-conlabel.is-sel {
+  text-shadow: 0 0 3px #05070d, 0 0 6px #05070d, 0 0 9px #05070d;
+}
