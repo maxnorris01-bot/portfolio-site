@@ -3,6 +3,7 @@
 // doubles (a Sun-centred table vector; an orbiter's planet position from astronomy-engine, the planet marker's own source, plus its planet-centred table vector) and is
 // drawn once per frame on a 2D overlay through the same pose and field of view as the planet markers. No craft is placed in the solar, planet or Moon frames, so a frame
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
+import { Body, MakeTime, RotateVector, RotationAxis, Rotation_ECL_EQJ, Vector } from 'astronomy-engine'
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
 import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
 import { CRAFT_IMAGES, CRAFT_NOTES, imageCredit } from './craftimages'
@@ -28,7 +29,7 @@ export type CraftApi = {
   now?: () => number
 }
 type PathPt = { t: number; p: Vec3; a: number }
-type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
+type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
 
 const BASE = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/craft/v1/'
 const AU_KM = 149597870.7, SUN_RADIUS_AU = 695700 / AU_KM
@@ -87,6 +88,8 @@ export function craft(api: CraftApi) {
     }))
     // Bound orbiters get an osculating ellipse: those drawn around a planet (planet-centred table) or in orbit around the Sun (the Sun chip), when the energy is negative.
     for (const c of live) c.ellipse = (c.centred || c.chip === 'Sun') && period(c.relKm, c.speed, GM[c.planet ?? 'Sun']) !== Infinity
+    // C1 (S3): a planet orbiter whose period is longer than the data (Juno: 53 d against 42 d) shows the tabulated path over the data window, and says so, instead of an ellipse the data cannot back
+    for (const c of live) c.long = c.ellipse && c.centred && period(c.relKm, c.speed, GM[c.planet!]) > (c.tb.n - 1) * c.tb.step
     const order = new Map(m.craft.map((e, i) => [e, i]))
     live.sort((a, b) => order.get(a.e)! - order.get(b.e)!) // the manifest's order, whatever order the tables arrived in
     return skipped
@@ -128,7 +131,7 @@ export function craft(api: CraftApi) {
     }
     return (c.path = out)
   }
-  const pathOf = (c: Live): PathPt[] => (c.ellipse ? ellipseOf(c) : tablePathOf(c))
+  const pathOf = (c: Live): PathPt[] => (c.ellipse && !c.long ? ellipseOf(c) : tablePathOf(c))
   const NS = 'http://www.w3.org/2000/svg'
   const sv = (tag: string, attrs: Record<string, string | number>, text?: string) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, String(attrs[k])); if (text) e.textContent = text; return e }
   /** A small log ruler (or log bar): reference ticks with labels, the value as a diamond or a bar. The values are in the accessible name and in data attributes. */
@@ -174,6 +177,14 @@ export function craft(api: CraftApi) {
   const closePanel = () => { const o = host.querySelector('.sp2-chip[aria-expanded="true"]'); o?.dispatchEvent(clickEvent()) }
   const openPanel = (chip: string) => { const c = host.querySelector(`.sp2-chip[data-chip="${chip}"]`); if (c && c.getAttribute('aria-expanded') !== 'true') c.dispatchEvent(clickEvent()) }
 
+  /** C1 (S3): the planetocentric latitude and longitude (east positive) under a craft that orbits a planet or the Moon: its planet-centred table vector (ecliptic J2000) turned to the equator, then into the body's own axes from the IAU rotation (pole and prime meridian by astronomy-engine). */
+  const subpoint = (c: Live): { lat: number; lon: number } => {
+    const t = MakeTime(new Date(ms)), ax = RotationAxis(c.planet === 'Moon' ? Body.Moon : (c.planet as unknown as Body), t), r = RotateVector(Rotation_ECL_EQJ(), new Vector(c.rv[0], c.rv[1], c.rv[2], t)), n: Vec3 = [ax.north.x, ax.north.y, ax.north.z]
+    const q = norm([-n[1], n[0], 0]), W = (ax.spin * Math.PI) / 180, nq: Vec3 = [n[1] * q[2] - n[2] * q[1], n[2] * q[0] - n[0] * q[2], n[0] * q[1] - n[1] * q[0]]
+    const xb: Vec3 = [Math.cos(W) * q[0] + Math.sin(W) * nq[0], Math.cos(W) * q[1] + Math.sin(W) * nq[1], Math.cos(W) * q[2] + Math.sin(W) * nq[2]], yb: Vec3 = [n[1] * xb[2] - n[2] * xb[1], n[2] * xb[0] - n[0] * xb[2], n[0] * xb[1] - n[1] * xb[0]], rv: Vec3 = [r.x, r.y, r.z], dt = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    return { lat: (Math.asin(dt(rv, n) / len(rv)) * 180) / Math.PI, lon: (Math.atan2(dt(rv, yb), dt(rv, xb)) * 180) / Math.PI }
+  }
+  const fmtLL = (c: Live) => { const s = subpoint(c); return `${Math.abs(s.lat).toFixed(2)}° ${s.lat >= 0 ? 'N' : 'S'}, ${Math.abs(s.lon).toFixed(2)}° ${s.lon >= 0 ? 'E' : 'W'}` }
   const stats = (c: Live) => {
     const sunKm = len(c.pos) * AU_KM, earthKm = len(sub(c.pos, earthPos)) * AU_KM
     return { sunKm, earthKm, light: earthKm / C_KMS }
@@ -181,8 +192,8 @@ export function craft(api: CraftApi) {
   const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 10)
   const pathLine = (c: Live) => {
     // O3 / O4: a bound orbiter's line is the osculating orbit at this moment; the others show the tabulated path and the card says "path", not "orbit".
-    if (c.ellipse) { const p = el('p', 'sp2-ccard-path', 'Osculating orbit at this moment'); p.dataset.path = 'osculating'; return p }
-    tablePathOf(c); const w = c.win!, p = el('p', 'sp2-ccard-path', `Path shown: ${iso(w.from)} to ${iso(w.to)}`); p.dataset.path = 'path'; return p
+    if (c.ellipse && !c.long) { const p = el('p', 'sp2-ccard-path', 'Osculating orbit at this moment'); p.dataset.path = 'osculating'; return p }
+    tablePathOf(c); const w = c.win!, p = el('p', 'sp2-ccard-path', c.long ? `Orbit longer than the data: its ${(period(c.relKm, c.speed, GM[c.planet!]) / 86400).toFixed(1)} day period against ${(((c.tb.n - 1) * c.tb.step) / 86400).toFixed(1)} days of data, so the line is the path shown: ${iso(w.from)} to ${iso(w.to)}` : `Path shown: ${iso(w.from)} to ${iso(w.to)}`); p.dataset.path = c.long ? 'clipped' : 'path'; return p
   }
   const graphics = (c: Live, s: ReturnType<typeof stats>) => {
     const jup = len(sub(planetPos('Jupiter')!, earthPos)) * AU_KM / C_KMS, rel = c.centred ? c.planet : 'the Sun'
@@ -213,7 +224,7 @@ export function craft(api: CraftApi) {
       ...(CRAFT_NOTES[e.slug] ? [el('p', 'sp2-ccard-datanote', CRAFT_NOTES[e.slug])] : []),
       ...graphics(c, s),
       row('Launched', e.launch), row('Distance from the Sun', dist(s.sunKm), 'sunKm', s.sunKm), row('Distance from the Earth', dist(s.earthKm), 'earthKm', s.earthKm),
-      row(c.centred ? `Speed relative to ${c.planet}` : 'Speed relative to the Sun', `${fmt(c.speed, 2)} km/s`, 'speed', c.speed), row('Light time to Earth', lightTime(s.light), 'lightS', s.light),
+      row(c.centred ? `Speed relative to ${c.planet}` : 'Speed relative to the Sun', `${fmt(c.speed, 2)} km/s`, 'speed', c.speed), ...(c.centred ? [row(`Under the craft (${c.planet})`, fmtLL(c), 'sublatlon')] : []), row('Light time to Earth', lightTime(s.light), 'lightS', s.light),
       row('Data until', until, 'until', c.tb.t0 + c.tb.step * (c.tb.n - 1)), pathLine(c), el('p', 'sp2-ccard-desc', e.description),
       el('p', 'sp2-ccard-credit', `${manifest!.attribution.credit}, retrieved ${manifest!.retrieved.slice(0, 10)}; redistribution terms unconfirmed`),
     )
@@ -386,6 +397,20 @@ export function craft(api: CraftApi) {
       const sp = pts.map((q) => { const p = project(pose, q.p, w, h, view.fov); return p && !spheres.some(([s, r]) => hidden(pose.pos, q.p, s, r)) ? p : null })
       for (let i = 0; i + 1 < pts.length; i++) { const a = sp[i], b = sp[i + 1]; if (!a || !b) continue; cx.strokeStyle = `rgba(228,247,255,${(((pts[i].a + pts[i + 1].a) / 2) * k).toFixed(3)})`; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke() }
     }
+    // C1 (S3): a craft that orbits a planet or the Moon: a straight line from it to the body's centre (solid to the surface, dashed through the body), a ring where the line meets the surface, hidden behind the disc as the other lines are
+    nadir = null
+    if (selected && selected.centred && vis.includes(selected)) {
+      const c = selected, cen = planetPos(c.planet!)!, rAU = (c.planet === 'Moon' ? 1737.4 : (world.planets.find((q) => q.name === c.planet)?.radiusKm ?? 0)) / AU_KM, dv = sub(c.pos, cen), dl = len(dv), mk: Vec3 = [cen[0] + (dv[0] / dl) * rAU, cen[1] + (dv[1] / dl) * rAU, cen[2] + (dv[2] / dl) * rAU]
+      const sp = project(pose, c.pos, w, h, view.fov), cp = project(pose, cen, w, h, view.fov), mp = project(pose, mk, w, h, view.fov), mvis = !hidden(pose.pos, mk, cen, rAU * 0.995)
+      if (sp && cp) {
+        cx.lineCap = 'round'; cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,210,74,0.95)'
+        if (mp) { cx.beginPath(); cx.moveTo(sp[0], sp[1]); cx.lineTo(mp[0], mp[1]); cx.stroke(); cx.setLineDash([4, 4]); cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(255,210,74,0.6)'; cx.beginPath(); cx.moveTo(mp[0], mp[1]); cx.lineTo(cp[0], cp[1]); cx.stroke(); cx.setLineDash([]) }
+        cx.beginPath(); cx.arc(cp[0], cp[1], 2.5, 0, Math.PI * 2); cx.fillStyle = 'rgba(255,210,74,0.9)'; cx.fill()
+        if (mp && mvis) { cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.beginPath(); cx.arc(mp[0], mp[1], 5, 0, Math.PI * 2); cx.stroke() }
+        cx.lineWidth = 1.6
+        if (import.meta.env.DEV) nadir = { slug: c.e.slug, sat: sp, centre: cp, marker: mp && mvis ? mp : null, markerWorld: mk, centreWorld: cen, radiusAU: rAU }
+      }
+    }
     cx.font = '600 11px system-ui, sans-serif'
     cx.lineJoin = 'miter'
     nameRect = null
@@ -462,7 +487,8 @@ export function craft(api: CraftApi) {
 
   // DEV hook for the gates: set by the instance that is on the page (React StrictMode mounts twice in dev; the first, disposed instance must not own it).
   const lineDbg: Record<string, Vec3[]> = {}
-  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get lineDbg() { return lineDbg }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, get shells() { return shells?.info }, setShells(v: boolean) { shells?.setOff?.(!v); api.request() }, setFinalOnly(v: boolean) { shells?.setFinalOnly?.(v); api.request() }, get pulse() { return pulse }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
+  let nadir: { slug: string; sat: [number, number]; centre: [number, number]; marker: [number, number] | null; markerWorld: Vec3; centreWorld: Vec3; radiusAU: number } | null = null
+  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get nadir() { return nadir }, subpoint: (slug: string) => { const c = live.find((q) => q.e.slug === slug); return c ? subpoint(c) : null }, periodOf: (slug: string) => { const c = live.find((q) => q.e.slug === slug); return c ? { period: period(c.relKm, c.speed, GM[c.planet ?? 'Sun']), window: (c.tb.n - 1) * c.tb.step, long: !!c.long, ellipse: c.ellipse, centred: c.centred } : null }, get lineDbg() { return lineDbg }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, get shells() { return shells?.info }, setShells(v: boolean) { shells?.setOff?.(!v); api.request() }, setFinalOnly(v: boolean) { shells?.setFinalOnly?.(v); api.request() }, get pulse() { return pulse }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
   /** O1: undefined with nothing selected; else the planet the selected craft goes round (its chip), or null for a craft in deep space or round the Sun. */
   const selectedHome = (): string | null | undefined => (selected ? (world.planets.some((q) => q.name === selected!.chip) ? selected.chip : null) : undefined)
   /** A13 (T5): after the view has rendered, the distance spheres (long-haul flights, camera beyond 30 AU), clear of the boxes the page draws. */
