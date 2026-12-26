@@ -188,10 +188,67 @@ export function createSkyTools(c: SkyToolsCtx) {
   host.addEventListener('sp2-viewcam', onVc)
   for (const t of ['pointerdown', 'wheel', 'keydown'] as const) host.addEventListener(t, cancelPan, { capture: true, passive: true })
   const slerp = (a: THREE.Vector3, b: THREE.Vector3, t: number) => { const w = Math.acos(Math.min(1, Math.max(-1, a.dot(b)))); if (w < 1e-6) return b.clone(); const k = Math.sin(w); return a.clone().multiplyScalar(Math.sin((1 - t) * w) / k).add(b.clone().multiplyScalar(Math.sin(t * w) / k)).normalize() }
+  // C2d 4: where the star ends. In every view that pans (not View from here: there the star still goes to the centre) the focused body stays at the centre of the screen and the camera turns so that the star ends near a corner of the free scene area,
+  // with its constellation figure inside it. The corner is the quadrant the star is in now (lower left when it is behind the camera or within 10 degrees of the look direction); the star card (top right) always covers the upper right corner and the
+  // satellite card (top left) the upper left when it is open, so the nearest free corner is used then. The star goes 70 percent of the way from the centre to the corner, moved into the free area so that its figure fits (when it cannot, the
+  // figure is centred in the free area). The turn is the pan of C2c; only its end differs. The look direction F that puts the star at a pixel is solved from the camera's own frame (right = F x up, up = right x F).
+  const placeStar = (A: THREE.Vector3, S: THREE.Vector3, fig: ResolvedFigure | null) => {
+    const sz = view.renderer.getSize(new THREE.Vector2()), w = sz.x, h = sz.y, t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h
+    if (!basisOf(S)) return null
+    const hr = host.getBoundingClientRect(), hb = parseFloat(host.style.getPropertyValue('--sp2-hb')) || 56, sb = host.querySelector<HTMLElement>('.sp2-skybar > *'), skyTop = sb && !sb.hidden && sb.offsetWidth ? sb.getBoundingClientRect().top - hr.top : h - 86
+    const sat = host.querySelector<HTMLElement>('.sp2-satcard'), satOn = !!sat && !sat.hidden && sat.offsetWidth > 0, wide = w > 600
+    const cur = toPx(S, w, h), ang = (A.angleTo(S) * 180) / Math.PI
+    let v: 'U' | 'D' = 'D', hz: 'L' | 'R' = 'L'
+    if (cur && ang >= 10) { v = cur[1] < h / 2 ? 'U' : 'D'; hz = cur[0] < w / 2 ? 'L' : 'R' }
+    const covered = (a: 'U' | 'D', b: 'L' | 'R') => a === 'U' && (b === 'R' || satOn)
+    if (covered(v, hz)) { // the nearest free corner: the lower one on the same side (the screen is wider than tall), else the upper one on the other side
+      const cands: ['U' | 'D', 'L' | 'R'][] = [['D', hz], [v, hz === 'L' ? 'R' : 'L'], ['D', hz === 'L' ? 'R' : 'L']]
+      const dist = (q: ['U' | 'D', 'L' | 'R']) => (q[0] !== v ? h : 0) + (q[1] !== hz ? w : 0)
+      const ok = cands.filter((q) => !covered(q[0], q[1])).sort((a, b) => dist(a) - dist(b)); [v, hz] = ok[0] ?? ['D', hz]
+    }
+    const x0 = 24 + (satOn ? sat!.getBoundingClientRect().right - hr.left + 8 : 0), x1 = wide ? w - 12 - 304 - 24 : w - 24, y0 = hb + 24 + (wide ? 0 : Math.min(330, 0.45 * h)), y1 = skyTop - 24
+    let tx = w / 2 + 0.7 * (hz === 'L' ? -1 : 1) * (w / 2), ty = h / 2 + 0.7 * (v === 'U' ? -1 : 1) * (h / 2)
+    // the look direction (the camera's yaw az and pitch el as the mount keeps them: the camera sits at dirOf(az, el) from the focus and looks back at it; el within 84 degrees) that puts S at pixel (px, py): damped Gauss-Newton on the two angles, starting from "S at the centre";
+    // a spot that needs a pitch past the limit lands as near to it as the limit allows
+    const dirAE = (az: number, el: number) => new THREE.Vector3(-Math.cos(el) * Math.cos(az), -Math.sin(el), -Math.cos(el) * Math.sin(az))
+    const px2 = (az: number, el: number, o: [number, number]) => { const F = dirAE(az, el), bs = basisOf(F), d = S.dot(F); if (!bs || d <= 0.02) { o[0] = o[1] = 1e5; return false } o[0] = (S.dot(bs.r) / d / (t * asp) * 0.5 + 0.5) * w; o[1] = (-S.dot(bs.u) / d / t * 0.5 + 0.5) * h; return true }
+    const solve = (px: number, py: number) => {
+      const LIM = (84 * Math.PI) / 180, o: [number, number] = [0, 0], o2: [number, number] = [0, 0], o3: [number, number] = [0, 0]
+      let az = Math.atan2(-S.z, -S.x), el = Math.max(-LIM, Math.min(LIM, Math.asin(Math.max(-1, Math.min(1, -S.y)))))
+      const err = (a: number, e: number) => { px2(a, e, o); return Math.hypot(o[0] - px, o[1] - py) }
+      let cur = err(az, el)
+      for (let k = 0; k < 40 && cur > 0.25; k++) {
+        const e0 = 1e-4; px2(az, el, o); const r0x = o[0] - px, r0y = o[1] - py
+        px2(az + e0, el, o2); px2(az, el + e0, o3)
+        const a = (o2[0] - o[0]) / e0, b = (o3[0] - o[0]) / e0, c2 = (o2[1] - o[1]) / e0, d = (o3[1] - o[1]) / e0, det = a * d - b * c2
+        if (Math.abs(det) < 1e-9) break
+        const daz = -(d * r0x - b * r0y) / det, del = -(-c2 * r0x + a * r0y) / det
+        let f = 1, ok = false
+        for (let q = 0; q < 6; q++, f /= 2) { const na = az + daz * f, ne = Math.max(-LIM, Math.min(LIM, el + del * f)), ce = err(na, ne); if (ce < cur) { az = na; el = ne; cur = ce; ok = true; break } }
+        if (!ok) break
+      }
+      return dirAE(az, el)
+    }
+    const clamp = (x: number, a: number, b: number) => (b < a ? (a + b) / 2 : Math.min(b, Math.max(a, x)))
+    for (let it = 0; it < 6; it++) {
+      tx = clamp(tx, x0, x1); ty = clamp(ty, y0, y1)
+      const pj = fig ? basisProj(solve(tx, ty), w, h) : null, cv = fig && pj ? cover(fig, w, h, undefined, pj) : null
+      if (!cv?.box) break
+      const [bx0, by0, bx1, by1] = [Math.min(cv.box[0], tx), Math.min(cv.box[1], ty), Math.max(cv.box[2], tx), Math.max(cv.box[3], ty)]
+      const fit = (lo: number, hi: number, a: number, b: number) => (hi - lo > b - a ? (a + b) / 2 - (lo + hi) / 2 : lo < a ? a - lo : hi > b ? b - hi : 0)
+      const dx = fit(bx0, bx1, x0, x1), dy = fit(by0, by1, y0, y1)
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) break
+      tx += dx; ty += dy
+    }
+    const F = solve(clamp(tx, x0, x1), clamp(ty, y0, y1))
+    const pj = basisProj(F, w, h), pct = fig && pj ? cover(fig, w, h, undefined, pj).pct : null, so: [number, number] = [0, 0]
+    if (pj) pj(S, so); else { so[0] = tx; so[1] = ty }
+    return { F, info: { corner: v + hz, tx: Math.round(so[0]), ty: Math.round(so[1]), el: Math.round((Math.asin(F.y) * 180) / Math.PI), free: [x0, y0, x1, y1].map(Math.round), pct: pct === null ? null : Math.round(pct * 10) / 10, ang: Math.round(ang * 10) / 10 } }
+  }
   const aimAt = (i: number) => {
     cancelPan()
     const eShown = host.classList.contains('sp2-eshown'), ps = c.pose?.()
-    let A: THREE.Vector3, B: THREE.Vector3, apply: (v: THREE.Vector3) => void
+    let A: THREE.Vector3, B: THREE.Vector3, apply: (v: THREE.Vector3) => void, placeInfo: unknown = null
     if (eShown) { // View from here turns its own look (earthsat.ts hears sp2-aim); the Earth view proper keeps its orbit camera on the Earth
       if (!vcf) return
       A = new THREE.Vector3(...vcf).normalize(); B = new THREE.Vector3(cat.dirJ2000[i * 3], cat.dirJ2000[i * 3 + 1], cat.dirJ2000[i * 3 + 2]).normalize()
@@ -199,6 +256,7 @@ export function createSkyTools(c: SkyToolsCtx) {
     } else { // the focus, the chip and the buttons stay as they are: only the angles change
       if (!ps) return
       A = new THREE.Vector3(ps.target[0] - ps.pos[0], ps.target[1] - ps.pos[1], ps.target[2] - ps.pos[2]).normalize(); B = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).normalize()
+      const pl = placeStar(A, B, figOf(i)); if (pl) { B = pl.F; placeInfo = pl.info } // C2d 4: the star ends near a corner, the focused body stays at the centre
       apply = (v) => void c.aim?.(Math.atan2(-v.z, -v.x), Math.asin(Math.max(-1, Math.min(1, -v.y))))
     }
     const th = (Math.acos(Math.min(1, Math.max(-1, A.dot(B)))) * 180) / Math.PI
@@ -206,11 +264,11 @@ export function createSkyTools(c: SkyToolsCtx) {
     let r = 0.2, ms = (th / (39.5 * (1 - r))) * 1000; if (ms > 4500) { r = 0.1; ms = (th / (39.5 * (1 - r))) * 1000 }
     ms = Math.round(Math.min(4500, Math.max(1000, ms)))
     const t0 = performance.now()
-    if (import.meta.env.DEV) (window as unknown as { __pan: unknown }).__pan = { ms, th, r, t0 }
+    if (import.meta.env.DEV) (window as unknown as { __pan: unknown }).__pan = { ms, th, r, t0, place: placeInfo }
     const step = () => { const x = Math.min(1, (performance.now() - t0) / ms); apply(slerp(A, B, panEase(x, r))); panRaf = x < 1 ? requestAnimationFrame(step) : 0 }
     panRaf = requestAnimationFrame(step)
   }
-  const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; closeFind(); aimAt(i); select(i, findBtn, kb) }
+  const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; closeFind(); void loadFigures().then(() => { aimAt(i); select(i, findBtn, kb) }) } // (the figure is read first: the star's end position fits it in)
   const showMatches = () => {
     const q = input.value.trim(), sd = old?.[0]
     const ms: StarMatch[] = !names || !hipIdx || !sd ? [] : q ? sd.searchStars(q, names, (h) => (hipIdx?.get(h) ?? -1) >= 0 && (hipIdx?.get(h) ?? 0) < cap) : sd.SUGGESTED_STARS.flatMap((n) => sd.searchStars(n, names!, (h) => (hipIdx?.get(h) ?? -1) >= 0, 1))
@@ -248,30 +306,48 @@ export function createSkyTools(c: SkyToolsCtx) {
   const og = ov.getContext('2d')!; let ovOn = false
   // C2d 2: how much of a figure is on screen (percent of its length, sampled every 3 degrees along each segment: a segment is a straight line on the screen, a great circle through the camera's centre of projection), and the on-screen sample nearest the figure's centre (where its name goes when the centre itself is off screen).
   const HEAD = 52, STEP = 3
-  type Cover = { pct: number; label: [number, number] | null }
-  let lastCover: Cover | null = null
-  const cover = (f: ResolvedFigure, w: number, h: number, centre?: THREE.Vector3): Cover => {
-    const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3()
-    let tot = 0, on = 0, best = Infinity, lab: [number, number] | null = null
+  type Cover = { pct: number; label: [number, number] | null; box: [number, number, number, number] | null }
+  type Proj = (p: THREE.Vector3, o: [number, number]) => boolean
+  let lastCover: Cover | null = null, lastRing: [number, number] | null = null
+  /** a direction to screen pixels with the camera the sky is drawn with */
+  const camProj = (w: number, h: number): Proj => {
+    const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, q = new THREE.Vector3()
+    return (p, o) => { q.copy(p).applyQuaternion(qi); if (q.z >= 0) return false; o[0] = (q.x / -q.z / (t * asp) * 0.5 + 0.5) * w; o[1] = (-q.y / -q.z / t * 0.5 + 0.5) * h; return true }
+  }
+  const UPV = new THREE.Vector3(0, 1, 0)
+  /** the camera's right and up vectors for a look direction F (the mount's camera looks along F with world up); null straight up or down */
+  const basisOf = (F: THREE.Vector3) => { const r = new THREE.Vector3().crossVectors(F, UPV); if (r.lengthSq() < 1e-10) return null; r.normalize(); return { r, u: new THREE.Vector3().crossVectors(r, F) } }
+  const basisProj = (F: THREE.Vector3, w: number, h: number): Proj | null => {
+    const bs = basisOf(F); if (!bs) return null; const t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h
+    return (p, o) => { const d = p.dot(F); if (d <= 0.02) return false; o[0] = (p.dot(bs.r) / d / (t * asp) * 0.5 + 0.5) * w; o[1] = (-p.dot(bs.u) / d / t * 0.5 + 0.5) * h; return true }
+  }
+  const cover = (f: ResolvedFigure, w: number, h: number, centre?: THREE.Vector3, pj: Proj = camProj(w, h)): Cover => {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), o: [number, number] = [0, 0]
+    let tot = 0, on = 0, best = Infinity, lab: [number, number] | null = null, box: [number, number, number, number] | null = null
     for (let k = 0; k + 1 < f.segments.length; k += 2) {
       const s0 = f.segments[k], s1 = f.segments[k + 1]; if (s0 >= cap || s1 >= cap) continue
       a.set(pos[s0 * 3], pos[s0 * 3 + 1], pos[s0 * 3 + 2]).normalize(); b.set(pos[s1 * 3], pos[s1 * 3 + 1], pos[s1 * 3 + 2]).normalize()
       const ang = a.angleTo(b), n = Math.max(1, Math.ceil((ang * 180) / Math.PI / STEP)), wg = ang / n
-      for (let j = 0; j < n; j++) {
-        p.copy(a).lerp(b, (j + 0.5) / n).normalize(); tot += wg
-        q.copy(p).applyQuaternion(qi); if (q.z >= 0) continue
-        const x = (q.x / -q.z / (t * asp) * 0.5 + 0.5) * w, y = (-q.y / -q.z / t * 0.5 + 0.5) * h
-        if (x >= 0 && x <= w && y >= HEAD && y <= h) { on += wg; if (centre) { const d = p.angleTo(centre); if (d < best) { best = d; lab = [x, y] } } }
+      for (let j = 0; j <= n; j++) { // (the ends too, for the box)
+        p.copy(a).lerp(b, j / n).normalize()
+        if (!pj(p, o)) { if (j < n) tot += wg; continue }
+        if (Math.abs(o[0]) < 4 * w && Math.abs(o[1]) < 4 * h) box = box ? [Math.min(box[0], o[0]), Math.min(box[1], o[1]), Math.max(box[2], o[0]), Math.max(box[3], o[1])] : [o[0], o[1], o[0], o[1]]
+        if (j === n) continue
+        tot += wg
+        if (o[0] >= 0 && o[0] <= w && o[1] >= HEAD && o[1] <= h) { on += wg; if (centre) { const d = p.angleTo(centre); if (d < best) { best = d; lab = [o[0], o[1]] } } }
       }
     }
-    return { pct: tot ? (100 * on) / tot : 0, label: lab }
+    return { pct: tot ? (100 * on) / tot : 0, label: lab, box }
   }
-  const drawOv = (w: number, h: number, fig: ResolvedFigure | null) => {
-    const on = !!fig && host.classList.contains('sp2-eshown')
-    if (!on) { if (ovOn) { og.clearRect(0, 0, ov.width, ov.height); ovOn = false } return }
+  const drawOv = (w: number, h: number, fig: ResolvedFigure | null, line: number[] | null) => {
+    const figOn = !!fig && host.classList.contains('sp2-eshown')
+    if (!figOn && !line) { if (ovOn) { og.clearRect(0, 0, ov.width, ov.height); ovOn = false } return }
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); ov.style.width = `${w}px`; ov.style.height = `${h}px` }
     og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, w, h); ovOn = true
+    // C2d 4: the thin line from the selected star to the focused body (the Sun in the system view): 1.5 px, white at 0.35, no label
+    if (line) { og.lineWidth = 1.5; og.strokeStyle = 'rgba(255,255,255,0.35)'; og.lineCap = 'butt'; og.beginPath(); og.moveTo(line[0], line[1]); og.lineTo(line[2], line[3]); og.stroke() }
+    if (!figOn) return
     // every segment that reaches the screen is drawn: its ends are taken to the near plane when one is behind the camera
     const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, A = new THREE.Vector3(), B = new THREE.Vector3(), E = 0.02, segs: number[][] = []
     for (let k = 0; k + 1 < fig!.segments.length; k += 2) {
@@ -294,8 +370,14 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (off) { ring.hidden = true; for (const l of labels) l.e.hidden = true; return } // the Earth engine is showing: its own sky; no names or ring of ours over it
     const s = view.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
     syncHi()
-    drawOv(w, h, sel >= 0 ? figOf(sel) : null)
-    if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
+    let sp: [number, number] | null = null
+    if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; sp = p ? [p[0], p[1]] : null; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
+    lastRing = sp
+    // C2d 4: the line to the focused body, in the views that pan (not the Earth engine's): while the star is selected, the star is in front of the camera and the body is on screen
+    let line: number[] | null = null
+    const ps = c.pose?.()
+    if (sp && ps && !host.classList.contains('sp2-eshown')) { const d = new THREE.Vector3(ps.target[0] - ps.pos[0], ps.target[1] - ps.pos[1], ps.target[2] - ps.pos[2]).normalize(), fp = toPx(d, w, h); if (fp && fp[0] >= 0 && fp[0] <= w && fp[1] >= 0 && fp[1] <= h) line = [sp[0], sp[1], fp[0], fp[1]] }
+    drawOv(w, h, sel >= 0 ? figOf(sel) : null, line)
     const selFig = sel >= 0 ? figOf(sel) : null
     const selLab = selFig ? labels.find((l) => l.fig.index === selFig.index) : undefined
     lastCover = selFig && selFig.segments.length ? cover(selFig, w, h, selLab?.centre) : null
@@ -330,10 +412,10 @@ export function createSkyTools(c: SkyToolsCtx) {
   host.addEventListener('pointerdown', onDown); host.addEventListener('pointerup', onUp)
   label()
   return {
-    tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
+    tap, frame, clear, select, setEarth, goTo: (i: number) => { void loadFigures().then(() => { aimAt(i); select(i) }) }, load, loadFigures, announce, label,
     get selected() { return sel },
     dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); mo.disconnect(); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); avoid.dispose(); host.removeEventListener('sp2-dropopen', onDrop); bar.remove(); findBtn.remove(); findBox.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
-    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null, cover: lastCover ? Math.round(lastCover.pct * 10) / 10 : null, figSegs: sel >= 0 && figOf(sel) ? figOf(sel)!.segments.length / 2 : null, hint: hintText, figStats: figures?.map((f) => [f.abbr, f.segments.length / 2, f.missing.length]) ?? null }),
+    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null, cover: lastCover ? Math.round(lastCover.pct * 10) / 10 : null, box: lastCover?.box ?? null, ring: lastRing, hipOf: sel >= 0 && details && old ? old[0].recordAt(details, sel).hip : null, figSegs: sel >= 0 && figOf(sel) ? figOf(sel)!.segments.length / 2 : null, hint: hintText, figStats: figures?.map((f) => [f.abbr, f.segments.length / 2, f.missing.length]) ?? null }),
   }
 }
