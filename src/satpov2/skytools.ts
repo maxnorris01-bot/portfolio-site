@@ -115,7 +115,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const select = (i: number, from: HTMLElement | null = null, keyboard = false) => {
     if (sel < 0) conBefore = conOn
     sel = i; ring.hidden = card.hidden = false; viaCard = false; fill()
-    void load().then(() => { fill(); announce(`Selected star ${selName || 'star'}`); void loadFigures().then(() => { fill(); c.redraw() }) }); c.redraw()
+    void load().then(() => { fill(); announce(`Selected star ${selName || 'star'}`); void loadFigures().then(() => { fill(); syncHi(); c.redraw() }) }); syncHi(); c.redraw() // B4: the highlight follows the selection now, not at the next frame (the frame runs after the sky is drawn)
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'star', close: clear, opener: from } }))
     if (keyboard) x.focus()
   }
@@ -123,7 +123,7 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (sel < 0) return
     sel = -1; selName = ''; ring.hidden = card.hidden = true
     if (viaCard && conBefore !== null) setCon(conBefore) // Deselect puts the switch back as it was before the card turned it on
-    conBefore = null; viaCard = false; hi.visible = false
+    conBefore = null; viaCard = false; hi.visible = false; hiFig = -1
     host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'star' } })); announce('Deselected'); label(); c.redraw()
   }
   x.addEventListener('click', clear)
@@ -232,6 +232,6 @@ export function createSkyTools(c: SkyToolsCtx) {
     get selected() { return sel },
     dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
-    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible }),
+    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null }),
   }
 }
