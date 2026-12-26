@@ -132,7 +132,7 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   await btn.click(); await p.waitForTimeout(600)
   const c0 = await countPx(); check(`S4 ${tag}: switched off again, the picture is as at the start (blue sum ${c0} against ${a0})`, Math.abs(c0 - a0) / a0 < 0.002)
   // find a star by name
-  await p.locator('.sp2-skybtn', { hasText: 'Find a star' }).click(); await p.locator('.sp2-skyinput').fill('Sirius'); await p.waitForTimeout(1500)
+  await p.locator('.sp2-findstar').click(); await p.locator('.sp2-skyinput').fill('Sirius'); await p.waitForTimeout(1500)
   const matches = await p.locator('.sp2-skymatch').allInnerTexts()
   await p.screenshot({ path: `${SHOTS}/find-${tag}.png` })
   await p.locator('.sp2-skymatch').first().click(); await settleCam(p)
@@ -164,11 +164,11 @@ for (const mode of ['ok', 'fail']) {
 // ---- no control over another, at 1280 and 390 (default, card open, find open) ----
 for (const [w, h] of [[1280, 720], [390, 844]]) {
   const { ctx, p } = await open(w, h), tag = `${w}`
-  const rects = () => p.evaluate(() => { const out = {}; for (const [k, s] of Object.entries({ nav: '.sp2-nav', skybar: '.sp2-skybar', con: '.sp2-skybtn:nth-of-type(1)', find: '.sp2-skybtn:nth-of-type(2)', findbox: '.sp2-skyfind', card: '.sp2-scard:not(.sp2-satcard)', time: '.sp2-time', cnote: '.sp2-cnote', credit: '.sp2-skycredit' })) { const e = document.querySelector(s); if (e && !e.hidden && e.offsetParent !== null) { const r = e.getBoundingClientRect(); out[k] = { left: r.left, top: r.top, right: r.right, bottom: r.bottom } } } return out })
+  const rects = () => p.evaluate(() => { const out = {}; for (const [k, s] of Object.entries({ nav: '.sp2-nav', skybar: '.sp2-skybar', con: '.sp2-skybtn:nth-of-type(1)', find: '.sp2-findstar', findbox: '.sp2-skyfind', card: '.sp2-scard:not(.sp2-satcard)', time: '.sp2-time', cnote: '.sp2-cnote', credit: '.sp2-skycredit' })) { const e = document.querySelector(s); if (e && !e.hidden && e.offsetParent !== null) { const r = e.getBoundingClientRect(); out[k] = { left: r.left, top: r.top, right: r.right, bottom: r.bottom } } } return out })
   // (pairs of the page's own controls are not this round's)
   const pairs = (r) => { const bad = []; const ks = Object.keys(r).filter((k) => k !== 'skybar'), mine = new Set(['con', 'find', 'findbox', 'card']); for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { if (!mine.has(ks[i]) && !mine.has(ks[j])) continue; const a = r[ks[i]], b = r[ks[j]]; if (overlap(a, b)) bad.push(`${ks[i]}/${ks[j]}`) } return bad }
   let bad0 = pairs(await rects())
-  await p.locator('.sp2-skybtn', { hasText: 'Find a star' }).click(); await p.waitForTimeout(500)
+  await p.locator('.sp2-findstar').click(); await p.waitForTimeout(500)
   await p.screenshot({ path: `${SHOTS}/layout-find-${tag}.png` }); const bad1 = pairs(await rects())
   await p.locator('.sp2-skymatch').first().click(); await settleCam(p)
   await p.screenshot({ path: `${SHOTS}/layout-card-${tag}.png` }); const bad2 = pairs(await rects())

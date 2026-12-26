@@ -9,6 +9,8 @@ import type { NameTable, StarDetails, StarMatch } from '../globe/stardetails'
 import { pickStarScored, STAR_PICK_PX, wideLimitWeight, type StarCatalog } from '../globe/stars'
 import { STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import type { SolarView } from './view'
+import { createAvoid } from './avoid'
+import './skytools.css'
 
 // The old tool's pure star modules (stardetails, constellations, simbad) are imported when first needed, so the page's own preload list does not carry them.
 const oldMods = () => Promise.all([import('../globe/stardetails'), import('../globe/constellations'), import('../globe/simbad')])
@@ -44,7 +46,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const load = () => (loading ??= Promise.all([oldMods(), fetch(`${D}hipparcos-details.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))), fetch(`${D}iau-names.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))])
     .then(([o, b, n]) => { old = o; const [sd] = o; details = sd.readStarDetails(b, cap); hipIdx = sd.hipIndex(details); names = sd.nameTable(n) }).catch(() => { failed = true }))
 
-  for (const o of host.querySelectorAll('.sp2-skybar, .sp2-sring, .sp2-scard:not(.sp2-satcard), .sp2-conlabel, .sp2-sr-sky')) o.remove() // dev's double mount puts a second sky on the same host: the later one wins
+  for (const o of host.querySelectorAll('.sp2-skybar, .sp2-findstar, .sp2-skyfind, .sp2-sring, .sp2-scard:not(.sp2-satcard), .sp2-conlabel, .sp2-sr-sky')) o.remove() // dev's double mount puts a second sky on the same host: the later one wins
   // ---- the live region and the canvas's accessible name (U11) ----
   const sr = el('p', 'sp2-sr sp2-sr-sky'); sr.setAttribute('role', 'status'); sr.setAttribute('aria-live', 'polite'); host.append(sr)
   const announce = (t: string) => { sr.textContent = ''; setTimeout(() => { sr.textContent = t }, 30) }
@@ -62,7 +64,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d); if (d.id === 'sat') clear() } // B3: selecting a satellite clears the star card (a satellite is only selected outside View from here)
   const onClose = (e: Event) => { const id = (e as CustomEvent<{ id: string }>).detail.id, i = stack.findIndex((q) => q.id === id); if (i >= 0) stack.splice(i, 1); if (id === 'satview') clear() } // B3: leaving View from here keeps the satellite card and clears the star card
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !findBox.hidden) { e.preventDefault(); findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); findBtn.focus(); return } // B6: Escape closes the star list wherever the focus is
+    if (e.key === 'Escape' && !e.defaultPrevented && !findBox.hidden) { e.preventDefault(); closeFind(); findBtn.focus(); return } // B6: Escape closes the star list wherever the focus is
     if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return
     if (document.activeElement instanceof HTMLInputElement && findBox.contains(document.activeElement)) return // Escape in the search closes the search first
     const v = stack.findIndex((q) => q.id === 'satview'), top = stack.splice(v >= 0 ? v : stack.length - 1, 1)[0]; e.preventDefault(); top.close(); top.opener?.focus() // View from here exits first, then the newest card
@@ -70,12 +72,17 @@ export function createSkyTools(c: SkyToolsCtx) {
   const onNote = (e: Event) => { const d = (e as CustomEvent<{ text?: string; sat?: string | null; look?: string | null }>).detail; if (d.text) announce(d.text); if (d.sat !== undefined) satName = d.sat; if (d.look !== undefined) viewLook = d.look; label() }
   host.addEventListener('sp2-cardopen', onOpen); host.addEventListener('sp2-cardclose', onClose); host.addEventListener('sp2-note', onNote); window.addEventListener('keydown', onKey)
 
-  // ---- the controls: one small bar at the bottom centre ----
-  const bar = el('div', 'sp2-skybar'), conBtn = el('button', 'sp2-skybtn', 'Constellations'), findBtn = el('button', 'sp2-skybtn', 'Find a star')
-  conBtn.type = findBtn.type = 'button'; conBtn.setAttribute('aria-pressed', 'false'); findBtn.setAttribute('aria-expanded', 'false')
+  // ---- the controls: "Constellations" alone in the small bar at the bottom centre; "Find a star" is a header button (C2d 3), its list a dropdown under it ----
+  const bar = el('div', 'sp2-skybar'), conBtn = el('button', 'sp2-skybtn', 'Constellations'), findBtn = el('button', 'btn btn-secondary sp2-find sp2-findstar', 'Find a star')
+  conBtn.type = findBtn.type = 'button'; conBtn.setAttribute('aria-pressed', 'false'); findBtn.setAttribute('aria-expanded', 'false'); findBtn.setAttribute('aria-label', 'Find a star')
   const findBox = el('div', 'sp2-skyfind'), input = el('input', 'sp2-skyinput'), list = el('ul', 'sp2-skylist')
   input.type = 'text'; input.placeholder = 'Sirius, Vega, HIP 91262…'; input.setAttribute('aria-label', 'Find a star by name'); input.autocomplete = 'off'; findBox.hidden = true
-  findBox.append(input, list); bar.append(conBtn, findBtn, findBox); host.append(bar)
+  findBox.append(input, list); bar.append(conBtn); host.append(bar, findBox)
+  const hdr = host.querySelector('.sp2-bar'); if (hdr) hdr.prepend(findBtn); else bar.append(findBtn) // (first in the header's tab order after the chips; Find spacecraft and Back follow)
+  const avoid = createAvoid(host, findBox, findBtn)
+  const closeFind = () => { findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); avoid.go() }
+  const onDrop = (e: Event) => { if ((e as CustomEvent<string>).detail !== 'star' && !findBox.hidden) closeFind() } // one dropdown at a time (craft.ts announces its own)
+  host.addEventListener('sp2-dropopen', onDrop)
 
   // ---- the selection: a ring and a card ----
   const ring = el('div', 'sp2-sring'), card = el('div', 'sp2-scard'), head = el('div', 'sp2-scard-head'), title = el('h3', 'sp2-scard-title'), sub = el('p', 'sp2-scard-sub'), x = el('button', 'sp2-scard-x', 'Deselect'), rows = el('dl', 'sp2-scard-rows')
@@ -162,7 +169,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   // Find a star never changes the focus, so it never clears. The signal is the nav's active chip.
   const chipNow = () => host.querySelector('.sp2-chip[aria-current]')?.textContent ?? ''
   let chip0 = chipNow()
-  const mo = new MutationObserver(() => { const n = chipNow(); if (n === chip0) return; chip0 = n; clear(); findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); host.dispatchEvent(new CustomEvent('sp2-refocus')) })
+  const mo = new MutationObserver(() => { const n = chipNow(); if (n === chip0) return; chip0 = n; clear(); closeFind(); host.dispatchEvent(new CustomEvent('sp2-refocus')) })
   mo.observe(host, { subtree: true, attributes: true, attributeFilter: ['aria-current'] })
   // C2c 3: the turn is a pan with the duration and the easing of the pan phase of "Navigate here" (camera.ts: PAN = 39.5 degrees/s peak, 1.0 to 4.5 s, none under 3 degrees, ramps 0.2 of the time at each end (0.1 when it would pass 4.5 s), panEase;
   // copied here because camera.ts is in the page chunk). Any drag, wheel, tap or key on the page cancels it.
@@ -195,16 +202,16 @@ export function createSkyTools(c: SkyToolsCtx) {
     const step = () => { const x = Math.min(1, (performance.now() - t0) / ms); apply(slerp(A, B, panEase(x, r))); panRaf = x < 1 ? requestAnimationFrame(step) : 0 }
     panRaf = requestAnimationFrame(step)
   }
-  const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); aimAt(i); select(i, findBtn, kb) }
+  const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; closeFind(); aimAt(i); select(i, findBtn, kb) }
   const showMatches = () => {
     const q = input.value.trim(), sd = old?.[0]
     const ms: StarMatch[] = !names || !hipIdx || !sd ? [] : q ? sd.searchStars(q, names, (h) => (hipIdx?.get(h) ?? -1) >= 0 && (hipIdx?.get(h) ?? 0) < cap) : sd.SUGGESTED_STARS.flatMap((n) => sd.searchStars(n, names!, (h) => (hipIdx?.get(h) ?? -1) >= 0, 1))
     list.replaceChildren(...ms.map((m) => { const li = document.createElement('li'), b = el('button', 'sp2-skymatch', `${m.name} · ${m.designation || 'HIP ' + m.hip}`); b.type = 'button'; b.addEventListener('click', (e) => goTo(m, e.detail === 0)); li.append(b); return li }))
   }
   // B6: a click anywhere outside the star bar closes the list (Escape in the box and the Find a star button already did)
-  const onOut = (e: PointerEvent) => { if (!findBox.hidden && !bar.contains(e.target as Node)) { findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false') } }
+  const onOut = (e: PointerEvent) => { if (!findBox.hidden && !findBox.contains(e.target as Node) && !findBtn.contains(e.target as Node)) closeFind() }
   document.addEventListener('pointerdown', onOut, true)
-  findBtn.addEventListener('click', () => { findBox.hidden = !findBox.hidden; findBtn.setAttribute('aria-expanded', String(!findBox.hidden)); if (!findBox.hidden) { void load().then(showMatches); input.focus() } })
+  findBtn.addEventListener('click', () => { findBox.hidden = !findBox.hidden; findBtn.setAttribute('aria-expanded', String(!findBox.hidden)); avoid.now(); if (!findBox.hidden) { host.dispatchEvent(new CustomEvent('sp2-dropopen', { detail: 'star' })); void load().then(showMatches); input.focus({ preventScroll: true }) } })
   input.addEventListener('input', () => { void load().then(showMatches) })
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') (list.querySelector('button') as HTMLButtonElement | null)?.click(); if (e.key === 'Escape') { e.stopPropagation(); findBtn.click(); findBtn.focus() } })
 
@@ -284,7 +291,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   return {
     tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
-    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); mo.disconnect(); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); mo.disconnect(); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); avoid.dispose(); host.removeEventListener('sp2-dropopen', onDrop); bar.remove(); findBtn.remove(); findBox.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
     state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null }),
   }

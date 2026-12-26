@@ -1,0 +1,97 @@
+/* C2d 1 and 3 (the sky chunk's own CSS, so the page chunk does not grow): the header order Find a star, Find spacecraft, Back to solar system; the star list as a dropdown;
+   the cards that step aside for a chip panel or a Find dropdown. */
+.sp2-view .sp2-bar > .sp2-findstar {
+  order: 1;
+  margin-left: auto !important;
+}
+
+.sp2-view .sp2-bar > .sp2-find:not(.sp2-findstar) {
+  order: 2;
+  margin-left: 0 !important;
+}
+
+.sp2-view .sp2-bar > .sp2-back {
+  order: 3;
+  margin-left: 0 !important;
+}
+
+.sp2-view .sp2-bar::after {
+  order: 4;
+}
+
+.sp2-view .sp2-bar > :not(.sp2-back):not(.sp2-find) {
+  order: 5;
+}
+
+.sp2-skybar {
+  justify-content: center;
+}
+
+.sp2-skyfind {
+  position: absolute;
+  z-index: 6;
+  flex-basis: auto;
+  max-width: calc(100% - 16px);
+  overflow-y: auto;
+}
+
+.sp2-clist {
+  z-index: 6;
+}
+
+.sp2-scard {
+  transition: translate 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-scard {
+    transition: none;
+  }
+}
+
+/* the chips and the buttons share the first row only when they fit (avoid.ts measures and sets sp2-hdrwrap and --sp2-grp); otherwise the buttons drop to a row of their own under the chips */
+.sp2-view.sp2-has-nav .sp2-nav-strip {
+  margin-right: var(--sp2-grp, 450px);
+}
+
+.sp2-view.sp2-hdrwrap.sp2-has-nav .sp2-nav-strip {
+  margin-right: 0;
+}
+
+.sp2-view.sp2-hdrwrap.sp2-has-nav .sp2-bar,
+.sp2-view.sp2-hdrwrap .sp2-bar {
+  top: calc(52px + 36px * (var(--sp2-chip-scale, 1) - 1));
+}
+
+.sp2-view.sp2-hdrwrap .sp2-bar > .sp2-back,
+.sp2-view.sp2-hdrwrap .sp2-bar > .sp2-find {
+  margin-top: 0;
+}
+
+@media (width > 600px) {
+  .sp2-view.sp2-hdrwrap .sp2-scard:not(.sp2-satcard) {
+    top: 100px;
+  }
+
+  .sp2-view.sp2-hdrwrap .sp2-satcard {
+    top: 144px;
+  }
+}
+
+/* phones: the star card starts under the header, wherever its rows end (avoid.ts measures it) */
+@media (width <= 600px) {
+  .sp2-scard:not(.sp2-satcard) {
+    top: calc(var(--sp2-hb, 150px) + 8px);
+    max-height: max(120px, calc(100% - var(--sp2-hb, 150px) - 208px));
+  }
+}
+
+@media (width > 600px) {
+  .sp2-view.sp2-hdrwrap .sp2-satcard {
+    max-height: calc(100% - 244px);
+  }
+
+  .sp2-view.sp2-hdrwrap .sp2-scard:not(.sp2-satcard) {
+    max-height: calc(100% - 214px);
+  }
+}

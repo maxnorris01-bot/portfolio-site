@@ -290,8 +290,9 @@ export function craft(api: CraftApi) {
     host.append(list, card)
     findBtn = el('button', 'btn btn-secondary sp2-find', 'Find spacecraft'); findBtn.type = 'button'
     findBtn.setAttribute('aria-expanded', 'false'); findBtn.setAttribute('aria-controls', 'sp2-clist')
-    findBtn.addEventListener('click', (ev) => { if (!listOpen) closePanel(); listOpen = !listOpen; sync(); if (listOpen && ev.detail === 0) list?.querySelector<HTMLElement>('.sp2-crow')?.focus() }) // a keyboard open moves focus to the first row
-    bar?.append(findBtn)
+    findBtn.addEventListener('click', (ev) => { if (!listOpen) closePanel(); listOpen = !listOpen; sync(); if (listOpen) host.dispatchEvent(new CustomEvent('sp2-dropopen', { detail: 'craft' })); if (listOpen && ev.detail === 0) list?.querySelector<HTMLElement>('.sp2-crow')?.focus() }) // a keyboard open moves focus to the first row
+    const backEl = bar?.querySelector('.sp2-back'); if (backEl) bar!.insertBefore(findBtn, backEl); else bar?.append(findBtn) // C2d 3: the header order is Find a star, Find spacecraft, Back to solar system (also the Tab order)
+    host.addEventListener('sp2-dropopen', (e) => { if ((e as CustomEvent<string>).detail !== 'craft' && listOpen) { listOpen = false; sync() } }) // the Find a star list opened: only one dropdown at a time
     // N5: in the Sun view a 'Show spacecraft' button (like Show moons) frames the Sun-orbit craft (Parker, Solar Orbiter) with the free-camera flight.
     if (live.some((c) => c.chip === 'Sun')) {
       sunBtn = el('button', 'btn btn-secondary sp2-sunsc', 'Show spacecraft'); sunBtn.type = 'button'; sunBtn.hidden = true
