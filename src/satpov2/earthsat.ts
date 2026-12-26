@@ -5,6 +5,7 @@
 import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec } from 'satellite.js'
 import type { CatalogObject } from '../globe/types'
 import type { GlobeEngine } from '../globe/engine'
+import { setToday, stats as imgStats } from './earthimg' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
 
 const R = 6378.135 // the WGS72 Earth radius (km), as SGP4 uses
 const FOV = 40 // the Earth engine's vertical field of view in v2 (earthhandoff's E3 gate measures it against v2's own 40)
@@ -49,7 +50,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     if (!on && !imgFailed && !cloudsOn.view && !cloudsOn.globe) imgNote.hidden = true
     if (on) { imgNote.hidden = false; imgNote.textContent = "Loading today's imagery" }
     else imgNote.hidden = true
-    void import('./earthimg').then((m) => m.setToday(engine, new Date(), on)).then(async () => { if (my === imgSeq && on) imgNote.textContent = `Imagery: NASA GIBS, VIIRS NOAA-20, ${(await import('./earthimg')).stats().day}` }).catch(() => { if (!on) return; imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; if (my === imgSeq) void import('./earthimg').then((m) => m.setToday(engine, new Date(), false)).catch(() => {}) })
+    void setToday(engine, new Date(), on).then(() => { if (my === imgSeq && on) imgNote.textContent = `Imagery: NASA GIBS, VIIRS NOAA-20, ${imgStats().day}` }).catch(() => { if (!on) return; imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; if (my === imgSeq) void setToday(engine, new Date(), false).catch(() => {}) })
   }
   cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds() })
   cloudBtn.hidden = true; cloudBtn.textContent = "Today's clouds: off"; cloudBtn.setAttribute('aria-pressed', 'false')
