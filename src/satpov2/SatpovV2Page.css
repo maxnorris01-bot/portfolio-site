@@ -1062,3 +1062,37 @@
   border-radius: 4px;
   background: #0b0f1a;
 }
+
+/* phones: the star card is a full-width panel under the header strips, the satellite card sits above the star bar, the credits wrap */
+@media (width <= 600px) {
+  .sp2-scard:not(.sp2-satcard) {
+    top: 150px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100% - 350px);
+  }
+
+  .sp2-satcard {
+    top: auto;
+    right: 12px;
+    bottom: 120px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100% - 360px);
+  }
+
+  .sp2-credit,
+  .sp2-skycredit {
+    max-width: 46%;
+    white-space: normal;
+  }
+
+  .sp2-skycredit {
+    bottom: 32px;
+  }
+
+  .sp2-credit {
+    bottom: 70px;
+  }
+}

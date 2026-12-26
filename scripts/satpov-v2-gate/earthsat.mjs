@@ -1,4 +1,4 @@
-// SatPOV v2 C1 gate S2 and S3 (Earth satellites): select by click (not by drag), the card, Deselect, View from here (Down, Forward, Out, Back, the clock running, no imagery requests), ISS and Tiangong, the orbit, the line to the
+// SatPOV v2 C1 gate S2 and S3 (Earth satellites): select by click (not by drag), the card, Deselect, View from here (Down, Ahead, Out, Exit view from here, the clock running, no imagery requests), ISS and Tiangong, the orbit, the line to the
 // Earth's centre and its surface marker. The Earth view is the hand-off harness (the shipped mount, injected clock, the 300-record fixture, 1280 x 720); the numbers are checked against an independent SGP4 (satellite.js in node).
 //   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs scripts/satpov-v2-gate/earthsat.mjs [--shots /tmp/c1/s2]
 import { createRequire } from 'node:module'
@@ -140,7 +140,7 @@ const readCard = (p) => p.evaluate(() => ({ title: document.querySelector('.sp2-
   const imgNew = imagery.length - im0
   check(`S2: View from here uses the engine's own Earth texture and requests no imagery (${imgNew} requests to tile or imagery hosts)`, imgNew === 0)
   await p.screenshot({ path: `${SHOTS}/view-1280.png` })
-  await p.locator('.sp2-satcard .sp2-satback').click(); await p.waitForTimeout(800)
+  await p.locator('.sp2-satcard .sp2-satexit').click(); await p.waitForTimeout(800)
   const after = await cam(p), clk1 = await p.evaluate(() => window.M.earth.engine.getClock())
   const dpos = Math.hypot(...sub3(after.position, before.position))
   check(`S2: Back returns to the globe view (camera ${dpos.toExponential(1)} from where it was; clock ${clk1.kind} as before ${clk0.kind}; the buttons show View from here again: ${await p.locator('.sp2-satcard .sp2-satview').isVisible()})`, dpos < 1e-4 && clk1.kind === clk0.kind && await p.locator('.sp2-satcard .sp2-satview').isVisible())
@@ -190,7 +190,7 @@ const readCard = (p) => p.evaluate(() => ({ title: document.querySelector('.sp2-
     const st = await A(p), card = await readCard(p)
     await p.locator('.sp2-satcard .sp2-satview').click(); await p.waitForTimeout(700)
     const mode = (await A(p)).mode
-    await p.locator('.sp2-satcard .sp2-satback').click(); await p.waitForTimeout(500)
+    await p.locator('.sp2-satcard .sp2-satexit').click(); await p.waitForTimeout(500)
     await p.locator('.sp2-satcard .sp2-scard-x').click(); await p.waitForTimeout(200)
     check(`S2 ${label}: a real click selects ${card.title} (selected ${st.sel}, expected ${idx}), the card shows (${card.labels.length} rows), View from here opens (mode ${mode}) and Back and Deselect work`, st.sel === idx && card.labels.length >= 6 && mode === 'view' && (await A(p)).sel === -1)
   }
@@ -215,7 +215,7 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   // real clicks at the buttons' own pixel positions
   const bb = await p.locator('.sp2-satcard [data-preset="forward"]').boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(500)
   const pr = (await A(p)).preset
-  const bk = await p.locator('.sp2-satcard .sp2-satback').boundingBox(); await p.mouse.click(bk.x + bk.width / 2, bk.y + bk.height / 2); await p.waitForTimeout(500)
+  const bk = await p.locator('.sp2-satcard .sp2-satexit').boundingBox(); await p.mouse.click(bk.x + bk.width / 2, bk.y + bk.height / 2); await p.waitForTimeout(500)
   check(`S2 ${w}: real mouse clicks at the buttons' pixel positions: Forward sets the preset (${pr}) and Back returns to the globe (mode ${(await A(p)).mode})`, pr === 'forward' && (await A(p)).mode === 'globe')
   await p.evaluate(() => { const c = document.querySelector('.sp2-satcard'); c.style.left = 'auto'; c.style.right = '8px'; c.style.top = '54px' })
   const skyBtn = (await rects()).con ? bad(await rects()) : []

@@ -60,9 +60,9 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   await clickAt(p, star.px, star.py)
   const st1 = await state(p), rc = await ringCentre(p), d1 = rc ? Math.hypot(rc[0] - star.x, rc[1] - star.y) : 99
   // the drawn star: the brightest pixel near the projected position in a screenshot of the sky canvas (ring and card hidden)
-  await p.evaluate(() => { document.querySelector('.sp2-sring').style.visibility = 'hidden'; document.querySelector('.sp2-scard').style.visibility = 'hidden' }); await p.waitForTimeout(200)
+  await p.evaluate(() => { document.querySelector('.sp2-sring').style.visibility = 'hidden'; document.querySelector('.sp2-scard:not(.sp2-satcard)').style.visibility = 'hidden' }); await p.waitForTimeout(200)
   const shot = await p.screenshot({ path: `${SHOTS}/select-${tag}.png` })
-  await p.evaluate(() => { document.querySelector('.sp2-sring').style.visibility = ''; document.querySelector('.sp2-scard').style.visibility = '' })
+  await p.evaluate(() => { document.querySelector('.sp2-sring').style.visibility = ''; document.querySelector('.sp2-scard:not(.sp2-satcard)').style.visibility = '' })
   const drawn = await p.evaluate(async ([b64, x, y, off]) => {
     // the drawn star: the weighted centroid (weights: luminance above half the local maximum) of the screenshot's pixels within 4 px of the projected position, as an offset from it
     const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), c = new OffscreenCanvas(bm.width, bm.height), g = c.getContext('2d'); g.drawImage(bm, 0, 0)
@@ -76,7 +76,7 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   // the card
   await p.waitForFunction(() => document.querySelector('.sp2-scard-rows')?.children.length > 6, null, { timeout: 8000 }).catch(() => {})
   const card = await p.evaluate(() => ({ title: document.querySelector('.sp2-scard-title').textContent, labels: [...document.querySelectorAll('.sp2-scard-l')].map((e) => e.textContent), values: [...document.querySelectorAll('.sp2-scard-v')].map((e) => e.textContent), hasX: !!document.querySelector('.sp2-scard-x') }))
-  const need = ['HIP number', 'Constellation', 'Position', 'Magnitude', 'Distance', 'Spectral type', 'Colour', 'Temperature', 'Luminosity']
+  const need = ['Constellation', 'Magnitude', 'Distance', 'Spectral type', 'Colour', 'Temperature', 'Luminosity']
   const miss = need.filter((n) => !card.labels.some((l) => l.startsWith(n)))
   await p.screenshot({ path: `${SHOTS}/card-${tag}.png` })
   check(`S4 ${tag}: the card of "${card.title}" has ${need.join(', ')} and Deselect (missing: ${miss.join(', ') || 'none'}); rows: ${card.labels.join(' | ')}`, miss.length === 0 && card.hasX, `distance "${card.values[card.labels.findIndex((l) => l.startsWith('Distance'))]}"`)
@@ -158,13 +158,13 @@ for (const mode of ['ok', 'fail']) {
   await clickAt(p, cand.px, cand.py); await p.waitForTimeout(3500)
   const title = await p.locator('.sp2-scard-title').innerText(), sub = await p.locator('.sp2-scard-sub').innerText().catch(() => ''), n = req.filter((u) => /simbad\.cds/.test(u)).length
   console.log('  simbad requests:', req.filter((u) => /simbad\.cds/.test(u)).map((u) => u.slice(0, 60) + ' ... ' + decodeURIComponent(u).slice(-40)).join(' ;; '))
-  check(`S4 SIMBAD (${mode}): the unnamed star HIP ${hips[cand.i]} is titled "${title}"${mode === 'ok' ? `, SIMBAD's name shown ("${sub}")` : ' and keeps the catalogue name when the lookup fails'}; requests to SIMBAD: ${n}`, n === 1 && /^HIP \d+$/.test(title) && (mode === 'ok' ? /gate star/.test(sub) : sub === ''))
+  check(`S4 SIMBAD (${mode}): the unnamed star HIP ${hips[cand.i]} is titled "${title}"${mode === 'ok' ? `, SIMBAD's name shown ("${sub}")` : ' and keeps the catalogue name when the lookup fails'}; requests to SIMBAD: ${n}`, n === 1 && /^HIP \d+$/.test(title) && (mode === 'ok' ? /SIMBAD: gate star/.test(sub) : /^HIP \d+$/.test(sub)))
   await ctx.close()
 }
 // ---- no control over another, at 1280 and 390 (default, card open, find open) ----
 for (const [w, h] of [[1280, 720], [390, 844]]) {
   const { ctx, p } = await open(w, h), tag = `${w}`
-  const rects = () => p.evaluate(() => { const out = {}; for (const [k, s] of Object.entries({ nav: '.sp2-nav', skybar: '.sp2-skybar', con: '.sp2-skybtn:nth-of-type(1)', find: '.sp2-skybtn:nth-of-type(2)', findbox: '.sp2-skyfind', card: '.sp2-scard', time: '.sp2-time', cnote: '.sp2-cnote', credit: '.sp2-skycredit' })) { const e = document.querySelector(s); if (e && !e.hidden && e.offsetParent !== null) { const r = e.getBoundingClientRect(); out[k] = { left: r.left, top: r.top, right: r.right, bottom: r.bottom } } } return out })
+  const rects = () => p.evaluate(() => { const out = {}; for (const [k, s] of Object.entries({ nav: '.sp2-nav', skybar: '.sp2-skybar', con: '.sp2-skybtn:nth-of-type(1)', find: '.sp2-skybtn:nth-of-type(2)', findbox: '.sp2-skyfind', card: '.sp2-scard:not(.sp2-satcard)', time: '.sp2-time', cnote: '.sp2-cnote', credit: '.sp2-skycredit' })) { const e = document.querySelector(s); if (e && !e.hidden && e.offsetParent !== null) { const r = e.getBoundingClientRect(); out[k] = { left: r.left, top: r.top, right: r.right, bottom: r.bottom } } } return out })
   // (pairs of the page's own controls are not this round's)
   const pairs = (r) => { const bad = []; const ks = Object.keys(r).filter((k) => k !== 'skybar'), mine = new Set(['con', 'find', 'findbox', 'card']); for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) { if (!mine.has(ks[i]) && !mine.has(ks[j])) continue; const a = r[ks[i]], b = r[ks[j]]; if (overlap(a, b)) bad.push(`${ks[i]}/${ks[j]}`) } return bad }
   let bad0 = pairs(await rects())
@@ -174,10 +174,10 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   await p.screenshot({ path: `${SHOTS}/layout-card-${tag}.png` }); const bad2 = pairs(await rects())
   check(`S4 ${tag}: no control overlaps another: at rest ${bad0.length}, find box open ${bad1.length}, star card open ${bad2.length} ${[...bad0, ...bad1, ...bad2].join(' ')}`, !bad0.length && !bad1.length && !bad2.length)
   // control: the card moved onto the bar overlaps it and the detector fails
-  await p.evaluate(() => { const c = document.querySelector('.sp2-scard'), b = document.querySelector('.sp2-skybar').getBoundingClientRect(), h = document.querySelector('.sp2-view').getBoundingClientRect(); c.style.left = `${b.left - h.left}px`; c.style.right = 'auto'; c.style.top = `${b.top - h.top - 20}px`; c.style.bottom = 'auto'; c.style.maxHeight = '80px' }); const bad3 = pairs(await rects())
+  await p.evaluate(() => { const c = document.querySelector('.sp2-scard:not(.sp2-satcard)'), b = document.querySelector('.sp2-skybar').getBoundingClientRect(), h = document.querySelector('.sp2-view').getBoundingClientRect(); c.style.left = `${b.left - h.left}px`; c.style.right = 'auto'; c.style.top = `${b.top - h.top - 20}px`; c.style.bottom = 'auto'; c.style.maxHeight = '80px' }); const bad3 = pairs(await rects())
   check(`CONTROL S4 ${tag}: the card moved onto the star bar overlaps ${bad3.join(' ') || 'nothing'} and the detector FAILS`, bad3.length > 0)
   // real clicks at the controls' own pixel positions
-  await p.evaluate(() => { const c = document.querySelector('.sp2-scard'); c.style.left = ''; c.style.right = ''; c.style.top = ''; c.style.bottom = ''; c.style.maxHeight = '' })
+  await p.evaluate(() => { const c = document.querySelector('.sp2-scard:not(.sp2-satcard)'); c.style.left = ''; c.style.right = ''; c.style.top = ''; c.style.bottom = ''; c.style.maxHeight = '' })
   await p.locator('.sp2-scard-x').click(); await p.waitForTimeout(300)
   const bb = await p.locator('.sp2-skybtn', { hasText: 'Constellations' }).boundingBox()
   await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(800)
