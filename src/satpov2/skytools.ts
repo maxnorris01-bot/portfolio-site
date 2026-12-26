@@ -10,7 +10,6 @@ import { pickStarScored, STAR_PICK_PX, wideLimitWeight, type StarCatalog } from 
 import { STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import type { SolarView } from './view'
 import { createAvoid } from './avoid'
-import './skytools.css'
 
 // The old tool's pure star modules (stardetails, constellations, simbad) are imported when first needed, so the page's own preload list does not carry them.
 const oldMods = () => Promise.all([import('../globe/stardetails'), import('../globe/constellations'), import('../globe/simbad')])

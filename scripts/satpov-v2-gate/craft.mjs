@@ -99,7 +99,7 @@ async function b5(hp) {
     const home = await (async () => { const pp = await open(`?t=${T0}`); const pose = await pp.page.evaluate(() => JSON.stringify(window.M.pose())); const back0 = await pp.page.evaluate(() => document.querySelector('.sp2-back').hidden); await pp.ctx.close(); return { pose, back0 } })()
     const backVis = () => hp.evaluate(() => !document.querySelector('.sp2-back').hidden)
     const b4rule = () => hp.evaluate(() => !!(window.M.focus || window.M.flying)) // the B4 rule on the same state: a focus, or a flight (that is not on its way home)
-    const findGo = async (slug) => { await hp.evaluate(() => { window.__craft.select(null) }); await hp.keyboard.press('Escape'); await hp.locator('.sp2-find').click(); await hp.locator(`.sp2-clist .sp2-crow[data-craft="${slug}"]`).click(); await hp.locator('.sp2-ccard-nav').click() /* A8: selecting no longer flies; Navigate here does */; await hp.evaluate(() => window.CH.fly()); await settle(hp) }
+    const findGo = async (slug) => { await hp.evaluate(() => { window.__craft.select(null) }); await hp.keyboard.press('Escape'); await hp.locator('.sp2-find:not(.sp2-findstar)').click(); await hp.locator(`.sp2-clist .sp2-crow[data-craft="${slug}"]`).click(); await hp.locator('.sp2-ccard-nav').click() /* A8: selecting no longer flies; Navigate here does */; await hp.evaluate(() => window.CH.fly()); await settle(hp) }
     await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await hp.keyboard.press('Escape'); await settle(hp)
     const atHome0 = await hp.evaluate(() => JSON.stringify(window.M.pose()))
     check('B4 in the whole-system view Back is hidden (at load and after a Back flight)', home.back0 === true && (await backVis()) === false && atHome0 === home.pose, `load hidden ${home.back0}, now visible ${await backVis()}, same pose as at load ${atHome0 === home.pose}`)
@@ -134,7 +134,7 @@ async function b5(hp) {
     await hp.locator('.sp2-ccard-x').click(); await hp.evaluate(() => window.CH.fly()); const pe = await hp.evaluate(() => ({ pose: JSON.stringify(window.M.pose()), flying: window.M.flying })); await hp.evaluate(() => window.__craft.setBackOnDeselect(true))
     check('CONTROL B3 (the B4 Deselect) FAILS: the camera stays at 145 AU, no flight, not at the whole-system pose', pe.pose === pc && pe.pose !== home.pose && !pe.flying, 'stayed in deep space')
     // a craft at a focused planet: Juno at Jupiter only deselects
-    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusOn('Jupiter'); window.CH.fly() }); await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click() /* A8: Jupiter is focused, then Juno is selected (a selection no longer flies) */
+    await hp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusOn('Jupiter'); window.CH.fly() }); await hp.locator('.sp2-find:not(.sp2-findstar)').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click() /* A8: Jupiter is focused, then Juno is selected (a selection no longer flies) */
     const j0 = await hp.evaluate(() => ({ focus: window.M.focus?.body ?? null, sel: window.__craft.selected?.e.slug }))
     await hp.locator('.sp2-ccard-x').click({ force: true }); await hp.evaluate(() => window.CH.fly()); const j1 = await hp.evaluate(() => ({ focus: window.M.focus?.body ?? null, sel: window.__craft.selected?.e.slug ?? null, flying: window.M.flying, back: !document.querySelector('.sp2-back').hidden }))
     check('B3 Deselect on Juno at Jupiter only deselects: Jupiter stays the focus, no flight, Back stays visible', j0.focus === 'Jupiter' && j0.sel === 'juno' && j1.focus === 'Jupiter' && j1.sel === null && !j1.flying && j1.back, JSON.stringify({ j0, j1 }))
@@ -150,8 +150,8 @@ async function b5(hp) {
       const okB = (x) => x.out.length >= 2 && x.out.every((o) => o.inside && o.hit && o.text) && x.overlap === 0
       const seen = {}
       const nav = async (name, act, want) => { await act(); await pp.evaluate(() => window.CH.fly()); await settle(pp); seen[name] = await probe(); seen[name].names = seen[name].out.map((o) => o.t); seen[name].ok = okB(seen[name]) && want.every((w) => seen[name].names.some((n) => w.test(n))) }
-      await nav('Voyager 2 + card', async () => { await pp.locator('.sp2-find').click(); await pp.locator('.sp2-clist .sp2-crow[data-craft="voyager-2"]').click(); await pp.locator('.sp2-ccard-nav').click() }, [/Back to solar system/, /Find spacecraft/])
-      await nav('Jupiter focus + Juno card', async () => { await pp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusOn('Jupiter'); window.CH.fly() }); await pp.locator('.sp2-find').click(); await pp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click() }, [/Back to solar system/, /Find spacecraft/, /Show moons/])
+      await nav('Voyager 2 + card', async () => { await pp.locator('.sp2-find:not(.sp2-findstar)').click(); await pp.locator('.sp2-clist .sp2-crow[data-craft="voyager-2"]').click(); await pp.locator('.sp2-ccard-nav').click() }, [/Back to solar system/, /Find spacecraft/])
+      await nav('Jupiter focus + Juno card', async () => { await pp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly(); window.M.focusOn('Jupiter'); window.CH.fly() }); await pp.locator('.sp2-find:not(.sp2-findstar)').click(); await pp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click() }, [/Back to solar system/, /Find spacecraft/, /Show moons/])
       await nav('Sun view (Show spacecraft shown) + Parker card', async () => { await pp.evaluate(() => { window.__craft.select(null); window.M.back(); window.CH.fly() }); await pp.locator('.sp2-chip[data-chip="Sun"]').click(); await pp.locator('.sp2-navigate').click(); await pp.evaluate(() => window.CH.fly()); await pp.evaluate(() => window.__craft.select('parker-solar-probe')) }, [/Back to solar system/, /Find spacecraft/, /Show spacecraft/])
       check(`B5 at ${wd} px wide the top-right buttons are fully visible, uncovered and not overlapping (Voyager 2 with its card; Jupiter focus with the Juno card, with Show moons; the Sun view with Show spacecraft and a Parker card)`, Object.values(seen).every((v) => v.ok), JSON.stringify(Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, { names: v.names, overlap: v.overlap, ok: v.ok }]))))
       await pp.evaluate(() => { const b = document.querySelectorAll('.sp2-bar button:not([hidden])'); if (b[1]) b[1].style.marginLeft = '-' + (b[0].offsetWidth - 6) + 'px' }); const bad = await probe()
@@ -267,7 +267,7 @@ async function run() {
     await ok.ctx.close()
     const blocked = await open(`?t=${T0}`, { route: (c) => c.route('**/craft/v1/**', (r) => r.abort()), wait: false }); const b = blocked.page
     await b.waitForTimeout(2500)
-    const st = await b.evaluate(() => ({ note: document.querySelector('.sp2-cnote')?.textContent, overlay: !!document.querySelector('.sp2-craft'), find: !!document.querySelector('.sp2-find'), chips: document.querySelectorAll('.sp2-chip[data-craft]').length, dbg: !!window.__craft?.live?.length }))
+    const st = await b.evaluate(() => ({ note: document.querySelector('.sp2-cnote')?.textContent, overlay: !!document.querySelector('.sp2-craft'), find: !!document.querySelector('.sp2-find:not(.sp2-findstar)'), chips: document.querySelectorAll('.sp2-chip[data-craft]').length, dbg: !!window.__craft?.live?.length }))
     await b.evaluate(() => window.M.focusAt('Jupiter', 20)); await b.evaluate(() => window.CH.fly())
     const usable = await b.evaluate(() => ({ body: window.M.focus?.body, canvas: !!document.querySelector('canvas.sp2-canvas') }))
     check('C1 control (blocked network): the fallback shows (note, no overlay, no find list, no chip counts) and the page stays usable (focus works)', st.note === 'Spacecraft data unavailable.' && !st.overlay && !st.find && st.chips === 0 && usable.body === 'Jupiter', JSON.stringify({ ...st, ...usable }))
@@ -540,8 +540,8 @@ async function run() {
       return { rise, seconds: (poses.length * 1000 - skip * 60) / 60 / 1000, old, n: poses.length }
     }
     const f1 = await flightRun(() => { window.M.focusAt('Jupiter', 3) }, () => hp.evaluate(() => window.M.focusOn('Mars')), () => window.M.view.world.planets.find((p) => p.name === 'Mars').pos)
-    const f2 = await flightRun(() => { window.M.focusAt('Mars', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos)
-    const f3 = await flightRun(() => { window.M.focusAt('Mercury', 3) }, async () => { await hp.locator('.sp2-find').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'juno').pos) /* A8: Navigate here on Juno flies to Juno, not to Jupiter */
+    const f2 = await flightRun(() => { window.M.focusAt('Mars', 3) }, async () => { await hp.locator('.sp2-find:not(.sp2-findstar)').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'parker-solar-probe').pos)
+    const f3 = await flightRun(() => { window.M.focusAt('Mercury', 3) }, async () => { await hp.locator('.sp2-find:not(.sp2-findstar)').click(); await hp.locator('.sp2-clist .sp2-crow[data-craft="juno"]').click(); await hp.locator('.sp2-ccard-nav').click() }, () => window.__craft.live.find((c) => c.e.slug === 'juno').pos) /* A8: Navigate here on Juno flies to Juno, not to Jupiter */
     for (const [lab, f] of [['Jupiter to Mars', f1], ['Mars to Parker', f2], ['Mercury to Juno (via Jupiter)', f3]]) check(`N1 ${lab}: straight at the new target: distance to the target never rises by more than 2% (worst ${(f.rise * 100).toFixed(3)}%), travel ${f.seconds.toFixed(2)} s (at most 6: A9 amendment, a flight's travel lasts 3 to 6 s by its distance; A13: the pan and the 1.2 s hold come before it)`, f.rise <= 0.02 && f.seconds <= 6.02, `${f.n} frames`)
     check('CONTROL N1 (A9 amendment of the duration limit) a 6.5 s flight FAILS the 6 s limit', !(6.5 <= 6.02))
     check('CONTROL N1 (B2 zoom-out-then-in flight): the old "across" flight FAILS the 2% rule on the same legs', [f1, f2, f3].every((f) => f.old > 0.02), [f1, f2, f3].map((f) => (f.old * 100).toFixed(1) + '%').join(', '))
@@ -719,13 +719,13 @@ async function run() {
     await page.waitForFunction(() => window.M.view.layers.sky, null, { timeout: 60000 }).catch(() => {})
     const out = {}
     // C5 find list
-    const toggle = page.locator('.sp2-find')
-    out.toggle = await page.evaluate(() => { const b = document.querySelector('.sp2-find'); return { exp: b.getAttribute('aria-expanded'), ctl: b.getAttribute('aria-controls'), text: b.textContent } })
+    const toggle = page.locator('.sp2-find:not(.sp2-findstar)')
+    out.toggle = await page.evaluate(() => { const b = document.querySelector('.sp2-find:not(.sp2-findstar)'); return { exp: b.getAttribute('aria-expanded'), ctl: b.getAttribute('aria-controls'), text: b.textContent } })
     await toggle.focus(); await page.keyboard.press('Enter'); await settle(page)
     out.focusOnOpen = await page.evaluate(() => document.activeElement?.className)
     out.list = await page.evaluate(() => {
       const l = document.querySelector('.sp2-clist'), rows = [...l.querySelectorAll('.sp2-crow')].map((b) => b.getBoundingClientRect().height)
-      return { open: !l.hidden, region: l.getAttribute('role') + '/' + l.getAttribute('aria-label'), heads: [...l.querySelectorAll('.sp2-clist-h')].map((h) => h.textContent), groups: [...l.querySelectorAll('.sp2-clist-h')].map((h) => ({ head: h.textContent, names: [...h.nextElementSibling.querySelectorAll('.sp2-crow-name')].map((e) => e.textContent) })), rowH: Math.min(...rows), rows: rows.length, order: [...l.querySelectorAll('.sp2-crow-name')].map((e) => e.textContent), buttons: [...l.querySelectorAll('.sp2-crow')].every((b) => b.tagName === 'BUTTON'), exp: document.querySelector('.sp2-find').getAttribute('aria-expanded'), hasCard: !document.querySelector('.sp2-ccard').hidden }
+      return { open: !l.hidden, region: l.getAttribute('role') + '/' + l.getAttribute('aria-label'), heads: [...l.querySelectorAll('.sp2-clist-h')].map((h) => h.textContent), groups: [...l.querySelectorAll('.sp2-clist-h')].map((h) => ({ head: h.textContent, names: [...h.nextElementSibling.querySelectorAll('.sp2-crow-name')].map((e) => e.textContent) })), rowH: Math.min(...rows), rows: rows.length, order: [...l.querySelectorAll('.sp2-crow-name')].map((e) => e.textContent), buttons: [...l.querySelectorAll('.sp2-crow')].every((b) => b.tagName === 'BUTTON'), exp: document.querySelector('.sp2-find:not(.sp2-findstar)').getAttribute('aria-expanded'), hasCard: !document.querySelector('.sp2-ccard').hidden }
     })
     out.tabFocus = await (async () => { await page.keyboard.press('Tab'); return page.evaluate(() => document.activeElement?.className + ':' + document.activeElement?.textContent) })()
     await page.keyboard.press('Shift+Tab')
@@ -828,7 +828,7 @@ async function run() {
     const FIX = JSON.stringify({ ...fx, objects })
     const E = await open(`?t=${T0}`, { w: 1280, h: 720, dpr: 1, page: true, route: (c) => c.route('**/objects/current.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: FIX })) }), p = E.page
     const st = () => p.evaluate(() => ({ canvasHidden: document.querySelector('.sp2-canvas').style.visibility === 'hidden', overlay: getComputedStyle(document.querySelector('.sp2-craft')).visibility, sel: window.__craft.selected?.e.slug ?? null, drawn: window.__craft.drawn.flatMap((d) => d.m.map((c) => c.e.slug)), engine: !!document.querySelector('.sp2-engine canvas') && document.querySelector('.sp2-engine').style.visibility !== 'hidden' }))
-    await p.locator('.sp2-find').click(); await p.locator('.sp2-clist .sp2-crow[data-craft="jwst"]').click(); await p.locator('.sp2-ccard-nav').click(); await p.waitForTimeout(6500)
+    await p.locator('.sp2-find:not(.sp2-findstar)').click(); await p.locator('.sp2-clist .sp2-crow[data-craft="jwst"]').click(); await p.locator('.sp2-ccard-nav').click(); await p.waitForTimeout(6500)
     const before = await st()
     await p.locator('.sp2-chip[data-chip="Earth"]').click(); await p.locator('.sp2-navigate').click()
     await p.waitForFunction(() => document.querySelector('.sp2-canvas').style.visibility === 'hidden', null, { timeout: 90000 }).catch(() => {})
@@ -846,7 +846,7 @@ async function run() {
   // ============ C9 clock ============
   {
     const c1 = await open('?t=2026-01-01T00:00:00Z', { wait: false }); await c1.page.waitForTimeout(2500)
-    const r1 = await c1.page.evaluate(() => ({ n: window.__craft?.live?.length, note: document.querySelector('.sp2-cnote')?.textContent, find: !!document.querySelector('.sp2-find'), chips: document.querySelectorAll('.sp2-chip[data-craft]').length, drawn: window.__craft?.drawn?.length }))
+    const r1 = await c1.page.evaluate(() => ({ n: window.__craft?.live?.length, note: document.querySelector('.sp2-cnote')?.textContent, find: !!document.querySelector('.sp2-find:not(.sp2-findstar)'), chips: document.querySelectorAll('.sp2-chip[data-craft]').length, drawn: window.__craft?.drawn?.length }))
     check('C9 ?t= outside every table (2026-01-01): no craft, no diamonds, no find list, a short note', r1.n === 0 && r1.note === 'No spacecraft data for this date.' && !r1.find && r1.chips === 0 && !r1.drawn, JSON.stringify(r1)); await c1.ctx.close()
     const man = (mut) => (c) => c.route('**/craft/v1/manifest.json', (r) => { const m = JSON.parse(JSON.stringify(manifest)); mut(m); r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(m) }) })
     const c2 = await open('?t=2026-11-30T00:00:00Z'); const r2 = await c2.page.evaluate(() => window.__craft.live.length); await c2.ctx.close()
@@ -867,7 +867,7 @@ async function run() {
     await real('1-whole-1280.png', `?t=${T0}`, { w: 1280, h: 720, dpr: 1 })
     await real('2-jupiter-juno-orbit-1280.png', `?t=${T0}`, { w: 1280, h: 720, dpr: 1 }, (p) => go('Jupiter')(p, async (q) => { await q.mouse.move(640, 360); await wheel(q, 1000, 4); await q.waitForTimeout(800) }))
     await real('3-mercury-bepicolombo-orbit-1280.png', `?t=${T0}`, { w: 1280, h: 720, dpr: 1 }, (p) => go('Mercury')(p, async (q) => { await wheel(q, 1400, 1); await q.waitForTimeout(800) }))
-    await real('4-parker-path-1280.png', `?t=${T0}`, { w: 1280, h: 720, dpr: 1 }, async (p) => { await p.locator('.sp2-find').click(); await p.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await p.locator('.sp2-ccard-nav').click(); await p.waitForTimeout(6500); await wheel(p, 1000, 1); await wheel(p, 1300, 1); await p.waitForTimeout(800) })
+    await real('4-parker-path-1280.png', `?t=${T0}`, { w: 1280, h: 720, dpr: 1 }, async (p) => { await p.locator('.sp2-find:not(.sp2-findstar)').click(); await p.locator('.sp2-clist .sp2-crow[data-craft="parker-solar-probe"]').click(); await p.locator('.sp2-ccard-nav').click(); await p.waitForTimeout(6500); await wheel(p, 1000, 1); await wheel(p, 1300, 1); await p.waitForTimeout(800) })
   }
   await browser.close(); await dev.close()
 }

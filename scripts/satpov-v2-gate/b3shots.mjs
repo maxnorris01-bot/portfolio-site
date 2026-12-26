@@ -22,6 +22,6 @@ const wheel = async (p, dy, n) => { const b = await p.locator('canvas.sp2-canvas
 const go = async (p, chip) => { await p.locator(`.sp2-chip[data-chip="${chip}"]`).click(); await p.locator('.sp2-navigate').click(); await p.waitForTimeout(6500) }
 await shot('5-jupiter-juno-ellipse-others-hidden.png', 1280, 720, async (p) => { await go(p, 'Jupiter'); await wheel(p, 1000, 4); await p.waitForTimeout(800) })
 await shot('6-sun-show-spacecraft.png', 1280, 720, async (p) => { await go(p, 'Sun'); await p.locator('.sp2-sunsc').click(); await p.waitForTimeout(6500) })
-await shot('7-mro-mars-640.png', 640, 700, async (p) => { await p.locator('.sp2-find').click(); await p.locator('.sp2-crow[data-craft="mro"]').click(); await p.waitForTimeout(6500); await wheel(p, 400, 1) })
+await shot('7-mro-mars-640.png', 640, 700, async (p) => { await p.locator('.sp2-find:not(.sp2-findstar)').click(); await p.locator('.sp2-crow[data-craft="mro"]').click(); await p.waitForTimeout(6500); await wheel(p, 400, 1) })
 await shot('8-system-panel-1280.png', 1280, 720, async (p) => { await p.locator('.sp2-chip[data-chip="System"]').click(); await p.waitForTimeout(6500) })
 await browser.close(); await dev.close()
