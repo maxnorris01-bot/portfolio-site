@@ -1,0 +1,5 @@
+# SatPOV v2 C2: UI fixes and layout (branch feat/satpov-v2-sky-orbits, on top of C1 85b06c7)
+Fast build round: code and light checks only (npm test, tsc, lint and one real-click check per slot with screenshots under /tmp/c2/). The heavy gates are not run here (list at the end).
+
+## U10 Show moons on every planet with moons
+`mount.ts`: the button, the fit distance and the toggle now use `moonHosts()` (Earth, Jupiter and the hosts of the moons chunk: the pipeline's MOON manifest), instead of three hard-coded Earth/Jupiter tests. Hosts and their moons: **Earth 1** (the Moon), **Mars 2** (Phobos, Deimos), **Jupiter 4** (Io, Europa, Ganymede, Callisto), **Saturn 9**, **Uranus 5**, **Neptune 2** (the manifest's tables; Earth and Jupiter's come from astronomy-engine). A host whose tables are not read yet lands at its landing distance. Quick real-click check (`/tmp/c2/u10.mjs`): at 1280 px the button is visible on all six and reads "Hide moons" after a real click on its pixel; at 1024 px on Mars and Saturn; Venus has none. Screenshots: /tmp/c2/u10-<host>-1280.png, u10-Mars-1024.png, u10-Saturn-1024.png.

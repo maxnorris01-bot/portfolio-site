@@ -86,10 +86,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const rAU = (n: string) => (n === 'Sun' ? SUN_RADIUS_AU : (n === 'Moon' ? world.moon!.radiusKm : (moonOf(n) ?? world.planets.find((p) => p.name === n)!).radiusKm) / AU_KM)
   /** Earth and Jupiter land far enough back for their outermost moon orbit to fit (null for every other body). */
   const fitOf = (n: string): number | null => {
-    if (n !== 'Earth' && n !== 'Jupiter') return null
+    if (!moonHosts().includes(n)) return null
     let a = 0
     for (const s of sats) if (s.host === n) for (const v of s.track) a = Math.max(a, len(v))
-    return moonFitDistance(a / rAU(n), w, h)
+    return a ? moonFitDistance(a / rAU(n), w, h) : landOf(n) // (a host whose moons are not read yet: its landing distance)
   }
   const named = (t: (typeof targets)[number]) => ({ ...t, px: t.name === 'Sun' ? SUN_MARKER_PX : MARKER_PX, rAU: t.name === 'Sun' ? SUN_RADIUS_AU : (sats.find((s) => s.name === t.name)?.radiusKm ?? 0) / AU_KM || rAU(t.name), host: satHost.get(t.name) })
   // L3: always-on names (the moons' only while their host is the focus); every body's marker counts as an obstacle.
@@ -174,7 +174,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     syncBack()
     focusSel.value = focus ? focus.body : ''
     const mb = focusedBody()
-    moonsBtn.hidden = mb !== 'Earth' && mb !== 'Jupiter'
+    moonsBtn.hidden = !mb || !moonHosts().includes(mb)
     if (moonsBtn.hidden) moonsShown = false
     moonsBtn.textContent = moonsShown ? 'Hide moons' : 'Show moons'
     const c = focus && textured.has(focus.body) ? PLANET_TEXTURES[focus.body as keyof typeof PLANET_TEXTURES] : undefined
@@ -456,7 +456,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   const toggleMoons = (): void => {
     if (flight) return
     if (earth?.shown) return leaveEngine(false, toggleMoons)
-    if (!focus || (focus.body !== 'Earth' && focus.body !== 'Jupiter')) return
+    if (!focus || !moonHosts().includes(focus.body)) return
     const body = focus.body, show = !moonsShown, from = currentPose()
     if (show) elBefore = focus.el
     const to = clampFocus({ ...focus, dist: show ? fitOf(body)! : landOf(body), el: show ? Math.max(focus.el, MOONS_EL) : elBefore })
