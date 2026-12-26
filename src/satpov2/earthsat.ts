@@ -37,7 +37,9 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   // ---- U6: look around (drag), zoom (wheel, pinch, buttons), reset (double-click) ----
   const zoomBox = el('div', 'sp2-zoom'), zOut = el('button', 'sp2-zbtn', '\u2212'), zIn = el('button', 'sp2-zbtn', '+'), zRead = el('span', 'sp2-zread'), hintEl = el('p', 'sp2-viewhint', 'Drag to look around \u00b7 Scroll to zoom \u00b7 Double-click to reset')
   zOut.type = zIn.type = 'button'; zOut.setAttribute('aria-label', 'Zoom out'); zIn.setAttribute('aria-label', 'Zoom in'); zRead.setAttribute('aria-live', 'off'); zoomBox.append(zOut, zRead, zIn); zoomBox.hidden = hintEl.hidden = true; host.append(zoomBox, hintEl)
-  let yaw = 0, pitch = 0, fov = FOV_DEF
+  let yaw = 0, pitch = 0, fov = FOV_DEF, base: [V3, V3] | null = null
+  // B5: Find a star in View from here turns the look to the star (its J2000 direction -> the engine's axes -> yaw and pitch against the Look's own frame)
+  host.addEventListener('sp2-aim', (e) => { if (mode !== 'view' || !base) return; const q = (e as CustomEvent<V3>).detail, t: V3 = nrm([q[0], q[2], -q[1]]), r0 = nrm(cr(base[0], base[1])); yaw = Math.atan2(dot(t, r0), dot(t, base[0])); pitch = Math.asin(Math.max(-1, Math.min(1, dot(t, base[1])))) })
   // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
   const cloudBtn = el('button', 'btn btn-secondary sp2-clouds'), imgNote = el('p', 'sp2-imgnote'); cloudBtn.type = 'button'; imgNote.setAttribute('role', 'status'); imgNote.setAttribute('aria-live', 'polite'); imgNote.hidden = true; host.append(imgNote); host.querySelector('.sp2-bar')?.append(cloudBtn)
   const cloudsOn = { view: true, globe: false }
@@ -120,7 +122,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
       const Ph = nrm(s.P), Vh = nrm(s.V), pos = s.P
       const dir = preset === 'down' ? ([-Ph[0], -Ph[1], -Ph[2]] as V3) : preset === 'outward' ? Ph : nrm([Vh[0] * Math.cos(0.35) - Ph[0] * Math.sin(0.35), Vh[1] * Math.cos(0.35) - Ph[1] * Math.sin(0.35), Vh[2] * Math.cos(0.35) - Ph[2] * Math.sin(0.35)])
       const up = preset === 'forward' ? Ph : Vh
-      let d2 = dir as V3, u2 = up as V3
+      const up0 = cr(nrm(cr(dir as V3, up as V3)), dir as V3); base = [dir as V3, up0] // (the Look's own frame: the up vector squared against the forward one)
+      let d2 = dir as V3, u2 = up0
       const r2 = nrm(cr(d2, u2)); d2 = rot(d2, u2, -yaw); const r3 = rot(r2, u2, -yaw); d2 = rot(d2, r3, pitch); u2 = rot(u2, r3, pitch) // the look: turn about the up axis, then tip about the new right axis
       e.setCameraPose(pos, u2, [pos[0] + d2[0], pos[1] + d2[1], pos[2] + d2[2]])
       const cam = eng().camera; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }

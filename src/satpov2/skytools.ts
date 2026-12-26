@@ -62,6 +62,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d) }
   const onClose = (e: Event) => { const id = (e as CustomEvent<{ id: string }>).detail.id, i = stack.findIndex((q) => q.id === id); if (i >= 0) stack.splice(i, 1) }
   const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && !e.defaultPrevented && !findBox.hidden) { e.preventDefault(); findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); findBtn.focus(); return } // B6: Escape closes the star list wherever the focus is
     if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return
     if (document.activeElement instanceof HTMLInputElement && findBox.contains(document.activeElement)) return // Escape in the search closes the search first
     const v = stack.findIndex((q) => q.id === 'satview'), top = stack.splice(v >= 0 ? v : stack.length - 1, 1)[0]; e.preventDefault(); top.close(); top.opener?.focus() // View from here exits first, then the newest card
@@ -159,7 +160,8 @@ export function createSkyTools(c: SkyToolsCtx) {
   // ---- find a star: turn the view to it, keeping the focus, the chip and the buttons (U9) ----
   const aimAt = (i: number) => {
     const d = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).normalize()
-    c.aim?.(Math.atan2(-d.z, -d.x), Math.asin(Math.max(-1, Math.min(1, -d.y)))) // the focus, the chip and the buttons stay as they are: only the angles change
+    // the focus, the chip and the buttons stay as they are: only the angles change. While the Earth engine shows, View from here turns its own look (earthsat.ts hears sp2-aim); the Earth view proper keeps its orbit camera on the Earth.
+    if (!c.aim?.(Math.atan2(-d.z, -d.x), Math.asin(Math.max(-1, Math.min(1, -d.y))))) host.dispatchEvent(new CustomEvent('sp2-aim', { detail: [cat.dirJ2000[i * 3], cat.dirJ2000[i * 3 + 1], cat.dirJ2000[i * 3 + 2]] }))
   }
   const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); aimAt(i); select(i, findBtn, kb) }
   const showMatches = () => {
@@ -167,6 +169,9 @@ export function createSkyTools(c: SkyToolsCtx) {
     const ms: StarMatch[] = !names || !hipIdx || !sd ? [] : q ? sd.searchStars(q, names, (h) => (hipIdx?.get(h) ?? -1) >= 0 && (hipIdx?.get(h) ?? 0) < cap) : sd.SUGGESTED_STARS.flatMap((n) => sd.searchStars(n, names!, (h) => (hipIdx?.get(h) ?? -1) >= 0, 1))
     list.replaceChildren(...ms.map((m) => { const li = document.createElement('li'), b = el('button', 'sp2-skymatch', `${m.name} · ${m.designation || 'HIP ' + m.hip}`); b.type = 'button'; b.addEventListener('click', (e) => goTo(m, e.detail === 0)); li.append(b); return li }))
   }
+  // B6: a click anywhere outside the star bar closes the list (Escape in the box and the Find a star button already did)
+  const onOut = (e: PointerEvent) => { if (!findBox.hidden && !bar.contains(e.target as Node)) { findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false') } }
+  document.addEventListener('pointerdown', onOut, true)
   findBtn.addEventListener('click', () => { findBox.hidden = !findBox.hidden; findBtn.setAttribute('aria-expanded', String(!findBox.hidden)); if (!findBox.hidden) { void load().then(showMatches); input.focus() } })
   input.addEventListener('input', () => { void load().then(showMatches) })
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') (list.querySelector('button') as HTMLButtonElement | null)?.click(); if (e.key === 'Escape') { e.stopPropagation(); findBtn.click(); findBtn.focus() } })
@@ -225,7 +230,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   return {
     tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
-    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); bar.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
     state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible }),
   }
