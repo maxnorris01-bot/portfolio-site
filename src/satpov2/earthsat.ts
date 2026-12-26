@@ -14,17 +14,22 @@ const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot =
 const nrm = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }, cr = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 /** an inertial position or velocity (TEME, km) in the engine's scene axes (Earth radii: x, z, -y) */
 const scene = (p: { x: number; y: number; z: number }, k = 1 / R): V3 => [p.x * k, p.z * k, -p.y * k]
-const PRESETS = [['down', 'Down'], ['forward', 'Forward'], ['outward', 'Out']] as const
+const PRESETS = [['down', 'Down', 'at Earth'], ['forward', 'Ahead', 'along orbit'], ['outward', 'Out', 'to space']] as const
 type Preset = (typeof PRESETS)[number][0]
 
 /** Attach the satellite tools to an Earth engine in `box` (v2's engine box, a child of the page host); `objects()` is the catalogue the engine was given. Returns what the engine's pick callback should call. */
 export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => CatalogObject[]) {
   const host = box.parentElement!
   const card = el('div', 'sp2-scard sp2-satcard'), head = el('div', 'sp2-scard-head'), title = el('h3', 'sp2-scard-title'), x = el('button', 'sp2-scard-x', 'Deselect'), rows = el('dl', 'sp2-scard-rows'), acts = el('div', 'sp2-satacts')
-  const viewBtn = el('button', 'sp2-skybtn sp2-satview', 'View from here'), presets = el('div', 'sp2-satpresets'), back = el('button', 'sp2-skybtn sp2-satback', 'Back')
-  x.type = viewBtn.type = back.type = 'button'; card.hidden = true; presets.hidden = back.hidden = true; card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Selected satellite')
-  const pbtn = PRESETS.map(([k, label]) => { const b = el('button', 'sp2-skybtn', label); b.type = 'button'; b.dataset.preset = k; b.addEventListener('click', () => { preset = k; sync() }); presets.append(b); return b })
-  head.append(title, x); acts.append(viewBtn, back); card.append(head, rows, acts, presets); host.append(card)
+  const eye = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
+  const viewBtn = el('button', 'sp2-satview', ''), hint = el('p', 'sp2-sathint', 'See Earth and the sky from this satellite.'), vw = el('div', 'sp2-satvw'), presets = el('div', 'sp2-satpresets'), back = el('button', 'sp2-satexit', '')
+  viewBtn.innerHTML = `${eye}<span>View from here</span>`; back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Exit view from here</span>'
+  const vname = el('p', 'sp2-satvname'), vline = el('p', 'sp2-satvline')
+  x.type = viewBtn.type = back.type = 'button'; card.hidden = true; vw.hidden = true; card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Satellite details')
+  presets.setAttribute('role', 'group'); presets.setAttribute('aria-label', 'Look')
+  const pbtn = PRESETS.map(([k, label, sub]) => { const b = el('button', 'sp2-look', ''); b.type = 'button'; b.dataset.preset = k; b.innerHTML = `<b>${label}</b><small>${sub}</small>`; b.addEventListener('click', () => { preset = k; sync(); note({ text: `Looking ${lookName()}`, look: lookName() }) }); presets.append(b); return b })
+  const lookEl = el('p', 'sp2-satlook', 'Look'); vw.append(el('p', 'sp2-satvfrom', 'You are viewing from'), vname, lookEl, presets, vline, back)
+  head.append(title, x); acts.append(viewBtn, hint); card.append(head, acts, vw, rows); host.append(card)
   const cv = el('canvas', 'sp2-satcv'); cv.setAttribute('aria-hidden', 'true'); host.append(cv)
   const g = cv.getContext('2d')!
 
@@ -32,37 +37,41 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   let raf = 0, last = 0, dev: { sat: [number, number] | null; centre: [number, number] | null; marker: [number, number] | null; orbit: ([number, number] | null)[]; orbitR: [number, number]; width: number; height: number } | null = null, centreOffset: V3 = [0, 0, 0] // (the offset is a DEV control: a line to the wrong centre)
   const E = () => engine
   const shown = () => box.style.visibility !== 'hidden'
-  const sync = () => { viewBtn.hidden = mode === 'view'; back.hidden = presets.hidden = mode !== 'view'; for (const b of pbtn) b.setAttribute('aria-pressed', String(b.dataset.preset === preset)) }
+  const lookName = () => (preset === 'down' ? 'down' : preset === 'forward' ? 'ahead' : 'out')
+  const note = (d: { text?: string; sat?: string | null; look?: string | null }) => host.dispatchEvent(new CustomEvent('sp2-note', { detail: d }))
+  const sync = () => { acts.hidden = mode === 'view'; vw.hidden = mode !== 'view'; for (const b of pbtn) b.setAttribute('aria-pressed', String(b.dataset.preset === preset)) }
   const state = (t: number) => { const d = new Date(t), pv = rec ? propagate(rec, d) : null; if (!pv || typeof pv.position === 'boolean' || typeof pv.velocity === 'boolean') return null; const geo = eciToGeodetic(pv.position, gstime(d)); return { P: scene(pv.position), V: scene(pv.velocity, 1 / R), pos: pv.position, vel: pv.velocity, lat: degreesLat(geo.latitude), lon: degreesLong(geo.longitude), alt: geo.height } }
   const fmtLL = (lat: number, lon: number) => `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`
 
   const fill = () => {
     if (!obj || !rec) return
     const s = state(E().simTimeMs()); if (!s) return
-    title.textContent = obj.name
+    title.textContent = vname.textContent = obj.name
     const periodMin = (2 * Math.PI) / rec.no, incl = (rec.inclo * 180) / Math.PI, speed = Math.hypot(s.vel.x, s.vel.y, s.vel.z)
     const type = `${obj.object_type ?? 'unknown'}${obj.active_payload ? ', active payload' : ''}`
-    const list: [string, string][] = [['NORAD ID', String(obj.norad_id)], ['Altitude', `${s.alt.toFixed(0)} km`], ['Speed', `${speed.toFixed(2)} km/s`], ['Period', `${periodMin.toFixed(1)} min`], ['Inclination', `${incl.toFixed(2)}°`], ['Type', type], ['Under the satellite', fmtLL(s.lat, s.lon)]]
-    if (obj.satcat_owner?.name) list.splice(6, 0, ['Owner', obj.satcat_owner.name])
+    const list: [string, string][] = [['Altitude', `${s.alt.toFixed(0)} km`], ['Speed', `${speed.toFixed(2)} km/s`], ['Period', `${periodMin.toFixed(1)} min`], ['Inclination', `${incl.toFixed(2)}°`], ['Under the satellite', fmtLL(s.lat, s.lon)], ['Type', type]]
+    if (obj.satcat_owner?.name) list.push(['Owner', obj.satcat_owner.name])
+    list.push(['NORAD ID', String(obj.norad_id)])
+    vline.textContent = `Altitude ${s.alt.toFixed(0)} km. Under the satellite: ${fmtLL(s.lat, s.lon)}.`
     rows.replaceChildren(...list.flatMap(([l, v]) => [el('dt', 'sp2-scard-l', l), el('dd', 'sp2-scard-v', v)]))
   }
   const stop = () => { cancelAnimationFrame(raf); raf = 0; g.clearRect(0, 0, cv.width, cv.height); dev = null }
-  const deselect = () => { if (mode === 'view') exitView(); sel = -1; obj = null; rec = null; card.hidden = true; stop(); if (import.meta.env.DEV) (window as unknown as { __earthsat: unknown }).__earthsat = state_() }
+  const deselect = () => { if (sel < 0) return; if (mode === 'view') exitView(); sel = -1; obj = null; rec = null; card.hidden = true; stop(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'sat' } })); note({ text: 'Deselected', sat: null }); if (import.meta.env.DEV) (window as unknown as { __earthsat: unknown }).__earthsat = state_() }
   const select = (i: number) => {
     const o = objects()[i]; if (!o) return
     sel = i; obj = o; rec = twoline2satrec(o.tle_line1, o.tle_line2); if (rec.error) { deselect(); return }
-    host.dispatchEvent(new CustomEvent('sp2-satselect')) // a star card and a satellite card are not shown together (the sky's tools clear theirs)
     card.hidden = false; mode = 'globe'; sync(); fill(); loop()
+    host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'sat', close: deselect, opener: null } })); note({ text: `Selected ${o.name}`, sat: o.name, look: null })
   }
   const enterView = () => {
     const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'
     e.setClock({ kind: 'scrub', speed: 1, anchorSimMs: e.simTimeMs(), anchorRealMs: Date.now() }, true) // the clock runs from here
     sync(); loop()
+    host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
   }
-  const exitView = () => { const e = E(); mode = 'globe'; if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync() }
+  const exitView = () => { const e = E(); mode = 'globe'; if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus() }
   x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && sel >= 0 && !card.hidden) { if (mode === 'view') { exitView(); loop() } else deselect() } }
-  window.addEventListener('keydown', onKey)
+  // Escape: the sky's tools keep the stack of open cards (each announces itself above) and close the newest first
 
   /** a point in scene axes to css px in the engine's view (null behind the camera) */
   const project = (p: V3, c: { f: V3; r: V3; u: V3; pos: V3 }, w: number, h: number): [number, number] | null => {
@@ -126,6 +135,6 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   return {
     /** the engine's pick (a click on a satellite dot, or on nothing: null) */
     pick(i: number | null) { if (i === null) { if (sel >= 0 && mode === 'globe') deselect() } else { box.dataset.pick = '1'; select(i) } },
-    dispose() { stop(); card.remove(); cv.remove(); window.removeEventListener('keydown', onKey); box.removeEventListener('pointerdown', onDown) },
+    dispose() { stop(); card.remove(); cv.remove(); box.removeEventListener('pointerdown', onDown) },
   }
 }

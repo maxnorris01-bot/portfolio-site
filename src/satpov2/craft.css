@@ -47,7 +47,7 @@
 }
 
 .sp2-find[aria-expanded='true'] {
-  border-style: dashed;
+  border-style: solid;
 }
 
 .sp2-clist,

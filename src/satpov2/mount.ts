@@ -261,7 +261,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   }
   const request = () => { if (!frame) frame = requestAnimationFrame(draw) }
   const offSettings = onSettings(request)
-  import('./backdrop').then((m) => m.sky(view, host, request, settings, fly, currentPose)) // L2: the star backdrop, after the page is up
+  import('./backdrop').then((m) => m.sky(view, host, request, settings, currentPose, (az, el) => { if (earth?.shown) return false; if (focus) focus = orbitClamp({ ...focus, az, el }); else state = { ...state, az, el }; request(); return true })) // L2: the star backdrop, after the page is up
   // PR 6 Stage B: the craft layer (its own lazy chunk): markers, find list and info card. `fly` is a flight to a free-camera state (the planets' flight, ending in that state).
   let craft: { draw(pose: Pose, w: number, h: number, focused?: string, fl?: { from: Vec3; to: Vec3; label: string; p: number; hold: number; body?: string; calm: boolean; fromR: number; toR: number } | null): void; shells(pose: Pose, w: number, h: number): void; tap(x: number, y: number, type: string, planet?: unknown): boolean; selectedHome(): string | null | undefined } | null = null
   const fly = (s: CameraState, label?: string): void => {

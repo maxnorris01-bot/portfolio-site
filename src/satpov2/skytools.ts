@@ -1,17 +1,23 @@
-// C1 (S4): the stars of v2's sky made usable, in v2's own look: a click selects a star (a ring round it and an info card), a switch draws the constellation figures and their names, and "Find a star" turns the camera to
-// one by name. Part of the sky's lazy chunk (backdrop.ts imports it); its data (the star details, the IAU names, the figures) is fetched on first use from the same site files the old tool reads (public/data/stars), and
-// the card's rows are the old tool's own (src/globe/stardetails.ts, imported). The one third-party request is SIMBAD's name lookup for a star that has no IAU name (labelled exception; failure keeps "HIP n").
+// C1 (S4) and C2 (U1, U3, U4, U5, U9, U11): the stars of v2's sky made usable, in v2's own look: a click selects a star (a ring and a card on the RIGHT), a switch draws the constellation figures and their names, "Find a star" turns the
+// camera to one by name. Part of the sky's lazy chunk (backdrop.ts imports it); its data (the star details, the IAU names, the figures) is fetched on first use from the same site files the old tool reads (public/data/stars), and the card's
+// rows come from the old tool's own code (src/globe/stardetails.ts, imported on first use). The one third-party request: SIMBAD's name lookup for a star with no IAU name (labelled exception; failure keeps "HIP n").
+// The page-wide pieces that every card shares live here too (the sky chunk is always loaded): the live region, the canvas's accessible name, and the Escape stack (a card announces itself with `sp2-cardopen`).
 import * as THREE from 'three'
 import { Constellation } from 'astronomy-engine'
 import type { ResolvedFigure } from '../globe/constellations'
 import type { NameTable, StarDetails, StarMatch } from '../globe/stardetails'
 import { pickStarScored, STAR_PICK_PX, wideLimitWeight, type StarCatalog } from '../globe/stars'
 import { STAR_LOOK_DEFAULT } from '../globe/glowtuning'
+import type { SolarView } from './view'
 
 // The old tool's pure star modules (stardetails, constellations, simbad) are imported when first needed, so the page's own preload list does not carry them.
 const oldMods = () => Promise.all([import('../globe/stardetails'), import('../globe/constellations'), import('../globe/simbad')])
 type Old = Awaited<ReturnType<typeof oldMods>>
 const D = '/data/stars/', PICK_TOUCH = 24 // the brief: 12 px for a mouse, 24 px on touch (the old tool's 20)
+/** the genitive of each constellation, for "γ Pegasi" */
+const GEN: Record<string, string> = { And: 'Andromedae', Ant: 'Antliae', Aps: 'Apodis', Aqr: 'Aquarii', Aql: 'Aquilae', Ara: 'Arae', Ari: 'Arietis', Aur: 'Aurigae', Boo: 'Bootis', Cae: 'Caeli', Cam: 'Camelopardalis', Cnc: 'Cancri', CVn: 'Canum Venaticorum', CMa: 'Canis Majoris', CMi: 'Canis Minoris', Cap: 'Capricorni', Car: 'Carinae', Cas: 'Cassiopeiae', Cen: 'Centauri', Cep: 'Cephei', Cet: 'Ceti', Cha: 'Chamaeleontis', Cir: 'Circini', Col: 'Columbae', Com: 'Comae Berenices', CrA: 'Coronae Australis', CrB: 'Coronae Borealis', Crv: 'Corvi', Crt: 'Crateris', Cru: 'Crucis', Cyg: 'Cygni', Del: 'Delphini', Dor: 'Doradus', Dra: 'Draconis', Equ: 'Equulei', Eri: 'Eridani', For: 'Fornacis', Gem: 'Geminorum', Gru: 'Gruis', Her: 'Herculis', Hor: 'Horologii', Hya: 'Hydrae', Hyi: 'Hydri', Ind: 'Indi', Lac: 'Lacertae', Leo: 'Leonis', LMi: 'Leonis Minoris', Lep: 'Leporis', Lib: 'Librae', Lup: 'Lupi', Lyn: 'Lyncis', Lyr: 'Lyrae', Men: 'Mensae', Mic: 'Microscopii', Mon: 'Monocerotis', Mus: 'Muscae', Nor: 'Normae', Oct: 'Octantis', Oph: 'Ophiuchi', Ori: 'Orionis', Pav: 'Pavonis', Peg: 'Pegasi', Per: 'Persei', Phe: 'Phoenicis', Pic: 'Pictoris', Psc: 'Piscium', PsA: 'Piscis Austrini', Pup: 'Puppis', Pyx: 'Pyxidis', Ret: 'Reticuli', Sge: 'Sagittae', Sgr: 'Sagittarii', Sco: 'Scorpii', Scl: 'Sculptoris', Sct: 'Scuti', Ser: 'Serpentis', Sex: 'Sextantis', Tau: 'Tauri', Tel: 'Telescopii', Tri: 'Trianguli', TrA: 'Trianguli Australis', Tuc: 'Tucanae', UMa: 'Ursae Majoris', UMi: 'Ursae Minoris', Vel: 'Velorum', Vir: 'Virginis', Vol: 'Volantis', Vul: 'Vulpeculae' }
+const VAR_NOTE = ['', 'Varies in brightness by less than 0.06 magnitudes', 'Varies in brightness by 0.06 to 0.6 magnitudes', 'Varies in brightness by more than 0.6 magnitudes']
+type V3 = [number, number, number]
 export type SkyToolsCtx = {
   host: HTMLElement
   redraw: () => void
@@ -23,22 +29,47 @@ export type SkyToolsCtx = {
   scene: THREE.Scene
   /** the camera the sky is drawn with */
   bcam: THREE.PerspectiveCamera
-  renderer: THREE.WebGLRenderer
-  /** a flight to a free-camera state, and the camera's pose now (mount.ts's own), to turn the view to a star */
-  fly?: (s: { target: [number, number, number]; dist: number; az: number; el: number }) => void
-  pose?: () => { pos: [number, number, number]; target: [number, number, number] }
+  view: SolarView
+  /** the camera's pose now (mount.ts's own) */
+  pose?: () => { pos: V3; target: V3 }
+  /** U9: turn the view to (az, el) keeping the focus (mount.ts's own); false when it cannot (the Earth engine is showing) */
+  aim?: (az: number, el: number) => boolean
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e }
 
 export function createSkyTools(c: SkyToolsCtx) {
-  const { host, cat, pos, R, cap } = c
+  const { host, cat, pos, R, cap, view } = c
   let details: StarDetails | null = null, names: NameTable | null = null, hipIdx: Map<number, number> | null = null, failed = false, loading: Promise<void> | null = null, old: Old | null = null
   const load = () => (loading ??= Promise.all([oldMods(), fetch(`${D}hipparcos-details.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))), fetch(`${D}iau-names.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))])
     .then(([o, b, n]) => { old = o; const [sd] = o; details = sd.readStarDetails(b, cap); hipIdx = sd.hipIndex(details); names = sd.nameTable(n) }).catch(() => { failed = true }))
 
-  for (const old of host.querySelectorAll('.sp2-skybar, .sp2-sring, .sp2-scard:not(.sp2-satcard), .sp2-conlabel')) old.remove() // dev's double mount puts a second sky on the same host: the later one wins
-  // ---- the controls (one small bar at the top right under the chip row) ----
+  for (const o of host.querySelectorAll('.sp2-skybar, .sp2-sring, .sp2-scard:not(.sp2-satcard), .sp2-conlabel, .sp2-sr-sky')) o.remove() // dev's double mount puts a second sky on the same host: the later one wins
+  // ---- the live region and the canvas's accessible name (U11) ----
+  const sr = el('p', 'sp2-sr sp2-sr-sky'); sr.setAttribute('role', 'status'); sr.setAttribute('aria-live', 'polite'); host.append(sr)
+  const announce = (t: string) => { sr.textContent = ''; setTimeout(() => { sr.textContent = t }, 30) }
+  const cv = view.renderer.domElement; cv.setAttribute('role', 'img')
+  let satName: string | null = null, viewLook: string | null = null, selName = ''
+  const label = () => {
+    const chip = host.querySelector('.sp2-chip[aria-current]')?.textContent?.trim(), where = !chip || chip === 'System' ? 'Solar system view' : `${chip} view`, bits: string[] = []
+    if (satName) bits.push(`${satName} selected`)
+    if (selName) bits.push(`star ${selName} selected`)
+    cv.setAttribute('aria-label', `${where}${bits.length ? ', ' + bits.join(', ') : ''}${viewLook ? `, looking ${viewLook}` : ''}`)
+  }
+  // ---- the Escape stack: the most recently opened card closes first (a second Escape the next one) and focus returns to the control that opened it ----
+  type Entry = { id: string; close: () => void; opener: HTMLElement | null }
+  const stack: Entry[] = []
+  const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d) }
+  const onClose = (e: Event) => { const id = (e as CustomEvent<{ id: string }>).detail.id, i = stack.findIndex((q) => q.id === id); if (i >= 0) stack.splice(i, 1) }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return
+    if (document.activeElement instanceof HTMLInputElement && findBox.contains(document.activeElement)) return // Escape in the search closes the search first
+    const top = stack.pop()!; e.preventDefault(); top.close(); top.opener?.focus()
+  }
+  const onNote = (e: Event) => { const d = (e as CustomEvent<{ text?: string; sat?: string | null; look?: string | null }>).detail; if (d.text) announce(d.text); if (d.sat !== undefined) satName = d.sat; if (d.look !== undefined) viewLook = d.look; label() }
+  host.addEventListener('sp2-cardopen', onOpen); host.addEventListener('sp2-cardclose', onClose); host.addEventListener('sp2-note', onNote); window.addEventListener('keydown', onKey)
+
+  // ---- the controls: one small bar at the bottom centre ----
   const bar = el('div', 'sp2-skybar'), conBtn = el('button', 'sp2-skybtn', 'Constellations'), findBtn = el('button', 'sp2-skybtn', 'Find a star')
   conBtn.type = findBtn.type = 'button'; conBtn.setAttribute('aria-pressed', 'false'); findBtn.setAttribute('aria-expanded', 'false')
   const findBox = el('div', 'sp2-skyfind'), input = el('input', 'sp2-skyinput'), list = el('ul', 'sp2-skylist')
@@ -47,21 +78,31 @@ export function createSkyTools(c: SkyToolsCtx) {
 
   // ---- the selection: a ring and a card ----
   const ring = el('div', 'sp2-sring'), card = el('div', 'sp2-scard'), head = el('div', 'sp2-scard-head'), title = el('h3', 'sp2-scard-title'), sub = el('p', 'sp2-scard-sub'), x = el('button', 'sp2-scard-x', 'Deselect'), rows = el('dl', 'sp2-scard-rows')
-  ring.hidden = card.hidden = true; x.type = 'button'; head.append(title, x); card.append(head, sub, rows); card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Selected star'); host.append(ring, card)
-  let sel = -1, simbadHip = 0
+  ring.hidden = card.hidden = true; x.type = 'button'; head.append(title, x); card.append(head, sub, rows); card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Star details'); host.append(ring, card)
+  let sel = -1, simbadHip = 0, conBefore: boolean | null = null, con: Old[1] | null = null, figures: ResolvedFigure[] | null = null, figLoading: Promise<void> | null = null, lines: THREE.LineSegments | null = null, conOn = false, viaCard = false
   const simbadCache = new Map<number, string | null>()
   const eq = (i: number) => { const d = cat.dirJ2000, ra = ((Math.atan2(d[i * 3 + 1], d[i * 3]) * 180) / Math.PI + 360) % 360, dec = (Math.asin(Math.max(-1, Math.min(1, d[i * 3 + 2]))) * 180) / Math.PI; return { ra, dec } }
+  const row = (l: string, v: string | Node[]): HTMLElement[] => { const dd = el('dd', 'sp2-scard-v'); if (typeof v === 'string') dd.textContent = v; else dd.append(...v); return [el('dt', 'sp2-scard-l', l), dd] }
+  const figOf = (i: number) => figures?.find((f) => f.stars.includes(i)) ?? null
   const fill = () => {
     if (sel < 0) return
     if (!old) { title.textContent = 'Star'; return }
-    const [sd] = old, { ra, dec } = eq(sel), rec = details ? sd.recordAt(details, sel) : null, con = Constellation(ra / 15, dec)
-    title.textContent = rec ? sd.starName(rec.hip, names) : 'Star'
-    const cardRows = sd.starCardRows({ vmag: cat.mag[sel], bv: cat.bv[sel], raDeg: ra, decDeg: dec, constellation: { name: con.name, symbol: con.symbol }, record: rec, loading: !details && !failed, failed })
-    if (rec) cardRows.unshift({ label: 'HIP number', value: String(rec.hip) })
-    rows.replaceChildren(...cardRows.flatMap((r) => { const dt = el('dt', 'sp2-scard-l', r.label), dd = el('dd', 'sp2-scard-v', r.value + (r.estimate ? ' (estimate)' : '')); if (r.note) dd.title = r.note; return [dt, dd] }))
-    const s = rec ? simbadCache.get(rec.hip) : null
-    sub.textContent = s ? `SIMBAD: ${s}` : ''; sub.hidden = !s
+    const [sd] = old, { ra, dec } = eq(sel), rec = details ? sd.recordAt(details, sel) : null, cn = Constellation(ra / 15, dec), iau = rec ? names?.byHip.get(rec.hip) : undefined
+    title.textContent = selName = rec ? sd.starName(rec.hip, names) : 'Star'
+    const desig = iau && iau[2] ? `${iau[2]}${GEN[iau[3]] ? ' ' + GEN[iau[3]] : ''}` : '', s = rec ? simbadCache.get(rec.hip) : null
+    sub.textContent = [desig, rec ? `HIP ${rec.hip}` : '', s ? `SIMBAD: ${s}` : ''].filter(Boolean).join(', '); sub.hidden = !sub.textContent
+    const all = sd.starCardRows({ vmag: cat.mag[sel], bv: cat.bv[sel], raDeg: ra, decDeg: dec, constellation: { name: cn.name, symbol: cn.symbol }, record: rec, loading: !details && !failed, failed })
+    const cells: HTMLElement[] = []
+    const btn = el('button', 'sp2-skybtn sp2-conrow', conOn ? 'Hide all lines' : 'Show all lines'); btn.type = 'button'; btn.addEventListener('click', () => { viaCard = true; setCon(!conOn) })
+    cells.push(...row('Constellation', [document.createTextNode(cn.name + ' '), btn]))
+    for (const r of all) {
+      if (r.label === 'Constellation' || r.label === 'Position') continue
+      if (r.label === 'Magnitude') { const note = rec ? VAR_NOTE[rec.varFlag] : ''; cells.push(...row('Magnitude', `${cat.mag[sel].toFixed(2)} (visual)${note ? '. ' + note : ''}`)); continue }
+      const dd = row(r.label, r.value + (r.estimate ? ' (estimate)' : '')); if (r.note) dd[1].title = r.note; cells.push(...dd)
+    }
+    rows.replaceChildren(...cells)
     if (rec && !names?.byHip.has(rec.hip) && simbadHip !== rec.hip && !simbadCache.has(rec.hip)) lookup(rec.hip)
+    label()
   }
   /** SIMBAD's main identifier for a star with no IAU name: one request, kept for the session; any failure leaves the catalogue name. */
   const lookup = (hip: number) => {
@@ -70,12 +111,25 @@ export function createSkyTools(c: SkyToolsCtx) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 6000)
     fetch(`${old![2].SIMBAD_URL}?${q}`, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null)).then((j) => { const res = j ? old![2].parseSimbad(j) : null; simbadCache.set(hip, res?.name ?? null) }).catch(() => simbadCache.set(hip, null)).finally(() => { clearTimeout(t); if (sel >= 0 && details && old![0].recordAt(details, sel).hip === hip) fill() })
   }
-  const select = (i: number) => { sel = i; ring.hidden = card.hidden = false; fill(); void load().then(fill); c.redraw() }
-  const clear = () => { if (sel < 0) return; sel = -1; ring.hidden = card.hidden = true; c.redraw() }
+  const select = (i: number, from: HTMLElement | null = null, keyboard = false) => {
+    if (sel < 0) conBefore = conOn
+    sel = i; ring.hidden = card.hidden = false; viaCard = false; fill()
+    void load().then(() => { fill(); announce(`Selected star ${selName || 'star'}`); void loadFigures().then(() => { fill(); c.redraw() }) }); c.redraw()
+    host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'star', close: clear, opener: from } }))
+    if (keyboard) x.focus()
+  }
+  const clear = () => {
+    if (sel < 0) return
+    sel = -1; selName = ''; ring.hidden = card.hidden = true
+    if (viaCard && conBefore !== null) setCon(conBefore) // Deselect puts the switch back as it was before the card turned it on
+    conBefore = null; viaCard = false; hi.visible = false
+    host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'star' } })); announce('Deselected'); label(); c.redraw()
+  }
   x.addEventListener('click', clear)
 
-  // ---- constellations ----
-  let con: Old[1] | null = null, figures: ResolvedFigure[] | null = null, figLoading: Promise<void> | null = null, lines: THREE.LineSegments | null = null, labels: { fig: ResolvedFigure; e: HTMLElement; centre: THREE.Vector3; extent: number }[] = [], conOn = false
+  // ---- constellations (U4, U5) ----
+  const hi = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthTest: false, depthWrite: false })); hi.frustumCulled = false; hi.renderOrder = 6; hi.visible = false; c.scene.add(hi)
+  let labels: { fig: ResolvedFigure; e: HTMLElement; centre: THREE.Vector3; extent: number }[] = [], hiFig = -1
   const loadFigures = () => (figLoading ??= (async () => {
     const [, cm] = await oldMods(); con = cm
     const file = cm.readFigureFile(await fetch(`${D}constellations.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))))
@@ -85,66 +139,91 @@ export function createSkyTools(c: SkyToolsCtx) {
     const v: number[] = []
     for (const f of figures) for (let k = 0; k < f.segments.length; k++) { const s = f.segments[k]; if (s < cap) v.push(pos[s * 3], pos[s * 3 + 1], pos[s * 3 + 2]) }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
-    lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x8fb4e8, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false })); lines.frustumCulled = false; lines.renderOrder = 5; lines.visible = conOn; c.scene.add(lines)
+    // U5: the general lines are brighter than before (colour 0xcfe3ff at opacity 0.9, where it was 0x8fb4e8 at 0.55); the selected star's figure is drawn over them in white
+    lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xcfe3ff, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false })); lines.frustumCulled = false; lines.renderOrder = 5; lines.visible = conOn; c.scene.add(lines)
     labels = figures.filter((f) => f.stars.length).map((f) => {
       const dirs = f.stars.map((s): [number, number, number] => [pos[s * 3] / R, pos[s * 3 + 1] / R, pos[s * 3 + 2] / R]), fc = cm.figureCentre(dirs), e = el('div', 'sp2-conlabel', f.name); e.hidden = true; host.append(e)
       return { fig: f, e, centre: new THREE.Vector3(...fc.centre), extent: fc.extentDeg }
     })
     c.redraw()
   })().catch(() => { figLoading = null }))
-  conBtn.addEventListener('click', () => { conOn = !conOn; conBtn.setAttribute('aria-pressed', String(conOn)); if (lines) lines.visible = conOn; void loadFigures().then(() => { if (lines) lines.visible = conOn; c.redraw() }); c.redraw() })
-
-  // ---- find a star ----
-  const aimAt = (i: number) => {
-    const d = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).normalize(), p = c.pose?.()
-    if (!p || !c.fly) return
-    const dx = p.pos[0] - p.target[0], dy = p.pos[1] - p.target[1], dz = p.pos[2] - p.target[2]
-    c.fly({ target: p.target, dist: Math.max(1e-9, Math.hypot(dx, dy, dz)), az: Math.atan2(-d.z, -d.x), el: Math.asin(Math.max(-1, Math.min(1, -d.y))) })
+  const syncHi = () => {
+    const f = sel >= 0 ? figOf(sel) : null
+    if (!f) { hi.visible = false; hiFig = -1; return }
+    if (hiFig !== f.index) { hiFig = f.index; const v: number[] = []; for (const s of f.segments) if (s < cap) v.push(pos[s * 3], pos[s * 3 + 1], pos[s * 3 + 2]); hi.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); hi.geometry.computeBoundingSphere() }
+    hi.visible = true
   }
-  const goTo = (m: StarMatch) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); aimAt(i); select(i) }
+  const setCon = (on: boolean) => { conOn = on; conBtn.setAttribute('aria-pressed', String(on)); if (lines) lines.visible = on; void loadFigures().then(() => { if (lines) lines.visible = conOn; fill(); c.redraw() }); fill(); c.redraw() }
+  conBtn.addEventListener('click', () => { viaCard = false; if (sel < 0) conBefore = null; setCon(!conOn) })
+
+  // ---- find a star: turn the view to it, keeping the focus, the chip and the buttons (U9) ----
+  const aimAt = (i: number) => {
+    const d = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).normalize()
+    c.aim?.(Math.atan2(-d.z, -d.x), Math.asin(Math.max(-1, Math.min(1, -d.y)))) // the focus, the chip and the buttons stay as they are: only the angles change
+  }
+  const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); aimAt(i); select(i, findBtn, kb) }
   const showMatches = () => {
-    const q = input.value.trim()
-    const sd = old?.[0]
+    const q = input.value.trim(), sd = old?.[0]
     const ms: StarMatch[] = !names || !hipIdx || !sd ? [] : q ? sd.searchStars(q, names, (h) => (hipIdx?.get(h) ?? -1) >= 0 && (hipIdx?.get(h) ?? 0) < cap) : sd.SUGGESTED_STARS.flatMap((n) => sd.searchStars(n, names!, (h) => (hipIdx?.get(h) ?? -1) >= 0, 1))
-    list.replaceChildren(...ms.map((m) => { const li = document.createElement('li'), b = el('button', 'sp2-skymatch', `${m.name} · ${m.designation || 'HIP ' + m.hip}`); b.type = 'button'; b.addEventListener('click', () => goTo(m)); li.append(b); return li }))
+    list.replaceChildren(...ms.map((m) => { const li = document.createElement('li'), b = el('button', 'sp2-skymatch', `${m.name} · ${m.designation || 'HIP ' + m.hip}`); b.type = 'button'; b.addEventListener('click', (e) => goTo(m, e.detail === 0)); li.append(b); return li }))
   }
   findBtn.addEventListener('click', () => { findBox.hidden = !findBox.hidden; findBtn.setAttribute('aria-expanded', String(!findBox.hidden)); if (!findBox.hidden) { void load().then(showMatches); input.focus() } })
   input.addEventListener('input', () => { void load().then(showMatches) })
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') (list.querySelector('button') as HTMLButtonElement | null)?.click(); if (e.key === 'Escape') findBtn.click() })
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') (list.querySelector('button') as HTMLButtonElement | null)?.click(); if (e.key === 'Escape') { e.stopPropagation(); findBtn.click(); findBtn.focus() } })
+
+  // ---- the discs of the bodies in front of the sky, for the names (U5): the page's own pose (hooked from the view) and the world's Sun, planets and Moon ----
+  const bodies = () => { const w = view.world, out: { p: V3; r: number }[] = [{ p: [0, 0, 0], r: 695700 / 149597870.7 }]; for (const q of w.planets) out.push({ p: q.pos, r: q.radiusKm / 149597870.7 }); for (const m of w.satellites ?? []) out.push({ p: m.pos, r: m.radiusKm / 149597870.7 }); return out }
+  const behindDisc = (px: number, py: number, w: number, h: number) => {
+    const ps = c.pose?.(); if (!ps) return false
+    const fov = (c.bcam.fov * Math.PI) / 360, q = c.bcam.quaternion.clone().invert(), v = new THREE.Vector3()
+    for (const b of bodies()) {
+      v.set(b.p[0] - ps.pos[0], b.p[1] - ps.pos[1], b.p[2] - ps.pos[2]); const d = v.length(); if (d < 1e-12 || b.r / d >= 1) return true
+      v.applyQuaternion(q); if (v.z >= 0) continue
+      const cx = ((v.x / -v.z / (Math.tan(fov) * (w / h))) * 0.5 + 0.5) * w, cy = ((-v.y / -v.z / Math.tan(fov)) * 0.5 + 0.5) * h, rp = (Math.tan(Math.asin(Math.min(1, b.r / d))) / Math.tan(fov)) * (h / 2)
+      if (Math.hypot(px - cx, py - cy) < rp + 6) return true
+    }
+    return false
+  }
 
   // ---- per frame: the ring, the figure names ----
   const v3 = new THREE.Vector3()
   const toPx = (dir: THREE.Vector3, w: number, h: number) => { v3.copy(dir).applyQuaternion(c.bcam.quaternion.clone().invert()); if (v3.z >= 0) return null; v3.copy(dir).project(c.bcam); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h] as const }
   const frame = () => {
-    const s = c.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
+    const s = view.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
+    syncHi()
     if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
-    if (conOn) for (const l of labels) { const p = con?.labelAllowedAtFov(l.extent, c.bcam.fov) ? toPx(l.centre, w, h) : null; l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h; if (p && !l.e.hidden) l.e.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px)` }
-    else for (const l of labels) l.e.hidden = true
+    const selFig = sel >= 0 ? figOf(sel) : null
+    for (const l of labels) {
+      const mine = selFig?.index === l.fig.index, show = conOn || mine, p = show && con && (mine || con.labelAllowedAtFov(l.extent, c.bcam.fov)) ? toPx(l.centre, w, h) : null
+      l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h || behindDisc(p[0], p[1], w, h)
+      l.e.classList.toggle('is-sel', mine)
+      if (p && !l.e.hidden) l.e.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px)`
+    }
   }
-  /** A click or tap at (x, y) css px: the nearest star under it is selected (true), or the selection is dropped (false). */
+  /** A click or tap at (x, y) css px: the nearest star under it is selected (true), or the star selection is dropped (false). */
   const tap = (px: number, py: number, type: string) => {
-    const s = c.renderer.getSize(new THREE.Vector2()), cam = c.bcam
+    const s = view.renderer.getSize(new THREE.Vector2()), cam = c.bcam
     const ray = new THREE.Vector3((px / s.x) * 2 - 1, -((py / s.y) * 2 - 1), 0.5).unproject(cam).normalize()
     const lim = STAR_LOOK_DEFAULT.limitOffset * wideLimitWeight(cam.fov)
     const r = pickStarScored(pos, cat.mag, cap, [ray.x, ray.y, ray.z], cam.fov, s.y, type === 'mouse' ? STAR_PICK_PX.mouse : PICK_TOUCH, R, 12, lim)
     if (r.index >= 0) { select(r.index); return true }
     clear(); return false
   }
-  // The Earth view: the engine's box takes the clicks, so a click there that is not on a satellite (earthsat.ts marks one with box.dataset.pick) and is not a drag is offered to the stars; a satellite's selection drops the star's.
+  // The Earth view: the engine's box takes the clicks, so a click there that is not on a satellite (earthsat.ts marks one with box.dataset.pick) and is not a drag is offered to the stars.
   let d0: [number, number] | null = null
   const onDown = (e: PointerEvent) => { d0 = [e.clientX, e.clientY] }
   const onUp = (e: PointerEvent) => {
     const box = (e.target as Element | null)?.closest?.('.sp2-engine') as HTMLElement | null
     if (!box || !d0 || box.dataset.pick || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 8) return
-    const r = c.renderer.domElement.getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top, e.pointerType)
+    const r = view.renderer.domElement.getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top, e.pointerType)
   }
-  const onSat = () => clear()
-  host.addEventListener('pointerdown', onDown); host.addEventListener('pointerup', onUp); host.addEventListener('sp2-satselect', onSat)
+  host.addEventListener('pointerdown', onDown); host.addEventListener('pointerup', onUp)
+  label()
   return {
-    tap, frame, clear, select, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures,
+    tap, frame, clear, select, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
-    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-satselect', onSat); bar.remove(); ring.remove(); card.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); bar.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
-    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden }),
+    state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible }),
   }
 }

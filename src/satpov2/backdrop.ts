@@ -43,7 +43,7 @@ async function get(url: string, init?: RequestInit) { // at most two attempts pe
   for (let i = 0; ; i++) { try { const r = await fetch(url, init); if (r.ok) return r; if (i) throw new Error(String(r.status)) } catch (e) { if (i) throw e } }
 }
 
-export async function sky(view: SolarView, host: HTMLElement, redraw: () => void, settings: Settings, fly?: SkyToolsCtx['fly'], pose?: SkyToolsCtx['pose']) {
+export async function sky(view: SolarView, host: HTMLElement, redraw: () => void, settings: Settings, pose?: SkyToolsCtx['pose'], aim?: SkyToolsCtx['aim']) {
   settings.backdrop.bright = V1_SKY_MATCH.bright; settings.backdrop.dim = V1_SKY_MATCH.focusDim
   view.setSunLook((m, sc, r) => attachSun(m, sc, r, (credit) => { view.sunPhoto = credit; view.onSunPhoto?.(); redraw() }, view.sunTint)) // B4 (U1): the Sun's procedural surface rides in this lazy chunk
   try {
@@ -80,7 +80,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     const credit = document.createElement('p'); credit.className = 'sp2-skycredit'
     credit.textContent = 'Stars: ESA Hipparcos and Gaia DR3 (CC BY-NC 3.0 IGO).'; host.append(credit)
     const cv = host.querySelector<HTMLElement>('.sp2-canvas')! // the Earth hand-off hides it while the globe engine shows: the sky pauses with it (no double sky)
-    const tools = createSkyTools({ host, redraw, cat, pos, R, cap, scene, bcam, renderer: view.renderer, fly, pose })
+    const tools = createSkyTools({ host, redraw, cat, pos, R, cap, scene, bcam, view, pose, aim })
     const bd = {
       tap: tools.tap,
       tools,
