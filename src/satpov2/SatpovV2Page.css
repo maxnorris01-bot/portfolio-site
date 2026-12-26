@@ -936,8 +936,9 @@
     margin-right: 0;
   }
 
+  .sp2-view.sp2-has-nav .sp2-bar,
   .sp2-view .sp2-bar {
-    top: 52px;
+    top: calc(52px + 36px * (var(--sp2-chip-scale, 1) - 1)); /* B9: under the chip row (the full-width header buttons drop to a row of their own) */
   }
 
   .sp2-bar > .sp2-back,
