@@ -207,12 +207,13 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     },
     /** The host whose moons are shown (null: none). */
     setMoonsFor(host: string | null) { moonsFor = host },
-    /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity and its own tail is hidden. */
-    setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
+    /** Show moons: the focused planet's own tail is hidden; its own orbit line stays at full strength (B8: it used to drop to 0.08). */
+    setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
     sats,
     /** A16 (C3): a moon read later (the moons chunk) joins the host's pass. */
     addSat(s: Parameters<typeof mkSat>[0]) { sats.push(mkSat(s)) },
     /** DEV (the orbit gate): the planet whose own pass drew its orbit line last, and the moon lines drawn. */
+    lineOpacity: import.meta.env.DEV ? () => Object.fromEntries([...passes].map(([n, e]) => [n, e.line ? (e.line.obj.material as THREE.Material).opacity : null])) : undefined, // DEV (the check)
     drawn: import.meta.env.DEV ? () => ({ own: [...lastOwn], moons: [...lastMoons] }) : undefined, // DEV read-outs (the gates run on the dev server)
     /** The focused planet's own tail (the gate reads its level). */
     ownTail: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.tail : undefined,
