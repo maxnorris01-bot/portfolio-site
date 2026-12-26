@@ -151,6 +151,32 @@ const readCard = (p) => p.evaluate(() => ({ title: document.querySelector('.sp2-
   await ctx.close()
 }
 
+// ---- S4 in the Earth view: the engine's box takes the clicks; a click that is not on a satellite reaches the star picking ----
+{
+  const { ctx, p } = await open()
+  const stars = await p.evaluate(() => {
+    const M = window.M, S = window.__sky, pose = M.pose(), sz = M.size, cv = M.view.renderer.domElement.getBoundingClientRect(), fov = M.view.fov * Math.PI / 180, e = M.earth.engine, pos = e.positions
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = (a) => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l] }, cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    const f = nrm(sub(pose.target, pose.pos)), r = nrm(cr(f, pose.up ?? [0, 1, 0])), u = cr(r, f), dots = []
+    const pc = e.camera, V = pc.position.constructor; pc.updateMatrixWorld()
+    for (let i = 0; i < pos.length / 3; i++) { const q = new V(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).project(pc); dots.push([(q.x * 0.5 + 0.5) * sz.w, (-q.y * 0.5 + 0.5) * sz.h]) }
+    const out = [], cat = S.cat
+    for (let i = 0; i < cat.count; i++) { if (cat.mag[i] > 4) continue; const d = S.toScene(cat.dirJ2000[i * 3], cat.dirJ2000[i * 3 + 1], cat.dirJ2000[i * 3 + 2]), zc = dot(d, f); if (zc <= 0.01) continue; const x = (dot(d, r) / zc / (Math.tan(fov / 2) * sz.w / sz.h) * 0.5 + 0.5) * sz.w, y = (-dot(d, u) / zc / Math.tan(fov / 2) * 0.5 + 0.5) * sz.h; if (x < 40 || x > sz.w - 40 || y < 60 || y > sz.h - 60) continue; if (Math.hypot(x - sz.w / 2, y - sz.h / 2) < 270) continue; if (dots.some((q) => Math.hypot(q[0] - x, q[1] - y) < 30)) continue; out.push({ i, mag: cat.mag[i], x, y, px: cv.left + x, py: cv.top + y }) }
+    return out.sort((a, b) => a.mag - b.mag).slice(0, 3)
+  })
+  if (!stars.length) check('S4 Earth view: a star outside the Earth and clear of the satellite dots to click', false)
+  else {
+    const st = stars[0]; await click(p, st.px, st.py)
+    const sel = await p.evaluate(() => window.__sky.tools.state().sel), card = await p.locator('.sp2-scard:not(.sp2-satcard)').isVisible()
+    check(`S4 Earth view: a real click on a star (magnitude ${st.mag.toFixed(2)}) in the Earth view, through the engine's box, selects it (selected ${sel}, expected ${st.i}) and its card opens (${card})`, sel === st.i && card)
+    await p.evaluate(() => window.__sky.tools.clear()); await p.waitForTimeout(200)
+    // control: with the star tools cleared and no click made, the same detector (the selected star is the one clicked) reads no selection and so FAILS
+    const none = await p.evaluate(() => window.__sky.tools.state().sel)
+    check(`CONTROL S4 Earth view: before the click (the selection cleared) the same detector reads selected ${none}, not ${st.i}, and FAILS`, none !== st.i)
+  }
+  await ctx.close()
+}
+
 // ---- ISS and Tiangong work the same way (a click, the card, the view) ----
 {
   const { ctx, p } = await open()

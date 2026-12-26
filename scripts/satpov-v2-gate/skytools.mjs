@@ -174,10 +174,10 @@ for (const [w, h] of [[1280, 720], [390, 844]]) {
   await p.screenshot({ path: `${SHOTS}/layout-card-${tag}.png` }); const bad2 = pairs(await rects())
   check(`S4 ${tag}: no control overlaps another: at rest ${bad0.length}, find box open ${bad1.length}, star card open ${bad2.length} ${[...bad0, ...bad1, ...bad2].join(' ')}`, !bad0.length && !bad1.length && !bad2.length)
   // control: the card moved onto the bar overlaps it and the detector fails
-  await p.evaluate(() => { const c = document.querySelector('.sp2-scard'); c.style.left = 'auto'; c.style.right = '8px'; c.style.top = '54px' }); const bad3 = pairs(await rects())
-  check(`CONTROL S4 ${tag}: the card moved to the bar's corner overlaps ${bad3.join(' ') || 'nothing'} and the detector FAILS`, bad3.length > 0)
+  await p.evaluate(() => { const c = document.querySelector('.sp2-scard'), b = document.querySelector('.sp2-skybar').getBoundingClientRect(), h = document.querySelector('.sp2-view').getBoundingClientRect(); c.style.left = `${b.left - h.left}px`; c.style.right = 'auto'; c.style.top = `${b.top - h.top - 20}px`; c.style.bottom = 'auto'; c.style.maxHeight = '80px' }); const bad3 = pairs(await rects())
+  check(`CONTROL S4 ${tag}: the card moved onto the star bar overlaps ${bad3.join(' ') || 'nothing'} and the detector FAILS`, bad3.length > 0)
   // real clicks at the controls' own pixel positions
-  await p.evaluate(() => { const c = document.querySelector('.sp2-scard'); c.style.left = ''; c.style.right = ''; c.style.top = '' })
+  await p.evaluate(() => { const c = document.querySelector('.sp2-scard'); c.style.left = ''; c.style.right = ''; c.style.top = ''; c.style.bottom = ''; c.style.maxHeight = '' })
   await p.locator('.sp2-scard-x').click(); await p.waitForTimeout(300)
   const bb = await p.locator('.sp2-skybtn', { hasText: 'Constellations' }).boundingBox()
   await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(800)

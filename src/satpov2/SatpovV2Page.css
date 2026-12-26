@@ -408,13 +408,19 @@
 /* C1 (S4): star tools in v2's own look: a small bar under the chip row (top right), the selected star's ring and card, the constellation names. */
 .sp2-skybar {
   position: absolute;
-  top: 54px;
-  right: 8px;
+  bottom: 56px;
+  left: calc(50% - 122px);
   z-index: 3;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap-reverse;
   align-items: flex-end;
   gap: 6px;
+  width: 244px;
+  pointer-events: none;
+}
+
+.sp2-skybar > * {
+  pointer-events: auto;
 }
 
 .sp2-skybtn {
@@ -442,6 +448,8 @@
 }
 
 .sp2-skyfind {
+  flex-basis: 100%;
+  box-sizing: border-box;
   width: 230px;
   padding: 8px;
   border: 1px solid #3a4560;
@@ -598,11 +606,17 @@
 }
 
 @media (width <= 600px) {
+  .sp2-skybar {
+    bottom: 76px;
+    left: 8px;
+  }
+
   .sp2-scard {
-    top: 132px;
+    top: auto;
     right: 8px;
+    bottom: 114px;
     width: auto;
-    max-height: calc(100% - 215px);
+    max-height: calc(100% - 200px);
   }
 
   .sp2-skybar:has(.sp2-skyfind:not([hidden])) ~ .sp2-scard {
