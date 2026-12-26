@@ -64,7 +64,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return
     if (document.activeElement instanceof HTMLInputElement && findBox.contains(document.activeElement)) return // Escape in the search closes the search first
-    const top = stack.pop()!; e.preventDefault(); top.close(); top.opener?.focus()
+    const v = stack.findIndex((q) => q.id === 'satview'), top = stack.splice(v >= 0 ? v : stack.length - 1, 1)[0]; e.preventDefault(); top.close(); top.opener?.focus() // View from here exits first, then the newest card
   }
   const onNote = (e: Event) => { const d = (e as CustomEvent<{ text?: string; sat?: string | null; look?: string | null }>).detail; if (d.text) announce(d.text); if (d.sat !== undefined) satName = d.sat; if (d.look !== undefined) viewLook = d.look; label() }
   host.addEventListener('sp2-cardopen', onOpen); host.addEventListener('sp2-cardclose', onClose); host.addEventListener('sp2-note', onNote); window.addEventListener('keydown', onKey)

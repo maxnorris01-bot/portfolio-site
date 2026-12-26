@@ -81,6 +81,9 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     credit.textContent = 'Stars: ESA Hipparcos and Gaia DR3 (CC BY-NC 3.0 IGO).'; host.append(credit)
     const cv = host.querySelector<HTMLElement>('.sp2-canvas')! // the Earth hand-off hides it while the globe engine shows: the sky pauses with it (no double sky)
     const tools = createSkyTools({ host, redraw, cat, pos, R, cap, scene, bcam, view, pose, aim })
+    // C2 (U6): while View from here is on, the engine's camera turns the sky too (its forward and up in the engine's axes: x, z, -y of the equatorial frame)
+    let vc: { f: [number, number, number]; u: [number, number, number]; fov: number } | null = null
+    host.addEventListener('sp2-viewcam', (e) => { vc = (e as CustomEvent<typeof vc>).detail; redraw() })
     const bd = {
       tap: tools.tap,
       tools,
@@ -89,7 +92,10 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         const off = cv.style.visibility === 'hidden'
         credit.hidden = off
         if (off) { tools.frame(true); return }
-        bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion); bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
+        bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion)
+        // (the up vector is squared against the forward one, as the engine's lookAt does)
+        if (vc) { const sc = (v: [number, number, number]) => new THREE.Vector3(...toScene(v[0], -v[2], v[1])), f = sc(vc.f).normalize(), r = new THREE.Vector3().crossVectors(f, sc(vc.u)).normalize(), u = new THREE.Vector3().crossVectors(r, f); bcam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, u, f.clone().negate())); bcam.fov = vc.fov }
+        bcam.updateProjectionMatrix(); bcam.updateMatrixWorld()
         const dimV = 1 - (1 - g) * (1 - b.dim) // the focused dim (v2's own; the original dims only for the Earth in view)
         if (MINE) {
           // Tuning-only levels (the dev panel adds them; settings.ts does not carry them): master brightness, glow gamma and saturation, phone dim.
@@ -107,7 +113,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
       },
       dispose() { tools.dispose(); sg.dispose(); sm.dispose(); sphere.geometry.dispose(); gm.dispose(); tex.dispose(); credit.remove() },
     }
-    if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere, settings, tools, tap: tools.tap }
+    if (import.meta.env.DEV) (window as unknown as { __sky: unknown }).__sky = { toScene, cat, pos, glow: gdat, GW, GH, bd, points, sphere, settings, tools, bcam, tap: tools.tap }
     if (!host.isConnected) { bd.dispose(); return }
     // Leaving the page removes the host: free the sky's GPU memory then (the page's own teardown does not know about it).
     const obs = new MutationObserver(() => { if (!host.isConnected) { obs.disconnect(); bd.dispose() } })

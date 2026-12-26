@@ -958,3 +958,82 @@
   color: #fff;
   font-size: 13px;
 }
+
+/* U6: the zoom control (bottom right, above the credits) and the hint line of View from here */
+.sp2-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 56px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 14px;
+  background: #0b0f1a;
+  color: #e8eefc;
+  font-size: 13px;
+}
+
+.sp2-zoom[hidden],
+.sp2-viewhint[hidden] {
+  display: none;
+}
+
+.sp2-zbtn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #3a4560;
+  border-radius: 50%;
+  background: transparent;
+  color: #e8eefc;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sp2-zbtn:hover:not(:disabled) {
+  border-color: #cfd9ee;
+  background: rgb(143 163 196 / 16%);
+}
+
+.sp2-zbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sp2-zread {
+  min-width: 72px;
+  text-align: center;
+}
+
+.sp2-viewhint {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  z-index: 2;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #0b0f1a;
+  color: #a9b4c6;
+  font-size: 12px;
+  white-space: nowrap;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.sp2-view:has(.sp2-skyfind:not([hidden])) .sp2-viewhint {
+  display: none;
+}
+
+/* cards stop above the caption, the credits and the zoom control */
+.sp2-satcard {
+  max-height: calc(100% - 200px);
+}
+
+.sp2-scard:not(.sp2-satcard) {
+  max-height: calc(100% - 170px);
+}
