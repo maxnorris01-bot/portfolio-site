@@ -609,3 +609,30 @@
     display: none;
   }
 }
+
+/* C1 (S2, S3): the Earth view's satellite card (the star card's look), its two buttons rows and the overlay canvas for the orbit and the line to the centre. */
+.sp2-satcv {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.sp2-satacts,
+.sp2-satpresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sp2-satacts[hidden],
+.sp2-satpresets[hidden],
+.sp2-satacts > [hidden] {
+  display: none;
+}
+
+.sp2-satpresets .sp2-skybtn[aria-pressed='true'] {
+  border-color: #8fb4e8;
+  background: rgb(40 60 100 / 70%);
+  color: #fff;
+}

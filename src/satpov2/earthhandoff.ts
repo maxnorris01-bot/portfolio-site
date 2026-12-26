@@ -106,7 +106,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     /** Mount the engine (once) and load the catalog; resolves when mounted (not necessarily ready). */
     ensure(load: () => Promise<{ objects: CatalogObject[] }>) {
       if (mounting) return mounting
-      mounting = import('../globe/engine').then(({ GlobeEngine: Engine }) => {
+      mounting = import('./earthengine').then(({ GlobeEngine: Engine }) => { // C1 (S2): the old engine with v2's satellite tools attached
         if (disposed) return
         engine = new Engine(box, '/textures/earth-day-2k.jpg', { onTick, onPick: (i) => hooks.onPickName(i === null ? null : objects[i]?.name ?? null) }, '/textures/earth-night-2k.jpg',
           EARTH_LOOK ? { transparent: true, softDots: true, opacity: 0, hideBelowKm: satKm(), level: dotLevel, noDim: true } : undefined)

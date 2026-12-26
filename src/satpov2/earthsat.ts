@@ -1,0 +1,131 @@
+// C1 (S2, S3): the Earth view's satellites, in v2's own look. A click on a satellite dot (the engine's own pick, which already tells a click from a drag) selects it: a card (name, NORAD id, altitude, speed, period, inclination, type,
+// and the sub-satellite point), the satellite's orbit for one period and a straight line from it to the Earth's centre with a marker where that line meets the surface, drawn on a canvas over the engine. "View from here" puts the
+// camera at the satellite looking Down, Forward or Out (with Back), the clock running; it uses the engine's own Earth texture and sends no request (no pov mode, so none of the old tool's streamed imagery). A lazy chunk, loaded
+// by the craft layer once the Earth engine exists. A click that is not on a satellite is offered to the sky's star picking.
+import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec } from 'satellite.js'
+import type { CatalogObject } from '../globe/types'
+import type { GlobeEngine } from '../globe/engine'
+
+const R = 6378.135 // the WGS72 Earth radius (km), as SGP4 uses
+const FOV = 40 // the Earth engine's vertical field of view in v2 (earthhandoff's E3 gate measures it against v2's own 40)
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e }
+type V3 = [number, number, number]
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V3) => Math.hypot(a[0], a[1], a[2])
+const nrm = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }, cr = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+/** an inertial position or velocity (TEME, km) in the engine's scene axes (Earth radii: x, z, -y) */
+const scene = (p: { x: number; y: number; z: number }, k = 1 / R): V3 => [p.x * k, p.z * k, -p.y * k]
+const PRESETS = [['down', 'Down'], ['forward', 'Forward'], ['outward', 'Out']] as const
+type Preset = (typeof PRESETS)[number][0]
+
+/** Attach the satellite tools to an Earth engine in `box` (v2's engine box, a child of the page host); `objects()` is the catalogue the engine was given. Returns what the engine's pick callback should call. */
+export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => CatalogObject[]) {
+  const host = box.parentElement!
+  const card = el('div', 'sp2-scard sp2-satcard'), head = el('div', 'sp2-scard-head'), title = el('h3', 'sp2-scard-title'), x = el('button', 'sp2-scard-x', 'Deselect'), rows = el('dl', 'sp2-scard-rows'), acts = el('div', 'sp2-satacts')
+  const viewBtn = el('button', 'sp2-skybtn sp2-satview', 'View from here'), presets = el('div', 'sp2-satpresets'), back = el('button', 'sp2-skybtn sp2-satback', 'Back')
+  x.type = viewBtn.type = back.type = 'button'; card.hidden = true; presets.hidden = back.hidden = true; card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Selected satellite')
+  const pbtn = PRESETS.map(([k, label]) => { const b = el('button', 'sp2-skybtn', label); b.type = 'button'; b.dataset.preset = k; b.addEventListener('click', () => { preset = k; sync() }); presets.append(b); return b })
+  head.append(title, x); acts.append(viewBtn, back); card.append(head, rows, acts, presets); host.append(card)
+  const cv = el('canvas', 'sp2-satcv'); cv.setAttribute('aria-hidden', 'true'); host.append(cv)
+  const g = cv.getContext('2d')!
+
+  let sel = -1, rec: ReturnType<typeof twoline2satrec> | null = null, obj: CatalogObject | null = null, mode: 'globe' | 'view' = 'globe', preset: Preset = 'down', saved: { pose: ReturnType<GlobeEngine['getCameraPose']>; clock: ReturnType<GlobeEngine['getClock']> } | null = null
+  let raf = 0, last = 0, dev: { sat: [number, number] | null; centre: [number, number] | null; marker: [number, number] | null; orbit: ([number, number] | null)[]; orbitR: [number, number]; width: number; height: number } | null = null, centreOffset: V3 = [0, 0, 0] // (the offset is a DEV control: a line to the wrong centre)
+  const E = () => engine
+  const shown = () => box.style.visibility !== 'hidden'
+  const sync = () => { viewBtn.hidden = mode === 'view'; back.hidden = presets.hidden = mode !== 'view'; for (const b of pbtn) b.setAttribute('aria-pressed', String(b.dataset.preset === preset)) }
+  const state = (t: number) => { const d = new Date(t), pv = rec ? propagate(rec, d) : null; if (!pv || typeof pv.position === 'boolean' || typeof pv.velocity === 'boolean') return null; const geo = eciToGeodetic(pv.position, gstime(d)); return { P: scene(pv.position), V: scene(pv.velocity, 1 / R), pos: pv.position, vel: pv.velocity, lat: degreesLat(geo.latitude), lon: degreesLong(geo.longitude), alt: geo.height } }
+  const fmtLL = (lat: number, lon: number) => `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`
+
+  const fill = () => {
+    if (!obj || !rec) return
+    const s = state(E().simTimeMs()); if (!s) return
+    title.textContent = obj.name
+    const periodMin = (2 * Math.PI) / rec.no, incl = (rec.inclo * 180) / Math.PI, speed = Math.hypot(s.vel.x, s.vel.y, s.vel.z)
+    const type = `${obj.object_type ?? 'unknown'}${obj.active_payload ? ', active payload' : ''}`
+    const list: [string, string][] = [['NORAD ID', String(obj.norad_id)], ['Altitude', `${s.alt.toFixed(0)} km`], ['Speed', `${speed.toFixed(2)} km/s`], ['Period', `${periodMin.toFixed(1)} min`], ['Inclination', `${incl.toFixed(2)}°`], ['Type', type], ['Under the satellite', fmtLL(s.lat, s.lon)]]
+    if (obj.satcat_owner?.name) list.splice(6, 0, ['Owner', obj.satcat_owner.name])
+    rows.replaceChildren(...list.flatMap(([l, v]) => [el('dt', 'sp2-scard-l', l), el('dd', 'sp2-scard-v', v)]))
+  }
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; g.clearRect(0, 0, cv.width, cv.height); dev = null }
+  const deselect = () => { if (mode === 'view') exitView(); sel = -1; obj = null; rec = null; card.hidden = true; stop(); if (import.meta.env.DEV) (window as unknown as { __earthsat: unknown }).__earthsat = state_() }
+  const select = (i: number) => {
+    const o = objects()[i]; if (!o) return
+    sel = i; obj = o; rec = twoline2satrec(o.tle_line1, o.tle_line2); if (rec.error) { deselect(); return }
+    host.dispatchEvent(new CustomEvent('sp2-satselect')) // a star card and a satellite card are not shown together (the sky's tools clear theirs)
+    card.hidden = false; mode = 'globe'; sync(); fill(); loop()
+  }
+  const enterView = () => {
+    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'
+    e.setClock({ kind: 'scrub', speed: 1, anchorSimMs: e.simTimeMs(), anchorRealMs: Date.now() }, true) // the clock runs from here
+    sync(); loop()
+  }
+  const exitView = () => { const e = E(); mode = 'globe'; if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync() }
+  x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && sel >= 0 && !card.hidden) { if (mode === 'view') { exitView(); loop() } else deselect() } }
+  window.addEventListener('keydown', onKey)
+
+  /** a point in scene axes to css px in the engine's view (null behind the camera) */
+  const project = (p: V3, c: { f: V3; r: V3; u: V3; pos: V3 }, w: number, h: number): [number, number] | null => {
+    const v = sub(p, c.pos), zc = dot(v, c.f); if (zc <= 1e-6) return null
+    const t = Math.tan((FOV * Math.PI) / 360)
+    return [(dot(v, c.r) / zc / (t * (w / h)) * 0.5 + 0.5) * w, (-dot(v, c.u) / zc / t * 0.5 + 0.5) * h]
+  }
+  const hiddenByEarth = (c: V3, p: V3) => { const d = sub(p, c), L = len(d), u: V3 = [d[0] / L, d[1] / L, d[2] / L], b = dot(c, u), disc = b * b - (dot(c, c) - 1); if (disc <= 0) return false; const t = -b - Math.sqrt(disc); return t > 0 && t < L - 1e-4 }
+  const frame = () => {
+    raf = 0
+    if (sel < 0 || !rec) return
+    if (!shown()) { cv.style.visibility = 'hidden'; card.hidden = true; raf = requestAnimationFrame(frame); return } // the engine is not on screen: keep the selection, show nothing
+    card.hidden = false; cv.style.visibility = ''
+    const e = E(), t = e.simTimeMs(), s = state(t); if (!s) { raf = requestAnimationFrame(frame); return }
+    if (mode === 'view') {
+      const Ph = nrm(s.P), Vh = nrm(s.V), pos = s.P
+      const dir = preset === 'down' ? ([-Ph[0], -Ph[1], -Ph[2]] as V3) : preset === 'outward' ? Ph : nrm([Vh[0] * Math.cos(0.35) - Ph[0] * Math.sin(0.35), Vh[1] * Math.cos(0.35) - Ph[1] * Math.sin(0.35), Vh[2] * Math.cos(0.35) - Ph[2] * Math.sin(0.35)])
+      const up = preset === 'forward' ? Ph : Vh
+      e.setCameraPose(pos, up, [pos[0] + dir[0], pos[1] + dir[1], pos[2] + dir[2]])
+    }
+    const br = box.getBoundingClientRect(), hr = host.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1)
+    const w = br.width, h = br.height
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr) }
+    cv.style.left = `${br.left - hr.left}px`; cv.style.top = `${br.top - hr.top}px`; cv.style.width = `${w}px`; cv.style.height = `${h}px`
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h)
+    if (mode === 'globe') {
+      const pose = e.getCameraPose(), f = nrm(sub(pose.target, pose.position)), r = nrm(cr(f, pose.up)), u = cr(r, f), c = { f, r, u, pos: pose.position as V3 }
+      const out: ([number, number] | null)[] = []
+      // the orbit: one period (361 points from half a period before to half after, so the loop closes), hidden where the Earth is in the way
+      const period = ((2 * Math.PI) / rec.no) * 60000, pts: ([number, number] | null)[] = [], vis: boolean[] = []
+      let rMin = Infinity, rMax = 0
+      const P3: (V3 | null)[] = []
+      for (let k = 0; k <= 360; k++) { const q = propagate(rec, new Date(t - period / 2 + (k * period) / 360)); P3.push(q && typeof q.position !== 'boolean' ? scene(q.position) : null) }
+      // the first and last samples are one period apart, so a perturbed orbit (J2 turns the plane) does not meet itself: the gap is shared out between the two ends, nothing at the satellite (the middle sample)
+      const a0 = P3[0], a1 = P3[360]
+      if (a0 && a1) { const gap = sub(a1, a0); for (let k = 0; k <= 360; k++) { const q = P3[k]; if (!q) continue; const wgt = Math.abs(k - 180) / 180 * (k < 180 ? 0.5 : -0.5); P3[k] = [q[0] + gap[0] * wgt, q[1] + gap[1] * wgt, q[2] + gap[2] * wgt] } }
+      for (let k = 0; k <= 360; k++) { const p = P3[k]; if (!p) { pts.push(null); vis.push(false); continue } const rr = len(p); rMin = Math.min(rMin, rr); rMax = Math.max(rMax, rr); pts.push(project(p, c, w, h)); vis.push(!hiddenByEarth(c.pos, p)) }
+      g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = 'rgba(228,247,255,0.9)'
+      g.beginPath(); let pen = false
+      for (let k = 0; k <= 360; k++) { const p = pts[k]; if (p && vis[k]) { if (pen) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); pen = true } else pen = false }
+      g.stroke(); out.push(...pts)
+      // the line to the centre: solid from the satellite to the surface, thinner and dashed through the planet to the centre; the marker where it meets the surface
+      const sp = project(s.P, c, w, h), cp = project(centreOffset, c, w, h), Ph = nrm(s.P), mp = project(Ph, c, w, h), markerVisible = !hiddenByEarth(c.pos, Ph)
+      if (sp && cp) {
+        g.strokeStyle = 'rgba(255,210,74,0.95)'; g.lineWidth = 2
+        if (mp) { g.beginPath(); g.moveTo(sp[0], sp[1]); g.lineTo(mp[0], mp[1]); g.stroke(); g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,210,74,0.6)'; g.beginPath(); g.moveTo(mp[0], mp[1]); g.lineTo(cp[0], cp[1]); g.stroke(); g.setLineDash([]) }
+        g.beginPath(); g.arc(cp[0], cp[1], 2.5, 0, 6.2832); g.fillStyle = 'rgba(255,210,74,0.9)'; g.fill()
+        if (mp && markerVisible) { g.lineWidth = 2; g.strokeStyle = '#ffd24a'; g.beginPath(); g.arc(mp[0], mp[1], 5, 0, 6.2832); g.stroke() }
+        g.lineWidth = 2; g.strokeStyle = '#e4f7ff'; g.beginPath(); g.arc(sp[0], sp[1], 7, 0, 6.2832); g.stroke()
+      }
+      if (import.meta.env.DEV) dev = { sat: sp, centre: cp, marker: mp && markerVisible ? mp : null, orbit: out, orbitR: [rMin, rMax], width: w, height: h }
+    } else if (import.meta.env.DEV) dev = null
+    if (t - last > 400 || performance.now() - last > 400) { last = performance.now(); fill() }
+    raf = requestAnimationFrame(frame)
+  }
+  const loop = () => { if (!raf) raf = requestAnimationFrame(frame) }
+  const state_ = () => ({ sel, mode, preset, cardHidden: card.hidden, dev })
+  const onDown = () => { delete box.dataset.pick }
+  box.addEventListener('pointerdown', onDown)
+  if (import.meta.env.DEV) (window as unknown as { __earthsatApi: unknown }).__earthsatApi = { state: state_, select, deselect, enterView, exitView, setPreset: (p: Preset) => { preset = p; sync() }, setCentreOffset: (o: V3) => { centreOffset = o } }
+  return {
+    /** the engine's pick (a click on a satellite dot, or on nothing: null) */
+    pick(i: number | null) { if (i === null) { if (sel >= 0 && mode === 'globe') deselect() } else { box.dataset.pick = '1'; select(i) } },
+    dispose() { stop(); card.remove(); cv.remove(); window.removeEventListener('keydown', onKey); box.removeEventListener('pointerdown', onDown) },
+  }
+}

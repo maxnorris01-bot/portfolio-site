@@ -37,7 +37,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const load = () => (loading ??= Promise.all([oldMods(), fetch(`${D}hipparcos-details.bin`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))), fetch(`${D}iau-names.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))])
     .then(([o, b, n]) => { old = o; const [sd] = o; details = sd.readStarDetails(b, cap); hipIdx = sd.hipIndex(details); names = sd.nameTable(n) }).catch(() => { failed = true }))
 
-  for (const old of host.querySelectorAll('.sp2-skybar, .sp2-sring, .sp2-scard, .sp2-conlabel')) old.remove() // dev's double mount puts a second sky on the same host: the later one wins
+  for (const old of host.querySelectorAll('.sp2-skybar, .sp2-sring, .sp2-scard:not(.sp2-satcard), .sp2-conlabel')) old.remove() // dev's double mount puts a second sky on the same host: the later one wins
   // ---- the controls (one small bar at the top right under the chip row) ----
   const bar = el('div', 'sp2-skybar'), conBtn = el('button', 'sp2-skybtn', 'Constellations'), findBtn = el('button', 'sp2-skybtn', 'Find a star')
   conBtn.type = findBtn.type = 'button'; conBtn.setAttribute('aria-pressed', 'false'); findBtn.setAttribute('aria-expanded', 'false')
@@ -130,10 +130,20 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (r.index >= 0) { select(r.index); return true }
     clear(); return false
   }
+  // The Earth view: the engine's box takes the clicks, so a click there that is not on a satellite (earthsat.ts marks one with box.dataset.pick) and is not a drag is offered to the stars; a satellite's selection drops the star's.
+  let d0: [number, number] | null = null
+  const onDown = (e: PointerEvent) => { d0 = [e.clientX, e.clientY] }
+  const onUp = (e: PointerEvent) => {
+    const box = (e.target as Element | null)?.closest?.('.sp2-engine') as HTMLElement | null
+    if (!box || !d0 || box.dataset.pick || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 8) return
+    const r = c.renderer.domElement.getBoundingClientRect(); tap(e.clientX - r.left, e.clientY - r.top, e.pointerType)
+  }
+  const onSat = () => clear()
+  host.addEventListener('pointerdown', onDown); host.addEventListener('pointerup', onUp); host.addEventListener('sp2-satselect', onSat)
   return {
     tap, frame, clear, select, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures,
     get selected() { return sel },
-    dispose() { bar.remove(); ring.remove(); card.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-satselect', onSat); bar.remove(); ring.remove(); card.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
     state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden }),
   }
