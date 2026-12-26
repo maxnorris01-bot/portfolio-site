@@ -158,10 +158,36 @@ export function createSkyTools(c: SkyToolsCtx) {
   conBtn.addEventListener('click', () => { viaCard = false; if (sel < 0) conBefore = null; setCon(!conOn) })
 
   // ---- find a star: turn the view to it, keeping the focus, the chip and the buttons (U9) ----
+  // C2c 3: the turn is a pan with the duration and the easing of the pan phase of "Navigate here" (camera.ts: PAN = 39.5 degrees/s peak, 1.0 to 4.5 s, none under 3 degrees, ramps 0.2 of the time at each end (0.1 when it would pass 4.5 s), panEase;
+  // copied here because camera.ts is in the page chunk). Any drag, wheel, tap or key on the page cancels it.
+  const panEase = (x: number, r: number) => { const g = (y: number) => { const a = Math.min(1, y / r); return r * (a * a * a - (a * a * a * a) / 2) }; const v = x < r ? g(x) : x > 1 - r ? 1 - r - g(1 - x) : x - r / 2; return Math.min(1, Math.max(0, v / (1 - r))) }
+  let panRaf = 0, vcf: V3 | null = null
+  const cancelPan = () => { cancelAnimationFrame(panRaf); panRaf = 0 }
+  const onVc = (e: Event) => { const d = (e as CustomEvent<{ f: V3 } | null>).detail; vcf = d ? [d.f[0], -d.f[2], d.f[1]] : null } // (the look's forward vector in the engine's axes -> equatorial)
+  host.addEventListener('sp2-viewcam', onVc)
+  for (const t of ['pointerdown', 'wheel', 'keydown'] as const) host.addEventListener(t, cancelPan, { capture: true, passive: true })
+  const slerp = (a: THREE.Vector3, b: THREE.Vector3, t: number) => { const w = Math.acos(Math.min(1, Math.max(-1, a.dot(b)))); if (w < 1e-6) return b.clone(); const k = Math.sin(w); return a.clone().multiplyScalar(Math.sin((1 - t) * w) / k).add(b.clone().multiplyScalar(Math.sin(t * w) / k)).normalize() }
   const aimAt = (i: number) => {
-    const d = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).normalize()
-    // the focus, the chip and the buttons stay as they are: only the angles change. While the Earth engine shows, View from here turns its own look (earthsat.ts hears sp2-aim); the Earth view proper keeps its orbit camera on the Earth.
-    if (!c.aim?.(Math.atan2(-d.z, -d.x), Math.asin(Math.max(-1, Math.min(1, -d.y))))) host.dispatchEvent(new CustomEvent('sp2-aim', { detail: [cat.dirJ2000[i * 3], cat.dirJ2000[i * 3 + 1], cat.dirJ2000[i * 3 + 2]] }))
+    cancelPan()
+    const eShown = host.classList.contains('sp2-eshown'), ps = c.pose?.()
+    let A: THREE.Vector3, B: THREE.Vector3, apply: (v: THREE.Vector3) => void
+    if (eShown) { // View from here turns its own look (earthsat.ts hears sp2-aim); the Earth view proper keeps its orbit camera on the Earth
+      if (!vcf) return
+      A = new THREE.Vector3(...vcf).normalize(); B = new THREE.Vector3(cat.dirJ2000[i * 3], cat.dirJ2000[i * 3 + 1], cat.dirJ2000[i * 3 + 2]).normalize()
+      apply = (v) => host.dispatchEvent(new CustomEvent('sp2-aim', { detail: [v.x, v.y, v.z] }))
+    } else { // the focus, the chip and the buttons stay as they are: only the angles change
+      if (!ps) return
+      A = new THREE.Vector3(ps.target[0] - ps.pos[0], ps.target[1] - ps.pos[1], ps.target[2] - ps.pos[2]).normalize(); B = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).normalize()
+      apply = (v) => void c.aim?.(Math.atan2(-v.z, -v.x), Math.asin(Math.max(-1, Math.min(1, -v.y))))
+    }
+    const th = (Math.acos(Math.min(1, Math.max(-1, A.dot(B)))) * 180) / Math.PI
+    if (th < 3) { apply(B); return }
+    let r = 0.2, ms = (th / (39.5 * (1 - r))) * 1000; if (ms > 4500) { r = 0.1; ms = (th / (39.5 * (1 - r))) * 1000 }
+    ms = Math.round(Math.min(4500, Math.max(1000, ms)))
+    const t0 = performance.now()
+    if (import.meta.env.DEV) (window as unknown as { __pan: unknown }).__pan = { ms, th, r, t0 }
+    const step = () => { const x = Math.min(1, (performance.now() - t0) / ms); apply(slerp(A, B, panEase(x, r))); panRaf = x < 1 ? requestAnimationFrame(step) : 0 }
+    panRaf = requestAnimationFrame(step)
   }
   const goTo = (m: StarMatch, kb = false) => { const i = hipIdx?.get(m.hip) ?? -1; if (i < 0 || i >= cap) return; findBox.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); aimAt(i); select(i, findBtn, kb) }
   const showMatches = () => {
@@ -252,7 +278,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   return {
     tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
-    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
+    dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); bar.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */
     state: () => ({ sel, details: !!details, names: !!names, figures: figures?.length ?? 0, conOn, ringHidden: ring.hidden, cardHidden: card.hidden, hiVisible: hi.visible, hiFigure: hiFig, selFigure: sel >= 0 ? (figOf(sel)?.index ?? null) : null }),
   }
