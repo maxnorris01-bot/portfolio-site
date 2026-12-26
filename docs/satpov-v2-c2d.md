@@ -75,3 +75,4 @@ Updated, not run: `skytools.mjs` (Find a star is `.sp2-findstar`; the "star at t
 - Item 4: the star is not at a corner in most of the table: the figure fit and the camera's 84 degree pitch limit move it (see the table); the near-Sun case leaves 17 percent of Draco off screen. Not measured: the line over a very bright body, the placement at 390 wide, and the mid-pan shots are only informative for turns over 1 s.
 - Item 2: the 0 percent hint and "No figure drawn" were not exercised.
 - Looks are for Max to judge.
+- The CSS move into craft.css (after the checks above) was verified only by the build (page chunk 62,500) and not re-screenshotted; the rules are byte-identical and load after the page's own CSS as before.
