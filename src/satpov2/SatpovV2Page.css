@@ -1037,3 +1037,28 @@
 .sp2-scard:not(.sp2-satcard) {
   max-height: calc(100% - 170px);
 }
+
+/* U7, U8: the imagery note, bottom left above the caption */
+.sp2-imgnote {
+  position: absolute;
+  left: 12px;
+  bottom: 64px;
+  z-index: 2;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #0b0f1a;
+  color: #cfd9ee;
+  font-size: 12px;
+}
+
+.sp2-imgnote[hidden],
+.sp2-clouds[hidden] {
+  display: none;
+}
+
+.sp2-skycredit {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0b0f1a;
+}

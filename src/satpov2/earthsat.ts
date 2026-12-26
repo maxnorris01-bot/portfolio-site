@@ -37,6 +37,22 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const zoomBox = el('div', 'sp2-zoom'), zOut = el('button', 'sp2-zbtn', '\u2212'), zIn = el('button', 'sp2-zbtn', '+'), zRead = el('span', 'sp2-zread'), hintEl = el('p', 'sp2-viewhint', 'Drag to look around \u00b7 Scroll to zoom \u00b7 Double-click to reset')
   zOut.type = zIn.type = 'button'; zOut.setAttribute('aria-label', 'Zoom out'); zIn.setAttribute('aria-label', 'Zoom in'); zRead.setAttribute('aria-live', 'off'); zoomBox.append(zOut, zRead, zIn); zoomBox.hidden = hintEl.hidden = true; host.append(zoomBox, hintEl)
   let yaw = 0, pitch = 0, fov = FOV_DEF
+  // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
+  const cloudBtn = el('button', 'btn btn-secondary sp2-clouds'), imgNote = el('p', 'sp2-imgnote'); cloudBtn.type = 'button'; imgNote.setAttribute('role', 'status'); imgNote.setAttribute('aria-live', 'polite'); imgNote.hidden = true; host.append(imgNote); host.querySelector('.sp2-bar')?.append(cloudBtn)
+  const cloudsOn = { view: true, globe: false }
+  let imgFailed = false, imgSeq = 0
+  const clouds = () => (mode === 'view' ? cloudsOn.view : cloudsOn.globe)
+  const applyClouds = () => {
+    const on = clouds(); cloudBtn.textContent = `Today's clouds: ${on ? 'on' : 'off'}`; cloudBtn.setAttribute('aria-pressed', String(on))
+    const my = ++imgSeq
+    if (on && imgFailed) return
+    if (!on && !imgFailed && !cloudsOn.view && !cloudsOn.globe) imgNote.hidden = true
+    if (on) { imgNote.hidden = false; imgNote.textContent = "Loading today's imagery" }
+    else imgNote.hidden = true
+    void import('./earthimg').then((m) => m.setToday(engine, new Date(), on)).then(async () => { if (my === imgSeq && on) imgNote.textContent = `Imagery: NASA GIBS, VIIRS NOAA-20, ${(await import('./earthimg')).stats().day}` }).catch(() => { if (!on) return; imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; if (my === imgSeq) void import('./earthimg').then((m) => m.setToday(engine, new Date(), false)).catch(() => {}) })
+  }
+  cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds() })
+  cloudBtn.hidden = true; cloudBtn.textContent = "Today's clouds: off"; cloudBtn.setAttribute('aria-pressed', 'false')
   const eng = () => engine as unknown as { camera: { fov: number; updateProjectionMatrix(): void } }
   const setFov = (f: number) => { fov = Math.max(FOV_MIN, Math.min(FOV_MAX, f)); zRead.textContent = `Zoom ${Math.round(fov)}\u00b0`; zOut.disabled = fov >= FOV_MAX; zIn.disabled = fov <= FOV_MIN }
   zOut.addEventListener('click', () => setFov(fov + 10)); zIn.addEventListener('click', () => setFov(fov - 10)); setFov(FOV_DEF)
@@ -45,6 +61,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   let sel = -1, rec: ReturnType<typeof twoline2satrec> | null = null, obj: CatalogObject | null = null, mode: 'globe' | 'view' = 'globe', preset: Preset = 'down', saved: { pose: ReturnType<GlobeEngine['getCameraPose']>; clock: ReturnType<GlobeEngine['getClock']> } | null = null
   let raf = 0, last = 0, dev: { sat: [number, number] | null; centre: [number, number] | null; marker: [number, number] | null; orbit: ([number, number] | null)[]; orbitR: [number, number]; width: number; height: number } | null = null, centreOffset: V3 = [0, 0, 0] // (the offset is a DEV control: a line to the wrong centre)
   const E = () => engine
+  const cloudTimer = setInterval(() => { cloudBtn.hidden = !shown() }, 300)
   const inView = (e: Event) => mode === 'view' && (e.target as Element | null)?.tagName === 'CANVAS'
   const shown = () => box.style.visibility !== 'hidden'
   const lookName = () => (preset === 'down' ? 'down' : preset === 'forward' ? 'ahead' : 'out')
@@ -74,12 +91,12 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'sat', close: deselect, opener: null } })); note({ text: `Selected ${o.name}`, sat: o.name, look: null })
   }
   const enterView = () => {
-    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'; yaw = pitch = 0; setFov(FOV_DEF)
+    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'; yaw = pitch = 0; setFov(FOV_DEF); applyClouds()
     e.setClock({ kind: 'scrub', speed: 1, anchorSimMs: e.simTimeMs(), anchorRealMs: Date.now() }, true) // the clock runs from here
     sync(); loop()
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
   }
-  const exitView = () => { const e = E(); mode = 'globe'; if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
+  const exitView = () => { const e = E(); mode = 'globe'; if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
   x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
   // Escape: the sky's tools keep the stack of open cards (each announces itself above) and close the newest first
 
@@ -160,6 +177,6 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   return {
     /** the engine's pick (a click on a satellite dot, or on nothing: null) */
     pick(i: number | null) { if (mode === 'view') return; if (i === null) { if (sel >= 0 && mode === 'globe') deselect() } else { box.dataset.pick = '1'; select(i) } },
-    dispose() { stop(); card.remove(); cv.remove(); zoomBox.remove(); hintEl.remove(); box.removeEventListener('pointerdown', onDown, true); box.removeEventListener('pointermove', onMove, true); box.removeEventListener('pointerup', onUp, true); box.removeEventListener('pointercancel', onUp, true); box.removeEventListener('wheel', onWheel, true); box.removeEventListener('dblclick', onDbl, true) },
+    dispose() { stop(); clearInterval(cloudTimer); cloudBtn.remove(); imgNote.remove(); card.remove(); cv.remove(); zoomBox.remove(); hintEl.remove(); box.removeEventListener('pointerdown', onDown, true); box.removeEventListener('pointermove', onMove, true); box.removeEventListener('pointerup', onUp, true); box.removeEventListener('pointercancel', onUp, true); box.removeEventListener('wheel', onWheel, true); box.removeEventListener('dblclick', onDbl, true) },
   }
 }
