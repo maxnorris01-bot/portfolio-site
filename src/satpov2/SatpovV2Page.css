@@ -382,7 +382,7 @@
 
 .sp2-cycle[data-state='hidden'],
 .sp2-vistoggle[data-state='faint'] {
-  border-style: dashed;
+  border-style: solid; /* U12: no dashed border */
 }
 
 @media (width <= 520px) {
@@ -717,7 +717,7 @@
 
 /* the chip row leaves the room the two header buttons take */
 .sp2-view.sp2-has-nav .sp2-nav-strip {
-  padding-right: 350px;
+  margin-right: 350px; /* the chips scroll inside the room the two header buttons leave */
 }
 
 /* cards: the same panel everywhere (opaque), the satellite's on the left under the strip, the star's on the right under the header */
@@ -933,7 +933,7 @@
 
 @media (width <= 900px) {
   .sp2-view.sp2-has-nav .sp2-nav-strip {
-    padding-right: 12px;
+    margin-right: 0;
   }
 
   .sp2-view .sp2-bar {

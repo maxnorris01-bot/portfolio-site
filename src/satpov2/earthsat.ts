@@ -104,7 +104,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
       const r2 = nrm(cr(d2, u2)); d2 = rot(d2, u2, -yaw); const r3 = rot(r2, u2, -yaw); d2 = rot(d2, r3, pitch); u2 = rot(u2, r3, pitch) // the look: turn about the up axis, then tip about the new right axis
       e.setCameraPose(pos, u2, [pos[0] + d2[0], pos[1] + d2[1], pos[2] + d2[2]])
       const cam = eng().camera; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
-      host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: { f: d2, u: u2, fov } })) // the star sky beneath turns with it
+      host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: { f: d2, u: u2, fov, p: pos } })) // the star sky beneath turns with it
     }
     const br = box.getBoundingClientRect(), hr = host.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1)
     const w = br.width, h = br.height

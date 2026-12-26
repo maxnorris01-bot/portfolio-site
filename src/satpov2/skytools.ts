@@ -188,6 +188,8 @@ export function createSkyTools(c: SkyToolsCtx) {
   // ---- per frame: the ring, the figure names ----
   const v3 = new THREE.Vector3()
   const toPx = (dir: THREE.Vector3, w: number, h: number) => { v3.copy(dir).applyQuaternion(c.bcam.quaternion.clone().invert()); if (v3.z >= 0) return null; v3.copy(dir).project(c.bcam); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h] as const }
+  let eDisc: { d: THREE.Vector3; a: number } | null = null // View from here: the Earth's disc as the satellite sees it (direction in scene axes, angular radius)
+  const setEarth = (d: THREE.Vector3 | null, a: number) => { eDisc = d && { d, a } }
   const frame = (off = false) => {
     if (off) { ring.hidden = true; for (const l of labels) l.e.hidden = true; return } // the Earth engine is showing: its own sky; no names or ring of ours over it
     const s = view.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
@@ -196,7 +198,7 @@ export function createSkyTools(c: SkyToolsCtx) {
     const selFig = sel >= 0 ? figOf(sel) : null
     for (const l of labels) {
       const mine = selFig?.index === l.fig.index, show = conOn || mine, p = show && con && (mine || con.labelAllowedAtFov(l.extent, c.bcam.fov)) ? toPx(l.centre, w, h) : null
-      l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h || behindDisc(p[0], p[1], w, h)
+      l.e.hidden = !p || p[0] < 0 || p[1] < 52 || p[0] > w || p[1] > h || behindDisc(p[0], p[1], w, h) || (!!eDisc && l.centre.angleTo(eDisc.d) < eDisc.a + 0.03)
       l.e.classList.toggle('is-sel', mine)
       if (p && !l.e.hidden) l.e.style.transform = `translate(${p[0].toFixed(0)}px, ${p[1].toFixed(0)}px)`
     }
@@ -221,7 +223,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   host.addEventListener('pointerdown', onDown); host.addEventListener('pointerup', onUp)
   label()
   return {
-    tap, frame, clear, select, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
+    tap, frame, clear, select, setEarth, goTo: (i: number) => { aimAt(i); select(i) }, load, loadFigures, announce, label,
     get selected() { return sel },
     dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); bar.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */

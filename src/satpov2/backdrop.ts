@@ -82,8 +82,8 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     const cv = host.querySelector<HTMLElement>('.sp2-canvas')! // the Earth hand-off hides it while the globe engine shows: the sky pauses with it (no double sky)
     const tools = createSkyTools({ host, redraw, cat, pos, R, cap, scene, bcam, view, pose, aim })
     // C2 (U6): while View from here is on, the engine's camera turns the sky too (its forward and up in the engine's axes: x, z, -y of the equatorial frame)
-    let vc: { f: [number, number, number]; u: [number, number, number]; fov: number } | null = null
-    host.addEventListener('sp2-viewcam', (e) => { vc = (e as CustomEvent<typeof vc>).detail; redraw() })
+    let vc: { f: [number, number, number]; u: [number, number, number]; fov: number; p: [number, number, number] } | null = null
+    host.addEventListener('sp2-viewcam', (e) => { vc = (e as CustomEvent<typeof vc>).detail; if (vc) { const q = vc.p, n = Math.hypot(...q) || 1; tools.setEarth(new THREE.Vector3(...toScene(-q[0] / n, q[2] / n, -q[1] / n)), Math.asin(Math.min(1, 1 / n))) } else tools.setEarth(null, 0); redraw() })
     const bd = {
       tap: tools.tap,
       tools,
