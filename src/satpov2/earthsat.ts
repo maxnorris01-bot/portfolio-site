@@ -5,7 +5,7 @@
 import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec } from 'satellite.js'
 import type { CatalogObject } from '../globe/types'
 import type { GlobeEngine } from '../globe/engine'
-import { setToday, stats as imgStats } from './earthimg' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
+import { createTiles, setToday, stats as imgStats } from './earthimg' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
 
 const R = 6378.135 // the WGS72 Earth radius (km), as SGP4 uses
 const FOV = 40 // the Earth engine's vertical field of view in v2 (earthhandoff's E3 gate measures it against v2's own 40)
@@ -46,17 +46,26 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const cloudBtn = el('button', 'btn btn-secondary sp2-clouds'), imgNote = el('p', 'sp2-imgnote'); cloudBtn.type = 'button'; imgNote.setAttribute('role', 'status'); imgNote.setAttribute('aria-live', 'polite'); imgNote.hidden = true; host.append(imgNote); host.querySelector('.sp2-bar')?.append(cloudBtn)
   const cloudsOn = { view: true, globe: false }
   let imgFailed = false, imgSeq = 0
+  const tilesApi = createTiles(engine)
   const clouds = () => (mode === 'view' ? cloudsOn.view : cloudsOn.globe)
+  // The Earth view keeps the coarse world mosaic (its own switch, off by default); View from here streams tiles (its own switch, on by default) over whatever map the Earth has.
   const applyClouds = () => {
     const on = clouds(); cloudBtn.textContent = `Today's clouds: ${on ? 'on' : 'off'}`; cloudBtn.setAttribute('aria-pressed', String(on))
     const my = ++imgSeq
-    if (on && imgFailed) return
-    if (!on && !imgFailed && !cloudsOn.view && !cloudsOn.globe) imgNote.hidden = true
-    if (on) { imgNote.hidden = false; imgNote.textContent = "Loading today's imagery" }
-    else imgNote.hidden = true
-    void setToday(engine, new Date(), on).then(() => { if (my === imgSeq && on) imgNote.textContent = `Imagery: NASA GIBS, VIIRS NOAA-20, ${imgStats().day}` }).catch(() => { if (!on) return; imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; if (my === imgSeq) void setToday(engine, new Date(), false).catch(() => {}) })
+    tilesApi.set(mode === 'view' && cloudsOn.view)
+    if (mode === 'view') { noteTick(); void setToday(engine, new Date(), cloudsOn.globe).catch(() => {}); return }
+    if (!cloudsOn.globe) { imgNote.hidden = true; void setToday(engine, new Date(), false).catch(() => {}); return }
+    if (imgFailed) return
+    imgNote.hidden = false; imgNote.textContent = "Loading today's imagery"
+    void setToday(engine, new Date(), true).then(() => { if (my === imgSeq) imgNote.textContent = `Imagery: NASA GIBS, VIIRS NOAA-20, ${imgStats().day}` }).catch(() => { imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; void setToday(engine, new Date(), false).catch(() => {}) })
   }
-  cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds() })
+  /** View from here: the note follows the tile layer (loading, credit with the day, or the failure) */
+  const noteTick = () => {
+    if (mode !== 'view' || !tilesApi.isOn()) return
+    const st = tilesApi.status(), want = st.state === 'offline' ? "Couldn't load today's imagery; showing the standard map" : st.drawn > 0 ? `Imagery: NASA GIBS, VIIRS NOAA-20, ${st.date}` : "Loading today's imagery"
+    if (imgNote.hidden || imgNote.textContent !== want) { imgNote.hidden = false; imgNote.textContent = want }
+  }
+  cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds(); if (mode === 'view' && !cloudsOn.view) imgNote.hidden = true })
   cloudBtn.hidden = true; cloudBtn.textContent = "Today's clouds: off"; cloudBtn.setAttribute('aria-pressed', 'false')
   const eng = () => engine as unknown as { camera: { fov: number; updateProjectionMatrix(): void } }
   const setFov = (f: number) => { fov = Math.max(FOV_MIN, Math.min(FOV_MAX, f)); zRead.textContent = `Zoom ${Math.round(fov)}\u00b0`; zOut.disabled = fov >= FOV_MAX; zIn.disabled = fov <= FOV_MIN }
@@ -129,6 +138,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
       const r2 = nrm(cr(d2, u2)); d2 = rot(d2, u2, -yaw); const r3 = rot(r2, u2, -yaw); d2 = rot(d2, r3, pitch); u2 = rot(u2, r3, pitch) // the look: turn about the up axis, then tip about the new right axis
       e.setCameraPose(pos, u2, [pos[0] + d2[0], pos[1] + d2[1], pos[2] + d2[2]])
       const cam = eng().camera; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
+      tilesApi.frame(); noteTick()
       host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: { f: d2, u: u2, fov, p: pos } })) // the star sky beneath turns with it
     }
     const br = box.getBoundingClientRect(), hr = host.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -181,7 +191,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const onWheel = (e: WheelEvent) => { if (!inView(e)) return; e.preventDefault(); e.stopPropagation(); setFov(fov * Math.exp(e.deltaY * 0.0015)) }
   const onDbl = (e: MouseEvent) => { if (inView(e)) { yaw = pitch = 0; setFov(FOV_DEF) } }
   box.addEventListener('pointerdown', onDown, true); box.addEventListener('pointermove', onMove, true); box.addEventListener('pointerup', onUp, true); box.addEventListener('pointercancel', onUp, true); box.addEventListener('wheel', onWheel, { capture: true, passive: false }); box.addEventListener('dblclick', onDbl, true)
-  if (import.meta.env.DEV) (window as unknown as { __earthsatApi: unknown }).__earthsatApi = { state: state_, select, deselect, enterView, exitView, setPreset: (p: Preset) => { preset = p; sync() }, setCentreOffset: (o: V3) => { centreOffset = o } }
+  if (import.meta.env.DEV) (window as unknown as { __earthsatApi: unknown }).__earthsatApi = { state: state_, select, deselect, enterView, exitView, setPreset: (p: Preset) => { preset = p; sync() }, setFov, setCentreOffset: (o: V3) => { centreOffset = o } }
   return {
     /** the engine's pick (a click on a satellite dot, or on nothing: null) */
     pick(i: number | null) { if (mode === 'view') return; if (i === null) { if (sel >= 0 && mode === 'globe') deselect() } else { box.dataset.pick = '1'; select(i) } },

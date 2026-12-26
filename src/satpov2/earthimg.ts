@@ -1,7 +1,9 @@
 // C2 (U7, U8): "Today's clouds" for v2's Earth: NASA GIBS's daily true-colour mosaic (the same layer, grid and request pattern as the old tool: DescribeDomains for the newest day, then 512 px
 // tiles) painted as one world texture at level 3 (50 tiles, 7.8 km per pixel, against the static map's 19.6) and put in the engine's Earth in place of the static day map; off puts the static map back.
 // A lazy chunk of its own (earthsat.ts imports it on first use). LABELLED EXCEPTION to v2's no-third-party-request rule (gibs.earthdata.nasa.gov), approved by Max; any failure keeps the static map.
-import { domainsUrl, matrixHeight, matrixWidth, parseDomain, pickImageryDate, tileUrl, utcDate, TILE_PX } from '../globe/gibs'
+import { Vector3, type Mesh, type PerspectiveCamera } from 'three'
+import { overlayFade } from '../globe/imagery'
+import { LEVEL_KM, domainsUrl, matrixHeight, matrixWidth, parseDomain, pickImageryDate, tileUrl, utcDate, TILE_PX } from '../globe/gibs'
 
 const LEVEL = 3
 type Tex = { image: unknown; dispose(): void; needsUpdate: boolean }
@@ -33,3 +35,36 @@ export async function setToday(engine: unknown, date: Date, on: boolean) {
 }
 /** DEV (the check): the tile and domain requests made so far, and the mosaic's size */
 export const stats = () => ({ requests, day: shownDay, level: LEVEL, kmPerPx: (40030 / (matrixWidth(LEVEL) * TILE_PX)) })
+
+// ---- C2c item 1: View from here streams tiles the way the old tool does. The engine's own EarthTiles (src/globe/earthTiles.ts, the GIBS layer and its finest level 8, the tile selection per view by selectTiles, the caps, the
+// fade of the overlay as one pixel gets finer than its level, anisotropy 4 and mipmaps, the 2K map underneath as the fallback) is driven here from the satellite's camera, each frame, in the Earth's own axes.
+type Tiles = { source: unknown; setCaps(c: unknown): void; setLayerOpacity(a: number): void; update(v: unknown, ms: number, ground: number): void; pause(): void; status(): { date: string | null; state: 'starting' | 'ok' | 'offline'; drawn: number } }
+type Eng2 = { earth: Mesh; camera: PerspectiveCamera; container: HTMLElement; tilesModule: unknown; makeTiles(s: unknown): Tiles; tileCaps(s: unknown): { maxLevel: number }; simTimeMs(): number }
+export function createTiles(engine: unknown) {
+  const e = engine as Eng2
+  let tiles: Tiles | null = null, loading = false, on = false, fade = 0
+  const ensure = () => {
+    if (tiles || loading) return
+    loading = true
+    void import('../globe/earthTiles').then((m) => { e.tilesModule ??= m; tiles = e.makeTiles(m.GIBS_SOURCE) }).catch(() => { loading = false })
+  }
+  return {
+    set(v: boolean) { on = v; if (v) ensure(); else { tiles?.setLayerOpacity(0); tiles?.pause() } },
+    /** each frame in View from here, after the camera is set */
+    frame() {
+      if (!on || !tiles) return
+      const cam = e.camera, h = Math.max(1, e.container.clientHeight)
+      e.earth.updateMatrixWorld(); cam.updateMatrixWorld()
+      const camLocal = e.earth.worldToLocal(cam.position.clone()), ahead = e.earth.worldToLocal(cam.position.clone().add(new Vector3(0, 0, -1).applyQuaternion(cam.quaternion))), dir = ahead.sub(camLocal).normalize()
+      const tanV = Math.tan((cam.fov * Math.PI) / 360), caps = e.tileCaps(tiles.source)
+      // the ground size of a screen pixel at the centre of the view (huge when the centre is sky)
+      const d = new Vector3(0, 0, -1).applyQuaternion(cam.quaternion), o = cam.position, b = o.dot(d), disc = b * b - (o.dot(o) - 1), t = disc < 0 ? -1 : -b - Math.sqrt(disc)
+      const kmPx = t < 0 ? Infinity : (t * 6378.137 * 2 * tanV) / h
+      tiles.setCaps(caps); fade = overlayFade(kmPx, LEVEL_KM(caps.maxLevel)); tiles.setLayerOpacity(fade)
+      if (fade > 0) tiles.update({ cam: [camLocal.x, camLocal.y, camLocal.z], dir: [dir.x, dir.y, dir.z], fovDeg: cam.fov, halfDiagDeg: (Math.atan(tanV * Math.hypot(1, cam.aspect)) * 180) / Math.PI, screenPx: h }, e.simTimeMs(), 0)
+      else tiles.pause()
+    },
+    status: () => tiles?.status() ?? { date: null, state: 'starting' as const, drawn: 0 },
+    isOn: () => on,
+  }
+}
