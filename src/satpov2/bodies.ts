@@ -236,7 +236,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
-    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
+    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3; up?: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
       if (import.meta.env.DEV) { lastOwn.length = 0; lastMoons.length = 0 }
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
@@ -269,7 +269,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.far = len(cam) + Math.max(RING_OUT, satExtent, e.line ? e.line.extent : 0, e.moonCopy ? len(frames.toFrame('Earth', moon.pos)) + 1 : 0) + 1
         camera.updateProjectionMatrix()
         camera.position.set(0, 0, 0)
-        camera.up.set(0, 1, 0)
+        camera.up.set(...(pose.up ?? [0, 1, 0]))
         camera.lookAt(f[0], f[1], f[2])
         camera.updateMatrixWorld()
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
