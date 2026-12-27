@@ -51,7 +51,7 @@ export function project(pose: Pose, p: Vec3, w: number, h: number, fovDeg: numbe
 // ---- PR 3: focus on a body, and flights ----
 
 /** In focus the camera orbits the body: distance in the body's radii. */
-export type FocusState = { body: string; dist: number; az: number; el: number }
+export type FocusState = { body: string; dist: number; az: number; el: number; aim?: string } // aim: a craft of the body (its slug): the look-at point is the craft, not the body's centre
 export const FOCUS_LIMITS = { minDist: 1.05, maxDist: 2500, landDist: 1.1 }
 export const FLIGHT_MS = 4000
 /** O2: a flight's length by the distance the camera travels (AU): 3 s for a short hop, 6 s for the outer solar system, with the log of the distance in between. */

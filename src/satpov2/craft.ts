@@ -18,8 +18,8 @@ export type CraftApi = {
   view: SolarView
   /** Fly the free camera to a state (the mount's flight, the same one the planets use). */
   fly: (s: CameraState, label?: string) => void
-  /** Fly to a body and focus it (the mount's focusOn). */
-  focusOn: (name: string) => void
+  /** Fly to a body and focus it (the mount's focusOn); `aim`: the slug of a craft of that body, which becomes the look-at point. */
+  focusOn: (name: string, aim?: string) => void
   request: () => void
   /** Fly back to the whole-system view (the mount's Back). */
   back: () => void
@@ -249,12 +249,8 @@ export function craft(api: CraftApi) {
    */
   const navigate = (c: Live) => {
     select(c)
-    const n = last ? last.w / last.h : 1.6, pl = c.planet ? world.planets.find((q) => q.name === c.planet) : undefined
-    if (pl) {
-      const u = norm(sub(c.pos, pl.pos)), d = len(sub(c.pos, pl.pos)), dist = Math.max(1.5 * d, 1.5 * (pl.radiusKm / AU_KM))
-      api.fly(clampState({ target: c.pos, dist, az: Math.atan2(u[2], u[0]), el: Math.asin(Math.max(-1, Math.min(1, u[1]))), far: true }, n), `Flying to ${c.e.name}`)
-      return
-    }
+    const n = last ? last.w / last.h : 1.6
+    if (c.planet) { api.focusOn(c.planet, c.e.slug); return } // C2h 2: a craft of a body: the camera goes to that body as for its chip, with the craft at the centre (the same distance when the body is already the focus)
     const from = last?.pose, p = c.pos, d = from ? norm(sub(from.pos, p)) : ([0.5, 0.6, 0.6] as Vec3)
     navigatedDeep = true
     api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n), `Flying to ${c.e.name}`)
@@ -508,5 +504,5 @@ export function craft(api: CraftApi) {
       return rs
     })
   }
-  return { draw, tap, selectedHome, shells: shellPass }
+  return { draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null }
 }
