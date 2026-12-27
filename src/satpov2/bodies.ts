@@ -220,12 +220,14 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     ownLine: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.line : undefined,
     satLine: import.meta.env.DEV ? (n: string) => sats.find((q) => q.name === n)?.line : undefined,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
-    /** `vfh` is set in View from here: the Earth's own marker is not drawn there (the Earth is the disc). */
-    placeAttachments(cam: Vec3, visible: boolean, vfh = false) {
+    /** `vk` (px per unit tangent) is set in View from here: the Earth's own marker is not drawn there (the Earth is the disc), and the Moon (a true disc) keeps a small glow only while it is under 8 px across. */
+    placeAttachments(cam: Vec3, visible: boolean, vk = 0) {
+      const dMoon = vk ? 2 * (moon.radiusKm / AU_KM) / len(sub(moon.pos, cam)) * vk : 0
       for (const a of attachments) {
-        const at = frameFor(a.body), rB = rKm(a.body)
+        const at = frameFor(a.body), rB = rKm(a.body), own = vk && native.has(a)
         for (const [id, p] of a.copies) {
-          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth') && !(vfh && a.body === 'Earth' && native.has(a))
+          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth' || !!own) && !(own && (a.body === 'Earth' || (a.body === 'Moon' && dMoon >= 8)))
+          if (own && a.body === 'Moon') (p.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * 0.8
           if (id !== at) continue
           if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
           else {
@@ -237,7 +239,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
-    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3; up?: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
+    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3; up?: Vec3 }, layers: { orbits: boolean; bodies: boolean; vfh?: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
       if (import.meta.env.DEV) { lastOwn.length = 0; lastMoons.length = 0 }
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
@@ -257,7 +259,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         if (e.moonCopy) {
           const mo = frames.toFrame('Earth', moon.pos), rr = moon.radiusKm / rKm('Earth')
           e.moonCopy.position.set(...rel(mo))
-          e.moonCopy.visible = layers.bodies && !frames.moon
+          e.moonCopy.visible = (layers.bodies || !!layers.vfh) && !frames.moon
           if (!frames.moon) dNear = Math.min(dNear, Math.max(1e-4 * rr, len(sub(mo, cam)) - rr))
         }
         for (const a of attachments) { const p = a.copies.get(id); if (p && p.visible) dNear = Math.min(dNear, Math.max(1e-6, p.position.length())) }

@@ -173,12 +173,12 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
         markers[i].visible = layers.markers && !bodies
       })
       if (!bodies) { renderer.render(scene, camera); return }
-      bodies.placeAttachments(cam, layers.markers, layers.bodies === false)
+      bodies.placeAttachments(cam, layers.markers, layers.bodies === false ? sz.y / 2 / Math.tan((fov * Math.PI) / 360) : 0)
       renderer.autoClear = false
       renderer.clear()
       layers.sky?.draw(renderer, camera, g)
       renderer.render(scene, camera)
-      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, markers: layers.markers, tails: tailInfo })
+      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, vfh: layers.bodies === false, markers: layers.markers, tails: tailInfo })
       renderer.autoClear = true
     },
     /** PR 3: the hand-offs of the last render, the frames and the body passes (null without `bodies`). */
