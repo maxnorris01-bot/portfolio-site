@@ -340,7 +340,7 @@ export function craft(api: CraftApi) {
   let lastFocused: string | undefined, backOnDeselect = true // the focus of the last frame; DEV: backOnDeselect false is the B4 behaviour (the gate's control)
   let showAll = false // DEV only (the gate's control and geometry checks)
   let pinned: string | null = null // 'Show spacecraft' in the Sun view keeps the Sun's craft drawn after the camera leaves the Sun's focus
-  const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && c.chip === focused) || (!!pinned && c.chip === pinned) || (!!lastFl && c.centred)) // A16 (Q5): the markers of craft that orbit a planet or the Moon stay during flights
+  const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && (c.chip === focused || c.planet === focused)) || (!!pinned && c.chip === pinned) || (!!lastFl && c.centred)) // A16 (Q5): the markers of craft that orbit a planet or the Moon stay during flights
   let nameRect: [number, number, number, number] | null = null, nudge = true // nudge: DEV control switch for the B2 behaviour
   let liveEl: HTMLElement | null = null, lastFl: Fl | null = null
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
@@ -365,7 +365,7 @@ export function craft(api: CraftApi) {
     last = { pose, w, h }
     lastFocused = focused
     if (!cv || !cx) return
-    if (focused !== prevFocused && focused && selected && selected.chip !== focused) select(null) // a NEW focus planet clears the selection unless it is the craft's own home (a craft selected while another planet was already focused stays selected)
+    if (focused !== prevFocused && focused && selected && selected.chip !== focused && selected.planet !== focused) select(null) // a NEW focus planet clears the selection unless it is the craft's own home (a craft selected while another planet was already focused stays selected)
     prevFocused = focused
     if (pinned && ((focused && focused !== pinned) || (!focused && len(pose.pos) > 20))) pinned = null // another planet, or back at the whole-system view
     if (sunBtn) sunBtn.hidden = focused !== 'Sun'
