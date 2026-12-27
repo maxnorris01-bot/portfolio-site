@@ -216,7 +216,12 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
       // A6 (F1): the other planets and the Sun keep their names over the engine's view too (v2's own picture of them is under it, at the engine's pose).
       const ep = earth.pose(), c0 = centre('Earth'), at = (v: Vec3) => add(c0, mul(v, rE))
-      if (ep) names.update({ pose: { pos: at(ep.rel), target: at(ep.tg), up: ep.up }, w, h, fov: ep.fov, focused: 'Earth', top: host.querySelector<HTMLElement>('.sp2-nav')?.offsetHeight ?? 0, avoid: keepClear(), flip: true })
+      if (ep) {
+        // C2g 3, 4: in View from here the Moon is a true disc (the Earth pass draws it); its name uses the same path as the planets', and its size, place and phase go to the card and the click (earthsat.ts)
+        const pz = view.lastPose ?? { pos: at(ep.rel), target: at(ep.tg), up: ep.up }, fv = view.lastPose ? view.fov : ep.fov, vfh = host.classList.contains('sp2-vfh'), m = centre('Moon'), dm = sub(m, pz.pos), L = len(dm), de = sub(c0, pz.pos), r = (rAU('Moon') / L) * (h / 2 / Math.tan((fv * Math.PI) / 360)), pj = project(pz, m, w, h, fv), sn = norm(mul(m, -1)), sa = norm(mul(dm, -1)), un = norm(dm), ue = norm(de)
+        if (vfh) host.dispatchEvent(new CustomEvent('sp2-moon', { detail: { x: pj?.[0], y: pj?.[1], r, d: L * AU_KM, k: (1 + sn[0] * sa[0] + sn[1] * sa[1] + sn[2] * sa[2]) / 2, a: (2 * Math.asin(rAU('Moon') / L) * 180) / Math.PI, hid: !pj || Math.acos(un[0] * ue[0] + un[1] * ue[1] + un[2] * ue[2]) < Math.asin(rE / len(de)) } }))
+        names.update({ pose: pz, w, h, fov: fv, focused: 'Earth', moons: vfh ? 'Earth' : undefined, grow: vfh ? 2 * r + 8 : 0, top: host.querySelector<HTMLElement>('.sp2-nav')?.offsetHeight ?? 0, avoid: keepClear(), flip: true })
+      }
       else names.hide()
       if (flight) earth.follow(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
       if (EARTH_LOOK) { underKey = ''; underlay() }

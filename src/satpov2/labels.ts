@@ -20,10 +20,11 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
     /** A16 (C3): a name added later (a moon read from the moons chunk). */
     add(t: LabelTarget) { targets.push(t); markers.push(t); mk(t) },
     /** Place the names for this frame; returns the names shown. `top` is the chip bar's bottom edge (px from the view's top). */
-    update(a: { pose: Pose; w: number; h: number; fov: number; hovered?: string | null; focused: string | null; moons?: string | null; top: number; avoid?: Rect[]; flip?: boolean }): Set<string> {
+    update(a: { pose: Pose; w: number; h: number; fov: number; hovered?: string | null; focused: string | null; moons?: string | null; grow?: number; top: number; avoid?: Rect[]; flip?: boolean }): Set<string> {
       layer.hidden = false
+      const px = (t: LabelTarget) => (a.grow && t.name === 'Moon' ? Math.max(t.px, a.grow) : t.px) // (View from here: the Moon's name clears its true disc)
       const at = new Map(markers.map((m) => [m.name, project(a.pose, m.pos, a.w, a.h, a.fov)] as const))
-      const obstacles = markers.filter((m) => !m.host || m.host === a.moons).flatMap((m) => { const p = at.get(m.name); return p ? [{ n: m.name, r: [p[0] - m.px / 2, p[1] - m.px / 2, p[0] + m.px / 2, p[1] + m.px / 2] as Rect }] : [] })
+      const obstacles = markers.filter((m) => !m.host || m.host === a.moons).flatMap((m) => { const p = at.get(m.name); return p ? [{ n: m.name, r: [p[0] - px(m) / 2, p[1] - px(m) / 2, p[0] + px(m) / 2, p[1] + px(m) / 2] as Rect }] : [] })
       // A name never sits on a globe: a body's disc (when it is more than 6 px across its radius) hides any name it would cover, whatever is behind it.
       const k = a.h / 2 / Math.tan((a.fov * Math.PI) / 360)
       const discs = markers.flatMap((m) => { const p = at.get(m.name), r = (m.rAU / len(sub(m.pos, a.pose.pos))) * k; return p && r > 6 ? [{ x: p[0], y: p[1], r }] : [] })
@@ -37,7 +38,7 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
         // A6 (F1): the name goes right of its marker; where that would cross the view's edge or something else, it tries the left side before it is hidden.
         const wd = widths.get(t.name)!, y = Math.round(p[1] - 7)
         const fits = (x: number) => { const r: Rect = [x, y, x + wd, y + 15]; return !(a.avoid?.some((o) => hit(r, o)) || r[0] < 0 || r[2] > a.w || r[1] < a.top || r[3] > a.h || obstacles.some((o) => o.n !== t.name && hit(r, o.r)) || discs.some((d) => Math.hypot(Math.max(r[0] - d.x, 0, d.x - r[2]), Math.max(r[1] - d.y, 0, d.y - r[3])) < d.r) || placed.some((q) => hit(r, q))) }
-        const x = (a.flip ? [Math.round(p[0] + t.px / 2 + 2), Math.round(p[0] - t.px / 2 - 2 - wd)] : [Math.round(p[0] + t.px / 2 + 2)]).find(fits) // the left side only in a planet focus: the whole-system and Sun views keep their names as they were
+        const x = (a.flip ? [Math.round(p[0] + px(t) / 2 + 2), Math.round(p[0] - px(t) / 2 - 2 - wd)] : [Math.round(p[0] + px(t) / 2 + 2)]).find(fits) // the left side only in a planet focus: the whole-system and Sun views keep their names as they were
         if (x === undefined) { e.hidden = true; continue }
         const r: Rect = [x, y, x + wd, y + 15]
         e.hidden = false
