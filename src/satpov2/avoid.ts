@@ -24,12 +24,11 @@ export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HT
       const top = Math.round(low - hr.top + 4), sb = host.querySelector<HTMLElement>('.sp2-skybar > *'); put(findBox, 'top', `${top}px`)
       const mh = `${Math.max(120, Math.round((shown(sb) ? sb.getBoundingClientRect().top - hr.top : host.clientHeight) - top - 8))}px`; put(findBox, 'maxHeight', mh) // (it scrolls inside the room above the bottom bar)
     }
-    // the header: the chips and the (up to) three buttons share the first row when they fit; otherwise the buttons drop to a row of their own under the chips (class sp2-hdrwrap)
+    // the header (wider than 900 px): the chips and the (up to) three buttons share one row; the chips scroll in the room the buttons leave (--sp2-grp)
     const strip = host.querySelector<HTMLElement>('.sp2-nav-strip'), hb = [...host.querySelectorAll<HTMLElement>('.sp2-bar > .sp2-findstar, .sp2-bar > .sp2-find, .sp2-bar > .sp2-back')].filter((e) => !e.hidden && e.offsetWidth > 0)
     if (strip && hb.length) {
-      const grp = hb.reduce((a, e) => a + e.offsetWidth, 0) + 8 * (hb.length - 1), v = `${grp + 12}px`
+      const grp = hb.reduce((a, e) => a + e.offsetWidth, 0) + 4 * (hb.length - 1), v = `${grp + 12}px`
       if (host.style.getPropertyValue('--sp2-grp') !== v) host.style.setProperty('--sp2-grp', v)
-      const wrap = strip.scrollWidth + grp + 36 > hw; if (host.classList.contains('sp2-hdrwrap') !== wrap) host.classList.toggle('sp2-hdrwrap', wrap)
     }
     const ovs = [...host.querySelectorAll<HTMLElement>('.sp2-panel, .sp2-clist, .sp2-skyfind')].filter((o) => shown(o))
     // what a sideways shift must not run into: the header and left-strip buttons, the bottom bar, and the other card where it ends up

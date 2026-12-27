@@ -409,50 +409,64 @@
   }
 }
 
-/* the chips and the buttons share the first row only when they fit (avoid.ts measures and sets sp2-hdrwrap and --sp2-grp); otherwise the buttons drop to a row of their own under the chips */
+/* C2e: wider than 900 px the chips and the three buttons share ONE row (the C2c layout): the chips are tighter and scroll (fading on the cut side) in the room the buttons leave;
+   900 px and narrower: the buttons take a row of their own under the chips (the left strip and the cards start under it) */
 .sp2-view.sp2-has-nav .sp2-nav-strip {
   margin-right: var(--sp2-grp, 450px);
 }
 
-.sp2-view.sp2-hdrwrap.sp2-has-nav .sp2-nav-strip {
-  margin-right: 0;
+@media (width > 900px) {
+  .sp2-view.sp2-has-nav .sp2-nav-strip {
+    padding-right: 24px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  .sp2-view .sp2-chip {
+    padding: 0 calc(7px * var(--sp2-chip-scale, 1));
+    gap: 4px;
+  }
+
 }
 
-.sp2-view.sp2-hdrwrap.sp2-has-nav .sp2-bar,
-.sp2-view.sp2-hdrwrap .sp2-bar {
-  top: calc(52px + 36px * (var(--sp2-chip-scale, 1) - 1));
+/* the three header buttons: tighter at every width (so they fit one row beside the chips, and the three share one row on a phone) */
+.sp2-view .sp2-bar.sp2-bar {
+  column-gap: 4px;
 }
 
-.sp2-view.sp2-hdrwrap .sp2-bar > .sp2-back,
-.sp2-view.sp2-hdrwrap .sp2-bar > .sp2-find {
-  margin-top: 0;
+.sp2-view .sp2-bar > .sp2-find,
+.sp2-view .sp2-bar > .sp2-back {
+  padding-inline: 9px;
+  font-size: 13px;
 }
 
-@media (width > 600px) {
-  .sp2-view.sp2-hdrwrap .sp2-scard:not(.sp2-satcard) {
+@media (width <= 900px) {
+  .sp2-view.sp2-has-nav .sp2-nav-strip {
+    margin-right: 0;
+  }
+}
+
+@media (width > 600px) and (width <= 900px) {
+  .sp2-view .sp2-scard:not(.sp2-satcard) {
     top: 100px;
+    max-height: calc(100% - 214px);
   }
 
-  .sp2-view.sp2-hdrwrap .sp2-satcard {
+  .sp2-view .sp2-satcard {
     top: 144px;
+    max-height: calc(100% - 244px);
   }
 }
 
-/* phones: the star card starts under the header, wherever its rows end (avoid.ts measures it) */
+/* phones: the star card starts under the header, wherever its rows end (avoid.ts measures it); the three buttons are tighter still so they share one row */
 @media (width <= 600px) {
+  .sp2-view .sp2-bar > .sp2-find,
+  .sp2-view .sp2-bar > .sp2-back {
+    padding-inline: 5px;
+  }
+
   .sp2-scard:not(.sp2-satcard) {
     top: calc(var(--sp2-hb, 150px) + 8px);
     max-height: max(120px, calc(100% - var(--sp2-hb, 150px) - 208px));
-  }
-}
-
-@media (width > 600px) {
-  .sp2-view.sp2-hdrwrap .sp2-satcard {
-    max-height: calc(100% - 244px);
-  }
-
-  .sp2-view.sp2-hdrwrap .sp2-scard:not(.sp2-satcard) {
-    max-height: calc(100% - 214px);
   }
 }
 
