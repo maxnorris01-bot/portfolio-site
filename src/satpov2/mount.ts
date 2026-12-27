@@ -157,6 +157,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   let frameNo = 0
   /** C2h 2: the point a focus looks at: its craft when it has one (its slug in `aim`), else the body's centre. */
   const fcentre = (f: FocusState): Vec3 => (f.aim && craft?.posOf(f.aim)) || centre(f.body)
+  /** C2h 3: every navigation clears the selections that are not its target through this one event (the craft layer, the star card and the satellite hear it); `keep` is the slug of the craft it flies to. */
+  const navClear = (keep?: string) => host.dispatchEvent(new CustomEvent('sp2-nav', { detail: { keep } }))
   const currentPose = (): Pose => {
     if (flight?.calm) return flight.to
     if (flight?.plan) return lockPose(flight.from, flight.to, flight.plan, Math.max(0, now() - flight.t0))
@@ -271,8 +273,9 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   import('./backdrop').then((m) => m.sky(view, host, request, settings, currentPose, (az, el) => { if (earth?.shown) return false; if (focus) focus = orbitClamp({ ...focus, az, el }); else state = { ...state, az, el }; request(); return true })) // L2: the star backdrop, after the page is up
   // PR 6 Stage B: the craft layer (its own lazy chunk): markers, find list and info card. `fly` is a flight to a free-camera state (the planets' flight, ending in that state).
   let craft: { draw(pose: Pose, w: number, h: number, focused?: string, fl?: { from: Vec3; to: Vec3; label: string; p: number; hold: number; body?: string; calm: boolean; fromR: number; toR: number } | null): void; shells(pose: Pose, w: number, h: number): void; tap(x: number, y: number, type: string, planet?: unknown): boolean; selectedHome(): string | null | undefined; posOf(slug: string): Vec3 | null } | null = null
-  const fly = (s: CameraState, label?: string): void => {
-    if (earth?.shown) return leaveEngine(false, () => fly(s, label))
+  const fly = (s: CameraState, label?: string, keep?: string): void => {
+    if (earth?.shown) return leaveEngine(false, () => fly(s, label, keep))
+    navClear(keep)
     const from = currentPose(); const kind = 'direct' // O2: a flight to a craft goes straight at it with the log distance falling steadily (the 'in' flight, built for a planet's disc, spends its first third moving the look-at point)
     const to = poseOf(s), travel = flightMs(len(sub(to.pos, from.pos))), plan = lockPlan(from, to, travel); focus = null; flight = { from, to, kind, t0: now(), end: () => { state = s }, dur: plan.total, plan, label }; syncUi(); request()
   }
@@ -293,6 +296,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (moonMod && moonMod.HOST_OF[name] && !satHost.has(name)) return void readHost(name)?.then(() => satHost.has(name) && focusOn(name, aim)) // A17: a table moon is known once its host's table is read
     if ((name !== 'Sun' && !(BODY_NAMES as readonly string[]).includes(name) && !satHost.has(name)) || (focus && focus.body === name && !flight && !(aim && focus.aim !== aim))) return
     if (earth?.shown) return leaveEngine(true, () => focusOn(name, aim))
+    navClear(aim) // C2h 3
     if (moonOf(name)) void loadMg()
     const from = currentPose(), tc = aim ? craft?.posOf(aim) ?? centre(name) : centre(name), d = norm(sub(from.pos, tc)), same = !!focus && focus.body === name && !flight // C2h 2: a craft of the body: the camera looks at the craft; from another view it lands at the body's own landing distance, from the same body the distance stays
     const el = Math.asin(Math.max(-1, Math.min(1, d[1]))), az = Math.atan2(d[2], d[0])
@@ -334,6 +338,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     const whole = wholeSystem(aspect())
     // B3 (N3): the System chip uses this flight too, from a free camera as well as from a focus.
     if (atHome()) return
+    navClear()
     moonsShown = false
     const from = currentPose(), body = focus?.body ?? flight?.body
     focus = null
@@ -457,7 +462,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   canvas.addEventListener('pointerleave', onLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   canvas.addEventListener('contextmenu', noMenu)
-  const onReset = (): void => { if (earth?.shown) return leaveEngine(true, onReset); focus = null; flight = null; moonsShown = false; syncUi(); set(wholeSystem(aspect())) }
+  const onReset = (): void => { if (earth?.shown) return leaveEngine(true, onReset); navClear(); focus = null; flight = null; moonsShown = false; syncUi(); set(wholeSystem(aspect())) }
   /** M8: fly along the current direction to where the outermost moon orbit fits (tilted up to at least 25 degrees), or back to the landing distance. */
   const MOONS_MS = 1500, MOONS_EL = (25 * Math.PI) / 180
   const toggleMoons = (): void => {

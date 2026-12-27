@@ -17,7 +17,7 @@ export type CraftApi = {
   host: HTMLElement
   view: SolarView
   /** Fly the free camera to a state (the mount's flight, the same one the planets use). */
-  fly: (s: CameraState, label?: string) => void
+  fly: (s: CameraState, label?: string, keep?: string) => void
   /** Fly to a body and focus it (the mount's focusOn); `aim`: the slug of a craft of that body, which becomes the look-at point. */
   focusOn: (name: string, aim?: string) => void
   request: () => void
@@ -253,7 +253,7 @@ export function craft(api: CraftApi) {
     if (c.planet) { api.focusOn(c.planet, c.e.slug); return } // C2h 2: a craft of a body: the camera goes to that body as for its chip, with the craft at the centre (the same distance when the body is already the focus)
     const from = last?.pose, p = c.pos, d = from ? norm(sub(from.pos, p)) : ([0.5, 0.6, 0.6] as Vec3)
     navigatedDeep = true
-    api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n), `Flying to ${c.e.name}`)
+    api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n), `Flying to ${c.e.name}`, c.e.slug)
   }
   /** Selecting only selects: the card opens (and the craft is drawn), the camera stays where it is. */
   const choose = (c: Live, fromKeyboard: boolean) => {
@@ -468,7 +468,8 @@ export function craft(api: CraftApi) {
     if (card && !card.hidden) { e.preventDefault(); deselect() } else if (listOpen) { e.preventDefault(); listOpen = false; sync(); findBtn?.focus() }
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync())
-  const unslot = panelSlot(host), stop = () => { off = true; unslot(); document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove(); shells?.dispose() }
+  let stopNav = () => {}
+  const unslot = panelSlot(host), stop = () => { off = true; unslot(); stopNav(); document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove(); shells?.dispose() }
   const gl = view.renderer.domElement, obs = new MutationObserver(() => { if (!gl.isConnected) stop() }) // the mount's dispose removes its canvas (the host itself can be reused, as React StrictMode does)
   obs.observe(document.body, { childList: true, subtree: true })
 
@@ -504,5 +505,10 @@ export function craft(api: CraftApi) {
       return rs
     })
   }
+  // C2h 3: every navigation (the mount's `sp2-nav`) clears the craft selection unless the craft is the target, and the star card; a star selected (any route) clears the craft selection
+  const onNav = (e: Event) => { const k = (e as CustomEvent<{ keep?: string }>).detail?.keep; if (selected && selected.e.slug !== k) select(null); host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden]) .sp2-scard-x')?.click() }
+  const onStar = (e: Event) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && selected) select(null) }
+  host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar)
+  stopNav = () => { host.removeEventListener('sp2-nav', onNav); host.removeEventListener('sp2-cardopen', onStar) }
   return { draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null }
 }
