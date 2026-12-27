@@ -3,7 +3,7 @@
 import { type CameraState, type FocusState, type Pose, FLIGHT_MS, FOCUS_LIMITS, flightMs, lockPlan, lockPose, lockAt, type LockPlan, clampFocus, clampState, flightPose, landingDistance, moonFitDistance, zoomInLimit, focusPose, orbitBy, panBy, poseOf, project, wholeSystem, zoomBy } from './camera'
 import type { WebGLRenderer } from 'three'
 import { createSolarView, MARKER_PX, SUN_MARKER_PX } from './view'
-import { AU_KM, BODY_NAMES, SUN_RADIUS_AU, computeFocusWorld, computeSatellites, len, mul, norm, sub, type Vec3 } from './world'
+import { AU_KM, BODY_NAMES, add, SUN_RADIUS_AU, computeFocusWorld, computeSatellites, len, mul, norm, sub, type Vec3 } from './world'
 import { EARTH_LOOK, HANDOFF_IN, createEarthHandoff } from './earthhandoff'
 import { PLANET_TEXTURES, RING_TEXTURE, loadPlanetTexture, loadRingTexture } from './textures'
 import { loadObjects } from '../globe/data'
@@ -215,8 +215,8 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     if (earth?.shown) {
       // The engine draws Earth: it follows the rest of a flight; v2 draws nothing.
       // A6 (F1): the other planets and the Sun keep their names over the engine's view too (v2's own picture of them is under it, at the engine's pose).
-      const ep = earth.pose(), c0 = centre('Earth'), rE0 = rAU('Earth')
-      if (ep) names.update({ pose: { pos: [c0[0] + ep.rel[0] * rE0, c0[1] + ep.rel[1] * rE0, c0[2] + ep.rel[2] * rE0], target: c0, up: ep.up }, w, h, fov: view.fov, moons: null, hovered: null, focused: 'Earth', top: host.querySelector<HTMLElement>('.sp2-nav')?.offsetHeight ?? 0, avoid: keepClear(), flip: true })
+      const ep = earth.pose(), c0 = centre('Earth'), at = (v: Vec3) => add(c0, mul(v, rE))
+      if (ep) names.update({ pose: { pos: at(ep.rel), target: at(ep.tg), up: ep.up }, w, h, fov: ep.fov, focused: 'Earth', top: host.querySelector<HTMLElement>('.sp2-nav')?.offsetHeight ?? 0, avoid: keepClear(), flip: true })
       else names.hide()
       if (flight) earth.follow(mul(sub(pose.pos, centre('Earth')), 1 / rE), [0, 1, 0])
       if (EARTH_LOOK) { underKey = ''; underlay() }

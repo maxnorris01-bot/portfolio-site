@@ -20,7 +20,7 @@ export function createLabels(host: HTMLElement, targets: LabelTarget[], markers:
     /** A16 (C3): a name added later (a moon read from the moons chunk). */
     add(t: LabelTarget) { targets.push(t); markers.push(t); mk(t) },
     /** Place the names for this frame; returns the names shown. `top` is the chip bar's bottom edge (px from the view's top). */
-    update(a: { pose: Pose; w: number; h: number; fov: number; hovered: string | null; focused: string | null; moons: string | null; top: number; avoid?: Rect[]; flip?: boolean }): Set<string> {
+    update(a: { pose: Pose; w: number; h: number; fov: number; hovered?: string | null; focused: string | null; moons?: string | null; top: number; avoid?: Rect[]; flip?: boolean }): Set<string> {
       layer.hidden = false
       const at = new Map(markers.map((m) => [m.name, project(a.pose, m.pos, a.w, a.h, a.fov)] as const))
       const obstacles = markers.filter((m) => !m.host || m.host === a.moons).flatMap((m) => { const p = at.get(m.name); return p ? [{ n: m.name, r: [p[0] - m.px / 2, p[1] - m.px / 2, p[0] + m.px / 2, p[1] + m.px / 2] as Rect }] : [] })

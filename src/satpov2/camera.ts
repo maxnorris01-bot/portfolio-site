@@ -41,7 +41,7 @@ export function panBy(s: CameraState, dx: number, dy: number, h: number, aspect:
 
 /** Pinhole projection in doubles to CSS px (null when behind the camera). Used for picking and labels. */
 export function project(pose: Pose, p: Vec3, w: number, h: number, fovDeg: number = VFOV_DEG): [number, number] | null {
-  const f = norm(sub(pose.target, pose.pos)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f)
+  const f = norm(sub(pose.target, pose.pos)), r = norm(cross(f, pose.up ?? [0, 1, 0])), u = cross(r, f)
   const d = sub(p, pose.pos), z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]
   if (z <= 0) return null
   const k = h / 2 / Math.tan((fovDeg * D2R) / 2)

@@ -138,7 +138,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     },
     /** While shown and v2 still flies (the rest of a flight): the engine follows v2's pose. */
     /** The engine's camera now, relative to Earth in radii, v2 axes (the under-layer follows it). null while the engine is not shown. */
-    pose(): { rel: Vec3; up: Vec3 } | null { if (!engine || !shown) return null; const c = engine.getCameraPose(); return { rel: axes.engineToV2(c.position), up: axes.engineToV2(c.up) } },
+    pose(): { rel: Vec3; up: Vec3; tg: Vec3; fov: number } | null { if (!engine || !shown) return null; const c = engine.getCameraPose(), v = axes.engineToV2; return { rel: v(c.position), up: v(c.up), tg: v(c.target), fov: (engine as unknown as { camera: { fov: number } }).camera.fov } }, // (tg: where it looks, fov: its field of view: View from here turns and zooms the engine's camera, and the names follow)
     follow(rel: Vec3, up: Vec3) { if (engine && shown) engine.setCameraPose(axes.v2ToEngine(rel), axes.v2ToEngine(up), [0, 0, 0]) },
     /** Hand back after the dots ramp out (about 11 engine frames); `done` gets the engine's pose. Back clears the selected satellite. */
     requestOut(clear: boolean, done: (r: { rel: Vec3; up: Vec3 } | null) => void) {
