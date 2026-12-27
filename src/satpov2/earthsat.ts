@@ -36,13 +36,24 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const lookEl = el('p', 'sp2-satlook', 'Look'); vw.append(el('p', 'sp2-satvfrom', 'You are viewing from'), vname, lookEl, presets, vline, back)
   head.append(title, x); acts.append(viewBtn, hint); card.append(head, acts, vw, rows); host.append(card)
   const cv = el('canvas', 'sp2-satcv'); cv.setAttribute('aria-hidden', 'true'); host.append(cv)
+  // ---- C2g 5: the Moon in View from here (a true disc under the engine, drawn by the Earth pass): a click on it or on its name opens this card and selects no star. mount.ts sends the Moon's place, size, distance and lit fraction (`sp2-moon`) ----
+  type Mn = { x?: number; y?: number; r: number; d: number; k: number; a: number; hid: boolean }
+  const mc = el('div', 'sp2-scard sp2-mooncard'), mh = el('div', 'sp2-scard-head'), mx = el('button', 'sp2-scard-x', 'Deselect'), mrows = el('dl', 'sp2-scard-rows')
+  let moon: Mn | null = null, moonSel = false, tap0: [number, number] | null = null
+  mx.type = 'button'; mc.hidden = true; mc.setAttribute('role', 'region'); mc.setAttribute('aria-label', 'Moon details'); mh.append(el('h3', 'sp2-scard-title', 'Moon'), mx); mc.append(mh, mrows); host.append(mc)
+  const moonRows = () => { if (moon) mrows.replaceChildren(...[['Distance from satellite', `${Math.round(moon.d).toLocaleString('en-US')} km`], ['Lit fraction', `${Math.round(moon.k * 100)}%`], ['Apparent size', `${moon.a.toFixed(2)}\u00b0`]].flatMap(([l, v]) => [el('dt', 'sp2-scard-l', l), el('dd', 'sp2-scard-v', v)])) }
+  const deselectMoon = () => { if (!moonSel) return; moonSel = false; mc.hidden = true; host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'moon' } })) }
+  const selectMoon = () => { host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden]) .sp2-scard-x')?.click(); moonSel = true; moonRows(); mc.hidden = false; host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'moon', close: deselectMoon, opener: null } })); note({ text: 'Selected the Moon' }) }
+  const moonHit = (e: PointerEvent) => { if (!moon || moon.hid || moon.x === undefined || moon.y === undefined) return false; const hr = host.getBoundingClientRect(), lab = [...host.querySelectorAll<HTMLElement>('.sp2-pname:not([hidden])')].find((t) => t.textContent === 'Moon'), lr = lab?.getBoundingClientRect(); return Math.hypot(e.clientX - hr.left - moon.x, e.clientY - hr.top - moon.y) <= Math.max(moon.r + 3, 12) || (!!lr && e.clientX >= lr.left - 3 && e.clientX <= lr.right + 3 && e.clientY >= lr.top - 3 && e.clientY <= lr.bottom + 3) }
+  host.addEventListener('sp2-moon', (e) => { moon = (e as CustomEvent<Mn>).detail; if (moonSel) moonRows() })
+  mx.addEventListener('click', deselectMoon)
   // ---- U6: look around (drag), zoom (wheel, pinch, buttons), reset (double-click) ----
   const zoomBox = el('div', 'sp2-zoom'), zOut = el('button', 'sp2-zbtn', '\u2212'), zIn = el('button', 'sp2-zbtn', '+'), zRead = el('span', 'sp2-zread'), hintEl = el('p', 'sp2-viewhint', 'Drag to look around \u00b7 Scroll to zoom \u00b7 Double-click to reset')
   zOut.type = zIn.type = 'button'; zOut.setAttribute('aria-label', 'Zoom out'); zIn.setAttribute('aria-label', 'Zoom in'); zRead.setAttribute('aria-live', 'off'); zoomBox.append(zOut, zRead, zIn); zoomBox.hidden = hintEl.hidden = true; host.append(zoomBox, hintEl)
   let yaw = 0, pitch = 0, fov = FOV_DEF, fovMin = 20, base: [V3, V3] | null = null
   // B5: Find a star in View from here turns the look to the star (its J2000 direction -> the engine's axes -> yaw and pitch against the Look's own frame)
   // B3: outside View from here a star selection replaces the satellite card (and its orbit and nadir line); inside the view both show
-  host.addEventListener('sp2-cardopen', (e) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && mode !== 'view' && sel >= 0) deselect() })
+  host.addEventListener('sp2-cardopen', (e) => { const id = (e as CustomEvent<{ id: string }>).detail.id; if (id === 'star') deselectMoon(); if (id === 'star' && mode !== 'view' && sel >= 0) deselect() })
   host.addEventListener('sp2-refocus', () => deselect()) // C2c 4: a change of focus clears the satellite, its lines and View from here
   host.addEventListener('sp2-aim', (e) => { if (mode !== 'view' || !base) return; const q = (e as CustomEvent<V3>).detail, t: V3 = nrm([q[0], q[2], -q[1]]), r0 = nrm(cr(base[0], base[1])); yaw = Math.atan2(dot(t, r0), dot(t, base[0])); pitch = Math.asin(Math.max(-1, Math.min(1, dot(t, base[1])))) })
   // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
@@ -85,7 +96,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const shown = () => box.style.visibility !== 'hidden'
   const lookName = () => (preset === 'down' ? 'down' : preset === 'forward' ? 'ahead' : 'out')
   const note = (d: { text?: string; sat?: string | null; look?: string | null }) => host.dispatchEvent(new CustomEvent('sp2-note', { detail: d }))
-  const sync = () => { zoomBox.hidden = hintEl.hidden = mode !== 'view'; acts.hidden = mode === 'view'; vw.hidden = mode !== 'view'; for (const b of pbtn) b.setAttribute('aria-pressed', String(b.dataset.preset === preset)) }
+  const sync = () => { host.classList.toggle('sp2-vfh', mode === 'view'); zoomBox.hidden = hintEl.hidden = mode !== 'view'; acts.hidden = mode === 'view'; vw.hidden = mode !== 'view'; for (const b of pbtn) b.setAttribute('aria-pressed', String(b.dataset.preset === preset)) }
   const state = (t: number) => { const d = new Date(t), pv = rec ? propagate(rec, d) : null; if (!pv || typeof pv.position === 'boolean' || typeof pv.velocity === 'boolean') return null; const geo = eciToGeodetic(pv.position, gstime(d)); return { P: scene(pv.position), V: scene(pv.velocity, 1 / R), pos: pv.position, vel: pv.velocity, lat: degreesLat(geo.latitude), lon: degreesLong(geo.longitude), alt: geo.height } }
   const fmtLL = (lat: number, lon: number) => `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`
 
@@ -115,7 +126,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     sync(); loop()
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
   }
-  const exitView = () => { const e = E(); mode = 'globe'; if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
+  const exitView = () => { const e = E(); mode = 'globe'; deselectMoon(); if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
   x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
   // Escape: the sky's tools keep the stack of open cards (each announces itself above) and close the newest first
 
@@ -184,14 +195,14 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const state_ = () => ({ sel, mode, preset, cardHidden: card.hidden, dev })
   const ptrs = new Map<number, [number, number]>()
   let pinch = 0
-  const onDown = (e: PointerEvent) => { delete box.dataset.pick; if (inView(e)) { ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]) } } }
+  const onDown = (e: PointerEvent) => { delete box.dataset.pick; if (inView(e)) { tap0 = [e.clientX, e.clientY]; ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]) } } }
   const onMove = (e: PointerEvent) => {
     const q = ptrs.get(e.pointerId); if (!q || mode !== 'view') return
     if (ptrs.size === 1) { const k = (fov * Math.PI) / 180 / Math.max(200, box.clientHeight); yaw += (e.clientX - q[0]) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - q[1]) * k)) } // dragging moves the sky with the pointer
     ptrs.set(e.pointerId, [e.clientX, e.clientY])
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0 && d > 0) setFov(fov * (pinch / d)); pinch = d }
   }
-  const onUp = (e: PointerEvent) => { ptrs.delete(e.pointerId); pinch = 0 }
+  const onUp = (e: PointerEvent) => { ptrs.delete(e.pointerId); pinch = 0; if (mode === 'view' && e.type === 'pointerup' && tap0 && inView(e) && Math.hypot(e.clientX - tap0[0], e.clientY - tap0[1]) < 6 && moonHit(e)) { e.stopImmediatePropagation(); e.preventDefault(); selectMoon() } tap0 = null } // (a tap on the Moon is the Moon's: no star under it is picked)
   const onWheel = (e: WheelEvent) => { if (!inView(e)) return; e.preventDefault(); e.stopPropagation(); setFov(fov * Math.exp(e.deltaY * 0.0014)) }
   const onDbl = (e: MouseEvent) => { if (inView(e)) { yaw = pitch = 0; setFov(FOV_DEF) } }
   box.addEventListener('pointerdown', onDown, true); box.addEventListener('pointermove', onMove, true); box.addEventListener('pointerup', onUp, true); box.addEventListener('pointercancel', onUp, true); box.addEventListener('wheel', onWheel, { capture: true, passive: false }); box.addEventListener('dblclick', onDbl, true)
@@ -199,6 +210,6 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   return {
     /** the engine's pick (a click on a satellite dot, or on nothing: null) */
     pick(i: number | null) { if (mode === 'view') return; if (i === null) { if (sel >= 0 && mode === 'globe') deselect() } else { box.dataset.pick = '1'; select(i) } },
-    dispose() { stop(); clearInterval(cloudTimer); cloudBtn.remove(); imgNote.remove(); card.remove(); cv.remove(); zoomBox.remove(); hintEl.remove(); box.removeEventListener('pointerdown', onDown, true); box.removeEventListener('pointermove', onMove, true); box.removeEventListener('pointerup', onUp, true); box.removeEventListener('pointercancel', onUp, true); box.removeEventListener('wheel', onWheel, true); box.removeEventListener('dblclick', onDbl, true) },
+    dispose() { stop(); clearInterval(cloudTimer); cloudBtn.remove(); imgNote.remove(); card.remove(); mc.remove(); host.classList.remove('sp2-vfh'); cv.remove(); zoomBox.remove(); hintEl.remove(); box.removeEventListener('pointerdown', onDown, true); box.removeEventListener('pointermove', onMove, true); box.removeEventListener('pointerup', onUp, true); box.removeEventListener('pointercancel', onUp, true); box.removeEventListener('wheel', onWheel, true); box.removeEventListener('dblclick', onDbl, true) },
   }
 }
