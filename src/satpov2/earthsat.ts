@@ -76,7 +76,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   /** View from here: the note follows the tile layer (loading, credit with the day, or the failure) */
   const noteTick = () => {
     if (mode !== 'view' || !tilesApi.isOn()) return
-    const st = tilesApi.status(), want = st.state === 'offline' ? "Couldn't load today's imagery; showing the standard map" : st.drawn > 0 ? `Imagery: NASA GIBS, VIIRS NOAA-20, ${st.date}` : "Loading today's imagery"
+    const st = tilesApi.status(); if (preset === 'outward' && st.state !== 'offline' && st.drawn === 0) { imgNote.hidden = true; return } // C2g 7: looking Out no Earth tile is wanted, so the loading line has nothing to wait for
+    const want = st.state === 'offline' ? "Couldn't load today's imagery; showing the standard map" : st.drawn > 0 ? `Imagery: NASA GIBS, VIIRS NOAA-20, ${st.date}` : "Loading today's imagery"
     if (imgNote.hidden || imgNote.textContent !== want) { imgNote.hidden = false; imgNote.textContent = want }
   }
   cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds(); if (mode === 'view' && !cloudsOn.view) imgNote.hidden = true })
