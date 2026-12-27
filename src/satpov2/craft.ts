@@ -10,6 +10,7 @@ import { CRAFT_IMAGES, CRAFT_NOTES, imageCredit } from './craftimages'
 import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
+import { panelSlot } from './slot'
 import './craft.css'
 
 export type CraftApi = {
@@ -471,7 +472,7 @@ export function craft(api: CraftApi) {
     if (card && !card.hidden) { e.preventDefault(); deselect() } else if (listOpen) { e.preventDefault(); listOpen = false; sync(); findBtn?.focus() }
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync())
-  const stop = () => { off = true; document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove(); shells?.dispose() }
+  const unslot = panelSlot(host), stop = () => { off = true; unslot(); document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove(); shells?.dispose() }
   const gl = view.renderer.domElement, obs = new MutationObserver(() => { if (!gl.isConnected) stop() }) // the mount's dispose removes its canvas (the host itself can be reused, as React StrictMode does)
   obs.observe(document.body, { childList: true, subtree: true })
 
