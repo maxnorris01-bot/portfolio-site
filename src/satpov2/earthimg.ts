@@ -46,7 +46,7 @@ export function createTiles(engine: unknown) {
   const ensure = () => {
     if (tiles || loading) return
     loading = true
-    void import('../globe/earthTiles').then((m) => { e.tilesModule ??= m; tiles = e.makeTiles(m.GIBS_SOURCE) }).catch(() => { loading = false })
+    void import('../globe/earthTiles').then((m) => { e.tilesModule ??= m; tiles = e.makeTiles(m.GIBS_SOURCE); if (import.meta.env.DEV) (window as unknown as { __vtiles: unknown }).__vtiles = tiles }).catch(() => { loading = false })
   }
   return {
     set(v: boolean) { on = v; if (v) ensure(); else { tiles?.setLayerOpacity(0); tiles?.pause() } },
@@ -66,5 +66,7 @@ export function createTiles(engine: unknown) {
     },
     status: () => tiles?.status() ?? { date: null, state: 'starting' as const, drawn: 0 },
     isOn: () => on,
+    /** the finest level the old tool's tile caps allow on this device (the zoom limit follows it) */
+    maxLevel: () => (tiles ? e.tileCaps(tiles.source).maxLevel : 8),
   }
 }

@@ -5,13 +5,15 @@
 import { degreesLat, degreesLong, eciToGeodetic, gstime, propagate, twoline2satrec } from 'satellite.js'
 import type { CatalogObject } from '../globe/types'
 import type { GlobeEngine } from '../globe/engine'
+import { LEVEL_KM, minFovForImagery } from '../globe/gibs'
+import { POV_FOV_MIN } from '../globe/pov'
 import { createTiles, setToday, stats as imgStats } from './earthimg' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
 
 const R = 6378.135 // the WGS72 Earth radius (km), as SGP4 uses
 const FOV = 40 // the Earth engine's vertical field of view in v2 (earthhandoff's E3 gate measures it against v2's own 40)
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e }
 type V3 = [number, number, number]
-const FOV_MIN = 20, FOV_MAX = 90, FOV_DEF = 60 // U6: the zoom of View from here, the vertical field of view in degrees
+const FOV_MAX = 90, FOV_DEF = 60 // U6: the zoom of View from here, the vertical field of view in degrees; C2f 3: the narrowest follows the satellite's height and the imagery (the old tool's own law, minFovForImagery, one image pixel at most 2 screen pixels, never under 1 degree)
 const rot = (v: V3, k: V3, a: number): V3 => { const c = Math.cos(a), n = Math.sin(a), d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2], x: V3 = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]]; return [v[0] * c + x[0] * n + k[0] * d * (1 - c), v[1] * c + x[1] * n + k[1] * d * (1 - c), v[2] * c + x[2] * n + k[2] * d * (1 - c)] } // Rodrigues
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V3) => Math.hypot(a[0], a[1], a[2])
 const nrm = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }, cr = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -37,7 +39,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   // ---- U6: look around (drag), zoom (wheel, pinch, buttons), reset (double-click) ----
   const zoomBox = el('div', 'sp2-zoom'), zOut = el('button', 'sp2-zbtn', '\u2212'), zIn = el('button', 'sp2-zbtn', '+'), zRead = el('span', 'sp2-zread'), hintEl = el('p', 'sp2-viewhint', 'Drag to look around \u00b7 Scroll to zoom \u00b7 Double-click to reset')
   zOut.type = zIn.type = 'button'; zOut.setAttribute('aria-label', 'Zoom out'); zIn.setAttribute('aria-label', 'Zoom in'); zRead.setAttribute('aria-live', 'off'); zoomBox.append(zOut, zRead, zIn); zoomBox.hidden = hintEl.hidden = true; host.append(zoomBox, hintEl)
-  let yaw = 0, pitch = 0, fov = FOV_DEF, base: [V3, V3] | null = null
+  let yaw = 0, pitch = 0, fov = FOV_DEF, fovMin = 20, base: [V3, V3] | null = null
   // B5: Find a star in View from here turns the look to the star (its J2000 direction -> the engine's axes -> yaw and pitch against the Look's own frame)
   // B3: outside View from here a star selection replaces the satellite card (and its orbit and nadir line); inside the view both show
   host.addEventListener('sp2-cardopen', (e) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && mode !== 'view' && sel >= 0) deselect() })
@@ -69,8 +71,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds(); if (mode === 'view' && !cloudsOn.view) imgNote.hidden = true })
   cloudBtn.hidden = true; cloudBtn.textContent = "Today's clouds: off"; cloudBtn.setAttribute('aria-pressed', 'false')
   const eng = () => engine as unknown as { camera: { fov: number; updateProjectionMatrix(): void } }
-  const setFov = (f: number) => { fov = Math.max(FOV_MIN, Math.min(FOV_MAX, f)); zRead.textContent = `Zoom ${Math.round(fov)}\u00b0`; zOut.disabled = fov >= FOV_MAX; zIn.disabled = fov <= FOV_MIN }
-  zOut.addEventListener('click', () => setFov(fov + 10)); zIn.addEventListener('click', () => setFov(fov - 10)); setFov(FOV_DEF)
+  const setFov = (f: number) => { fov = Math.max(fovMin, Math.min(FOV_MAX, f)); zRead.textContent = `Zoom ${fov < 10 ? fov.toFixed(1) : Math.round(fov)}\u00b0`; zOut.disabled = fov >= FOV_MAX; zIn.disabled = fov <= fovMin * 1.0001 }
+  zOut.addEventListener('click', () => setFov(fov * 1.25)); zIn.addEventListener('click', () => setFov(fov / 1.25)); setFov(FOV_DEF)
   const g = cv.getContext('2d')!
 
   let sel = -1, rec: ReturnType<typeof twoline2satrec> | null = null, obj: CatalogObject | null = null, mode: 'globe' | 'view' = 'globe', preset: Preset = 'down', saved: { pose: ReturnType<GlobeEngine['getCameraPose']>; clock: ReturnType<GlobeEngine['getClock']> } | null = null
@@ -138,6 +140,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
       let d2 = dir as V3, u2 = up0
       const r2 = nrm(cr(d2, u2)); d2 = rot(d2, u2, -yaw); const r3 = rot(r2, u2, -yaw); d2 = rot(d2, r3, pitch); u2 = rot(u2, r3, pitch) // the look: turn about the up axis, then tip about the new right axis
       e.setCameraPose(pos, u2, [pos[0] + d2[0], pos[1] + d2[1], pos[2] + d2[2]])
+      const alt = (len(pos) - 1) * 6378.137, off = tilesApi.status().state === 'offline'; fovMin = off ? POV_FOV_MIN : minFovForImagery(alt, LEVEL_KM(tilesApi.maxLevel()), Math.max(1, box.clientHeight)); if (fov < fovMin) setFov(fov) // (the old tool's limit for this height; offline it keeps the old 15 degrees)
       const cam = eng().camera; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix() }
       tilesApi.frame(); noteTick()
       host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: { f: d2, u: u2, fov, p: pos } })) // the star sky beneath turns with it
@@ -189,7 +192,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0 && d > 0) setFov(fov * (pinch / d)); pinch = d }
   }
   const onUp = (e: PointerEvent) => { ptrs.delete(e.pointerId); pinch = 0 }
-  const onWheel = (e: WheelEvent) => { if (!inView(e)) return; e.preventDefault(); e.stopPropagation(); setFov(fov * Math.exp(e.deltaY * 0.0015)) }
+  const onWheel = (e: WheelEvent) => { if (!inView(e)) return; e.preventDefault(); e.stopPropagation(); setFov(fov * Math.exp(e.deltaY * 0.0014)) }
   const onDbl = (e: MouseEvent) => { if (inView(e)) { yaw = pitch = 0; setFov(FOV_DEF) } }
   box.addEventListener('pointerdown', onDown, true); box.addEventListener('pointermove', onMove, true); box.addEventListener('pointerup', onUp, true); box.addEventListener('pointercancel', onUp, true); box.addEventListener('wheel', onWheel, { capture: true, passive: false }); box.addEventListener('dblclick', onDbl, true)
   if (import.meta.env.DEV) (window as unknown as { __earthsatApi: unknown }).__earthsatApi = { state: state_, select, deselect, enterView, exitView, setPreset: (p: Preset) => { preset = p; sync() }, setFov, setCentreOffset: (o: V3) => { centreOffset = o } }
