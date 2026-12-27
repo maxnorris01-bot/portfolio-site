@@ -481,3 +481,9 @@
 .sp2-conhint:empty {
   display: none;
 }
+
+/* C2e 2: with the satellite card open, the panels of System, Sun, Mercury and Venus (the four whose place under their chip would meet the card) open at the System panel's left edge
+   (8 px, wherever the chip row is scrolled), each at its own width; avoid.ts then moves the card the least that clears the panel (one 16 px gap). Without the card they sit under their chips. */
+.sp2-view:has(.sp2-satcard:not([hidden])):has(.sp2-chip[aria-expanded='true']:is([data-chip='System'], [data-chip='Sun'], [data-chip='Mercury'], [data-chip='Venus'])) .sp2-panel {
+  left: 8px !important;
+}
