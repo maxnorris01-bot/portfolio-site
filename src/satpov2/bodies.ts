@@ -220,11 +220,12 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     ownLine: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.line : undefined,
     satLine: import.meta.env.DEV ? (n: string) => sats.find((q) => q.name === n)?.line : undefined,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
-    placeAttachments(cam: Vec3, visible: boolean) {
+    /** `vfh` is set in View from here: the Earth's own marker is not drawn there (the Earth is the disc). */
+    placeAttachments(cam: Vec3, visible: boolean, vfh = false) {
       for (const a of attachments) {
         const at = frameFor(a.body), rB = rKm(a.body)
         for (const [id, p] of a.copies) {
-          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth')
+          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth') && !(vfh && a.body === 'Earth' && native.has(a))
           if (id !== at) continue
           if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
           else {
