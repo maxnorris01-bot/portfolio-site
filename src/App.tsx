@@ -6,6 +6,7 @@ import { uiEditor } from './data/uiEditor'
 import Home from './pages/Home'
 import Resume from './pages/Resume'
 import SatelliteTool from './pages/SatelliteTool'
+import { relocate } from './relocate/flag'
 import { SATPOV_V2_ON, satpovV2 } from './satpov2/flag'
 
 // Unlisted for now: not in the nav yet.
@@ -16,6 +17,10 @@ const UiEditor = lazy(() => import('./pages/UiEditor'))
 
 // SatPOV v2 is behind a build-time flag (src/satpov2/flag.ts): with it off there is no route (the NotFound page shows) and the page's chunk is never requested.
 const SatpovV2 = SATPOV_V2_ON ? lazy(() => import('./satpov2/SatpovV2Page')) : null
+
+// (re)Locate is behind a build-time flag (src/relocate/flag.ts). The variable is read here, in full, so that the build replaces it
+// with its value and, with the flag off, drops the import altogether: no chunk is emitted and there is no route.
+const Relocate = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? lazy(() => import('./relocate/RelocatePage')) : null
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -70,6 +75,16 @@ export default function App() {
             element={
               <Suspense fallback={null}>
                 <SatpovV2 />
+              </Suspense>
+            }
+          />
+        )}
+        {Relocate && (
+          <Route
+            path={relocate.route}
+            element={
+              <Suspense fallback={null}>
+                <Relocate />
               </Suspense>
             }
           />

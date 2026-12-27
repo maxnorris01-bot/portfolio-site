@@ -100,6 +100,26 @@
     color 0.15s;
 }
 
+/* A fourth button (only behind a flag) does not fit a phone on one line: the buttons wrap instead of running off the screen. */
+.nav-tools:has(li:nth-child(4)) {
+  flex-wrap: wrap;
+}
+
+.nav-tools:has(li:nth-child(4)) .nav-tool {
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .nav-tools:has(li:nth-child(4)) {
+    gap: 0.4rem;
+  }
+
+  .nav-tools:has(li:nth-child(4)) .nav-tool {
+    padding-inline: 0.55rem;
+    font-size: 0.875rem;
+  }
+}
+
 .nav-tool:hover {
   background: var(--color-surface);
 }

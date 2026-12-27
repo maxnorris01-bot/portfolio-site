@@ -33,7 +33,9 @@ test('N2: no source file knows the flag or noindex any more (src, public, index.
   const walk = (dir: URL): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(new URL(`${e.name}/`, dir)) : [new URL(e.name, dir).pathname]))
   const files = [...walk(new URL('../src/', import.meta.url)), ...walk(new URL('../public/', import.meta.url))].filter((f) => /\.(ts|tsx|css|js|json|html|svg|txt|md)$/.test(f))
   const bad = /VITE_SHOW_UI_EDITOR|UI_EDITOR_ON|isUiEditorOn|uiEditorFlag|useNoIndex|applyNoIndex|X-Robots-Tag|noindex/i
-  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), bad, f)
+  // (re)Locate is unreleased and must ask not to be indexed, so its own folder is allowed the noindex words (not the UI Editor's flag).
+  const unreleased = /VITE_SHOW_UI_EDITOR|UI_EDITOR_ON|isUiEditorOn|uiEditorFlag/i
+  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), f.includes('/src/relocate/') ? unreleased : bad, f)
   for (const f of ['index.html', 'vite.config.ts', 'vercel.json']) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bad, f)
 })
 

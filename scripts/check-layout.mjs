@@ -1,5 +1,6 @@
 // Measures the Home page's layout in headless Chromium and fails when a target is missed:
 //   npm run check:layout           (needs Playwright with Chromium installed; it is not a dependency of this repo)
+// (re)Locate's no-scroll and credits-bar check runs first (scripts/check-relocate-layout.mjs; alone with --relocate).
 // Home is two columns (49% / 2% / 49% of the content width Wc): on the left the title and two text cards, on the right the solar
 // system and the chosen planet's card. All Home text is on the shared scale in src/styles/tokens.css. For each window size and each
 // chosen planet it checks:
@@ -26,6 +27,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
+import { checkRelocate } from './check-relocate-layout.mjs'
 
 const ALL = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]]
 // CHECK_SIZES=1440x900,1920x1080 limits the run to some sizes.
@@ -38,7 +40,7 @@ const expectedFile = fileURLToPath(new URL('./check-layout.expected.json', impor
 const expected = new Set(JSON.parse(readFileSync(expectedFile, 'utf8')).misses)
 const expectedReasons = JSON.parse(readFileSync(expectedFile, 'utf8')).reasons ?? {}
 const outDir = process.env.CHECK_LAYOUT_OUT
-const MODE = process.argv.includes('--cards') ? 'cards' : process.argv.includes('--style') ? 'style' : process.argv.includes('--home') ? 'home' : 'all'
+const MODE = process.argv.includes('--cards') ? 'cards' : process.argv.includes('--style') ? 'style' : process.argv.includes('--home') ? 'home' : process.argv.includes('--relocate') ? 'relocate' : 'all'
 
 // Playwright is not a dependency of this repo: use the one installed here, or the one in PLAYWRIGHT_DIR (a folder whose node_modules has it).
 let chromium
@@ -690,6 +692,13 @@ async function runCards(browser, base) {
   console.log('window'.padEnd(11) + 'cols'.padEnd(6) + 'max dev Open'.padEnd(14) + 'rating btns'.padEnd(13) + 'comment line'.padEnd(14) + 'price'.padEnd(8) + 'shift on rate'.padEnd(15) + 'rows (cards, Open dev, rating dev)')
   for (const r of out) console.log(`${r.w}x${r.h}`.padEnd(11) + String(r.cols).padEnd(6) + `${r.maxOpen.toFixed(2)}px`.padEnd(14) + `${r.maxRate.toFixed(2)}px`.padEnd(13) + `${r.maxSlot.toFixed(2)}px`.padEnd(14) + `${r.maxPrice.toFixed(2)}px`.padEnd(8) + `${r.shift.toFixed(2)}px`.padEnd(15) + r.perRow.join(' | '))
   for (const r of out) for (const b of r.bad) misses.push(`${r.w}x${r.h} product cards | ${b}`)
+}
+
+// (re)Locate is checked first, on its own server, and reports for itself.
+if (MODE === 'all' || MODE === 'relocate') {
+  const met = await checkRelocate(chromium)
+  if (!met) process.exitCode = 1
+  if (MODE === 'relocate') process.exit()
 }
 
 const reasonsUsed = new Set()

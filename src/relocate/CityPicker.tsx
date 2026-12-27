@@ -1,0 +1,79 @@
+// The city: a search box over the list of them. Typing narrows the list; arrows and Enter, or a click, choose.
+import { useId, useState } from 'react'
+import { CITIES, type CityId } from '../data/relocate.ts'
+import { findCities } from './cities.ts'
+
+export default function CityPicker({ value, onChange }: { value: CityId; onChange: (id: CityId) => void }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [at, setAt] = useState(0)
+  const list = useId()
+  const found = findCities(query)
+  const current = CITIES.find((c) => c.id === value)!
+  const close = () => {
+    setOpen(false)
+    setQuery('')
+  }
+  const show = () => {
+    setOpen(true)
+    setAt(Math.max(0, CITIES.findIndex((c) => c.id === value)))
+  }
+  const choose = (id: CityId) => {
+    close()
+    if (id !== value) onChange(id)
+  }
+  const keys = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') return close()
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return
+    e.preventDefault()
+    if (!open) return show()
+    if (e.key === 'Enter') {
+      if (found[at]) choose(found[at].id)
+    } else if (found.length) setAt((at + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length)
+  }
+  return (
+    <div className="rl-picker-city">
+      <input
+        role="combobox"
+        aria-label="City"
+        aria-expanded={open}
+        aria-controls={list}
+        aria-autocomplete="list"
+        aria-activedescendant={open && found[at] ? `${list}-${found[at].id}` : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        value={open ? query : current.label}
+        placeholder={open ? 'Search cities' : undefined}
+        onFocus={show}
+        onClick={show}
+        onBlur={close}
+        onKeyDown={keys}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setAt(0)
+          setOpen(true)
+        }}
+      />
+      <ul id={list} role="listbox" aria-label="Cities" hidden={!open}>
+        {found.map((c, i) => (
+          <li
+            key={c.id}
+            id={`${list}-${c.id}`}
+            role="option"
+            aria-selected={c.id === value}
+            className={i === at ? 'is-at' : undefined}
+            // Kept from taking the focus, which would close the list before the click lands.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              choose(c.id)
+              ;(e.currentTarget.closest('.rl-picker-city')?.querySelector('input') as HTMLInputElement).blur()
+            }}
+          >
+            {c.label}
+          </li>
+        ))}
+        {!found.length && <li className="rl-gap">No city by that name.</li>}
+      </ul>
+    </div>
+  )
+}

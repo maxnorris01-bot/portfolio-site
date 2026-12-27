@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -53,9 +53,24 @@ function buildCommit(): string {
   }
 }
 
+// public/ is copied whole, so a build without (re)Locate takes its city files back out: nothing of the page is published.
+function relocateData(): Plugin {
+  let dir: string | null = null
+  return {
+    name: 'relocate-data',
+    apply: 'build',
+    configResolved(config) {
+      dir = config.env.VITE_SHOW_RELOCATE === 'true' ? null : resolve(config.root, config.build.outDir, 'data/relocate')
+    },
+    closeBundle() {
+      if (dir) rmSync(dir, { recursive: true, force: true })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), apiRoutes()],
+  plugins: [react(), apiRoutes(), relocateData()],
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit()),
     __BUILD_ENV__: JSON.stringify(process.env.VERCEL_ENV ?? 'local'),
