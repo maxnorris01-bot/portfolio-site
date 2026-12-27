@@ -118,7 +118,7 @@ if (!OLD && !NOBUILD) {
   const rec = { main: size(/^index-.*\.js$/), v2: size(/^SatpovV2Page-.*\.js$/), moonglobe: size(/^moonglobe-.*\.js$/), moons: size(/^moons-.*\.js$/), craft: size(/^craft-.*\.js$/), shells: size(/^shells-[^sw].*\.js$/), sphere: size(/^shells-sphere-.*\.js$/), wire: size(/^shells-wire-.*\.js$/) }
   console.log('chunk record (bytes):', JSON.stringify(rec))
   const mainText = readFileSync(`${A}/${readdirSync(A).find((x) => /^index-.*\.js$/.test(x))}`, 'utf8')
-  check(`budgets: main ${rec.main} (limit 244,772), v2 ${rec.v2} (limit 62,500: 62,000 plus the labelled hook raise), moon globes ${rec.moonglobe} (limit 14,000), moons ${rec.moons} (limit 12,000), craft ${rec.craft} (26,328), shells ${rec.shells} (9,019), sphere ${rec.sphere} (7,052), wire ${rec.wire} (4,433); main names no globe chunk: ${!/moonglobe/.test(mainText)}`,
-    rec.main <= 244772 && rec.v2 <= 62500 && rec.moonglobe > 0 && rec.moonglobe <= 14000 && rec.moons <= 12000 && rec.craft <= 26328 && rec.shells <= 9019 && rec.sphere <= 7052 && rec.wire <= 4433 && !/moonglobe/.test(mainText))
+  check(`budgets: main ${rec.main} (limit 244,772), v2 ${rec.v2} (limit 64,000: C2g amendment, was 62,500), moon globes ${rec.moonglobe} (limit 14,000), moons ${rec.moons} (limit 12,000), craft ${rec.craft} (26,328), shells ${rec.shells} (9,019), sphere ${rec.sphere} (7,052), wire ${rec.wire} (4,433); main names no globe chunk: ${!/moonglobe/.test(mainText)}`,
+    rec.main <= 244772 && rec.v2 <= 64000 && rec.moonglobe > 0 && rec.moonglobe <= 14000 && rec.moons <= 12000 && rec.craft <= 26328 && rec.shells <= 9019 && rec.sphere <= 7052 && rec.wire <= 4433 && !/moonglobe/.test(mainText))
 }
 const bad = results.filter((r) => !r.ok); console.log(`\n${results.length - bad.length} of ${results.length} checks passed`); process.exit(bad.length ? 1 : 0)
