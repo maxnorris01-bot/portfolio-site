@@ -510,6 +510,11 @@
   display: none !important;
 }
 
+/* C3b2 1: Fly to here is a navigation to the star: no chip is lit while it runs (the page's own focus is kept for the way back) */
+.sp2-flysel .sp2-chip-active {
+  background: transparent;
+}
+
 /* C3b 4: the star's ring and name blink three times (0.9 s) before the flight; steady (outlined) under reduced motion */
 .sp2-blink .sp2-sring,
 .sp2-blink .sp2-scard:not(.sp2-satcard) .sp2-scard-title {

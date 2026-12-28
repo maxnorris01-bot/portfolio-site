@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { AU_LY, HAND_AU, LEAVE, along, next, whenAt, type Ph } from '../src/satpov2/flyprofile.ts'
+import { AU_LY, HAND_AU, LEAVE, along, next, share, whenAt, type Ph } from '../src/satpov2/flyprofile.ts'
 
 const STARS: [string, number][] = [['Alpha Centauri, 4.4 ly', 4.37], ['100 ly', 101], ['1,000 ly', 1035]]
 const R0 = 40 * AU_LY // the whole-system view: the camera about 40 AU from the Sun
@@ -44,4 +44,17 @@ test('every control that navigates is one the mode leaves on: the chips and thei
   const src = (f: string) => readFileSync(new URL(`../src/satpov2/${f}`, import.meta.url), 'utf8')
   const need: [string, string][] = [['topnav.ts', 'sp2-nav'], ['topnav.ts', 'sp2-panel'], ['mount.ts', 'sp2-back'], ['craft.ts', 'sp2-find'], ['skytools.ts', 'sp2-find'], ['flyto.ts', 'sp2-flyback']]
   for (const [f, cls] of need) { assert.ok(src(f).includes(cls), `${f} has ${cls}`); assert.ok(LEAVE.includes(`.${cls}`), `${cls} leaves`) }
+})
+
+test('the camera moves on a straight line to the star and so always faces the star (the look never turns), from any start', () => {
+  const ang = (a: number[], b: number[]) => Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b))))) * 180 / Math.PI
+  for (const [, D] of STARS) for (const a of [[40, 5, -20], [-1, 0.2, 0.3], [0, 300, 0]] as [number, number, number][]) {
+    const P = [0.3 * D, -0.5 * D, 0.81 * D], A = a.map((v) => v * AU_LY), r0 = Math.hypot(...a) * AU_LY
+    const fwd = P.map((v, i) => v - A[i]) // the first direction of travel, kept for the whole flight
+    for (let i = 0; i <= 200; i++) {
+      const g = share(i / 200, D, r0), pos = A.map((v, k) => v + (P[k] - v) * g), toStar = P.map((v, k) => v - pos[k])
+      if (i < 200) assert.ok(ang(fwd, toStar) < 1e-3, `facing the star at ${i}`)
+    }
+    assert.ok(Math.abs(share(0, D, r0)) < 1e-12 && Math.abs(share(1, D, r0) - 1) < 1e-12)
+  }
 })

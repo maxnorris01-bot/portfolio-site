@@ -14,6 +14,8 @@ export function along(u: number, D: number, r0: number): number {
   const s0 = Math.min(r0, D / 4) / D, f0 = f(0), f1 = f(1)
   return Math.min(1, s0 + (1 - s0) * ((f(u) - f0) / (f1 - f0)))
 }
+/** The share (0 to 1) of the straight way from where the camera started (r0 light-years from the Sun) to the star that the camera has covered at progress u. The camera moves on that straight line and faces along it (C3b2 1). */
+export const share = (u: number, D: number, r0: number): number => { const s0 = along(0, D, r0); return (along(u, D, r0) - s0) / (1 - s0) }
 /** The progress u at which the camera is `ly` light-years from the Sun (bisection; along() is increasing). */
 export function whenAt(ly: number, D: number, r0: number): number {
   let lo = 0, hi = 1

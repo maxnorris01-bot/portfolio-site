@@ -54,7 +54,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   // B5: Find a star in View from here turns the look to the star (its J2000 direction -> the engine's axes -> yaw and pitch against the Look's own frame)
   // B3: outside View from here a star selection replaces the satellite card (and its orbit and nadir line); inside the view both show
   host.addEventListener('sp2-cardopen', (e) => { const id = (e as CustomEvent<{ id: string }>).detail.id; if (id === 'star') deselectMoon(); if (id === 'star' && mode !== 'view' && sel >= 0) deselect() })
-  host.addEventListener('sp2-nav', () => deselect()) // C2h 3: any navigation clears the satellite too
+  let quiet = false // C3b2 1: Fly to here (it keeps the star selected) leaves View from here without the `satview` close that clears the star
+  host.addEventListener('sp2-nav', (e) => { quiet = (e as CustomEvent<{ keep?: string }>).detail?.keep === 'star'; deselect(); quiet = false }) // C2h 3: any navigation clears the satellite too
   host.addEventListener('sp2-refocus', () => deselect()) // C2c 4: a change of focus clears the satellite, its lines and View from here
   host.addEventListener('sp2-aim', (e) => { if (mode !== 'view' || !base) return; const q = (e as CustomEvent<V3>).detail, t: V3 = nrm([q[0], q[2], -q[1]]), r0 = nrm(cr(base[0], base[1])); yaw = Math.atan2(dot(t, r0), dot(t, base[0])); pitch = Math.asin(Math.max(-1, Math.min(1, dot(t, base[1])))) })
   // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
@@ -128,7 +129,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     sync(); loop()
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
   }
-  const exitView = () => { const e = E(); mode = 'globe'; deselectMoon(); if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
+  const exitView = () => { const e = E(); mode = 'globe'; deselectMoon(); if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); if (!quiet) host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
   host.addEventListener('click', (e) => { if (mode === 'view' && (e.target as Element | null)?.closest?.('.sp2-moons')) { exitView(); loop() } }, true) // C3b 1: Show moons in View from here first leaves it (as Exit view from here does), the satellite stays selected; the page's own handler then flies out as in the Earth view
   x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
   // Escape: the sky's tools keep the stack of open cards (each announces itself above) and close the newest first

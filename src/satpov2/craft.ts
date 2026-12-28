@@ -510,7 +510,7 @@ export function craft(api: CraftApi) {
     })
   }
   // C2h 3: every navigation (the mount's `sp2-nav`) clears the craft selection unless the craft is the target, and the star card; a star selected (any route) clears the craft selection
-  const onNav = (e: Event) => { const k = (e as CustomEvent<{ keep?: string }>).detail?.keep; if (selected && selected.e.slug !== k) select(null); host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden]) .sp2-scard-x')?.click() }
+  const onNav = (e: Event) => { const k = (e as CustomEvent<{ keep?: string }>).detail?.keep; if (selected && selected.e.slug !== k) select(null); if (k !== 'star') host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden]) .sp2-scard-x')?.click() }
   const onStar = (e: Event) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && selected) select(null) }
   // C3 F1: the star card's distance line says which kind of distance it is (parallax, uncertain, or estimated with its +/-): the same rule the flight uses (stardist.ts, in a lazy chunk read when a star card first opens)
   const starCard = () => host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)')
