@@ -129,6 +129,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
   }
   const exitView = () => { const e = E(); mode = 'globe'; deselectMoon(); if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
+  host.addEventListener('click', (e) => { if (mode === 'view' && (e.target as Element | null)?.closest?.('.sp2-moons')) { exitView(); loop() } }, true) // C3b 1: Show moons in View from here first leaves it (as Exit view from here does), the satellite stays selected; the page's own handler then flies out as in the Earth view
   x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
   // Escape: the sky's tools keep the stack of open cards (each announces itself above) and close the newest first
 
