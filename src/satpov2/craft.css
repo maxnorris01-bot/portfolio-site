@@ -502,7 +502,7 @@
 }
 
 .sp2-flybtn {
-  margin-top: 10px;
+  margin: 2px 0 8px;
 }
 
 .sp2-flyhud {
@@ -549,7 +549,7 @@
   font-size: 12px;
   text-shadow: 0 0 3px #05070d, 0 0 6px #05070d;
   pointer-events: none;
-  white-space: nowrap;
+  max-width: min(300px, calc(50% - 30px));
 }
 
 .sp2-flyback {
