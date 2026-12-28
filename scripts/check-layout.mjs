@@ -77,7 +77,7 @@ function measureHome() {
 // Each page and state: how to open it and where its h1, body text, card shells and paragraphs are. `onScale` is true once the page is on the
 // shared scale (its rules are then asserted); `body` is which token its body text uses.
 const STYLE_PAGES = [
-  { name: 'Home', path: '/', ready: '.home-tool', h1: '.home-title', body: '.home-tool-text', bodyToken: 'body', cards: '', paras: '', onScale: true },
+  { name: 'Home', path: '/', ready: '.home-tool', h1: '.home-title', titlePx: { wide: 38, phone: 27 }, body: '.home-tool-text', bodyToken: 'body', cards: '', paras: '', onScale: true },
   { name: 'Résumé', path: '/resume', ready: '.resume-name', h1: '.resume-name', body: '.resume-job-bullets li', bodyToken: 'card', cards: '.resume-rail, .resume-main, .resume-project-card', paras: '.resume-job-bullets li, .resume-project-card p', onScale: true },
   { name: 'SatPOV', path: '/satellite-conjunction-screening', ready: '.page-title', wait: 3500, h1: '.page-title', body: '.page-lede', bodyToken: 'body', cards: '.sat-risk-card', paras: '.page-lede', extra: 'sat', onScale: true },
   { name: 'SatPOV (credits)', path: '/satellite-conjunction-screening', ready: '#sat-credits', wait: 3500, scroll: '#sat-credits', h1: '.page-title', body: '.sat-credits-body p', bodyToken: 'card', cards: '.sat-step, .globe-history-event', paras: '.sat-credits-body p, .sat-credits-body li, .globe-history-event p, .globe-history-lede', onScale: true },
@@ -396,7 +396,7 @@ async function runStyle(browser, base) {
       await page.context().close()
       const t = m.tokens, bad = []
       const desktop = w >= 1280
-      if (!m.h1 || Math.abs(m.h1.size - t.title) > 0.1 || m.h1.weight !== '700') bad.push(`h1 is ${m.h1 ? `${m.h1.size}px/${m.h1.weight}` : 'missing'}, the title token is ${t.title}px/700`)
+      if (!m.h1 || Math.abs(m.h1.size - (cfg.titlePx?.[w > 600 ? 'wide' : 'phone'] ?? t.title)) > 0.1 || m.h1.weight !== '700') bad.push(`h1 is ${m.h1 ? `${m.h1.size}px/${m.h1.weight}` : 'missing'}, wanted ${cfg.titlePx?.[w > 600 ? 'wide' : 'phone'] ?? t.title}px/700`)
       if (cfg.body) {
         const want = cfg.bodyToken === 'card' ? t.card : t.body
         if (m.body === null || Math.abs(m.body - want) > 0.5) bad.push(`body text is ${m.body}px, the ${cfg.bodyToken} token is ${want}px`)

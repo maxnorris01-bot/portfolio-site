@@ -81,6 +81,26 @@ test('cards go one row from 952px of content, two across from 560px, one below; 
   assert.doesNotMatch(c, /#[0-9a-f]{3}|font-family/i, 'the site\'s tokens and fonts only')
 })
 
+test('the headline is 38px, 27px on phones, as in the design', () => {
+  const c = src('pages/Home.css')
+  assert.match(c, /\.home-title \{\s*font-size: var\(--home-title-size\)/)
+  assert.match(c, /--home-title-size: 38px/)
+  assert.match(c, /@media \(max-width: 600px\) \{[^@]*--home-title-size: 27px/)
+})
+
+test('the ShopAI and UI Editor pictures are shown whole, neither cropped nor stretched', () => {
+  assert.deepEqual(HOME_TOOLS.filter((t) => t.image.fit === 'whole').map((t) => t.id), ['shopai', 'uieditor'])
+  assert.match(src('pages/Home.css'), /\.home-shot\.is-whole \{[^}]*object-fit: contain/)
+})
+
+test('the map credit sits under the (re)Locate picture, and only there', async () => {
+  const credit = 'Map © OpenMapTiles, data from OpenStreetMap. Terrain: Mapzen, USGS, NOAA.'
+  const cards = cardsOf(await home('true'))
+  assert.match(cards[0].body, new RegExp(`<img [^>]*/><div class="home-tool-body"><span class="home-tool-credit">${credit.replace(/\./g, '\\.')}</span>`))
+  assert.equal(cards.filter((c) => c.body.includes('home-tool-credit')).length, 1)
+  assert.doesNotMatch(await home('false'), /OpenMapTiles|OpenStreetMap|Mapzen|home-tool-credit/)
+})
+
 test('the site description no longer names a subset of the tools', () => {
   const html = readFileSync(root('index.html'), 'utf8')
   assert.match(html, /Project portfolio with live tools you can try in your browser\./)

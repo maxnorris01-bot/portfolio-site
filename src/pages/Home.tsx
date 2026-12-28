@@ -24,6 +24,7 @@ export default function Home() {
                   alt={t.image.alt}
                 />
                 <div className="home-tool-body">
+                  {t.credit && <span className="home-tool-credit">{t.credit}</span>}
                   <h2 className="home-tool-name">{t.name}</h2>
                   <span className="home-tool-text">{t.text}</span>
                   <span className="home-tool-open">Open {t.name}</span>

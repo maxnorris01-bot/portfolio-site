@@ -10,8 +10,8 @@ export const HOME_TITLE_FOUR = 'Four tools you can try right now.'
 export const HOME_INTRO =
   'I’m Max Norris, an applied AI and data engineer. Before this I spent 10+ years as an aerospace engineer at Northrop Grumman and Joby Aviation, after studying physics at Cal State Northridge.'
 
-/** One card per tool: the whole card is a link to its page. `fit` keeps the top left of a picture that is read from there. */
-export type Tool = { id: string; name: string; to: string; text: string; image: { src: string; width: number; height: number; alt: string; fit?: 'top-left' } }
+/** One card per tool: the whole card is a link to its page. `fit: 'whole'` shows all of a picture, never cropped; `credit` sits under it. */
+export type Tool = { id: string; name: string; to: string; text: string; image: { src: string; width: number; height: number; alt: string; fit?: 'whole' }; credit?: string }
 
 export const HOME_RELOCATE: Tool = {
   id: 'relocate',
@@ -19,6 +19,7 @@ export const HOME_RELOCATE: Tool = {
   to: '/relocate',
   text: 'Moving? See which neighborhoods in 8 US cities fit what you care about.',
   image: { src: '/home/relocate.webp', width: 1060, height: 818, alt: 'Map of Portland with each neighborhood shaded from red to green by how well it scores' },
+  credit: 'Map © OpenMapTiles, data from OpenStreetMap. Terrain: Mapzen, USGS, NOAA.',
 }
 
 export const HOME_TOOLS: Tool[] = [
@@ -34,14 +35,14 @@ export const HOME_TOOLS: Tool[] = [
     name: 'ShopAI',
     to: '/shop',
     text: 'Describe what you want to buy. AI ranks real listings and learns from your ratings.',
-    image: { src: '/home/shopai.webp', width: 1172, height: 394, alt: 'The ShopAI search box with example searches such as “modern couch under $1000”', fit: 'top-left' },
+    image: { src: '/home/shopai.webp', width: 1172, height: 596, alt: 'The ShopAI search box with example searches such as “modern couch under $1000”', fit: 'whole' },
   },
   {
     id: 'uieditor',
     name: uiEditor.name,
     to: uiEditor.route,
     text: 'Paste your HTML, drag things around, and get your code back with only your changes.',
-    image: { src: '/home/uied.webp', width: 990, height: 462, alt: `A sample landing page open in ${uiEditor.name}`, fit: 'top-left' },
+    image: { src: '/home/uied.webp', width: 990, height: 499, alt: `A sample landing page open in ${uiEditor.name}`, fit: 'whole' },
   },
 ]
 
