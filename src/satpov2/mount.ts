@@ -160,6 +160,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   /** C2h 3: every navigation clears the selections that are not its target through this one event (the craft layer, the star card and the satellite hear it); `keep` is the slug of the craft it flies to. */
   const navClear = (keep?: string) => host.dispatchEvent(new CustomEvent('sp2-nav', { detail: { keep } }))
   const currentPose = (): Pose => {
+    const fp = (host as HTMLElement & { fp?: Pose }).fp; if (fp) return fp // C3b: Fly to here drives the camera here for its pan and the first stretch of the flight
     if (flight?.calm) return flight.to
     if (flight?.plan) return lockPose(flight.from, flight.to, flight.plan, Math.max(0, now() - flight.t0))
     if (flight) return flightPose(flight.from, flight.to, Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), flight.kind)
@@ -192,10 +193,10 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   let frame = 0
   let lastFlightPose: { f: object; p: Pose } | null = null
   const draw = () => {
-    if (host.classList.contains('sp2-fly')) return // C3: Fly to here draws the page
     applyChip()
     if (frame) cancelAnimationFrame(frame)
-    frame = 0
+    frame = 0 // (before the return below: a request made while Fly to here owns the page must not stay pending, or no request after it would ever draw again: the page froze on leaving the mode)
+    if (host.classList.contains('sp2-fly')) return // C3: Fly to here draws the page
     let more = false
     // A6 (F3): a flight ends when the camera has visibly settled, not when its fixed time runs out: the eased tail of a long flight moves the picture by less than a pixel for a second or more, and input
     // was ignored for all of it. Settled = the destination within 0.1% of its distance, or (under 0.5 px a frame on the target and within 0.2%).
