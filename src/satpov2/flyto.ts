@@ -40,6 +40,26 @@ function buildGeometry(s: Stars) {
   return (built = { geo, n: n + 1 })
 }
 
+/** The 88 figures as lines between the stars' real places (a high / low pair like the stars); a segment with an estimated end is dashed (ten pieces, every other one). */
+function buildFigures(s: Stars, json: { constellations: { a: string; n: string; l: number[][] }[] }) {
+  const hi: number[] = [], lo: number[] = [], figs: { n: string; ids: number[] }[] = [], est = new Set<number>(), all = new Set<number>()
+  const at = (i: number) => { const q = eq3(s.cat.dirJ2000[3 * i], s.cat.dirJ2000[3 * i + 1], s.cat.dirJ2000[3 * i + 2]); return [q[0] * s.d.ly[i], q[1] * s.d.ly[i], q[2] * s.d.ly[i]] }
+  const put = (v: number[]) => { for (const x of v) { const h = Math.fround(x); hi.push(h); lo.push(x - h) } }
+  for (const c of json.constellations) {
+    const ids = new Set<number>()
+    for (const l of c.l) for (let k = 0; k + 1 < l.length; k++) {
+      const a = s.idx.get(l[k]), b = s.idx.get(l[k + 1]); if (a === undefined || b === undefined) continue
+      ids.add(a); ids.add(b); all.add(a); all.add(b); if (s.d.cls[a] === 2) est.add(a); if (s.d.cls[b] === 2) est.add(b)
+      const A = at(a), B = at(b), dashed = s.d.cls[a] === 2 || s.d.cls[b] === 2
+      if (!dashed) { put(A); put(B); continue }
+      for (let j = 0; j < 10; j += 2) { put(A.map((v, m) => v + ((B[m] - v) * j) / 10)); put(A.map((v, m) => v + ((B[m] - v) * (j + 1)) / 10)) }
+    }
+    figs.push({ n: c.n, ids: [...ids] })
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hi), 3)); geo.setAttribute('aLo', new THREE.BufferAttribute(new Float32Array(lo), 3))
+  return { geo, figs, estimated: est.size, total: all.size }
+}
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e }
 
 export async function flyTo(ctx: FlyCtx) {
@@ -51,14 +71,20 @@ export async function flyTo(ctx: FlyCtx) {
   const d3 = eq3(s.cat.dirJ2000[3 * i], s.cat.dirJ2000[3 * i + 1], s.cat.dirJ2000[3 * i + 2]), P = d3.map((v) => v * dist.ly) // the star: the camera sits here
   const mat = new THREE.ShaderMaterial({ uniforms: { uCamHi: { value: new THREE.Vector3() }, uCamLo: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix4() }, limitMag: { value: 6.5 }, grow: { value: 1 }, narrow: { value: 1 }, bright: { value: 1.125 }, sizeMul: { value: 1 }, pixelRatio: { value: 1 }, uMin: { value: MIN_LY } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending })
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false
-  const scene = new THREE.Scene(); scene.add(pts); const cam = new THREE.PerspectiveCamera(60, 1, 1e-8, 1e6)
+  const figJson = await fetch('/data/stars/constellations.json').then((r) => (r.ok ? r.json() : { constellations: [] })).catch(() => ({ constellations: [] })), fg = buildFigures(s, figJson)
+  const lineMat = new THREE.ShaderMaterial({ uniforms: { uCamHi: mat.uniforms.uCamHi, uCamLo: mat.uniforms.uCamLo, uRot: mat.uniforms.uRot }, vertexShader: 'attribute vec3 aLo; uniform vec3 uCamHi; uniform vec3 uCamLo; uniform mat4 uRot; void main(){ vec3 rel=(position-uCamHi)+(aLo-uCamLo); gl_Position=projectionMatrix*uRot*vec4(rel,1.0); }', fragmentShader: 'void main(){ gl_FragColor=vec4(0.56,0.77,1.0,0.6); }', transparent: true, depthTest: false, depthWrite: false })
+  const lines = new THREE.LineSegments(fg.geo, lineMat); lines.frustumCulled = false; lines.visible = false
+  const scene = new THREE.Scene(); scene.add(pts, lines); const cam = new THREE.PerspectiveCamera(60, 1, 1e-8, 1e6)
   // the look: yaw about the pole (three's y), pitch above it; it starts at the Sun
   const toSun = new THREE.Vector3(-d3[0], -d3[1], -d3[2]).normalize()
   let yaw = Math.atan2(-toSun.x, -toSun.z), pitch = Math.asin(toSun.y), fov = 60
   const ahead = new THREE.Vector3(d3[0], d3[1], d3[2]).normalize()
   const hud = el('div', 'sp2-flyhud'), title = el('p', 'sp2-flytitle'), readout = el('p', 'sp2-flyread'), back = el('button', 'btn btn-secondary sp2-flyback', 'Back to the Solar System'), ring = el('div', 'sp2-flysun'), sunL = el('div', 'sp2-flysunl')
   back.type = 'button'; ring.hidden = sunL.hidden = true; ring.setAttribute('aria-hidden', 'true')
-  title.textContent = `Sky from ${ctx.name}, ${distText(dist)}`; readout.setAttribute('role', 'status'); hud.append(title, readout, back); host.append(hud, ring, sunL)
+  const note = el('p', 'sp2-flyread sp2-flynote'), conNames = el('div', 'sp2-flycons'), figEls = fg.figs.map((f) => { const e = el('div', 'sp2-flycon', f.n); e.hidden = true; conNames.append(e); return e })
+  note.hidden = true; note.textContent = `${fg.estimated} of the ${fg.total} stars in the figures have estimated distances: their lines are dashed and the shapes use those estimates.`
+  title.textContent = `Sky from ${ctx.name}, ${distText(dist)}`; readout.setAttribute('role', 'status'); hud.append(title, readout, note, back); host.append(hud, ring, sunL, conNames)
+  const conBtn = host.querySelector<HTMLElement>('.sp2-skybar .sp2-skybtn[aria-pressed]')
   const clear0 = renderer.getClearColor(new THREE.Color()).clone(), alpha0 = renderer.getClearAlpha()
   host.classList.add('sp2-fly')
   const quat = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), fwd = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector4()
@@ -77,7 +103,19 @@ export async function flyTo(ctx: FlyCtx) {
     eul.set(pitch, yaw, 0); quat.setFromEuler(eul); const rot = new THREE.Matrix4().makeRotationFromQuaternion(quat).invert(); mat.uniforms.uRot.value.copy(rot)
     for (let k = 0; k < 3; k++) { const hi = Math.fround(cpos[k]); mat.uniforms.uCamHi.value.setComponent(k, hi); mat.uniforms.uCamLo.value.setComponent(k, cpos[k] - hi) }
     const u = starUniforms(fov), g = mat.uniforms; g.limitMag.value = u.limitMag + STAR_LOOK_DEFAULT.limitOffset * wideLimitWeight(fov); g.grow.value = u.grow; g.narrow.value = u.narrow; g.pixelRatio.value = renderer.getPixelRatio()
+    const showFig = conBtn?.getAttribute('aria-pressed') === 'true'; lines.visible = showFig; note.hidden = !showFig || !fg.estimated
     renderer.setClearColor(0x02030a, 1); renderer.render(scene, cam)
+    // each figure's name at the middle of its stars as seen from here
+    for (let k = 0; k < figEls.length; k++) {
+      const e = figEls[k], ids = fg.figs[k].ids; let place = false
+      if (showFig && ids.length) {
+        let sx = 0, sy = 0, sz = 0
+        for (const id of ids) { const q = eq3(s.cat.dirJ2000[3 * id], s.cat.dirJ2000[3 * id + 1], s.cat.dirJ2000[3 * id + 2]), x = q[0] * s.d.ly[id] - cpos[0], y = q[1] * s.d.ly[id] - cpos[1], z = q[2] * s.d.ly[id] - cpos[2], l = Math.hypot(x, y, z) || 1; sx += x / l; sy += y / l; sz += z / l }
+        tmp.set(sx, sy, sz, 1).applyMatrix4(rot).applyMatrix4(cam.projectionMatrix)
+        if (tmp.w > 0 && Math.abs(tmp.x / tmp.w) < 1 && Math.abs(tmp.y / tmp.w) < 1) { e.style.transform = `translate(${(tmp.x / tmp.w * 0.5 + 0.5) * w}px, ${(-tmp.y / tmp.w * 0.5 + 0.5) * h}px)`; place = true }
+      }
+      e.hidden = !place
+    }
     // the Sun's ring: the origin, seen from here
     tmp.set(-cpos[0], -cpos[1], -cpos[2], 1).applyMatrix4(rot).applyMatrix4(cam.projectionMatrix)
     if (tmp.w > 0 && Math.abs(tmp.x / tmp.w) < 1 && Math.abs(tmp.y / tmp.w) < 1) { sunPx = [(tmp.x / tmp.w * 0.5 + 0.5) * w, (-tmp.y / tmp.w * 0.5 + 0.5) * h]; ring.hidden = sunL.hidden = false; ring.style.left = `${sunPx[0]}px`; ring.style.top = `${sunPx[1]}px`; sunL.style.left = `${sunPx[0] + 20}px`; sunL.style.top = `${sunPx[1] - 9}px` } else { sunPx = null; ring.hidden = sunL.hidden = true }
@@ -99,12 +137,12 @@ export async function flyTo(ctx: FlyCtx) {
   back.addEventListener('click', () => stop())
   const stop = () => {
     if (!live) return
-    live = null; cancelAnimationFrame(raf); host.classList.remove('sp2-fly'); hud.remove(); ring.remove(); sunL.remove(); mat.dispose(); renderer.setClearColor(clear0, alpha0)
+    live = null; cancelAnimationFrame(raf); host.classList.remove('sp2-fly'); hud.remove(); ring.remove(); sunL.remove(); conNames.remove(); mat.dispose(); lineMat.dispose(); renderer.setClearColor(clear0, alpha0)
     host.removeEventListener('pointerdown', down, true); host.removeEventListener('pointermove', move, true); host.removeEventListener('pointerup', up, true); host.removeEventListener('pointercancel', up, true); host.removeEventListener('wheel', wheel, true); window.removeEventListener('keydown', key, true); host.removeEventListener('sp2-nav', nav)
     ctx.request()
   }
   live = { stop }
-  if (import.meta.env.DEV) (window as unknown as { __fly: unknown }).__fly = { dist, P, fov: () => fov, look: () => ({ f: fwd.toArray(), u: upv.toArray(), fov }), sunPx: () => sunPx, setLook(y: number, p: number) { yaw = y; pitch = p }, bench: (n: number) => { cancelAnimationFrame(raf); const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let k = 0; k < n; k++) { t0 = performance.now() - FLIGHT_MS * (k % 50) / 50; drawFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) } const ms = (performance.now() - t) / n; raf = requestAnimationFrame(frame); return ms }, stats: () => { const mm = mat.uniforms.limitMag.value as number, c = s.cat; let drawn = 0; for (let k = 0; k < c.count; k++) { const q = eq3(c.dirJ2000[3 * k], c.dirJ2000[3 * k + 1], c.dirJ2000[3 * k + 2]), x = q[0] * s.d.ly[k] - P[0], y = q[1] * s.d.ly[k] - P[1], z = q[2] * s.d.ly[k] - P[2], dp = Math.hypot(x, y, z); if (k === i || dp < MIN_LY) continue; if (c.mag[k] + 5 * (Math.log10(dp) - Math.log10(s.d.ly[k])) < mm) { const v = new THREE.Vector3(x, y, z).applyQuaternion(quat.clone().invert()); if (v.z < 0 && Math.abs(v.x / -v.z) < Math.tan(cam.fov * D2R / 2) * cam.aspect && Math.abs(v.y / -v.z) < Math.tan(cam.fov * D2R / 2)) drawn++ } } return { limit: mm, drawn } }, stop }
+  if (import.meta.env.DEV) (window as unknown as { __fly: unknown }).__fly = { dist, P, fov: () => fov, look: () => ({ f: fwd.toArray(), u: upv.toArray(), fov }), sunPx: () => sunPx, setLook(y: number, p: number) { yaw = y; pitch = p }, fig: { estimated: fg.estimated, total: fg.total, aim: (name: string) => { const f = fg.figs.find((q) => q.n === name); if (!f) return false; let sx = 0, sy = 0, sz = 0; for (const id of f.ids) { const q = eq3(s.cat.dirJ2000[3 * id], s.cat.dirJ2000[3 * id + 1], s.cat.dirJ2000[3 * id + 2]), x = q[0] * s.d.ly[id] - P[0], y = q[1] * s.d.ly[id] - P[1], z = q[2] * s.d.ly[id] - P[2], l = Math.hypot(x, y, z) || 1; sx += x / l; sy += y / l; sz += z / l } const l = Math.hypot(sx, sy, sz); yaw = Math.atan2(-sx, -sz); pitch = Math.asin(sy / l); fov = 40; return true }, stats: () => { const rows: { n: string; med: number; max: number }[] = [], at = (id: number) => { const q = eq3(s.cat.dirJ2000[3 * id], s.cat.dirJ2000[3 * id + 1], s.cat.dirJ2000[3 * id + 2]); return [q[0] * s.d.ly[id], q[1] * s.d.ly[id], q[2] * s.d.ly[id]] }; const ang = (a: number[], b: number[]) => Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b))))) * 180 / Math.PI; for (const f of fg.figs) { const ids = f.ids.filter((x) => x !== i); if (ids.length < 3) continue; const E = ids.map(at), V = E.map((e) => [e[0] - P[0], e[1] - P[1], e[2] - P[2]]), dd: number[] = []; for (let a = 0; a < E.length; a++) for (let b = a + 1; b < E.length; b++) dd.push(Math.abs(ang(E[a], E[b]) - ang(V[a], V[b]))); dd.sort((x, y) => x - y); rows.push({ n: f.n, med: dd[dd.length >> 1], max: dd[dd.length - 1] }) } return rows } }, bench: (n: number) => { cancelAnimationFrame(raf); const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let k = 0; k < n; k++) { t0 = performance.now() - FLIGHT_MS * (k % 50) / 50; drawFrame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) } const ms = (performance.now() - t) / n; raf = requestAnimationFrame(frame); return ms }, stats: () => { const mm = mat.uniforms.limitMag.value as number, c = s.cat; let drawn = 0; for (let k = 0; k < c.count; k++) { const q = eq3(c.dirJ2000[3 * k], c.dirJ2000[3 * k + 1], c.dirJ2000[3 * k + 2]), x = q[0] * s.d.ly[k] - P[0], y = q[1] * s.d.ly[k] - P[1], z = q[2] * s.d.ly[k] - P[2], dp = Math.hypot(x, y, z); if (k === i || dp < MIN_LY) continue; if (c.mag[k] + 5 * (Math.log10(dp) - Math.log10(s.d.ly[k])) < mm) { const v = new THREE.Vector3(x, y, z).applyQuaternion(quat.clone().invert()); if (v.z < 0 && Math.abs(v.x / -v.z) < Math.tan(cam.fov * D2R / 2) * cam.aspect && Math.abs(v.y / -v.z) < Math.tan(cam.fov * D2R / 2)) drawn++ } } return { limit: mm, drawn } }, stop }
   frame()
 }
 export const leave = () => live?.stop()

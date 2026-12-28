@@ -568,3 +568,36 @@
   outline: 2px solid #ffd24a;
   outline-offset: 1px;
 }
+
+.sp2-flycons {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sp2-flycon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -7px 0 0 -30px;
+  color: #cfe0ff;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 0 3px #05070d, 0 0 6px #05070d;
+  white-space: nowrap;
+}
+
+.sp2-flycon[hidden] {
+  display: none;
+}
+
+.sp2-flynote {
+  color: #a9b4c6;
+  font-size: 12px;
+}
+
+.sp2-flynote[hidden] {
+  display: none;
+}
