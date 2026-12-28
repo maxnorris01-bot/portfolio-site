@@ -10,5 +10,5 @@ export const withUiEditor = (tools: Tab[]): Tab[] => [...tools, { to: uiEditor.r
 /** SatPOV v2 added as the last tool button only when its flag is on (the nav is exactly as before with it off). */
 export const withSatpovV2 = (tools: Tab[], on: boolean): Tab[] => (on ? [...tools, { to: satpovV2.route, label: satpovV2.name }] : tools)
 
-/** (re)Locate added as the last tool button only when its flag is on. */
-export const withRelocate = (tools: Tab[], on: boolean): Tab[] => (on ? [...tools, { to: relocate.route, label: relocate.name }] : tools)
+/** (re)Locate added as the first tool button only when its flag is on. */
+export const withRelocate = (tools: Tab[], on: boolean): Tab[] => (on ? [{ to: relocate.route, label: relocate.name }, ...tools] : tools)

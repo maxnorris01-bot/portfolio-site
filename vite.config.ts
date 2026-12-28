@@ -53,17 +53,18 @@ function buildCommit(): string {
   }
 }
 
-// public/ is copied whole, so a build without (re)Locate takes its city files back out: nothing of the page is published.
+// public/ is copied whole, so a build without (re)Locate takes its city files and Home card picture back out: nothing of it is published.
 function relocateData(): Plugin {
-  let dir: string | null = null
+  let paths: string[] = []
   return {
     name: 'relocate-data',
     apply: 'build',
     configResolved(config) {
-      dir = config.env.VITE_SHOW_RELOCATE === 'true' ? null : resolve(config.root, config.build.outDir, 'data/relocate')
+      const out = resolve(config.root, config.build.outDir)
+      paths = config.env.VITE_SHOW_RELOCATE === 'true' ? [] : ['data/relocate', 'home/relocate.webp'].map((p) => resolve(out, p))
     },
     closeBundle() {
-      if (dir) rmSync(dir, { recursive: true, force: true })
+      for (const path of paths) rmSync(path, { recursive: true, force: true })
     },
   }
 }

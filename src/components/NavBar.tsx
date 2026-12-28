@@ -13,7 +13,7 @@ const pages: Tab[] = [
   { to: '/resume', label: 'Résumé' },
 ]
 
-/** The tools, at the right, as buttons (the UI Editor is the third). */
+/** The tools, at the right, as buttons: (re)Locate (when on), SatPOV, ShopAI, UI Editor. */
 const released: Tab[] = withSatpovV2(withUiEditor([
   { to: '/satellite-conjunction-screening', label: 'SatPOV' },
   { to: '/shop', label: 'ShopAI' },

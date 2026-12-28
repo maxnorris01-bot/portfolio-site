@@ -39,10 +39,10 @@ test('the flag is ON only for the exact string "true"', () => {
   for (const v of [undefined, '', 'TRUE', '1', 'yes', 'false', ' true']) assert.equal(isRelocateOn(v), false, JSON.stringify(v))
 })
 
-test('the nav gets (re)Locate last only when ON', () => {
+test('the nav gets (re)Locate first only when ON', () => {
   const base = [{ to: '/a', label: 'A' }]
   assert.deepEqual(withRelocate(base, false), base)
-  assert.deepEqual(withRelocate(base, true), [...base, { to: relocate.route, label: relocate.name }])
+  assert.deepEqual(withRelocate(base, true), [{ to: relocate.route, label: relocate.name }, ...base])
 })
 
 test('OFF: no nav entry and /relocate is the NotFound page; ON: both are there', async () => {
@@ -65,7 +65,7 @@ test('a build with the flag OFF has no page chunk, name, route or data address; 
       execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--logLevel', 'silent', '--outDir', outDir], { env, stdio: 'pipe' })
       const names = readdirSync(join(outDir, 'assets'))
       const text = names.filter((n) => /\.(js|css)$/.test(n)).map((n) => readFileSync(join(outDir, 'assets', n), 'utf8'))
-      return { names: names.join(' '), text: text.join('\n'), data: existsSync(join(outDir, 'data/relocate')) }
+      return { names: names.join(' '), text: text.join('\n'), data: existsSync(join(outDir, 'data/relocate')), picture: existsSync(join(outDir, 'home/relocate.webp')), others: existsSync(join(outDir, 'home/satpov.webp')) }
     } finally {
       rmSync(outDir, { recursive: true, force: true })
     }
@@ -73,6 +73,8 @@ test('a build with the flag OFF has no page chunk, name, route or data address; 
   const off = await bundle(undefined)
   assert.doesNotMatch(off.names, /relocate/i)
   assert.equal(off.data, false, 'no city files are published')
+  assert.equal(off.picture, false, 'no Home card picture is published')
+  assert.equal(off.others, true)
   assert.doesNotMatch(off.text, /relocate|\(re\)Locate|rl-app/i)
   // Nothing of the map either: with the flag off nothing can contact the map or terrain hosts.
   assert.doesNotMatch(off.names, /maplibre/i)
@@ -80,6 +82,7 @@ test('a build with the flag OFF has no page chunk, name, route or data address; 
   const on = await bundle('true')
   assert.match(on.names, /RelocatePage-[^ ]+\.js/)
   assert.equal(on.data, true)
+  assert.equal(on.picture, true)
 })
 
 test('the page asks not to be indexed and requests only its own city files', () => {

@@ -5,9 +5,8 @@ import { after, test } from 'node:test'
 import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
-import { BODIES, CHOSEN, LABEL_SLOTS, VIEW, chosenOf, labelWidth, labelsOverlap, layoutLabels, place, positionAt } from '../src/components/solarmodel.ts'
 import { withUiEditor } from '../src/components/navtabs.ts'
-import { HOME_INFO, HOME_PLANETS } from '../src/content/home.ts'
+import { HOME_TOOLS } from '../src/content/home.ts'
 import { uiEditor } from '../src/data/uiEditor.ts'
 import { closeServer, loadModule } from './helpers/ssr.ts'
 
@@ -48,93 +47,21 @@ test('the nav: the UI Editor is the third tool button after SatPOV and ShopAI', 
 
 const navLabels = (html: string) => [...html.matchAll(/class="nav-(?:link|tool)[^"]*"[^>]*>(.*?)<\/(?:a|button)>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''))
 
-test('the rendered nav has a sixth button, UI Editor, on the right, with no environment variable', async () => {
+// With the flag on, (re)Locate comes first (tests/relocateflag.test.ts).
+const RELOCATE = process.env.VITE_SHOW_RELOCATE === 'true' ? ['(re)Locate'] : []
+
+test('the rendered nav has the UI Editor last of the tool buttons, with no flag of its own', async () => {
   const on = await loadModule<{ default: ComponentType }>('/src/components/NavBar.tsx')
   const html = inRouter('/', createElement(on.default))
-  assert.deepEqual(navLabels(html), ['Home', 'Résumé', 'Contact', 'SatPOV', 'ShopAI', 'UI Editor'])
+  assert.deepEqual(navLabels(html), ['Home', 'Résumé', 'Contact', ...RELOCATE, 'SatPOV', 'ShopAI', 'UI Editor'])
   assert.match(html, /<ul class="nav-tools">.*SatPOV.*ShopAI.*UI Editor.*<\/ul>/)
   assert.match(html, /<a [^>]*href="\/ui-editor"[^>]*>UI Editor<\/a>/)
   assert.match(inRouter('/ui-editor', createElement(on.default)), /class="nav-tool is-active"[^>]*>UI Editor/)
 })
 
-// ---- Home ----
-
-test('Home planets: four with no environment variable, the UI Editor last, two sentences each, a button-style link to the route', () => {
-  const four = HOME_PLANETS
-  assert.deepEqual(four.map((p) => p.label), ['SatPOV', 'ShopAI', 'Résumé', 'UI Editor'])
-  const p = four[3]
-  assert.equal(p.id, 'uieditor')
-  assert.deepEqual(p.link, { to: '/ui-editor', text: 'Open UI Editor' })
-  assert.equal(p.paragraphs.length, 2)
-  const sizes = four.map((q) => q.paragraphs.map((c) => c.text).join('').length)
-  assert.ok(Math.min(...sizes) >= Math.max(...sizes) * 0.6, `totals ${sizes.join(', ')}`)
-  // Only what the page and the README say.
-  const text = p.paragraphs.map((c) => c.text).join(' ')
-  for (const fact of ['paste or upload', 'HTML or SVG', 'copy or download', 'in your browser']) assert.ok(text.includes(fact), fact)
-})
-
-test('Home renders four planet buttons, and the fourth opens the UI Editor card', async () => {
-  const solar = (await loadModule<{ default: ComponentType<{ selected: string; onSelect: () => void }> }>('/src/components/SolarSystem.tsx')).default
-  const buttons = (html: string) => [...html.matchAll(/<g [^>]*role="button"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(buttons(renderToStaticMarkup(createElement(solar, { selected: 'satpov', onSelect: () => {} }))), ['SatPOV', 'ShopAI', 'Résumé', 'UI Editor'])
-  const parts = await loadModule<{ HomePlanetSlot: ComponentType<{ panel: (typeof HOME_PLANETS)[number] }> }>('/src/components/HomePanel.tsx')
-  const html = inRouter('/', createElement(parts.HomePlanetSlot, { panel: HOME_PLANETS[3] }))
-  assert.match(html, /<h2 class="home-panel-title">UI Editor<\/h2>/)
-  assert.match(html, /<a [^>]*class="btn btn-primary home-panel-link"[^>]*href="\/ui-editor"[^>]*>Open UI Editor<\/a>/)
-  assert.equal(html.match(/<p>/g)?.length, 2)
-})
-
-// ---- the solar picture with four planets (the flag-off tests in home.test.ts stay as they are) ----
-
-const FOUR = CHOSEN
-
-test('four planets can be chosen: the UI Editor is the fourth, on its own orbit and period, in the same ranges as the others', () => {
-  assert.deepEqual(FOUR.map((b) => b.select?.label), ['SatPOV', 'ShopAI', 'Résumé', 'UI Editor'])
-  assert.deepEqual(FOUR.map((b) => b.select?.id), HOME_PLANETS.map((p) => p.id))
-  assert.equal(new Set(FOUR.map((b) => b.orbit)).size, 4)
-  assert.equal(new Set(FOUR.map((b) => b.period)).size, 4)
-  const all = BODIES
-  assert.ok(all.length - FOUR.length >= 5, 'the decorative planets are still there')
-  for (const b of all) assert.ok(b.period >= 40 && b.period <= 120, `${b.key}: ${b.period}`)
-  assert.equal(new Set(all.map((b) => b.period)).size, all.length, 'every orbit time differs')
-  assert.deepEqual(CHOSEN.map((b) => b.key), chosenOf(BODIES).map((b) => b.key))
-})
-
-test('four planets at rest: well spread (80 units apart for the chosen, 30 for any two), and their labels as laid out do not touch and stay in the box', () => {
-  const rest = BODIES.map((b) => ({ b, ...positionAt(b, 99, true) }))
-  for (const r of rest) assert.deepEqual({ x: r.x, y: r.y }, place(r.b.orbit, r.b.phase))
-  for (let i = 0; i < rest.length; i++) for (let j = i + 1; j < rest.length; j++) assert.ok(Math.hypot(rest[i].x - rest[j].x, rest[i].y - rest[j].y) > 30, `${rest[i].b.key} / ${rest[j].b.key}`)
-  const chosen = rest.filter((r) => r.b.select)
-  for (let i = 0; i < chosen.length; i++) for (let j = i + 1; j < chosen.length; j++) assert.ok(Math.hypot(chosen[i].x - chosen[j].x, chosen[i].y - chosen[j].y) > 80)
-  const items = chosen.map((r) => ({ x: r.x, y: r.y, w: labelWidth(r.b.select!.label, false) }))
-  const lay = layoutLabels(items, items.map(() => 0), items.map((_, i) => i))
-  assert.equal(labelsOverlap(items, lay), false)
-  lay.forEach((l, i) => {
-    const x0 = items[i].x + l.dx - items[i].w / 2, x1 = items[i].x + l.dx + items[i].w / 2, base = items[i].y + LABEL_SLOTS[l.slot]
-    assert.ok(x0 >= VIEW.x && x1 <= VIEW.x + VIEW.w && base - 13 >= VIEW.y && base + 4 <= VIEW.y + VIEW.h, `label ${i} inside the box at rest`)
-  })
-})
-
-test('four planets in motion: labels overlap only rarely whichever is chosen, and always stay inside the drawing', () => {
-  for (let sel = 0; sel < FOUR.length; sel++) {
-    const prev = FOUR.map(() => 0)
-    let bad = 0
-    let frames = 0
-    for (let t = 0; t < 6000; t += 0.5) {
-      const items = FOUR.map((b, i) => ({ ...positionAt(b, t, false), w: labelWidth(b.select!.label, i === sel) }))
-      const order = FOUR.map((_, i) => i).sort((i, j) => Number(j === sel) - Number(i === sel))
-      const lay = layoutLabels(items, prev, order)
-      lay.forEach((l, i) => {
-        prev[i] = l.slot
-        const x0 = items[i].x + l.dx - items[i].w / 2, x1 = items[i].x + l.dx + items[i].w / 2, base = items[i].y + LABEL_SLOTS[l.slot]
-        assert.ok(x0 >= VIEW.x - 0.01 && x1 <= VIEW.x + VIEW.w + 0.01, `${FOUR[i].key} sideways at ${t}`)
-        assert.ok(base - 13 >= VIEW.y - 0.01 && base + 4 <= VIEW.y + VIEW.h + 0.01, `${FOUR[i].key} up or down at ${t}`)
-      })
-      frames++
-      if (labelsOverlap(items, lay)) bad++
-    }
-    assert.ok(bad / frames < 0.02, `${FOUR[sel].key}: ${((100 * bad) / frames).toFixed(2)}% of the time`)
-  }
+test('Home has the UI Editor card, last, with no environment variable', () => {
+  const last = HOME_TOOLS[HOME_TOOLS.length - 1]
+  assert.deepEqual([last.name, last.to], ['UI Editor', '/ui-editor'])
 })
 
 // ---- the page: it opens with no environment variable, no noindex anywhere, strings in one place ----
@@ -144,13 +71,6 @@ test('/ui-editor opens the page with no environment variable (not the NotFound p
   const html = (location: string) => inRouter(location, createElement(App))
   assert.doesNotMatch(html('/ui-editor'), /Page not found/)
   assert.match(html('/nowhere'), /Page not found/)
-})
-
-test('N3: the Home has four planets and the long Backend copy ends with the UI Editor sentence, the compact copy has none (no environment variable)', () => {
-  assert.deepEqual(HOME_PLANETS.map((p) => p.label), ['SatPOV', 'ShopAI', 'Résumé', 'UI Editor'])
-  const backend = HOME_INFO[1].bullets.find((b) => b.lead === 'Backend')!
-  assert.ok(backend.text?.endsWith(' UI Editor runs in your browser.'))
-  assert.doesNotMatch(backend.compact ?? '', /UI Editor/)
 })
 
 test('N4: no noindex anywhere: vercel.json has no X-Robots-Tag header and still has the shop header; no robots meta is added by the page or the head', () => {
@@ -174,7 +94,7 @@ test('every name and string of the page is in src/data/uiEditor.ts: no other sou
   assert.match(inRouter('/ui-editor', createElement(page.default)), /<a href="https:\/\/github\.com\/maxnorris01-bot\/ui-editor" class="btn btn-secondary ue-github" target="_blank" rel="noreferrer">View on GitHub ↗<\/a>/)
   assert.ok(uiEditor.pageTitle.startsWith(uiEditor.name))
   assert.ok(uiEditor.pageDescription.length <= 300)
-  for (const f of ['App.tsx', 'components/NavBar.tsx', 'components/navtabs.ts', 'components/solarmodel.ts', 'content/home.ts', 'pages/UiEditor.tsx']) {
+  for (const f of ['App.tsx', 'components/NavBar.tsx', 'components/navtabs.ts', 'content/home.ts', 'pages/UiEditor.tsx']) {
     assert.doesNotMatch(src(f), /['"`>]UI Editor['"`<]|'\/ui-editor'/, f)
   }
 })

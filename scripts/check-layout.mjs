@@ -1,21 +1,13 @@
 // Measures the Home page's layout in headless Chromium and fails when a target is missed:
 //   npm run check:layout           (needs Playwright with Chromium installed; it is not a dependency of this repo)
 // (re)Locate's no-scroll and credits-bar check runs first (scripts/check-relocate-layout.mjs; alone with --relocate).
-// Home is two columns (49% / 2% / 49% of the content width Wc): on the left the title and two text cards, on the right the solar
-// system and the chosen planet's card. All Home text is on the shared scale in src/styles/tokens.css. For each window size and each
-// chosen planet it checks:
-//   no scroll        the page is no taller than the window
-//   alignment        the left column's bottom is the right column's bottom (1px); the system's top is the title's top (2px)
-//   columns          49% / 2% / 49% of Wc (within 1%)
-//   type             the body, card text, card label and title sizes are the tokens' (exactly); Home's body size is within 1px of
-//                    the body text of the Résumé, SatPOV and ShopAI pages (a side-by-side table is printed)
-//   left cards       against the visible card's inner rectangle (border and padding excluded): the longest line's right end over
-//                    the inner width >= 0.85 and the text block over the inner height >= 0.80; lines of 45 to 80 characters
-//                    (the last line of a paragraph, and one-line texts, are not counted); nothing outside the card
-//   rows             how much room each text row has above and below its text (printed; the brief allows up to 16px)
-//   planet card      heading row included: width fill >= 0.85, height fill >= 0.85, 45 to 80 characters a line
-//   system           the picture is at least 0.40 Wc wide (the ratio is printed)
-//   title            one or two lines, not clipped, inside the left column
+// Home is a headline, a short intro, one card per tool and the Data / AI / Web row. At 1280x763, 1440x900 and 390x844 it checks:
+//   no scroll        the page is no taller than the window (the two desktop sizes)
+//   sideways scroll  none
+//   columns          the cards are all in one row on a desktop, one under another on the phone; a tablet (900x900) has two
+//   cards            each is one link with a picture that loaded and an "Open <name>" button, inside the card; same height in a row
+//   header rows      on the phone the header is two rows: name and page links, then the tool buttons
+// (re)Locate's card is there only when VITE_SHOW_RELOCATE=true, and the checks take the number of cards from the page.
 //   product cards   (--cards runs only this; also part of style mode) fixture askcards: in every row of cards the Open buttons, the rating buttons
 //                   and the comment lines share a top (1px), and rating or liking a card moves no button in any card
 //   style mode      (node scripts/check-layout.mjs --style, or as part of the default run; --home runs only the Home checks above)
@@ -29,13 +21,11 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { checkRelocate } from './check-relocate-layout.mjs'
 
-const ALL = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]]
+const ALL = [[1280, 763], [1440, 900], [390, 844], [900, 900]]
 // CHECK_SIZES=1440x900,1920x1080 limits the run to some sizes.
 const SIZES = process.env.CHECK_SIZES ? ALL.filter(([w, h]) => process.env.CHECK_SIZES.split(',').includes(`${w}x${h}`)) : ALL
-// Home has four planets (the UI Editor is the fourth) and the check runs them all.
-const PLANETS = ['SatPOV', 'ShopAI', 'Résumé', 'UI Editor']
 const ASK = { panelMax: 460, panelMaxPhone: 560, tileMin: 140, tileMinPhone: 150, tileMax: 340, band: 48, rowDiff: 2, cover: 0.7, cover2: 0.5, sideGap: 24 } // the questions panel (one question at a time): heights and tile widths wanted
-const TARGET = { hFill: 0.85, vFill: 0.8, cplMin: 45, cplMax: 80, slotFill: 0.85, system: 0.4, rowPad: 16 }
+const TARGET = { hFill: 0.85, vFill: 0.8, cplMin: 45, cplMax: 80 }
 const expectedFile = fileURLToPath(new URL('./check-layout.expected.json', import.meta.url))
 const expected = new Set(JSON.parse(readFileSync(expectedFile, 'utf8')).misses)
 const expectedReasons = JSON.parse(readFileSync(expectedFile, 'utf8')).reasons ?? {}
@@ -54,102 +44,40 @@ try {
 }
 
 // Runs in the page.
-function measure() {
-  const px = (v) => parseFloat(v) || 0
-  const inner = (el) => {
-    const r = el.getBoundingClientRect(), cs = getComputedStyle(el)
-    return { l: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft), r: r.right - px(cs.borderRightWidth) - px(cs.paddingRight), t: r.top + px(cs.borderTopWidth) + px(cs.paddingTop), b: r.bottom - px(cs.borderBottomWidth) - px(cs.paddingBottom) }
-  }
-  const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height } }
-  const visible = (n) => { for (let e = n.parentElement; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true }
-  // Every rendered line of the text inside `root`: its rect, its characters, and the block it belongs to.
-  const linesOf = (root) => {
-    const out = []
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!n.textContent.trim() || !visible(n)) continue
-      const block = n.parentElement.closest('p, h2, .home-row-text, .home-row-label')
-      const range = document.createRange()
-      let current = null
-      for (let i = 0; i < n.textContent.length; i++) {
-        range.setStart(n, i); range.setEnd(n, i + 1)
-        const rects = range.getClientRects()
-        if (!rects.length) continue
-        const r = rects[0]
-        if (!current || Math.abs(r.top - current.top) > r.height / 2) { current = { block, top: r.top, bottom: r.bottom, left: r.left, right: r.right, text: '' }; out.push(current) }
-        current.right = Math.max(current.right, r.right); current.left = Math.min(current.left, r.left); current.bottom = Math.max(current.bottom, r.bottom)
-        current.text += n.textContent[i]
-      }
-    }
-    return out
-  }
-  // Characters per line of body text: every line but the last of each block.
-  const cplOf = (lines, body) => {
-    const blocks = new Map()
-    for (const l of lines) if (l.block && body.some((s) => l.block.matches(s))) { if (!blocks.has(l.block)) blocks.set(l.block, []); blocks.get(l.block).push(l) }
-    const cpl = []
-    for (const ls of blocks.values()) ls.slice(0, -1).forEach((l) => cpl.push(l.text.trim().length))
-    // A one-line text has no full line to count: it is left out.
-    return { min: cpl.length ? Math.min(...cpl) : 45, max: cpl.length ? Math.max(...cpl) : 45, lines: [...blocks.values()].reduce((a, ls) => a + ls.length, 0) }
-  }
-  const boxOf = (name, el, body, extra = []) => {
-    const box = inner(el), lines = linesOf(el)
-    const right = Math.max(...lines.map((l) => l.right), ...extra.map((e) => e.right)), left = Math.min(...lines.map((l) => l.left))
-    const top = Math.min(...lines.map((l) => l.top), ...extra.map((e) => e.top)), bottom = Math.max(...lines.map((l) => l.bottom), ...extra.map((e) => e.bottom))
-    const cpl = cplOf(lines, body)
-    const overflow = right > box.r + 1 || bottom > box.b + 2 || top < box.t - 2 || left < box.l - 1
-    const first = lines.find((l) => l.block && body.some((s) => l.block.matches(s)))
-    return { name, hFill: (right - box.l) / (box.r - box.l), vFill: (bottom - top) / (box.b - box.t), cplMin: cpl.min, cplMax: cpl.max, lines: cpl.lines, overflow, w: Math.round(box.r - box.l), h: Math.round(box.b - box.t), fs: first ? Math.round(parseFloat(getComputedStyle(first.block).fontSize) * 10) / 10 : 0 }
-  }
-  const cards = [...document.querySelectorAll('.home-info')]
-  const left = [boxOf('Background card', cards[0], ['.home-row-text']), boxOf('About card', cards[1], ['.home-row-text'])]
-  // The room each row has above and below its text.
-  let rowPad = 0
-  for (const row of document.querySelectorAll('.home-row')) {
-    if (!row.getClientRects().length) continue
-    const ls = linesOf(row.querySelector('.home-row-text')), rr = R(row)
-    rowPad = Math.max(rowPad, ((rr.h - (Math.max(...ls.map((l) => l.bottom)) - Math.min(...ls.map((l) => l.top)))) / 2))
-  }
-  // The type, against the tokens.
-  const rootCs = getComputedStyle(document.documentElement)
-  const tok = (n) => px(rootCs.getPropertyValue(n))
-  const fsOf = (sel) => px(getComputedStyle(document.querySelector(sel)).fontSize)
-  const type = {
-    body: fsOf('.home-page'), card: fsOf('.home-row-text'), label: fsOf('.home-info .home-panel-title'), slotText: fsOf('.home-slot p'), slotLabel: fsOf('.home-slot .home-panel-title'), button: fsOf('.home-panel-link'), title: fsOf('.home-title'),
-    labelWeight: getComputedStyle(document.querySelector('.home-info .home-panel-title')).fontWeight, titleWeight: getComputedStyle(document.querySelector('.home-title')).fontWeight, lineHeight: px(getComputedStyle(document.querySelector('.home-row-text')).lineHeight) / fsOf('.home-row-text'),
-    tokens: { body: tok('--text-body'), card: tok('--text-card'), small: tok('--text-small'), label: tok('--text-label') },
-  }
-  const slotEl = document.querySelector('.home-slot')
-  const btn = slotEl.querySelector('.home-panel-link').getBoundingClientRect()
-  const slot = boxOf('Planet card', slotEl, ['p'], [{ right: btn.right, top: btn.top, bottom: btn.bottom }])
-  // Layout.
-  const pc = document.querySelector('.page-container'), pcs = getComputedStyle(pc), pcr = pc.getBoundingClientRect()
-  const Wc = pcr.width - px(pcs.paddingLeft) - px(pcs.paddingRight)
-  const colL = R(document.querySelector('.home-left')), colR = R(document.querySelector('.home-right'))
-  const title = document.querySelector('.home-title'), tr = R(title), tcs = getComputedStyle(title)
-  const sys = R(document.querySelector('.home-system')), svg = R(document.querySelector('.home-system .solar'))
-  const titleLines = Math.round(tr.h / (px(tcs.lineHeight) || px(tcs.fontSize) * 1.15))
+function measureHome() {
+  const R = (e) => e.getBoundingClientRect()
+  const cards = [...document.querySelectorAll('.home-tool')]
+  const rows = new Set(cards.map((c) => Math.round(R(c).top)))
+  const bad = cards.flatMap((c) => {
+    const img = c.querySelector('img'), go = c.querySelector('.home-tool-open'), name = c.querySelector('h2').textContent
+    const why = []
+    if (!img.complete || !img.naturalWidth || !img.alt) why.push('picture missing or without alt text')
+    if (go.textContent !== `Open ${name}`) why.push(`button says "${go.textContent}"`)
+    if (R(go).bottom > R(c).bottom + 0.5 || c.scrollWidth > c.clientWidth + 1) why.push('content outside the card')
+    return why.map((w) => `${name}: ${w}`)
+  })
+  const top = (s) => Math.round(R(document.querySelector(s)).top)
+  const middle = (s) => { const r = R(document.querySelector(s)); return r.top + r.height / 2 }
   const doc = document.documentElement
-  const g = {
-    rowPad, type,
-    Wc, scroll: doc.scrollHeight, vh: innerHeight, hscroll: doc.scrollWidth - innerWidth,
-    bottomL: colL.b, bottomR: colR.b, sysTop: sys.t, titleTop: tr.t,
-    left: colL.w / Wc, gutter: (colR.l - colL.r) / Wc, right: colR.w / Wc,
-    system: svg.w / Wc, systemH: sys.h, systemFull: svg.w / Wc >= 0.4895,
-    titleLines, titleFs: Math.round(px(tcs.fontSize) * 10) / 10, titleClipped: title.scrollWidth > title.clientWidth + 1 || tr.r > colL.r + 1, titleInside: tr.l >= colL.l - 1 && tr.r <= colL.r + 1,
-    cardH: slotEl.getBoundingClientRect().height, colH: colR.h,
+  return {
+    cards: cards.length,
+    perRow: cards.filter((c) => Math.round(R(c).top) === Math.round(R(cards[0]).top)).length,
+    rows: rows.size,
+    heights: [...new Set(cards.filter((c) => Math.round(R(c).top) === Math.round(R(cards[0]).top)).map((c) => Math.round(R(c).height)))],
+    shot: Math.round(R(cards[0].querySelector('img')).height),
+    scroll: doc.scrollHeight,
+    vh: innerHeight,
+    hscroll: doc.scrollWidth - innerWidth,
+    header: Math.round(R(document.querySelector('header')).height),
+    headerRows: { sameFirst: Math.abs(middle('.nav-wordmark') - middle('.nav-links')) < 6, toolsBelow: top('.nav-tools') >= Math.round(R(document.querySelector('.nav-links')).bottom) - 6 },
+    bad,
   }
-  return { left, slot, g }
 }
-
-// ---- style mode: every page against the shared tokens ----
 
 // Each page and state: how to open it and where its h1, body text, card shells and paragraphs are. `onScale` is true once the page is on the
 // shared scale (its rules are then asserted); `body` is which token its body text uses.
 const STYLE_PAGES = [
-  { name: 'Home (SatPOV)', path: '/', planet: 'SatPOV', ready: '.home-slot-live', h1: '.home-title', body: '.home-row-text', bodyToken: 'card', cards: '.home-info', paras: '.home-row-text, .home-slot p', onScale: true },
-  { name: 'Home (ShopAI)', path: '/', planet: 'ShopAI', ready: '.home-slot-live', h1: '.home-title', body: '.home-row-text', bodyToken: 'card', cards: '.home-info', paras: '.home-row-text, .home-slot p', onScale: true },
-  { name: 'Home (Résumé)', path: '/', planet: 'Résumé', ready: '.home-slot-live', h1: '.home-title', body: '.home-row-text', bodyToken: 'card', cards: '.home-info', paras: '.home-row-text, .home-slot p', onScale: true },
+  { name: 'Home', path: '/', ready: '.home-tool', h1: '.home-title', body: '.home-tool-text', bodyToken: 'body', cards: '', paras: '', onScale: true },
   { name: 'Résumé', path: '/resume', ready: '.resume-name', h1: '.resume-name', body: '.resume-job-bullets li', bodyToken: 'card', cards: '.resume-rail, .resume-main, .resume-project-card', paras: '.resume-job-bullets li, .resume-project-card p', onScale: true },
   { name: 'SatPOV', path: '/satellite-conjunction-screening', ready: '.page-title', wait: 3500, h1: '.page-title', body: '.page-lede', bodyToken: 'body', cards: '.sat-risk-card', paras: '.page-lede', extra: 'sat', onScale: true },
   { name: 'SatPOV (credits)', path: '/satellite-conjunction-screening', ready: '#sat-credits', wait: 3500, scroll: '#sat-credits', h1: '.page-title', body: '.sat-credits-body p', bodyToken: 'card', cards: '.sat-step, .globe-history-event', paras: '.sat-credits-body p, .sat-credits-body li, .globe-history-event p, .globe-history-lede', onScale: true },
@@ -159,8 +87,7 @@ const STYLE_PAGES = [
   { name: 'ShopAI (wait)', path: '/shop?fixture=running', ready: '.wait-panel', h1: '.page-title', body: '.page-lede', bodyToken: 'body', cards: '.wait-side', paras: '', extra: 'shopWait', onScale: true },
   { name: 'ShopAI (wait, slow)', path: '/shop?fixture=slow', ready: '.wait-panel', h1: '.page-title', body: '.page-lede', bodyToken: 'body', cards: '.wait-side', paras: '', extra: 'shopWait', onScale: true },
   { name: 'ShopAI (wait, again)', path: '/shop?fixture=again', ready: '.wait-panel', h1: '.page-title', body: '.page-lede', bodyToken: 'body', cards: '.wait-side', paras: '', extra: 'shopWait', onScale: true },
-  // The UI Editor: its Home card and its page.
-  { name: 'Home (UI Editor)', path: '/', planet: 'UI Editor', ready: '.home-slot-live', h1: '.home-title', body: '.home-row-text', bodyToken: 'card', cards: '.home-info', paras: '.home-row-text, .home-slot p', onScale: true },
+  // The UI Editor's page.
   { name: 'UI Editor', path: '/ui-editor', ready: '.ue-tool', h1: '.page-title', body: '.page-lede', bodyToken: 'body', cards: '.ue-step', paras: '.ue-list li', onScale: true },
   { name: '404', path: '/nope', ready: '.page-title', h1: '.page-title', body: '', bodyToken: 'body', cards: '', paras: '', onScale: true },
 ]
@@ -190,7 +117,7 @@ function measureStyle({ h1, body, cards, paras, scroll }) {
   }
   const h1El = first(h1), h1cs = h1El ? getComputedStyle(h1El) : null
   const bodyEl = first(body)
-  // Every piece of text in <main> under 14px (svg text is the Home drawing's labels).
+  // Every piece of text in <main> under 14px.
   const small = new Map()
   let minFont = Infinity
   const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT)
@@ -225,7 +152,7 @@ function measureStyle({ h1, body, cards, paras, scroll }) {
     h1: h1cs ? { size: px(h1cs.fontSize), weight: h1cs.fontWeight, family: h1cs.fontFamily, color: h1cs.color } : null,
     body: bodyEl ? px(getComputedStyle(bodyEl).fontSize) : null,
     tokens, minFont, small: [...small], pads, cpl: cpl.length ? [Math.min(...cpl), Math.max(...cpl)] : null,
-    hscroll: document.documentElement.scrollWidth - innerWidth, scaled: host.classList.contains('is-scaled') || !!document.querySelector('.home-page'),
+    hscroll: document.documentElement.scrollWidth - innerWidth, scaled: host.classList.contains('is-scaled'),
   }
 }
 
@@ -455,7 +382,6 @@ async function runStyle(browser, base) {
       const page = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage()
       await page.goto(base + cfg.path.slice(1), { waitUntil: 'load' })
       await page.waitForSelector(cfg.ready, { timeout: 30000 })
-      if (cfg.planet) { await page.locator(`.solar-planet[aria-label="${cfg.planet}"]`).click({ force: true }); await page.mouse.move(2, 2) }
       await page.waitForTimeout(cfg.wait ?? 500)
       if (cfg.scroll) { await page.evaluate((s) => document.querySelector(s)?.scrollIntoView(), cfg.scroll); await page.waitForTimeout(300) }
       if (cfg.extra === 'sat') await page.waitForSelector('.sat-risk-card', { timeout: 20000 }).catch(() => {})
@@ -707,79 +633,23 @@ await server.listen()
 const url = `http://127.0.0.1:${server.httpServer.address().port}/`
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const misses = []
-const fmt = (n, d = 3) => n.toFixed(d)
 try {
   for (const [w, h] of MODE === 'style' || MODE === 'cards' ? [] : SIZES) {
     const page = await (await browser.newContext({ viewport: { width: w, height: h } })).newPage()
     await page.goto(url, { waitUntil: 'load' })
-    await page.waitForSelector('.home-slot-live')
-    console.log(`\n=== ${w}x${h} ===`)
-    // The body text of the other pages, at this window size.
-    const other = await page.context().newPage()
-    const bodyOf = async (path, sel) => {
-      await other.goto(url.slice(0, -1) + path, { waitUntil: 'load' })
-      await other.waitForSelector(sel, { timeout: 30000 })
-      return other.evaluate((q) => parseFloat(getComputedStyle(document.querySelector(q)).fontSize), sel)
-    }
-    const others = { 'Résumé': await bodyOf('/resume', '.resume-job-bullets li'), SatPOV: await bodyOf('/satellite-conjunction-screening', '.page-lede'), ShopAI: await bodyOf('/shop?fixture=empty', '.page-lede') }
-    await other.close()
-    let sideBySide = false
-    for (const planet of PLANETS) {
-      await page.locator(`.solar-planet[aria-label="${planet}"]`).click({ force: true })
-      await page.mouse.move(2, 2)
-      await page.waitForTimeout(450)
-      const { left, slot, g } = await page.evaluate(measure)
-      const t = g.type, wantCard = w >= 1920 ? 18 : 17
-      if (!sideBySide) {
-        sideBySide = true
-        console.log(`   body text, side by side:  Home ${t.body}px | ${Object.entries(others).map(([k, v]) => `${k} ${v}px`).join(' | ')}`)
-        // A page's text is the body token or the card token (card text), so the match is to either of Home's.
-        for (const [k, v] of Object.entries(others)) if (Math.abs(t.body - v) > 1.001 && Math.abs(t.card - v) > 1.001) misses.push(`${w}x${h} | ${k}'s text ${v}px is not within 1px of Home's body ${t.body}px or card text ${t.card}px`)
-        console.log(`   Home type: body ${t.body} (token ${t.tokens.body}) | card text ${t.card} (token ${t.tokens.card}) | label ${t.label}/${t.labelWeight} (token ${t.tokens.label}) | planet card text ${t.slotText}, name ${t.slotLabel}, button ${t.button} (token ${t.tokens.small}) | title ${t.title}/${t.titleWeight} | line-height ${t.lineHeight.toFixed(2)}`)
-      }
-      console.log(`-- ${planet}   Wc ${g.Wc.toFixed(0)}  columns ${fmt(g.left)} / ${fmt(g.gutter)} / ${fmt(g.right)}  system ${fmt(g.system)} Wc wide (${g.systemH.toFixed(0)}px tall${g.systemFull ? '' : ', shortened by the window'})  page ${g.scroll}/${g.vh}  title ${g.titleLines} line(s) ${g.titleFs}px  planet card ${g.cardH.toFixed(0)}px  row padding ${g.rowPad.toFixed(1)}px`)
-      const bad = []
-      const wantTitle = Math.min(36, Math.max(28, 0.02 * g.Wc))
-      const typeWhy = []
-      if (t.body !== 16 || t.tokens.body !== 16) typeWhy.push(`body ${t.body}`)
-      if (t.card !== wantCard || t.tokens.card !== wantCard || t.slotText !== wantCard) typeWhy.push(`card text ${t.card}/${t.slotText}, token ${t.tokens.card}, wanted ${wantCard}`)
-      if (t.label !== 18 || t.slotLabel !== 18 || t.tokens.label !== 18 || t.labelWeight !== '600') typeWhy.push(`label ${t.label}/${t.slotLabel}/${t.labelWeight}`)
-      if (t.button !== 14 || t.tokens.small !== 14) typeWhy.push(`button ${t.button}`)
-      if (Math.abs(t.title - wantTitle) > 0.1 || t.titleWeight !== '700') typeWhy.push(`title ${t.title}, wanted ${wantTitle.toFixed(1)}`)
-      if (Math.abs(t.lineHeight - 1.55) > 0.01) typeWhy.push(`line-height ${t.lineHeight.toFixed(2)}`)
-      for (const m of typeWhy) bad.push(`type: ${m}`)
-      if (g.rowPad > TARGET.rowPad + 0.5) bad.push(`the rows have ${g.rowPad.toFixed(1)}px above and below their text (the brief allows ${TARGET.rowPad}px)`)
-      if (g.scroll > g.vh) bad.push(`the page scrolls (${g.scroll} > ${g.vh})`)
-      if (g.hscroll) bad.push('horizontal scroll')
-      if (Math.abs(g.bottomL - g.bottomR) > 1) bad.push(`the columns' bottoms differ (${g.bottomL.toFixed(1)} vs ${g.bottomR.toFixed(1)})`)
-      if (Math.abs(g.sysTop - g.titleTop) > 2) bad.push(`the system's top is ${(g.sysTop - g.titleTop).toFixed(1)}px from the title's`)
-      if (Math.abs(g.left - 0.49) > 0.01 || Math.abs(g.gutter - 0.02) > 0.01 || Math.abs(g.right - 0.49) > 0.01) bad.push(`columns ${fmt(g.left)} / ${fmt(g.gutter)} / ${fmt(g.right)}`)
-      if (g.system < TARGET.system) bad.push(`the system is ${fmt(g.system)} Wc wide, under ${TARGET.system}`)
-      if (g.titleLines > 2 || g.titleClipped || !g.titleInside) bad.push(`the title (${g.titleLines} lines, clipped ${g.titleClipped})`)
-      console.log('   box                    size      font   lines hFill  vFill  chars/line')
-      for (const b of left) {
-        const why = []
-        if (b.hFill < TARGET.hFill) why.push(`hFill ${fmt(b.hFill, 2)} < ${TARGET.hFill}`)
-        if (b.vFill < TARGET.vFill) why.push(`vFill ${fmt(b.vFill, 2)} < ${TARGET.vFill}`)
-        if (b.cplMin < TARGET.cplMin || b.cplMax > TARGET.cplMax) why.push(`chars/line ${b.cplMin}-${b.cplMax}`)
-        if (b.overflow) why.push('overflow or clipped')
-        console.log(`   ${b.name.padEnd(22)} ${`${b.w}x${b.h}`.padEnd(9)} ${String(b.fs).padEnd(6)} ${String(b.lines).padEnd(5)} ${fmt(b.hFill, 2)}   ${fmt(b.vFill, 2)}   ${String(b.cplMin).padStart(2)}-${String(b.cplMax).padEnd(3)}   ${why.length ? 'MISS: ' + why.join('; ') : ''}`)
-        for (const w2 of why) bad.push(`${b.name}: ${w2}`)
-      }
-      const sWhy = []
-      if (slot.hFill < TARGET.slotFill) sWhy.push(`hFill ${fmt(slot.hFill, 2)} < ${TARGET.slotFill}`)
-      if (slot.vFill < TARGET.slotFill) sWhy.push(`vFill ${fmt(slot.vFill, 2)} < ${TARGET.slotFill}`)
-      if (slot.cplMin < TARGET.cplMin || slot.cplMax > TARGET.cplMax) sWhy.push(`chars/line ${slot.cplMin}-${slot.cplMax}`)
-      if (slot.overflow) sWhy.push('overflow or clipped')
-      console.log(`   ${slot.name.padEnd(22)} ${`${slot.w}x${slot.h}`.padEnd(9)} ${String(slot.fs).padEnd(6)} ${String(slot.lines).padEnd(5)} ${fmt(slot.hFill, 2)}   ${fmt(slot.vFill, 2)}   ${String(slot.cplMin).padStart(2)}-${String(slot.cplMax).padEnd(3)}   ${sWhy.length ? 'MISS: ' + sWhy.join('; ') : ''}`)
-      for (const w2 of sWhy) bad.push(`Planet card: ${w2}`)
-      for (const m of bad) {
-        const key = `${w}x${h} ${planet} | ${m}`
-        const known = [...expected].some((e) => key.startsWith(e) || e === `${w}x${h} * | ${m.split(':')[0]}`)
-        if (!known) misses.push(key)
-      }
-      if (outDir) await page.screenshot({ path: `${outDir}/home-${w}x${h}-${planet.replace('é', 'e')}.png` })
-    }
+    await page.waitForSelector('.home-tool')
+    await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))) })
+    const g = await page.evaluate(measureHome)
+    console.log(`\n=== Home ${w}x${h} === ${g.cards} cards, ${g.perRow} a row, pictures ${g.shot}px, page ${g.scroll}/${g.vh}, header ${g.header}px`)
+    const bad = [...g.bad]
+    const wantPerRow = w >= 1280 ? g.cards : w > 600 ? 2 : 1
+    if (g.perRow !== wantPerRow) bad.push(`columns: ${g.perRow} cards in the first row, wanted ${wantPerRow}`)
+    if (g.heights.length > 1) bad.push(`cards in a row differ in height: ${g.heights.join(', ')}`)
+    if (w >= 1280 && g.scroll > g.vh) bad.push(`the page scrolls (${g.scroll} > ${g.vh})`)
+    if (g.hscroll > 0) bad.push(`sideways scroll of ${g.hscroll}px`)
+    if (w <= 600 && !(g.headerRows.sameFirst && g.headerRows.toolsBelow)) bad.push('header rows: not name and links, then tools')
+    for (const m of bad) if (![...expected].some((e) => `${w}x${h} Home | ${m}`.startsWith(e))) misses.push(`${w}x${h} Home | ${m}`)
+    if (outDir) await page.screenshot({ path: `${outDir}/home-${w}x${h}.png`, fullPage: true })
     await page.context().close()
   }
   // With CHECK_PAGES set the run is about those pages only: the product cards check is left out.
