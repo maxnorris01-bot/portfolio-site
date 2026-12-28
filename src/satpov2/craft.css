@@ -486,3 +486,85 @@
 .sp2-panel.sp2-slot {
   left: 8px !important;
 }
+
+/* C3 Part 3: Fly to here: the page's own scenes and overlays are hidden while the mode is on (the host has sp2-fly); the label, readout, Sun ring and Back button are the mode's own */
+.sp2-fly .sp2-engine,
+.sp2-fly .sp2-craft,
+.sp2-fly .sp2-satcv,
+.sp2-fly .sp2-ovcv,
+.sp2-fly .sp2-names,
+.sp2-fly .sp2-sring,
+.sp2-fly .sp2-conlabel,
+.sp2-fly .sp2-scard,
+.sp2-fly .sp2-ccard,
+.sp2-fly .sp2-bar > * {
+  display: none !important;
+}
+
+.sp2-flybtn {
+  margin-top: 10px;
+}
+
+.sp2-flyhud {
+  position: absolute;
+  z-index: 5;
+  left: 12px;
+  top: 60px;
+  max-width: min(420px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 14px;
+  background: #0b0f1a;
+  color: #e8eefc;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sp2-flytitle,
+.sp2-flyread {
+  margin: 0 0 6px;
+}
+
+.sp2-flysun {
+  position: absolute;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  margin: -16px 0 0 -16px;
+  border: 2px solid #ffd24a;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.sp2-flysun[hidden],
+.sp2-flysunl[hidden] {
+  display: none;
+}
+
+.sp2-flysunl {
+  position: absolute;
+  z-index: 4;
+  color: #ffd24a;
+  font-size: 12px;
+  text-shadow: 0 0 3px #05070d, 0 0 6px #05070d;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.sp2-flyback {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cfd9ee;
+  border-radius: 999px;
+  background: #0b0f1a;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sp2-flyback:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 1px;
+}

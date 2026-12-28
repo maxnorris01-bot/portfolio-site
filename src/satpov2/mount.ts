@@ -192,6 +192,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   let frame = 0
   let lastFlightPose: { f: object; p: Pose } | null = null
   const draw = () => {
+    if (host.classList.contains('sp2-fly')) return // C3: Fly to here draws the page
     applyChip()
     if (frame) cancelAnimationFrame(frame)
     frame = 0
