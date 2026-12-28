@@ -1,17 +1,20 @@
 import { Link } from 'react-router-dom'
-import { HOME_BUILT, HOME_INTRO, HOME_RELOCATE, HOME_TITLE_FOUR, HOME_TITLE_THREE, HOME_TOOLS } from '../content/home'
+import { HOME_ABOUT, HOME_ABOUT_RELOCATE, HOME_BUILT, HOME_INTRO, HOME_RELOCATE, HOME_TITLE, HOME_TOOLS } from '../content/home'
 import './Home.css'
 
-// Read in full here (as in App.tsx) so that with the flag off the build drops (re)Locate's card, words and picture address.
-const title = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? HOME_TITLE_FOUR : HOME_TITLE_THREE
+// Read in full here (as in App.tsx) so that with the flag off the build drops (re)Locate's card, sentence and picture address.
+const about = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? HOME_ABOUT_RELOCATE : HOME_ABOUT
 const tools = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? [HOME_RELOCATE, ...HOME_TOOLS] : HOME_TOOLS
 
 export default function Home() {
   return (
     <main className="page home-page">
       <div className="page-container is-scaled">
-        <h1 className="home-title">{title}</h1>
-        <p className="home-intro">{HOME_INTRO}</p>
+        <h1 className="home-title">{HOME_TITLE}</h1>
+        <div className="home-intro">
+          <p>{HOME_INTRO}</p>
+          <p>{about}</p>
+        </div>
         <ul className="home-tools">
           {tools.map((t) => (
             <li key={t.id}>

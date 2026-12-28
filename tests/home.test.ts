@@ -37,12 +37,18 @@ const CARDS = [
   ['UI Editor', '/ui-editor', 'Paste your HTML, drag things around, and get your code back with only your changes.'],
 ]
 
-for (const [flag, title, expected] of [['true', 'Four tools you can try right now.', CARDS], ['false', 'Three tools you can try right now.', CARDS.slice(1)]] as const) {
-  test(`flag ${flag}: the headline, the intro, the cards in order and the Data / AI / Web row`, async () => {
+for (const [flag, from, expected] of [['true', 'picking a neighborhood', CARDS], ['false', 'shopping', CARDS.slice(1)]] as const) {
+  test(`flag ${flag}: the headline, the two intro paragraphs, the cards in order and the Data / AI / Web row`, async () => {
     const html = await home(flag)
     assert.equal(html.match(/<h1[ >]/g)?.length, 1)
-    assert.ok(html.includes(`<h1 class="home-title">${title}</h1>`))
-    assert.ok(html.includes('I’m Max Norris, an applied AI and data engineer. Before this I spent 10+ years as an aerospace engineer at Northrop Grumman and Joby Aviation, after studying physics at Cal State Northridge.'))
+    assert.ok(html.includes('<h1 class="home-title">From aircraft to AI.</h1>'))
+    // The markup writes each apostrophe as an entity.
+    const intro = [...(html.match(/<div class="home-intro">(.*?)<\/div>/)?.[1] ?? '').matchAll(/<p>(.*?)<\/p>/g)].map((m) => m[1].replaceAll('&#x27;', "'"))
+    assert.deepEqual(intro, [
+      "I've spent 10+ years as a mass properties engineer at Northrop Grumman and Joby Aviation. The work taught me to build reliable data, check the numbers, and explain them clearly.",
+      `Now I'm putting that into tools I build with AI. They range from ${from} to riding along with a satellite. Each one is live, so try them out!`,
+    ])
+    assert.doesNotMatch(html, /tools you can try/i)
     const cards = cardsOf(html)
     assert.deepEqual(cards.map((c) => c.to), expected.map((c) => c[1]))
     assert.equal(html.match(/<a /g)?.length, expected.length, 'the whole card is its one link')
@@ -57,7 +63,7 @@ for (const [flag, title, expected] of [['true', 'Four tools you can try right no
       assert.ok(html.includes(`<dt>${term}</dt><dd>${text}</dd>`), term)
     }
     assert.ok(html.indexOf('class="home-tools"') < html.indexOf('class="home-built"'))
-    if (flag === 'false') assert.doesNotMatch(html, /relocate|\(re\)Locate|Four tools/i)
+    if (flag === 'false') assert.doesNotMatch(html, /relocate|\(re\)Locate|neighborhood/i)
   })
 }
 

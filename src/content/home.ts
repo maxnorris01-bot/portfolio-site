@@ -1,14 +1,21 @@
 import { uiEditor } from '../data/uiEditor.ts'
 
 // The Home page's words and pictures, in one place.
-// The (re)Locate card and the four-tool headline are separate exports: pages/Home.tsx reads them only when VITE_SHOW_RELOCATE is
-// on, so a build with it off drops them, name and picture address included.
+// (re)Locate's card and the sentence that mentions it are separate exports: pages/Home.tsx reads them only when
+// VITE_SHOW_RELOCATE is on, so a build with it off drops them, name and picture address included.
 
-export const HOME_TITLE_THREE = 'Three tools you can try right now.'
-export const HOME_TITLE_FOUR = 'Four tools you can try right now.'
+export const HOME_TITLE = 'From aircraft to AI.'
 
 export const HOME_INTRO =
-  'I’m Max Norris, an applied AI and data engineer. Before this I spent 10+ years as an aerospace engineer at Northrop Grumman and Joby Aviation, after studying physics at Cal State Northridge.'
+  "I've spent 10+ years as a mass properties engineer at Northrop Grumman and Joby Aviation. The work taught me to build reliable data, check the numbers, and explain them clearly."
+
+/** The second paragraph: its middle sentence names what the tools range over, with or without (re)Locate. */
+// Joined strings, not a function call: a call here would stay in a build that never reads the (re)Locate one.
+const ABOUT_START = "Now I'm putting that into tools I build with AI. They range from "
+const ABOUT_END = ' to riding along with a satellite. Each one is live, so try them out!'
+
+export const HOME_ABOUT = `${ABOUT_START}shopping${ABOUT_END}`
+export const HOME_ABOUT_RELOCATE = `${ABOUT_START}picking a neighborhood${ABOUT_END}`
 
 /** One card per tool: the whole card is a link to its page. `fit: 'whole'` shows all of a picture, never cropped; `credit` sits on its bottom edge. */
 export type Tool = { id: string; name: string; to: string; text: string; image: { src: string; width: number; height: number; alt: string; fit?: 'whole' }; credit?: string }
