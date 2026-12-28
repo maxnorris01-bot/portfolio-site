@@ -1,0 +1,1818 @@
+/* (re)Locate. Desktop: the map fills the window under the site header, with the priorities and ranking over its left side and a
+   chosen area's profile over its right. Under 900px everything is stacked. Text is never under 14px, except in the profile, the
+   legend's gradient and the ranked list's rows, which take the sizes of the approved mocks (down to 11.5px). */
+.rl-page {
+  /* The height of the closed credits bar: the bar is this tall, and the stage above it gives this much up. */
+  --rl-foot: 2.75rem;
+}
+
+.rl-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) 388px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  height: max(560px, calc(100vh - var(--site-header-height, 64px) - var(--rl-foot)));
+  height: max(560px, calc(100dvh - var(--site-header-height, 64px) - var(--rl-foot)));
+  padding: 12px;
+}
+
+@media (min-width: 1500px) {
+  .rl-stage {
+    grid-template-columns: 340px minmax(0, 1fr) 388px;
+  }
+}
+
+/* The profile is read, not looked through: no map colour shows behind it. */
+.rl-detail.rl-card {
+  padding: 11px 22px 8px;
+  background: #fffefa;
+}
+
+/* On a wide window the panel is a 400px column flush with the edge of the map, not a floating card. */
+@media (min-width: 900px) {
+  .rl-detail.rl-card {
+    margin: -12px -12px -12px 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.rl-card {
+  z-index: 1;
+  background: rgb(255 253 248 / 0.94);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: var(--space-3);
+}
+
+.rl-head {
+  grid-area: 1 / 1;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
+}
+
+.rl-head h1 {
+  font-size: 1.375rem;
+  font-weight: var(--title-weight);
+  letter-spacing: -0.02em;
+}
+
+/* Two boxes: the priorities, and under them the ranking, which takes what height is left and scrolls. */
+.rl-side {
+  position: relative;
+  grid-area: 2 / 1 / 4 / 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.rl-priorities {
+  flex: none;
+  padding-block: var(--space-2);
+}
+
+.rl-results {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 250px;
+  padding-block: var(--space-2);
+}
+
+.rl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Behind the panels, across the whole stage. */
+.rl-map {
+  position: absolute;
+  inset: 0;
+  scroll-margin-top: var(--site-header-height, 64px);
+}
+
+.rl-over {
+  grid-area: 1 / 2 / 3 / 3;
+  justify-self: center;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  /* The empty space beside the bar stays the map's. */
+  pointer-events: none;
+}
+
+.rl-over > * {
+  pointer-events: auto;
+}
+
+.rl-bar {
+  padding-block: var(--space-2);
+}
+
+.rl-search {
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.rl-search .rl-reset {
+  margin: 0;
+  box-shadow: 0 1px 6px rgb(11 27 51 / 0.2);
+}
+
+/* The searched view, as one tag that is its own remove button. */
+.rl-viewtag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.45em 0.9em;
+  font: 600 var(--text-small) / 1.2 var(--font-body);
+  color: var(--color-on-navy);
+  background: var(--color-navy);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 1px 6px rgb(11 27 51 / 0.2);
+}
+
+/* MapLibre's buttons and attribution, kept clear of the profile. */
+.rl-canvas .maplibregl-ctrl-bottom-right {
+  z-index: 1;
+  max-width: calc(100% - 302px);
+}
+
+.has-area .rl-canvas .maplibregl-ctrl-bottom-right {
+  right: 400px;
+  max-width: calc(100% - 702px);
+}
+
+@media (min-width: 1500px) {
+  .has-area .rl-canvas .maplibregl-ctrl-bottom-right {
+    right: 400px;
+    max-width: calc(100% - 752px);
+  }
+}
+
+/* A narrow desktop window: thinner panels, so that the map between them stays usable. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .rl-stage {
+    grid-template-columns: 250px minmax(0, 1fr) 388px;
+  }
+
+  .has-area .rl-canvas .maplibregl-ctrl-bottom-right {
+    right: 400px;
+    max-width: calc(100% - 662px);
+  }
+}
+
+.rl-canvas .maplibregl-ctrl-attrib {
+  font-size: var(--text-small);
+  line-height: 1.35;
+}
+
+.rl-trouble {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: max-content;
+  max-width: min(24rem, 90%);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-navy);
+  color: var(--color-on-navy);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+.rl-detail {
+  grid-area: 1 / 3 / 4 / 4;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.rl-grow {
+  display: none;
+}
+
+.rl-city,
+.rl-reset,
+.rl-close {
+  font: 600 var(--text-small) / 1.2 var(--font-body);
+  color: var(--color-navy);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-navy);
+  border-radius: var(--radius);
+  padding: 0.45em 0.9em;
+  cursor: pointer;
+}
+
+.rl-city[aria-pressed='true'] {
+  background: var(--color-navy);
+  color: var(--color-on-navy);
+}
+
+.rl-canvas,
+.rl-canvas.maplibregl-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #f2f1ed;
+  font-family: var(--font-body);
+}
+
+.rl-tip {
+  position: absolute;
+  transform: translate(12px, 12px);
+  max-width: 16rem;
+  padding: 4px 8px;
+  background: var(--color-navy);
+  color: var(--color-on-navy);
+  border-radius: var(--radius);
+  font-size: var(--text-small);
+  line-height: 1.35;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.rl-nomap {
+  padding: var(--space-4);
+}
+
+.rl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  max-width: 100%;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.rl-bar > p {
+  flex-basis: 100%;
+  max-width: 60ch;
+}
+
+.rl-more {
+  flex-basis: 100%;
+  text-align: center;
+}
+
+.rl-more summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.rl-bar select {
+  font: 500 var(--text-small) var(--font-body);
+  color: var(--color-navy);
+  padding: 0.3em;
+}
+
+.rl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  color: var(--color-text-secondary);
+}
+
+.rl-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  border-radius: 3px;
+}
+
+.rl-link {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rl-note,
+.rl-gap,
+.rl-flag {
+  font-size: var(--text-small);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.rl-note {
+  font-weight: 400;
+}
+
+.rl-gap {
+  font-style: italic;
+}
+
+.rl-flag {
+  color: var(--color-navy);
+  border-left: 3px solid var(--color-risk-moderate);
+  padding-left: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+h3 .rl-flag {
+  font-weight: 500;
+}
+
+.rl-reset {
+  margin-top: var(--space-2);
+}
+
+.rl-legend .rl-ramp {
+  width: 110px;
+  margin-inline: 6px;
+}
+
+.rl-more {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.rl-list,
+.rl-unranked ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rl-list button,
+.rl-unranked button {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-2);
+  width: 100%;
+  min-height: 43px;
+  text-align: left;
+  font: 500 var(--text-small) / 1.3 var(--font-body);
+  color: var(--color-navy);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  padding: 3px 4px;
+  cursor: pointer;
+}
+
+.rl-unranked button {
+  display: block;
+  padding-block: 6px;
+}
+
+.rl-who,
+.rl-who span {
+  display: block;
+  min-width: 0;
+}
+
+.rl-list button:hover,
+.rl-unranked button:hover,
+.rl-list button[aria-current='true'],
+.rl-unranked button[aria-current='true'] {
+  background: var(--color-bg);
+}
+
+.rl-list button[aria-current='true'] {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.rl-rank,
+.rl-score {
+  font-family: var(--font-mono);
+}
+
+.rl-rank {
+  color: var(--color-text-muted);
+}
+
+.rl-name {
+  overflow-wrap: anywhere;
+}
+
+.rl-tag {
+  grid-column: 2 / -1;
+  font-size: var(--text-small);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.rl-tag.is-missing {
+  color: #8a3d0a;
+  font-weight: 600;
+}
+
+.rl-unranked {
+  margin-top: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.rl-unranked .rl-tag {
+  display: block;
+}
+
+.rl-profile {
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.rl-profile h2 {
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.rl-profile-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.rl-level h4 {
+  font-size: var(--text-small);
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.rl-schools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rl-schools li {
+  padding: var(--space-1) 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rl-schools h5 {
+  font-size: var(--text-small);
+  font-weight: 600;
+  margin: 0 0 2px;
+}
+
+.rl-loading {
+  grid-area: 2 / 2;
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+.rl-credits {
+  margin-block: var(--space-4);
+}
+
+.rl-credits summary {
+  cursor: pointer;
+  padding-block: var(--space-2);
+}
+
+.rl-credits h2 {
+  display: inline;
+  font-size: var(--text-label);
+}
+
+.rl-credit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.rl-credit {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  font-size: var(--text-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rl-credit h3 {
+  font-size: var(--text-body);
+  margin-bottom: var(--space-2);
+}
+
+.rl-credit dl {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 2px var(--space-2);
+  margin: 0;
+}
+
+.rl-credit dt {
+  color: var(--color-text-muted);
+}
+
+.rl-credit dd {
+  margin: 0;
+}
+
+/* On a wide window the closed credits are a full-width bar that, with the header and the stage, fills the window exactly. Opened, they
+   follow in the page's own flow, and take at least a window's height so that the bar can be scrolled to its top. */
+@media (min-width: 900px) {
+  .rl-page .rl-foot {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .rl-credits {
+    margin: 0;
+    scroll-margin-top: var(--site-header-height, 64px);
+  }
+
+  .rl-credits[open] {
+    min-height: calc(100vh - var(--site-header-height, 64px));
+    min-height: calc(100dvh - var(--site-header-height, 64px));
+    padding-bottom: 26px;
+  }
+
+  .rl-credits summary {
+    box-sizing: border-box;
+    height: var(--rl-foot);
+    overflow: hidden;
+    padding: 0 26px;
+    line-height: var(--rl-foot);
+    white-space: nowrap;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .rl-credits[open] summary {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .rl-credits > :not(summary) {
+    margin-inline: 26px;
+  }
+
+  /* With an area open, the profile runs on to the foot of the window and the closed bar stops at its edge: the panel's 388px and the
+     stage's 12px beyond it. Opened, the bar is full width again and the profile ends with the stage, above the credits. */
+  .rl-page:has(.rl-credits:not([open])) .rl-detail.rl-card {
+    margin-bottom: calc(-12px - var(--rl-foot));
+  }
+
+  .rl-page:has(.rl-detail) .rl-credits:not([open]) summary {
+    margin-right: 400px;
+  }
+
+  /* This page only: no build line under the bar. */
+  body:has(.rl-page) .site-footer {
+    display: none;
+  }
+}
+
+/* Stacked: title, map, colouring, priorities and ranking; a chosen area's profile is a sheet at the foot of the screen. */
+@media (max-width: 899px) {
+  .rl-stage {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    padding: var(--space-2) 0 0;
+  }
+
+  .rl-card {
+    border-radius: 0;
+    border-inline: 0;
+  }
+
+  .rl-head {
+    order: 1;
+    border: 0;
+    background: none;
+    padding-block: 0;
+  }
+
+  /* Short enough that the priorities and the ranking start within the first screen. The credits sit under it. */
+  .rl-map {
+    order: 2;
+    position: relative;
+    inset: auto;
+  }
+
+  .rl-canvas,
+  .rl-canvas.maplibregl-map {
+    position: relative;
+    height: 36vh;
+    height: 36svh;
+  }
+
+  /* With a profile sheet up, the map and its credits fit between the header and the sheet. */
+  .has-area .rl-canvas,
+  .has-area .rl-canvas.maplibregl-map {
+    height: max(150px, calc(54svh - var(--site-header-height, 64px) - 76px));
+  }
+
+  .rl-attrib .maplibregl-ctrl-attrib {
+    padding: 4px var(--space-2);
+    font: 400 var(--text-small) / 1.35 var(--font-body);
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+  }
+
+  /* The bar goes under the map; the search buttons stay on it. */
+  .rl-over {
+    display: contents;
+  }
+
+  .rl-bar {
+    order: 3;
+    align-self: stretch;
+  }
+
+  /* This page only: the site header takes less of the screen. */
+  body:has(.rl-page) .nav-inner {
+    gap: 0.4rem 1rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .rl-search {
+    position: absolute;
+    top: var(--space-2);
+    left: 50%;
+    width: max-content;
+    transform: translateX(-50%);
+  }
+
+  .rl-canvas .maplibregl-ctrl-bottom-right,
+  .has-area .rl-canvas .maplibregl-ctrl-bottom-right {
+    right: 0;
+    max-width: 100%;
+  }
+
+  .rl-side {
+    order: 4;
+    overflow: visible;
+  }
+
+  .rl-results {
+    flex: none;
+    min-height: 0;
+  }
+
+  .rl-scroll {
+    overflow: visible;
+  }
+
+  .rl-detail {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    height: 46vh;
+    border-radius: 14px 14px 0 0;
+    border-top: 2px solid var(--color-navy);
+    box-shadow: 0 -6px 24px rgb(11 27 51 / 0.18);
+    background: var(--color-surface);
+    overscroll-behavior: contain;
+  }
+
+  .rl-detail.is-tall {
+    height: 76vh;
+  }
+
+  .rl-grow {
+    display: block;
+    width: 100%;
+    margin: 0 0 var(--space-2);
+  }
+
+  /* Room to scroll the end of the page above the sheet. */
+  .rl-page:has(.rl-detail) {
+    padding-bottom: 46vh;
+  }
+
+  .rl-loading {
+    order: 2;
+  }
+
+  .rl-sliders label {
+    min-height: 40px;
+  }
+}
+
+.rl-schools p {
+  margin: 0;
+}
+
+.rl-map-credits {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+
+.rl-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A region of several cities */
+.rl-incity {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.rl-members h4 {
+  margin: 0.6rem 0 0;
+  font-size: var(--text-small);
+}
+
+.rl-caption {
+  font-weight: 600;
+}
+
+.rl-value {
+  font-family: var(--font-mono);
+}
+
+.rl-about summary {
+  cursor: pointer;
+  text-decoration: underline;
+  color: var(--color-text-secondary);
+}
+
+.rl-about > div {
+  overflow-wrap: anywhere;
+}
+
+.rl-about p {
+  margin-top: var(--space-2);
+}
+
+.rl-shares {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.rl-bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px var(--space-2);
+}
+
+.rl-bar-row .rl-track {
+  grid-column: 1 / -1;
+}
+
+.rl-track {
+  display: flex;
+  height: 10px;
+  background: var(--color-border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.rl-track i,
+.rl-split li i {
+  background: var(--color-navy);
+}
+
+/* The median is an outline and a second part is hatched, so each is told from a solid bar without colour. */
+.rl-track i.is-median {
+  background: #fff;
+  border: 2px solid var(--color-navy);
+}
+
+.rl-track i.is-second,
+.rl-split li i.is-second {
+  background: repeating-linear-gradient(135deg, var(--color-navy) 0 2px, #fff 2px 5px);
+}
+
+.rl-track i.is-plain {
+  background: #6b7280;
+}
+
+.rl-split ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  margin-top: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.rl-split li i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border: 1px solid var(--color-navy);
+}
+
+.rl-sec-text,
+.rl-takeaway,
+.rl-warn {
+  display: block;
+}
+
+/* Said plainly under the line it qualifies: no box, so that it does not look like a button. */
+.rl-warn {
+  color: #8a3d0a;
+  line-height: 1.35;
+}
+
+.rl-access {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rl-rings {
+  flex: none;
+}
+
+.rl-rings circle {
+  fill: none;
+}
+
+.rl-ring-guide {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.rl-ring-track {
+  stroke: var(--color-border);
+  stroke-width: 9;
+}
+
+.rl-ring-reach {
+  stroke: var(--color-navy);
+  stroke-width: 9;
+}
+
+.rl-rings .rl-ring-home {
+  fill: var(--color-navy);
+}
+
+.rl-rings text {
+  font: 500 14px var(--font-body);
+  fill: var(--color-navy);
+  stroke: #fffdf8;
+  stroke-width: 3;
+  paint-order: stroke;
+}
+
+.rl-marks {
+  display: block;
+  position: relative;
+  height: 20px;
+  margin: 2px 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.rl-marks i {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 8px;
+  background: var(--color-text-muted);
+  transform: translateX(-50%);
+}
+
+.rl-marks i.is-this {
+  width: 5px;
+  height: 18px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-navy);
+}
+
+.rl-school.is-listed .rl-marks i.is-this {
+  background: #fff;
+  border: 2px solid var(--color-navy);
+}
+
+.rl-school.is-listed {
+  margin-top: var(--space-1);
+  padding-inline: var(--space-2);
+  border: 1.5px dashed var(--color-text-muted);
+  border-radius: var(--radius);
+}
+
+.rl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.rl-priorities .rl-heading button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 30px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.rl-priorities button[aria-expanded='true'] .rl-icon-chevron {
+  transform: rotate(180deg);
+}
+
+.rl-heading,
+.rl-subheading {
+  font-family: var(--font-heading);
+  font-size: var(--text-label);
+  font-weight: var(--label-weight);
+}
+
+.rl-results .rl-heading {
+  margin-bottom: var(--space-1);
+}
+
+.rl-subheading {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.rl-results .rl-modes {
+  margin-bottom: var(--space-1);
+}
+
+.rl-results .rl-modes .rl-city {
+  padding-block: 0.3em;
+}
+
+.rl-sliders {
+  position: relative;
+}
+
+.rl-sliders label {
+  display: grid;
+  grid-template-columns: 8.7em minmax(0, 1fr) 2em;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: var(--text-small);
+}
+
+.rl-sliders label.is-off {
+  opacity: 0.55;
+}
+
+.rl-sliders input {
+  width: 100%;
+  accent-color: var(--color-accent);
+}
+
+.rl-sliders output {
+  text-align: right;
+  font-family: var(--font-mono);
+}
+
+.rl-priorities-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.rl-reset-link {
+  font-size: var(--text-small);
+}
+
+.rl-coverage {
+  font-size: var(--text-small);
+  border-left: 3px solid var(--color-risk-moderate);
+  padding-left: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.rl-coverage summary {
+  cursor: pointer;
+}
+
+.rl-coverage p {
+  margin-top: var(--space-2);
+}
+
+.rl-legend i.rl-hatched {
+  background-image: repeating-linear-gradient(135deg, var(--color-navy) 0 1.5px, transparent 1.5px 5px);
+}
+
+.rl-waiting {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--text-small);
+}
+
+.rl-waiting::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--color-border);
+  border-top-color: var(--color-navy);
+  border-radius: 50%;
+  animation: rl-turn 0.8s linear infinite;
+}
+
+@keyframes rl-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-waiting::before {
+    animation: none;
+  }
+}
+
+/* A score on the colour of its class; the ink is whichever of black and white reads on it. */
+.rl-chip {
+  min-width: 3.4em;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font: 600 14px var(--font-mono);
+  text-align: center;
+}
+
+.rl-who .rl-spot {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rl-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0;
+  font: 600 var(--text-small) var(--font-body);
+  color: var(--color-navy);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.rl-switch > span {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border: 1.5px solid var(--color-navy);
+  border-radius: 999px;
+}
+
+.rl-switch > span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-navy);
+}
+
+.rl-switch[aria-checked='true'] > span {
+  background: var(--color-navy);
+}
+
+.rl-switch[aria-checked='true'] > span::after {
+  left: 15px;
+  background: #fff;
+}
+
+/* The profile: one column, ported from the approved mock (docs/design in the pipeline repository), sizes and colours included. */
+.rl-profile {
+  font: 14px / 1.4 'IBM Plex Sans', system-ui, sans-serif;
+  color: #0b1b33;
+}
+
+.rl-profile .rl-value {
+  font-family: inherit;
+}
+
+.rl-hd {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+
+.rl-hd header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.rl-hd h2 {
+  margin: 0;
+  font: 700 22px / 1.15 'IBM Plex Sans', system-ui, sans-serif;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+.rl-hd header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #55606f;
+}
+
+.rl-ring {
+  flex: none;
+  align-self: center;
+  width: 70px;
+  height: 70px;
+}
+
+.rl-petal.is-off,
+.rl-petal.is-missing {
+  fill: none;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 2;
+}
+
+.rl-petal.is-missing {
+  stroke-dasharray: 1 2;
+}
+
+.rl-print-score {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rl-ph {
+  flex: none;
+  width: 60px;
+  margin-bottom: 2px;
+  text-align: right;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: #55606f;
+}
+
+.rl-hd .rl-close {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  margin: 0;
+  padding: 2px 9px;
+  font: 600 12px / 1.4 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+.rl-row {
+  border-top: 1px solid #e8e7df;
+  padding: 7px 0;
+}
+
+.rl-profile summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+
+.rl-row > summary::-webkit-details-marker,
+.rl-ppl > summary::-webkit-details-marker {
+  display: none;
+}
+
+.rl-row > summary::marker,
+.rl-ppl > summary::marker {
+  content: '';
+}
+
+.rl-top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+  margin-bottom: 6px;
+}
+
+.rl-nm {
+  font-weight: 600;
+  color: var(--c);
+}
+
+.rl-vd {
+  grid-column: 1;
+  font-size: 13px;
+  color: #55606f;
+}
+
+/* The one line of what changes a row's reading runs the full width, under the number, so that it stays one line. */
+.rl-vd.rl-caveat {
+  grid-column: 1 / -1;
+}
+
+.rl-top b {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 60px;
+  text-align: right;
+  font-size: 26px;
+  line-height: 1.05;
+  font-weight: 600;
+  color: var(--c);
+}
+
+.rl-hist {
+  display: block;
+  width: 100%;
+  height: 19px;
+}
+
+.rl-levels {
+  display: block;
+}
+
+.rl-sb,
+.rl-vs {
+  display: grid;
+  grid-template-columns: 76px 1fr 52px;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.rl-sb.is-named {
+  align-items: baseline;
+}
+
+.rl-names {
+  grid-column: 2 / -1;
+  color: #55606f;
+}
+
+.rl-names > span {
+  display: block;
+}
+
+.rl-sb i {
+  height: 6px;
+  background: #e8e7df;
+  border-radius: 3px;
+}
+
+.rl-sb em {
+  display: block;
+  height: 6px;
+  background: var(--c);
+  border-radius: 3px;
+}
+
+.rl-sb > span:last-child:not(.rl-names),
+.rl-vs > span:last-child {
+  text-align: right;
+  color: #55606f;
+}
+
+.rl-vs {
+  line-height: 18px;
+}
+
+.rl-vs i {
+  height: 8px;
+}
+
+.rl-vs em {
+  display: block;
+  height: 8px;
+  background: var(--c);
+  border-radius: 4px;
+}
+
+.rl-vs.is-typical em {
+  background: #c9c8c0;
+}
+
+.rl-two {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 28px;
+  font-size: 13px;
+}
+
+.rl-two strong {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--c);
+}
+
+/* What a row opens to. */
+.rl-more-of {
+  font-size: 12.5px;
+  color: #55606f;
+}
+
+.rl-more-of p {
+  margin: 8px 0 0;
+}
+
+.rl-more-of ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rl-profile .rl-more-of :is(p, li, h4, h5, a, summary, .rl-note, .rl-caption, .rl-gap) {
+  font-size: 12.5px;
+}
+
+.rl-more-of .rl-rings .rl-ring-reach {
+  stroke: var(--measure, #0b1b33);
+}
+
+.rl-more-of .rl-school p {
+  margin-top: 2px;
+}
+
+.rl-ppl {
+  border-top: 1px solid #e8e7df;
+  padding-top: 9px;
+  font-size: 12px;
+  color: #55606f;
+}
+
+.rl-stack {
+  display: flex;
+  height: 6px;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.rl-fn {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: #55606f;
+}
+
+/* A closed row shows none of what it opens to, however the row is laid out. */
+.rl-row:not([open]) > .rl-more-of {
+  display: none;
+}
+
+/* On a wide window the profile fills the panel's height: rows share what is spare and their graphics grow into it, as in the mock.
+   Nothing shrinks below its own content, so a long profile scrolls. */
+@media (min-width: 900px) {
+  .rl-detail.rl-card {
+    /* What is placed absolutely inside (words for screen readers) scrolls with the panel, not with the page. */
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    container-type: size;
+  }
+
+  /* The phone's sheet button. */
+  .rl-detail .rl-grow {
+    display: none;
+  }
+
+  .rl-profile,
+  .rl-row,
+  .rl-row > summary {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+
+  .rl-hist {
+    flex: 1 0 19px;
+    max-height: 96px;
+  }
+
+  .rl-levels:not(.is-named) {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    justify-content: space-evenly;
+    max-height: 120px;
+  }
+
+  .rl-sb:not(.is-named) :is(i, em) {
+    height: clamp(6px, 1.6cqh - 5px, 14px);
+  }
+
+  .rl-sb:not(.is-named) em {
+    height: 100%;
+  }
+
+  .rl-two {
+    flex: 1 0 auto;
+    align-content: center;
+    align-items: center;
+    justify-content: space-between;
+    max-height: 80px;
+  }
+
+  .rl-two > span {
+    white-space: nowrap;
+  }
+
+  .rl-two strong {
+    font-size: clamp(22px, 4cqh - 6px, 30px);
+  }
+
+  .rl-row > summary > .rl-vs {
+    flex: 1 0 auto;
+    max-height: 40px;
+  }
+
+  .rl-vs i {
+    height: clamp(8px, 2.4cqh - 8px, 18px);
+  }
+
+  .rl-vs em {
+    height: 100%;
+  }
+
+  .rl-ppl .rl-stack {
+    height: clamp(6px, 1.8cqh - 6px, 14px);
+  }
+
+  /* No room to grow (fit.ts): the graphics keep their smallest sizes. */
+  .rl-detail[data-full] .rl-sb:not(.is-named) i {
+    height: 6px;
+  }
+
+  .rl-detail[data-full] .rl-two strong {
+    font-size: 22px;
+  }
+
+  .rl-detail[data-full] .rl-vs i {
+    height: 8px;
+  }
+
+  .rl-detail[data-full] .rl-ppl .rl-stack {
+    height: 6px;
+  }
+
+  .rl-detail[data-measure] .rl-more-of {
+    display: none;
+  }
+}
+
+/* About 600 to 900px: the stacked page, with room for a real map. */
+@media (min-width: 560px) and (max-width: 899px) {
+  .rl-canvas,
+  .rl-canvas.maplibregl-map {
+    height: max(420px, 62vh);
+    height: max(420px, 62svh);
+  }
+
+  .has-area .rl-canvas,
+  .has-area .rl-canvas.maplibregl-map {
+    height: max(280px, calc(62svh - var(--site-header-height, 64px) - 40px));
+  }
+
+  .rl-detail {
+    height: 38vh;
+  }
+
+  .rl-page:has(.rl-detail) {
+    padding-bottom: 38vh;
+  }
+}
+
+/* The score gradient in the legend. */
+.rl-legend .rl-grad {
+  width: 150px;
+}
+
+.rl-grad {
+  display: block;
+  font-size: 11.5px;
+  color: #55606f;
+}
+
+.rl-grad em {
+  font-style: normal;
+}
+
+.rl-grad i {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin: 2px 0 4px;
+  border-radius: 5px;
+}
+
+.rl-grad span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.rl-listkey {
+  flex: none;
+  margin-bottom: 6px;
+}
+
+/* "Not ranked": near white, hatched and outlined, as on the map. */
+.rl-legend i.rl-nr {
+  border: 1px solid #85878b;
+  background-image: repeating-linear-gradient(135deg, #85878b 0 1px, transparent 1px 4px);
+}
+
+/* The ranked list's rows and chips, as in the approved mock. */
+.rl-list button {
+  padding-block: 7px;
+}
+
+.rl-list .rl-rank {
+  font-family: var(--font-body);
+  color: #55606f;
+}
+
+.rl-list .rl-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.rl-list .rl-spot {
+  font-size: 12px;
+  color: #55606f;
+}
+
+.rl-results .rl-modes {
+  flex-wrap: nowrap;
+}
+
+.rl-results .rl-modes .rl-city {
+  padding-inline: 0.6em;
+  white-space: nowrap;
+}
+
+/* In a narrow desktop window the left headings are a size down, to stay on one line. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .rl-side .rl-heading button {
+    font-size: var(--text-body);
+  }
+
+  .rl-results .rl-modes {
+    gap: 4px;
+  }
+
+  .rl-results .rl-modes .rl-city {
+    padding-inline: 0.35em;
+    font-size: 13px;
+  }
+}
+
+/* A short wide window: the profile's padding, gaps and header spacing close up, with no text made smaller, and a histogram is never
+   squeezed flat. Its bars stand on 36 of the drawing's 40 units, so 22px gives the tallest one over 19px. */
+@media (min-width: 900px) and (max-height: 850px) {
+  .rl-detail.rl-card {
+    padding-block: 4px;
+  }
+
+  .rl-hd {
+    padding: 3px 0 2px;
+  }
+
+  .rl-hd .rl-close {
+    top: 1px;
+  }
+
+  .rl-row {
+    padding-block: 4px;
+  }
+
+  .rl-top {
+    margin-bottom: 2px;
+  }
+
+  .rl-hist {
+    flex-basis: 22px;
+  }
+
+  .rl-ppl {
+    padding-top: 5px;
+  }
+
+  .rl-ppl .rl-stack {
+    margin-bottom: 3px;
+  }
+
+  .rl-fn {
+    margin-top: 2px;
+  }
+}
+
+/* The city search, over its list. The head sits above the panels so that the list is not under them. */
+.rl-page .rl-head {
+  z-index: 6;
+}
+
+.rl-picker-city {
+  position: relative;
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.rl-picker-city input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.35em 0.6em;
+  font: 600 var(--text-small) / 1.3 var(--font-body);
+  color: var(--color-navy);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-navy);
+  border-radius: var(--radius);
+}
+
+.rl-picker-city ul {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-navy);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgb(11 27 51 / 0.2);
+  font-size: var(--text-small);
+}
+
+.rl-picker-city li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.rl-picker-city li.is-at,
+.rl-picker-city li[role='option']:hover {
+  background: var(--color-bg);
+}
+
+.rl-picker-city li[aria-selected='true'] {
+  font-weight: 700;
+}
+
+/* Which filters are on. */
+.rl-pick {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 0.25em 0.7em;
+  font: 700 var(--text-small) / 1.3 var(--font-body);
+  color: var(--color-navy);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-navy);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.rl-priorities .rl-pick[aria-expanded='true'] .rl-icon-chevron {
+  transform: rotate(180deg);
+}
+
+.rl-picker {
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.rl-picker[hidden] {
+  display: none;
+}
+
+/* The box's own label and number rules are for its sliders; a filter is a box and its name, with why it cannot be had below. */
+.rl-sliders .rl-picker label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 6px;
+  min-height: 24px;
+  cursor: pointer;
+}
+
+.rl-sliders .rl-picker label.is-off {
+  cursor: default;
+}
+
+.rl-picker input {
+  width: auto;
+}
+
+.rl-picker small {
+  grid-column: 2;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* The city-wide facts, closed until asked for. */
+.rl-city-facts summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.rl-city-facts h4 {
+  margin: var(--space-2) 0 2px;
+  font-size: inherit;
+  color: var(--color-navy);
+}
+
+.rl-city-facts :is(p, ul) {
+  margin: 2px 0;
+}
+
+.rl-city-facts ul {
+  padding-left: 1.1em;
+}
+
+.rl-city-facts.rl-note {
+  margin-top: var(--space-3);
+}
+
+.rl-profile .rl-city-facts {
+  padding-top: 5px;
+  font-size: 12px;
+  color: #55606f;
+}
+
+.rl-profile > .rl-gap {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+@media (max-width: 899px) {
+  .rl-picker-city input {
+    font-size: 16px;
+  }
+
+  .rl-sliders .rl-picker label {
+    min-height: 40px;
+  }
+}
+
+/* With many filters on, their box scrolls under its own heading and the ranked list keeps its rows. */
+@media (min-width: 900px) {
+  .rl-side .rl-priorities {
+    flex: 0 1 auto;
+    min-height: 170px;
+    overflow-y: auto;
+  }
+
+  .rl-priorities-head {
+    position: sticky;
+    top: calc(-1 * var(--space-2));
+    z-index: 1;
+    background: #fffdf8;
+  }
+}
+
+/* On a short wide window the rows added for the further filters keep their words and numbers and lose their histograms. */
+@media (min-width: 900px) and (max-height: 850px) {
+  .rl-row:is(.rl-row-commute, .rl-row-everyday, .rl-row-walkability, .rl-row-transit, .rl-row-tree_cover, .rl-row-hazards) summary > .rl-hist {
+    display: none;
+  }
+}
