@@ -59,6 +59,7 @@ void main() {
 }`
 
 /** A constant-size soft point (as the solar markers). */
+const WHITE3 = new THREE.Vector3(1, 1, 1)
 export function pointMarker(color: number, px: number) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
@@ -71,6 +72,7 @@ export function pointMarker(color: number, px: number) {
     fragmentShader: MARKER_FRAGMENT,
   })
   const p = new THREE.Points(g, m)
+  p.userData.c0 = new THREE.Vector3(c.r, c.g, c.b)
   p.frustumCulled = false
   p.renderOrder = 2
   return p
@@ -221,7 +223,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     satLine: import.meta.env.DEV ? (n: string) => sats.find((q) => q.name === n)?.line : undefined,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
     /** `vk` (px per unit tangent) is set in View from here: the Earth's own marker is not drawn there (the Earth is the disc), and the Moon (a true disc) keeps a small glow only while it is under 8 px across. */
-    placeAttachments(cam: Vec3, visible: boolean, vk = 0) {
+    /** C3 P1: `kpx` (px per unit tangent, every view): the host of the moons that are shown, when its globe is under 8 px across the radius (the Earth in Show moons: 60 radii out), keeps a marker 1.6 times larger and half way to white, so it reads like the host in the other planets' views. */
+    placeAttachments(cam: Vec3, visible: boolean, vk = 0, kpx = 0) {
       const dMoon = vk ? 2 * (moon.radiusKm / AU_KM) / len(sub(moon.pos, cam)) * vk : 0
       for (const a of attachments) {
         const at = frameFor(a.body), rB = rKm(a.body), own = vk && native.has(a)
@@ -229,6 +232,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
           p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth' || !!own) && !(own && (a.body === 'Earth' || (a.body === 'Moon' && dMoon >= 8)))
           if (own && a.body === 'Moon') (p.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * 0.8
           if (id !== at) continue
+          if (kpx && native.has(a) && a.body === moonsFor && a.body !== 'Moon') { const u = (p.material as THREE.ShaderMaterial).uniforms, c = u.uColor.value.copy(p.userData.c0); if ((rB / AU_KM / len(sub(posOf(a.body), cam))) * kpx < 8) { u.uSize.value *= 1.6; c.lerp(WHITE3, 0.5) } }
           if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
           else {
             const camF = frames.toFrame(id, cam), rF = rKm(id as BodyName)
