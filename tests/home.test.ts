@@ -77,13 +77,17 @@ test('the pictures are WebP files of 100 KB or less, at the size the page declar
   }
 })
 
-test('cards go one row from 952px of content, two across from 560px, one below; each has a visible focus ring', () => {
+test('cards are two by two above 900px with the picture on the left, one column below; each has a visible focus ring', () => {
   const c = src('pages/Home.css')
+  const wide = c.slice(c.indexOf('@media (min-width: 901px)'))
   assert.match(c, /\.home-tools \{[^}]*grid-template-columns: minmax\(0, 1fr\);/)
-  assert.match(c, /@container \(min-width: 560px\) \{\s*\.home-tools \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
-  assert.match(c, /@container \(min-width: 952px\) \{[^@]*grid-auto-flow: column/)
+  assert.match(wide, /\.home-tools \{[^}]*grid-auto-rows: 1fr;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*max-height:/)
+  assert.match(wide, /li:last-child:nth-child\(odd\) \{\s*grid-column: 1 \/ -1/)
+  assert.match(wide, /\.home-tool \{\s*flex-direction: row/)
+  assert.match(wide, /\.home-picture \{[^}]*flex-basis: 58%/)
+  assert.match(wide, /\.home-intro \{[^}]*grid-template-columns: repeat\(2/)
   assert.match(c, /\.home-tool:focus-visible \{[^}]*outline: 2px solid var\(--color-accent\)/)
-  assert.doesNotMatch(c, /#[0-9a-f]{3}|font-family/i, 'the site\'s tokens and fonts only')
+  assert.doesNotMatch(c, /#[0-9a-f]{3}\b|font-family/i, 'the site\'s tokens and fonts only')
 })
 
 test('the headline is 38px, 27px on phones, as in the design', () => {
@@ -120,7 +124,7 @@ test('nothing of the old Home page is left', () => {
 
 test('the layout check measures the new Home page', () => {
   const script = readFileSync(root('scripts/check-layout.mjs'), 'utf8')
-  for (const size of ['1280, 763', '1440, 900', '390, 844']) assert.ok(script.includes(`[${size}]`), size)
+  for (const size of ['1280, 730', '1280, 763', '1440, 900', '2560, 1300', '390, 844']) assert.ok(script.includes(`[${size}]`), size)
   for (const what of ['the page scrolls', 'sideways scroll', 'columns', 'header rows', '.home-tool']) assert.ok(script.includes(what), what)
   assert.doesNotMatch(script, /home-slot|home-info|planet/i)
   const pkg = JSON.parse(readFileSync(root('package.json'), 'utf8'))

@@ -1,11 +1,16 @@
 // Measures the Home page's layout in headless Chromium and fails when a target is missed:
 //   npm run check:layout           (needs Playwright with Chromium installed; it is not a dependency of this repo)
 // (re)Locate's no-scroll and credits-bar check runs first (scripts/check-relocate-layout.mjs; alone with --relocate).
-// Home is a headline, a short intro, one card per tool and the Data / AI / Web row. At 1280x763, 1440x900 and 390x844 it checks:
-//   no scroll        the page is no taller than the window (the two desktop sizes)
+// Home is a headline, a two-part intro, one card per tool and the Data / AI / Web row. At 1280x730, 1280x763, 1440x900, 2560x1300,
+// 390x844 and 900x900 it checks:
+//   no scroll        the page is no taller than the window (the four desktop sizes)
+//   fill             on those sizes no more than 60px is left blank above the footer, unless the cards are at their 460px maximum
 //   sideways scroll  none
-//   columns          the cards are all in one row on a desktop, one under another on the phone; a tablet (900x900) has two
-//   cards            each is one link with a picture that loaded and an "Open <name>" button, inside the card; same height in a row
+//   columns          above 900px two cards a row (a third, alone, takes the whole row) and the intro's paragraphs side by side;
+//                    at 900px and below one column and the paragraphs stacked
+//   cards            each is one link with a picture that loaded and an "Open <name>" button, inside the card; the picture is on the
+//                    left (58%) above 900px and on top below; same height and level names in a row; the map credit on its picture's
+//                    bottom edge, on one line from 1280px
 //   header rows      on the phone the header is two rows: name and page links, then the tool buttons
 // (re)Locate's card is there only when VITE_SHOW_RELOCATE=true, and the checks take the number of cards from the page.
 //   product cards   (--cards runs only this; also part of style mode) fixture askcards: in every row of cards the Open buttons, the rating buttons
@@ -21,7 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { checkRelocate } from './check-relocate-layout.mjs'
 
-const ALL = [[1280, 763], [1440, 900], [390, 844], [900, 900]]
+const ALL = [[1280, 730], [1280, 763], [1440, 900], [2560, 1300], [390, 844], [900, 900]]
 // CHECK_SIZES=1440x900,1920x1080 limits the run to some sizes.
 const SIZES = process.env.CHECK_SIZES ? ALL.filter(([w, h]) => process.env.CHECK_SIZES.split(',').includes(`${w}x${h}`)) : ALL
 const ASK = { panelMax: 460, panelMaxPhone: 560, tileMin: 140, tileMinPhone: 150, tileMax: 340, band: 48, rowDiff: 2, cover: 0.7, cover2: 0.5, sideGap: 24 } // the questions panel (one question at a time): heights and tile widths wanted
@@ -47,35 +52,44 @@ try {
 function measureHome() {
   const R = (e) => e.getBoundingClientRect()
   const cards = [...document.querySelectorAll('.home-tool')]
-  const rows = new Set(cards.map((c) => Math.round(R(c).top)))
+  const wide = innerWidth > 900
   const bad = cards.flatMap((c) => {
-    const img = c.querySelector('img'), go = c.querySelector('.home-tool-open'), name = c.querySelector('h2').textContent
+    const img = c.querySelector('img'), pic = c.querySelector('.home-picture'), body = c.querySelector('.home-tool-body')
+    const go = c.querySelector('.home-tool-open'), name = c.querySelector('h2').textContent, credit = c.querySelector('.home-tool-credit')
     const why = []
     if (!img.complete || !img.naturalWidth || !img.alt) why.push('picture missing or without alt text')
     if (go.textContent !== `Open ${name}`) why.push(`button says "${go.textContent}"`)
-    if (R(go).bottom > R(c).bottom + 0.5 || c.scrollWidth > c.clientWidth + 1) why.push('content outside the card')
-    const credit = c.querySelector('.home-tool-credit')
+    if (R(go).bottom > R(c).bottom + 0.5 || R(go).right > R(c).right + 0.5 || R(c.querySelector('h2')).top < R(c).top - 0.5 || c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 1) why.push('content outside the card')
+    if (wide && !(R(pic).right <= R(body).left + 0.5 && Math.abs(R(pic).width / c.clientWidth - 0.58) < 0.02)) why.push('the picture is not on the left at 58%')
+    if (!wide && !(R(pic).bottom <= R(body).top + 0.5)) why.push('the picture is not above the text')
+    if (Math.abs(R(img).width - pic.clientWidth) > 1 || Math.abs(R(img).height - pic.clientHeight) > 1) why.push('the picture does not fill its box')
+    if (/shopai|uied/.test(img.src) && getComputedStyle(img).objectFit !== 'contain') why.push('the picture is cropped or stretched')
     if (credit) {
-      if (R(credit).left < R(img).left - 0.5 || Math.abs(R(img).bottom - R(credit).bottom) > 2) why.push('map credit is not on the bottom edge of its picture')
+      if (R(credit).left < R(pic).left - 0.5 || Math.abs(R(pic).bottom - R(credit).bottom) > 2) why.push('map credit is not on the bottom edge of its picture')
       if (innerWidth >= 1280 && R(credit).height > 2 * parseFloat(getComputedStyle(credit).fontSize)) why.push('map credit is more than one line')
     }
     return why.map((w) => `${name}: ${w}`)
   })
-  const titleTops = cards.filter((c) => Math.round(R(c).top) === Math.round(R(cards[0]).top)).map((c) => Math.round(R(c.querySelector('h2')).top))
+  const rows = [...new Set(cards.map((c) => Math.round(R(c).top)))].map((t) => cards.filter((c) => Math.round(R(c).top) === t))
+  const level = (els) => new Set(els.map((e) => Math.round(R(e).top))).size === 1
   const top = (s) => Math.round(R(document.querySelector(s)).top)
   const middle = (s) => { const r = R(document.querySelector(s)); return r.top + r.height / 2 }
   const doc = document.documentElement
+  const paras = [...document.querySelectorAll('.home-intro p')]
   return {
     cards: cards.length,
-    perRow: cards.filter((c) => Math.round(R(c).top) === Math.round(R(cards[0]).top)).length,
-    rows: rows.size,
-    heights: [...new Set(cards.filter((c) => Math.round(R(c).top) === Math.round(R(cards[0]).top)).map((c) => Math.round(R(c).height)))],
-    shot: Math.round(R(cards[0].querySelector('img')).height),
+    perRow: rows.map((r) => r.length),
+    lastFull: cards.length % 2 === 0 || Math.abs(R(cards[cards.length - 1]).width - R(document.querySelector('.home-tools')).width) < 1,
+    heights: rows.map((r) => [...new Set(r.map((c) => Math.round(R(c).height)))]),
+    titlesLevel: rows.every((r) => level(r.map((c) => c.querySelector('h2')))),
+    introSideBySide: level(paras),
+    cardH: Math.round(R(cards[0]).height),
+    picture: `${Math.round(R(cards[0].querySelector('.home-picture')).width)}x${Math.round(R(cards[0].querySelector('.home-picture')).height)}`,
+    blank: Math.round(R(document.querySelector('.site-footer')).top - R(document.querySelector('.home-built')).bottom),
     scroll: doc.scrollHeight,
     vh: innerHeight,
     hscroll: doc.scrollWidth - innerWidth,
     header: Math.round(R(document.querySelector('header')).height),
-    titleTops,
     headerRows: { sameFirst: Math.abs(middle('.nav-wordmark') - middle('.nav-links')) < 6, toolsBelow: top('.nav-tools') >= Math.round(R(document.querySelector('.nav-links')).bottom) - 6 },
     bad,
   }
@@ -647,13 +661,17 @@ try {
     await page.waitForSelector('.home-tool')
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))) })
     const g = await page.evaluate(measureHome)
-    console.log(`\n=== Home ${w}x${h} === ${g.cards} cards, ${g.perRow} a row, pictures ${g.shot}px, page ${g.scroll}/${g.vh}, header ${g.header}px, titles at ${g.titleTops.join('/')}`)
+    console.log(`\n=== Home ${w}x${h} === ${g.cards} cards, rows ${g.perRow.join('+')}, card ${g.cardH}px, picture ${g.picture}, page ${g.scroll}/${g.vh}, blank ${g.blank}px, header ${g.header}px`)
     const bad = [...g.bad]
-    const wantPerRow = w >= 1280 ? g.cards : w > 600 ? 2 : 1
-    if (g.perRow !== wantPerRow) bad.push(`columns: ${g.perRow} cards in the first row, wanted ${wantPerRow}`)
-    if (new Set(g.titleTops).size > 1) bad.push(`card titles are not level: ${g.titleTops.join(', ')}`)
-    if (g.heights.length > 1) bad.push(`cards in a row differ in height: ${g.heights.join(', ')}`)
-    if (w >= 1280 && g.scroll > g.vh) bad.push(`the page scrolls (${g.scroll} > ${g.vh})`)
+    const desktop = w >= 1280
+    const wantRows = w > 900 ? (g.cards === 4 ? '2+2' : '2+1') : Array(g.cards).fill(1).join('+')
+    if (g.perRow.join('+') !== wantRows) bad.push(`columns: rows of ${g.perRow.join('+')}, wanted ${wantRows}`)
+    if (w > 900 && !g.lastFull) bad.push('columns: the third card does not take the whole row')
+    if (g.introSideBySide !== w > 900) bad.push(`columns: the intro paragraphs are ${g.introSideBySide ? 'side by side' : 'stacked'}`)
+    if (g.heights.some((r) => r.length > 1)) bad.push(`cards in a row differ in height: ${g.heights.join(' / ')}`)
+    if (!g.titlesLevel) bad.push('card titles are not level')
+    if (desktop && g.scroll > g.vh) bad.push(`the page scrolls (${g.scroll} > ${g.vh})`)
+    if (desktop && g.blank > 60 && g.cardH < 459) bad.push(`${g.blank}px blank above the footer with cards of ${g.cardH}px`)
     if (g.hscroll > 0) bad.push(`sideways scroll of ${g.hscroll}px`)
     if (w <= 600 && !(g.headerRows.sameFirst && g.headerRows.toolsBelow)) bad.push('header rows: not name and links, then tools')
     for (const m of bad) if (![...expected].some((e) => `${w}x${h} Home | ${m}`.startsWith(e))) misses.push(`${w}x${h} Home | ${m}`)
