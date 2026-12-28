@@ -54,8 +54,14 @@ function measureHome() {
     if (!img.complete || !img.naturalWidth || !img.alt) why.push('picture missing or without alt text')
     if (go.textContent !== `Open ${name}`) why.push(`button says "${go.textContent}"`)
     if (R(go).bottom > R(c).bottom + 0.5 || c.scrollWidth > c.clientWidth + 1) why.push('content outside the card')
+    const credit = c.querySelector('.home-tool-credit')
+    if (credit) {
+      if (R(credit).left < R(img).left - 0.5 || Math.abs(R(img).bottom - R(credit).bottom) > 2) why.push('map credit is not on the bottom edge of its picture')
+      if (innerWidth >= 1280 && R(credit).height > 2 * parseFloat(getComputedStyle(credit).fontSize)) why.push('map credit is more than one line')
+    }
     return why.map((w) => `${name}: ${w}`)
   })
+  const titleTops = cards.filter((c) => Math.round(R(c).top) === Math.round(R(cards[0]).top)).map((c) => Math.round(R(c.querySelector('h2')).top))
   const top = (s) => Math.round(R(document.querySelector(s)).top)
   const middle = (s) => { const r = R(document.querySelector(s)); return r.top + r.height / 2 }
   const doc = document.documentElement
@@ -69,6 +75,7 @@ function measureHome() {
     vh: innerHeight,
     hscroll: doc.scrollWidth - innerWidth,
     header: Math.round(R(document.querySelector('header')).height),
+    titleTops,
     headerRows: { sameFirst: Math.abs(middle('.nav-wordmark') - middle('.nav-links')) < 6, toolsBelow: top('.nav-tools') >= Math.round(R(document.querySelector('.nav-links')).bottom) - 6 },
     bad,
   }
@@ -123,7 +130,7 @@ function measureStyle({ h1, body, cards, paras, scroll }) {
   const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const el = n.parentElement
-    if (!n.textContent.trim() || !vis(el) || el.closest('svg, .visually-hidden, script, style')) continue
+    if (!n.textContent.trim() || !vis(el) || el.closest('svg, .visually-hidden, script, style, .home-tool-credit')) continue
     const fs = px(getComputedStyle(el).fontSize)
     minFont = Math.min(minFont, fs)
     if (fs < 13.99) { const k = `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/)[0] : ''}`; small.set(k, Math.round(fs * 100) / 100) }
@@ -640,10 +647,11 @@ try {
     await page.waitForSelector('.home-tool')
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode().catch(() => {}))) })
     const g = await page.evaluate(measureHome)
-    console.log(`\n=== Home ${w}x${h} === ${g.cards} cards, ${g.perRow} a row, pictures ${g.shot}px, page ${g.scroll}/${g.vh}, header ${g.header}px`)
+    console.log(`\n=== Home ${w}x${h} === ${g.cards} cards, ${g.perRow} a row, pictures ${g.shot}px, page ${g.scroll}/${g.vh}, header ${g.header}px, titles at ${g.titleTops.join('/')}`)
     const bad = [...g.bad]
     const wantPerRow = w >= 1280 ? g.cards : w > 600 ? 2 : 1
     if (g.perRow !== wantPerRow) bad.push(`columns: ${g.perRow} cards in the first row, wanted ${wantPerRow}`)
+    if (new Set(g.titleTops).size > 1) bad.push(`card titles are not level: ${g.titleTops.join(', ')}`)
     if (g.heights.length > 1) bad.push(`cards in a row differ in height: ${g.heights.join(', ')}`)
     if (w >= 1280 && g.scroll > g.vh) bad.push(`the page scrolls (${g.scroll} > ${g.vh})`)
     if (g.hscroll > 0) bad.push(`sideways scroll of ${g.hscroll}px`)

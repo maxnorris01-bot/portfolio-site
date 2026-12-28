@@ -16,15 +16,17 @@ export default function Home() {
           {tools.map((t) => (
             <li key={t.id}>
               <Link to={t.to} className="home-tool">
-                <img
-                  className={t.image.fit ? `home-shot is-${t.image.fit}` : 'home-shot'}
-                  src={t.image.src}
-                  width={t.image.width}
-                  height={t.image.height}
-                  alt={t.image.alt}
-                />
-                <div className="home-tool-body">
+                <span className="home-picture">
+                  <img
+                    className={t.image.fit ? `home-shot is-${t.image.fit}` : 'home-shot'}
+                    src={t.image.src}
+                    width={t.image.width}
+                    height={t.image.height}
+                    alt={t.image.alt}
+                  />
                   {t.credit && <span className="home-tool-credit">{t.credit}</span>}
+                </span>
+                <div className="home-tool-body">
                   <h2 className="home-tool-name">{t.name}</h2>
                   <span className="home-tool-text">{t.text}</span>
                   <span className="home-tool-open">Open {t.name}</span>

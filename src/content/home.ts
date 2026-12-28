@@ -10,7 +10,7 @@ export const HOME_TITLE_FOUR = 'Four tools you can try right now.'
 export const HOME_INTRO =
   'I’m Max Norris, an applied AI and data engineer. Before this I spent 10+ years as an aerospace engineer at Northrop Grumman and Joby Aviation, after studying physics at Cal State Northridge.'
 
-/** One card per tool: the whole card is a link to its page. `fit: 'whole'` shows all of a picture, never cropped; `credit` sits under it. */
+/** One card per tool: the whole card is a link to its page. `fit: 'whole'` shows all of a picture, never cropped; `credit` sits on its bottom edge. */
 export type Tool = { id: string; name: string; to: string; text: string; image: { src: string; width: number; height: number; alt: string; fit?: 'whole' }; credit?: string }
 
 export const HOME_RELOCATE: Tool = {
@@ -19,7 +19,7 @@ export const HOME_RELOCATE: Tool = {
   to: '/relocate',
   text: 'Moving? See which neighborhoods in 8 US cities fit what you care about.',
   image: { src: '/home/relocate.webp', width: 1060, height: 818, alt: 'Map of Portland with each neighborhood shaded from red to green by how well it scores' },
-  credit: 'Map © OpenMapTiles, data from OpenStreetMap. Terrain: Mapzen, USGS, NOAA.',
+  credit: '© OpenMapTiles © OpenStreetMap | Mapzen, USGS, NOAA',
 }
 
 export const HOME_TOOLS: Tool[] = [

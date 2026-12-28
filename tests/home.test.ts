@@ -93,12 +93,13 @@ test('the ShopAI and UI Editor pictures are shown whole, neither cropped nor str
   assert.match(src('pages/Home.css'), /\.home-shot\.is-whole \{[^}]*object-fit: contain/)
 })
 
-test('the map credit sits under the (re)Locate picture, and only there', async () => {
-  const credit = 'Map © OpenMapTiles, data from OpenStreetMap. Terrain: Mapzen, USGS, NOAA.'
+test('the map credit sits on the bottom edge of the (re)Locate picture, and only there', async () => {
+  const credit = '© OpenMapTiles © OpenStreetMap | Mapzen, USGS, NOAA'
   const cards = cardsOf(await home('true'))
-  assert.match(cards[0].body, new RegExp(`<img [^>]*/><div class="home-tool-body"><span class="home-tool-credit">${credit.replace(/\./g, '\\.')}</span>`))
+  assert.match(cards[0].body, new RegExp(`<span class="home-picture"><img [^>]*/><span class="home-tool-credit">${credit.replace(/\|/g, '\\|')}</span></span>`))
   assert.equal(cards.filter((c) => c.body.includes('home-tool-credit')).length, 1)
   assert.doesNotMatch(await home('false'), /OpenMapTiles|OpenStreetMap|Mapzen|home-tool-credit/)
+  assert.match(src('pages/Home.css'), /\.home-tool-credit \{[^}]*position: absolute;[^}]*font-size: 11px/)
 })
 
 test('the site description no longer names a subset of the tools', () => {
