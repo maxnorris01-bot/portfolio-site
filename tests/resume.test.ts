@@ -14,18 +14,19 @@ const page = async () => {
 }
 const css = readFileSync(new URL('../src/pages/Resume.css', import.meta.url), 'utf8')
 
-test('the rail: Santa Cruz only, the GitHub link, no email link, no project meta tags', async () => {
+test('the rail: San Jose only, no clearance, the GitHub link, no email link, no project meta tags', async () => {
   const html = await page()
-  assert.match(html, /<dd>Santa Cruz, CA<\/dd>/)
+  assert.match(html, /<dd>San Jose, CA<\/dd>/)
+  assert.doesNotMatch(html, /Santa Cruz|clearance|DoD|Secret/i)
   assert.ok(!html.includes('Oregon'))
   assert.ok(html.includes('href="https://github.com/maxnorris01-bot"'))
   assert.ok(!html.includes('mailto:'))
   assert.ok(!html.includes('>Live<') && !html.includes('Agentic pipeline'))
 })
 
-test('the sections run Profile, Applied AI Projects, Experience, with a rule between them and no line-length cap', async () => {
+test('the sections run Profile, Projects, Experience, with a rule between them and no line-length cap', async () => {
   const html = await page()
-  const order = ['>Profile<', '>Applied AI Projects<', '>Experience<'].map((h) => html.indexOf(h))
+  const order = ['>Profile<', '>Projects<', '>Experience<'].map((h) => html.indexOf(h))
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], order.join(','))
   assert.match(css, /\.resume-main > section \+ section \{[^}]*border-top: 1px solid var\(--color-border\)/)
   assert.ok(!css.includes('measure-text'))
@@ -44,4 +45,18 @@ test('Experience is the owner\'s wording as two-level lists', async () => {
     assert.ok(html.includes(`<li>${sub}</li>`), sub)
   }
   assert.equal(html.match(/<ul class="resume-job-sub">/g)?.length, 6)
+})
+
+const titles = (html: string) => [...html.slice(html.indexOf('>Projects<'), html.indexOf('>Experience<')).matchAll(/<h3>([^<]*)<\/h3>/g)].map((m) => m[1])
+
+test('Projects: ShopAI, (re)Locate, the Satellite tool, UI Editor; without the flag there is no (re)Locate', async () => {
+  const html = await page()
+  const on = process.env.VITE_SHOW_RELOCATE === 'true'
+  assert.deepEqual(titles(html), ['ShopAI: LLM shopping-search agent', ...(on ? ['(re)Locate'] : []), 'Satellite Point-of-View Tool', 'UI Editor: visual HTML and SVG editor'])
+  assert.ok(html.includes('Browser editor that writes visual changes back into the user&#x27;s own code, leaving other lines as written'))
+  assert.match(html, /href="\/ui-editor"[^>]*>Open UI Editor/)
+  if (on) {
+    assert.ok(html.includes('Map that ranks neighborhoods in 8 US cities on filters the user picks; Python pipeline over public data, React and MapLibre front end'))
+    assert.match(html, /href="\/relocate"[^>]*>Open \(re\)Locate/)
+  } else assert.doesNotMatch(html, /relocate|\(re\)Locate/i)
 })

@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import './Resume.css'
+import { uiEditor } from '../data/uiEditor'
 import { usePageMeta } from '../hooks/usePageMeta'
+import { relocate } from '../relocate/flag'
 
 const PAGE_TITLE = 'Résumé — Max Norris'
 const PAGE_DESCRIPTION =
@@ -37,20 +39,37 @@ const tools = [
   'CAD (NX / CATIA)',
 ]
 
-const projects: {
+type Project = {
   title: string
   bullets: string[]
   link?: { to: string; label: string }
-}[] = [
-  {
-    title: 'ShopAI: LLM shopping-search agent',
-    bullets: [
-      'Shipped an agent that retrieves Google Shopping results, ranks them with Claude, and re-ranks on user ratings ("Shop Again"); Python service on Fly.io with Postgres, React/TypeScript front end on Vercel',
-      'Built a live evaluation harness with an LLM judge (checked for self-agreement), regression cases, and cost and latency gates; 1,700+ automated tests',
-      'Added per-session, per-visitor and daily spending caps so a public demo stays within budget',
-    ],
-    link: { to: '/shop', label: 'Open ShopAI' },
-  },
+}
+
+const shopai: Project = {
+  title: 'ShopAI: LLM shopping-search agent',
+  bullets: [
+    'Shipped an agent that retrieves Google Shopping results, ranks them with Claude, and re-ranks on user ratings ("Shop Again"); Python service on Fly.io with Postgres, React/TypeScript front end on Vercel',
+    'Built a live evaluation harness with an LLM judge (checked for self-agreement), regression cases, and cost and latency gates; 1,700+ automated tests',
+    'Added per-session, per-visitor and daily spending caps so a public demo stays within budget',
+  ],
+  link: { to: '/shop', label: 'Open ShopAI' },
+}
+
+// Read in full (as in App.tsx) so that with the flag off the build drops the entry, name and address included.
+const relocateProjects: Project[] =
+  import.meta.env.VITE_SHOW_RELOCATE === 'true'
+    ? [
+        {
+          title: relocate.name,
+          bullets: ['Map that ranks neighborhoods in 8 US cities on filters the user picks; Python pipeline over public data, React and MapLibre front end'],
+          link: { to: relocate.route, label: `Open ${relocate.name}` },
+        },
+      ]
+    : []
+
+const projects: Project[] = [
+  shopai,
+  ...relocateProjects,
   {
     title: 'Satellite Point-of-View Tool',
     bullets: [
@@ -58,6 +77,11 @@ const projects: {
       'Interactive 3D viewer (three.js) with Hipparcos and Gaia star catalogues',
     ],
     link: { to: '/satellite-conjunction-screening', label: 'View project' },
+  },
+  {
+    title: `${uiEditor.name}: visual HTML and SVG editor`,
+    bullets: ["Browser editor that writes visual changes back into the user's own code, leaving other lines as written"],
+    link: { to: uiEditor.route, label: `Open ${uiEditor.name}` },
   },
 ]
 
@@ -123,11 +147,7 @@ export default function Resume() {
             <dl className="resume-facts">
               <div>
                 <dt>Location</dt>
-                <dd>Santa Cruz, CA</dd>
-              </div>
-              <div>
-                <dt>Clearance</dt>
-                <dd>Active DoD Secret</dd>
+                <dd>San Jose, CA</dd>
               </div>
               <div>
                 <dt>Education</dt>
@@ -183,7 +203,7 @@ export default function Resume() {
             </section>
 
             <section>
-              <h2 className="section-title">Applied AI Projects</h2>
+              <h2 className="section-title">Projects</h2>
               <ol className="resume-jobs">
                 {projects.map((p) => (
                   <li key={p.title} className="resume-job">
