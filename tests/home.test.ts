@@ -37,12 +37,17 @@ const CARDS = [
   ['UI Editor', '/ui-editor', 'Paste your HTML, drag things around, and get your code back with only your changes.'],
 ]
 
-for (const [flag, title, expected] of [['true', 'Four tools you can try right now.', CARDS], ['false', 'Three tools you can try right now.', CARDS.slice(1)]] as const) {
-  test(`flag ${flag}: the headline, the intro, the cards in order and the Data / AI / Web row`, async () => {
+for (const [flag, from, expected] of [['true', 'picking a neighborhood', CARDS], ['false', 'shopping', CARDS.slice(1)]] as const) {
+  test(`flag ${flag}: the headline, the two intro paragraphs, the cards in order and the Data / AI / Web row`, async () => {
     const html = await home(flag)
     assert.equal(html.match(/<h1[ >]/g)?.length, 1)
-    assert.ok(html.includes(`<h1 class="home-title">${title}</h1>`))
-    assert.ok(html.includes('I’m Max Norris, an applied AI and data engineer. Before this I spent 10+ years as an aerospace engineer at Northrop Grumman and Joby Aviation, after studying physics at Cal State Northridge.'))
+    assert.ok(html.includes('<h1 class="home-title">From aircraft to AI.</h1>'))
+    const intro = [...(html.match(/<div class="home-intro">(.*?)<\/div>/)?.[1] ?? '').matchAll(/<p>(.*?)<\/p>/g)].map((m) => m[1])
+    assert.deepEqual(intro, [
+      'I’ve spent 10+ years as a mass properties engineer at Northrop Grumman and Joby Aviation. The work taught me to build reliable data, check the numbers, and explain them clearly.',
+      `Now I’m putting that into tools I build with AI. They range from ${from} to riding along with a satellite. Each one is live, so try them out!`,
+    ])
+    assert.doesNotMatch(html, /tools you can try/i)
     const cards = cardsOf(html)
     assert.deepEqual(cards.map((c) => c.to), expected.map((c) => c[1]))
     assert.equal(html.match(/<a /g)?.length, expected.length, 'the whole card is its one link')
@@ -57,7 +62,7 @@ for (const [flag, title, expected] of [['true', 'Four tools you can try right no
       assert.ok(html.includes(`<dt>${term}</dt><dd>${text}</dd>`), term)
     }
     assert.ok(html.indexOf('class="home-tools"') < html.indexOf('class="home-built"'))
-    if (flag === 'false') assert.doesNotMatch(html, /relocate|\(re\)Locate|Four tools/i)
+    if (flag === 'false') assert.doesNotMatch(html, /relocate|\(re\)Locate|neighborhood/i)
   })
 }
 
@@ -72,13 +77,17 @@ test('the pictures are WebP files of 100 KB or less, at the size the page declar
   }
 })
 
-test('cards go one row from 952px of content, two across from 560px, one below; each has a visible focus ring', () => {
+test('cards are two by two above 900px with the picture on the left, one column below; each has a visible focus ring', () => {
   const c = src('pages/Home.css')
+  const wide = c.slice(c.indexOf('@media (min-width: 901px)'))
   assert.match(c, /\.home-tools \{[^}]*grid-template-columns: minmax\(0, 1fr\);/)
-  assert.match(c, /@container \(min-width: 560px\) \{\s*\.home-tools \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
-  assert.match(c, /@container \(min-width: 952px\) \{[^@]*grid-auto-flow: column/)
+  assert.match(wide, /\.home-tools \{[^}]*grid-auto-rows: 1fr;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);[^}]*max-height:/)
+  assert.match(wide, /li:last-child:nth-child\(odd\) \{\s*grid-column: 1 \/ -1/)
+  assert.match(wide, /\.home-tool \{\s*flex-direction: row/)
+  assert.match(wide, /\.home-picture \{[^}]*flex-basis: 58%/)
+  assert.match(wide, /\.home-intro \{[^}]*grid-template-columns: repeat\(2/)
   assert.match(c, /\.home-tool:focus-visible \{[^}]*outline: 2px solid var\(--color-accent\)/)
-  assert.doesNotMatch(c, /#[0-9a-f]{3}|font-family/i, 'the site\'s tokens and fonts only')
+  assert.doesNotMatch(c, /#[0-9a-f]{3}\b|font-family/i, 'the site\'s tokens and fonts only')
 })
 
 test('the headline is 38px, 27px on phones, as in the design', () => {
@@ -115,7 +124,7 @@ test('nothing of the old Home page is left', () => {
 
 test('the layout check measures the new Home page', () => {
   const script = readFileSync(root('scripts/check-layout.mjs'), 'utf8')
-  for (const size of ['1280, 763', '1440, 900', '390, 844']) assert.ok(script.includes(`[${size}]`), size)
+  for (const size of ['1280, 730', '1280, 763', '1440, 900', '2560, 1300', '390, 844']) assert.ok(script.includes(`[${size}]`), size)
   for (const what of ['the page scrolls', 'sideways scroll', 'columns', 'header rows', '.home-tool']) assert.ok(script.includes(what), what)
   assert.doesNotMatch(script, /home-slot|home-info|planet/i)
   const pkg = JSON.parse(readFileSync(root('package.json'), 'utf8'))

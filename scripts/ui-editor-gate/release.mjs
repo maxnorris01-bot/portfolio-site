@@ -83,18 +83,16 @@ if (want('R04')) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const page = await ctx.newPage()
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load' })
-    await page.waitForSelector('.home-slot-live')
+    await page.waitForSelector('.home-tool')
     const nav = (await page.locator('header.nav a, header.nav button').allInnerTexts()).filter((t) => t !== 'MAX NORRIS')
     notes.push(`nav ${nav.at(-1)}`)
     let ok = nav.at(-1) === 'UI Editor'
-    await page.locator('.solar-planet[aria-label="UI Editor"]').focus()
-    await page.keyboard.press('Enter')
-    const title = await page.locator('.home-title').first().innerText().catch(() => '')
-    const card = await page.locator('.home-slot-live').innerText()
-    ok = ok && /UI Editor/.test(card)
-    notes.push(`Home card opens: ${/UI Editor/.test(card)}`)
+    const card = page.locator('a.home-tool[href="/ui-editor"]')
+    const found = (await card.count()) === 1 && /Open UI Editor/.test(await card.innerText())
+    ok = ok && found
+    notes.push(`Home UI Editor card: ${found}`)
     ok = ok && (await page.locator('meta[name="robots"]').count()) === 0
-    await page.locator('a.home-panel-link').click()
+    await card.click()
     await page.waitForSelector('.ue-tool')
     await page.setViewportSize({ width: 1920, height: 1080 }) // the size the gate's probes use for the tool
     await page.locator('[data-sample-card="landing"]').click()
