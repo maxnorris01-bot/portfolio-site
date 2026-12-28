@@ -60,7 +60,7 @@ export function craft(api: CraftApi) {
   const { host, view, project, clampState } = api
   const world = view.world, time = world.time, ms = time.getTime()
   const live: Live[] = []
-  let drawn: { x: number; y: number; m: Live[] }[] = []
+  let drawn: { x: number; y: number; m: Live[]; lead?: [number, number] }[] = []
   let last: { pose: Pose; w: number; h: number } | null = null
   let merge = true, selected: Live | null = null, listOpen = false, cv: HTMLCanvasElement | null = null, cx: CanvasRenderingContext2D | null = null
   let card: HTMLElement | null = null, list: HTMLElement | null = null, findBtn: HTMLButtonElement | null = null, panel: HTMLElement | null = null, noteEl: HTMLElement | null = null
@@ -379,6 +379,9 @@ export function craft(api: CraftApi) {
       shown.push({ c, p })
     }
     drawn = merge ? cluster(shown.map((s) => s.p), MERGE_PX).map((ix) => ({ x: ix.reduce((a, i) => a + shown[i].p[0], 0) / ix.length, y: ix.reduce((a, i) => a + shown[i].p[1], 0) / ix.length, m: ix.map((i) => shown[i].c) })) : shown.map((s) => ({ x: s.p[0], y: s.p[1], m: [s.c] }))
+    // C3 P1.3: in a focus view a glyph never sits on a body's dot (the Earth or the Moon in Show moons, where a craft orbits at the same pixel): it moves 19 px away, straight up when the two coincide, with a thin line back to the dot.
+    if (focused) { const dots = [[0, 0, 0] as Vec3, ...world.planets.map((q) => q.pos), ...(world.moon ? [world.moon.pos] : [])].map((q) => project(pose, q, w, h, view.fov)).filter((q): q is [number, number] => !!q)
+      for (const d of drawn) { const o = dots.find((q) => Math.hypot(d.x - q[0], d.y - q[1]) < HALF + 8); if (!o) continue; let ux = d.x - o[0], uy = d.y - o[1]; const l = Math.hypot(ux, uy); if (l < 1) { ux = 0; uy = -1 } else { ux /= l; uy /= l } d.x = o[0] + ux * (HALF + 12); d.y = o[1] + uy * (HALF + 12); d.lead = o } }
     // Orbit lines: the selected craft's at full strength, the other craft of the focused planet fainter; hidden behind a planet's disc; segments with an end behind the camera are skipped.
     cx.lineCap = 'round'; cx.lineWidth = 1.6
     lines = vis.map((c) => ({ slug: c.e.slug, k: c === selected ? 1 : 0.4 }))
@@ -419,6 +422,7 @@ export function craft(api: CraftApi) {
       const q = Math.max(appear, 0.7), gt = fl && sel && !fl.calm ? Math.min(1, Math.max(0, (fl.p - q) / (1 - q))) : 1, gs = fl && sel && !fl.calm ? 0.5 + 0.5 * gt * gt * (3 - 2 * gt) : 1
       cx.globalAlpha = sel && pulse !== undefined ? pulse : 1
       cx.font = `600 ${11 * gs}px system-ui, sans-serif`
+      if (d.lead) { cx.lineWidth = 1; cx.strokeStyle = 'rgba(228,247,255,0.55)'; cx.beginPath(); cx.moveTo(d.lead[0], d.lead[1]); cx.lineTo(d.x, d.y); cx.stroke() }
       drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y, gs) // A4: the craft's class icon; a merged group is the generic one
       if (sel) { cx.beginPath(); cx.arc(d.x, d.y, (HALF + 6) * gs, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
       const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name : ''
@@ -510,5 +514,5 @@ export function craft(api: CraftApi) {
   const onStar = (e: Event) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && selected) select(null) }
   host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar)
   stopNav = () => { host.removeEventListener('sp2-nav', onNav); host.removeEventListener('sp2-cardopen', onStar) }
-  return { draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null }
+  return { draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null, rects: (): Rect[] => [...drawn.map((d): Rect => [d.x - HALF - 2, d.y - HALF - 2, d.x + HALF + 2, d.y + HALF + 2]), ...labelRects.map((l) => l.rect)] }
 }
