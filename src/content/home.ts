@@ -7,11 +7,11 @@ import { uiEditor } from '../data/uiEditor.ts'
 export const HOME_TITLE = 'From aircraft to AI.'
 
 export const HOME_INTRO =
-  "I've spent 10+ years as a mass properties engineer at Northrop Grumman and Joby Aviation. The work taught me to build reliable data, check the numbers, and explain them clearly."
+  'I’ve spent 10+ years as a mass properties engineer at Northrop Grumman and Joby Aviation. The work taught me to build reliable data, check the numbers, and explain them clearly.'
 
 /** The second paragraph: its middle sentence names what the tools range over, with or without (re)Locate. */
 // Joined strings, not a function call: a call here would stay in a build that never reads the (re)Locate one.
-const ABOUT_START = "Now I'm putting that into tools I build with AI. They range from "
+const ABOUT_START = 'Now I’m putting that into tools I build with AI. They range from '
 const ABOUT_END = ' to riding along with a satellite. Each one is live, so try them out!'
 
 export const HOME_ABOUT = `${ABOUT_START}shopping${ABOUT_END}`
