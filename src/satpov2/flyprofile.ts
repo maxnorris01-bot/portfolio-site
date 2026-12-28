@@ -1,0 +1,31 @@
+// C3b 4: the speed profile of "Fly to here" (pure, no three.js). The camera's distance from the Sun along the line to the star, as a share of the Sun-star distance D, against the progress u of the 5 seconds:
+// the ratio rho = (distance from the Sun) / (distance to the star) changes in its log, steadily (eased at both ends), so the Sun recedes slowly first (10 times farther after about a second, the planets' orbits still drawn), and the last
+// kilometres are as gentle as the first. A straight-line share (smoothstep, from 35% of the time) is mixed in 60/40 so that the stars stream past at a speed that never falls to a crawl (S1's rule, as before).
+export const AU_LY = 1 / 63241.077
+export const R1 = AU_LY // the log profile ends 1 AU short of the star; the last step is closed (the camera arrives at the star)
+export const HAND_AU = 400 // the page's own camera (planets, orbits, craft) draws the first stretch, up to its own 400 AU limit; the star sky takes over there
+export const FLIGHT_MS = 5000
+const SLOW = 1.5 // the exponent that holds the first second back (the Sun about twice as far after 1 s, 10 times after 1.5 s: the hand-over); the log keeps its steady pace after that
+const sm = (x: number) => x * x * (3 - 2 * x), cl = (x: number) => Math.max(0, Math.min(1, x))
+/** The share (0 to 1) of the distance D (light-years) the camera has left the Sun behind at progress u (0 to 1), starting r0 (light-years) from the Sun. */
+export function along(u: number, D: number, r0: number): number {
+  const a = Math.log(Math.min(r0, D / 4) / D), b = Math.log(D / R1)
+  const f = (x: number) => { const r = Math.exp(a + (b - a) * sm(cl(x)) ** SLOW); return 0.6 * (r / (1 + r)) + 0.4 * sm(cl((x - 0.35) / 0.65)) }
+  const s0 = Math.min(r0, D / 4) / D, f0 = f(0), f1 = f(1)
+  return Math.min(1, s0 + (1 - s0) * ((f(u) - f0) / (f1 - f0)))
+}
+/** The progress u at which the camera is `ly` light-years from the Sun (bisection; along() is increasing). */
+export function whenAt(ly: number, D: number, r0: number): number {
+  let lo = 0, hi = 1
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (along(m, D, r0) * D < ly) lo = m; else hi = m }
+  return (lo + hi) / 2
+}
+/** The states of the mode (C3b 2): the pan, the blinks, the flight, the arrival, and off. A press or key skips ahead; leaving (Escape, Back, a chip, Navigate here, Find, Back to solar system, a navigation) and an error in the frame loop always end in `off`, from any state, and off stays off. */
+export type Ph = 'pan' | 'blink' | 'fly' | 'done' | 'off'
+export const next = (p: Ph, e: 'skip' | 'end' | 'leave' | 'error'): Ph => {
+  if (p === 'off' || e === 'leave' || e === 'error') return 'off'
+  if (e === 'skip') return p === 'pan' || p === 'blink' ? 'fly' : p === 'fly' ? 'done' : p
+  return p === 'pan' ? 'blink' : p === 'blink' ? 'fly' : p === 'fly' ? 'done' : p
+}
+/** The controls that leave the mode before their own action runs (a click on or inside one of them). */
+export const LEAVE = '.sp2-nav, .sp2-panel, .sp2-find, .sp2-back, .sp2-flyback'

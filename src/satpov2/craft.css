@@ -487,7 +487,7 @@
   left: 8px !important;
 }
 
-/* C3 Part 3: Fly to here: the page's own scenes and overlays are hidden while the mode is on (the host has sp2-fly); the label, readout, Sun ring and Back button are the mode's own */
+/* C3 Part 3, C3b 5: Fly to here: from the hand-over to the star sky the page's own scenes and overlays are hidden (the host has sp2-fly): nothing of the view it was started from stays (Earth imagery credit, texture credit, zoom, hints, the clouds and moons buttons, names, craft, cards); the chips, Find a star, Find spacecraft, Back to solar system and the Constellations button stay. The label, readout, Sun ring and Back button are the mode's own. */
 .sp2-fly .sp2-engine,
 .sp2-fly .sp2-craft,
 .sp2-fly .sp2-satcv,
@@ -497,8 +497,37 @@
 .sp2-fly .sp2-conlabel,
 .sp2-fly .sp2-scard,
 .sp2-fly .sp2-ccard,
-.sp2-fly .sp2-bar > * {
+.sp2-fly .sp2-zoom,
+.sp2-fly .sp2-viewhint,
+.sp2-fly .sp2-imgnote,
+.sp2-fly .sp2-credit,
+.sp2-fly .sp2-time,
+.sp2-fly .sp2-satlabel,
+.sp2-fly .sp2-label,
+.sp2-fly .sp2-xf,
+.sp2-fly .sp2-bar > :not(.sp2-find):not(.sp2-back),
+.sp2-flystart .sp2-scard {
   display: none !important;
+}
+
+/* C3b 4: the star's ring and name blink three times (0.9 s) before the flight; steady (outlined) under reduced motion */
+.sp2-blink .sp2-sring,
+.sp2-blink .sp2-scard:not(.sp2-satcard) .sp2-scard-title {
+  animation: sp2-blink 0.3s linear 3;
+}
+
+@keyframes sp2-blink {
+  50% {
+    opacity: 0.08;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-blink .sp2-sring,
+  .sp2-blink .sp2-scard:not(.sp2-satcard) .sp2-scard-title {
+    animation: none;
+    outline: 2px solid #ffd24a;
+  }
 }
 
 .sp2-flybtn {
@@ -509,7 +538,7 @@
   position: absolute;
   z-index: 5;
   left: 12px;
-  top: 60px;
+  top: calc(var(--sp2-hb, 52px) + 8px);
   max-width: min(420px, calc(100% - 24px));
   box-sizing: border-box;
   padding: 10px 12px;
@@ -600,4 +629,11 @@
 
 .sp2-flynote[hidden] {
   display: none;
+}
+
+/* C3b 5: on a phone the HUD is only the Back button, the title and the readout (the notes would reach the Sun at the middle of the view): they are left out there */
+@media (max-width: 600px) {
+  .sp2-flyhud .sp2-flynote {
+    display: none;
+  }
 }
