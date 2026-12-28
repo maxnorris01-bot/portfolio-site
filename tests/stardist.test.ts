@@ -20,6 +20,11 @@ test('the rule: parallax from 3 times its error, measured from 10 times, else an
   assert.equal(distanceOf(NaN, NaN, est).ly, 700)
   assert.equal(distanceOf(5, 0.001, est).cls, 'measured') // an error rounded to zero is read as 0.05 mas
 })
+test('a poor parallax bounds the estimate to its 2-sigma range', () => {
+  assert.ok(distanceOf(1, 0.4, () => 30).ly > 1000) // parallax 1 mas +/- 0.4: at least 1/(1.8 mas) = 1,812 ly
+  assert.ok(distanceOf(1, 0.4, () => 1e6).ly < 1e6) // ...and at most 1/(0.2 mas)
+  assert.equal(distanceOf(-0.5, 1, () => 30).ly, 30)
+})
 test('texts say measured, uncertain or estimated and give the +/-', () => {
   assert.match(distText({ ly: 4.4, pm: 0.1, cls: 'measured' }), /4\.4 ± 0\.1 light-years \(parallax\)/)
   assert.match(distText({ ly: 380, pm: 120, cls: 'range' }), /uncertain/)

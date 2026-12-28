@@ -512,7 +512,17 @@ export function craft(api: CraftApi) {
   // C2h 3: every navigation (the mount's `sp2-nav`) clears the craft selection unless the craft is the target, and the star card; a star selected (any route) clears the craft selection
   const onNav = (e: Event) => { const k = (e as CustomEvent<{ keep?: string }>).detail?.keep; if (selected && selected.e.slug !== k) select(null); host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden]) .sp2-scard-x')?.click() }
   const onStar = (e: Event) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && selected) select(null) }
-  host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar)
-  stopNav = () => { host.removeEventListener('sp2-nav', onNav); host.removeEventListener('sp2-cardopen', onStar) }
+  // C3 F1: the star card's distance line says which kind of distance it is (parallax, uncertain, or estimated with its +/-): the same rule the flight uses (stardist.ts, in a lazy chunk read when a star card first opens)
+  const starCard = () => host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)')
+  const fixDist = () => {
+    const c = starCard(), hip = +(/HIP (\d+)/.exec(c?.querySelector('.sp2-scard-sub')?.textContent ?? '')?.[1] ?? 0), dt = [...(c?.querySelectorAll('dt') ?? [])].find((q) => q.textContent === 'Distance'), dd = dt?.nextElementSibling as HTMLElement | null | undefined
+    if (!dd || !hip || dd.dataset.fd === String(hip)) return
+    dd.dataset.fd = String(hip)
+    void import('./flydata').then(async (m) => { const [s, sd] = await Promise.all([m.loadStars(), import('./stardist')]), i = s.idx.get(hip); if (i === undefined || dd.dataset.fd !== String(hip)) return; const r = { ly: s.d.ly[i], pm: s.d.pm[i], cls: (['measured', 'range', 'estimated'] as const)[s.d.cls[i]] }; dd.textContent = sd.distText(r); dd.title = r.cls === 'estimated' ? 'No usable parallax: an estimate from the star\'s brightness, colour and spectral type' : 'From the Hipparcos parallax and its error' })
+  }
+  let starObs: MutationObserver | null = null
+  const onStar2 = (e: Event) => { onStar(e); if ((e as CustomEvent<{ id: string }>).detail.id !== 'star') return; requestAnimationFrame(() => { const c = starCard(); if (c && !starObs) { starObs = new MutationObserver(fixDist); starObs.observe(c, { childList: true, subtree: true }) } fixDist() }) }
+  host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar2)
+  stopNav = () => { host.removeEventListener('sp2-nav', onNav); host.removeEventListener('sp2-cardopen', onStar2); starObs?.disconnect() }
   return { draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null, rects: (): Rect[] => [...drawn.map((d): Rect => [d.x - HALF - 2, d.y - HALF - 2, d.x + HALF + 2, d.y + HALF + 2]), ...labelRects.map((l) => l.rect)] }
 }

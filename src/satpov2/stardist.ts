@@ -24,20 +24,21 @@ const bvBin = (b: number) => Math.max(-4, Math.min(30, Math.round((b + 0.5) / 0.
 
 /** Builds the estimator: absolute magnitude tables from the stars with parallax / error above 10; returns the estimated distance in light-years of star i. */
 export function buildEstimator(d: DetailsLike, mag: ArrayLike<number>, bv: ArrayLike<number>, n = mag.length): (i: number) => number {
-  const bySpec = new Map<string, number[]>(), byBv = new Map<number, number[]>()
+  const bySpec = new Map<string, number[]>(), byBv = new Map<number, number[]>(), byCls = new Map<string, number[]>()
   const push = <K>(m: Map<K, number[]>, k: K, v: number) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]) }
   for (let i = 0; i < n; i++) {
     const p = d.plxMas[i], e = d.eplxMas[i]
     if (!(p > 0 && e > 0 && p / e > 10)) continue
     const M = mag[i] + 5 * Math.log10(p / 100), k = specKey(d.spectral[d.spIndex[i]])
-    if (k) push(bySpec, k, M)
+    if (k) { push(bySpec, k, M); push(byCls, k.split('|')[0], M) }
     push(byBv, bvBin(bv[i]), M)
   }
-  const tS = new Map<string, number>(), tB = new Map<number, number>()
+  const tS = new Map<string, number>(), tB = new Map<number, number>(), tC = new Map<string, number>()
   for (const [k, v] of bySpec) if (v.length >= 5) tS.set(k, median(v))
   for (const [k, v] of byBv) if (v.length >= 5) tB.set(k, median(v))
+  for (const [k, v] of byCls) if (v.length >= 5) tC.set(k, median(v))
   return (i) => {
-    const k = specKey(d.spectral[d.spIndex[i]]), M = (k ? tS.get(k) : undefined) ?? tB.get(bvBin(bv[i])) ?? 4.8
+    const k = specKey(d.spectral[d.spIndex[i]]), M = (k ? tS.get(k) ?? (k[0] === 'I' || k[0] === 'V' && k[1] === 'I' || k.startsWith('WD') ? tC.get(k.split('|')[0]) : undefined) : undefined) ?? tB.get(bvBin(bv[i])) ?? 4.8
     return Math.max(MIN_LY, 10 ** ((mag[i] - M + 5) / 5) * 3.26156)
   }
 }
@@ -48,7 +49,8 @@ export function distanceOf(plx: number, eplx: number, est: () => number): StarDi
     const e = eplx > 0 ? eplx : 0.05, r = plx / e
     if (r >= 3) { const ly = LY_PER_MAS / plx; return { ly, pm: ly / r, cls: r >= 10 ? 'measured' : 'range' } }
   }
-  const ly = est()
+  let ly = est()
+  if (plx > 0 && eplx > 0) ly = Math.min(plx - 2 * eplx > 0 ? LY_PER_MAS / (plx - 2 * eplx) : Infinity, Math.max(LY_PER_MAS / (plx + 2 * eplx), ly)) // a poor but positive parallax still bounds the estimate (2 sigma)
   return { ly, pm: ly * EST_REL, cls: 'estimated' }
 }
 const g = (v: number) => (v >= 100 ? Math.round(v / (v >= 1000 ? 10 : 5)) * (v >= 1000 ? 10 : 5) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10)
