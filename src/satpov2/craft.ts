@@ -515,14 +515,9 @@ export function craft(api: CraftApi) {
   const onStar = (e: Event) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && selected) select(null) }
   // C3 F1: the star card's distance line says which kind of distance it is (parallax, uncertain, or estimated with its +/-): the same rule the flight uses (stardist.ts, in a lazy chunk read when a star card first opens)
   const starCard = () => host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)')
-  const fixDist = () => {
-    const c = starCard(), hip = +(/HIP (\d+)/.exec(c?.querySelector('.sp2-scard-sub')?.textContent ?? '')?.[1] ?? 0), dt = [...(c?.querySelectorAll('dt') ?? [])].find((q) => q.textContent === 'Distance'), dd = dt?.nextElementSibling as HTMLElement | null | undefined
-    if (!dd || !hip || dd.dataset.fd === String(hip)) return
-    dd.dataset.fd = String(hip)
-    void import('./flydata').then(async (m) => m.sync(host, await m.loadStars()))
-  }
+  const fixDist = () => { if (starCard()) void import('./flydata').then(async (m) => m.sync(host, await m.loadStars())) } // the card's Fly to here button and (in the star mode) its distance from here follow every change of the card
   let flyBtn: HTMLButtonElement | null = null
-  const addFly = (c: HTMLElement) => { if (flyBtn?.parentElement === c) return; const f = flyBtn = el('button', 'sp2-skybtn sp2-flybtn', 'Fly to here'); f.type = 'button'; f.addEventListener('click', () => { const k = starCard(); if (k) void import('./flydata').then((m) => m.press(f, { host, view, hip: +(/HIP (\d+)/.exec(k.querySelector('.sp2-scard-sub')?.textContent ?? '')?.[1] ?? 0), name: k.querySelector('.sp2-scard-title')?.textContent ?? 'the star', request: api.request })) }); const hd = c.querySelector('.sp2-scard-head'); if (hd) hd.after(f); else c.append(f) }
+  const addFly = (c: HTMLElement) => { if (flyBtn?.parentElement === c) return; const f = flyBtn = el('button', 'sp2-skybtn sp2-flybtn', 'Fly to here'); f.type = 'button'; f.addEventListener('click', () => { const k = starCard(); if (k) void import('./flydata').then((m) => m.press(f, { host, view, hip: +(k.dataset.hip ?? 0), name: k.querySelector('.sp2-scard-title')?.textContent ?? 'the star', request: api.request })) }); const hd = c.querySelector('.sp2-scard-head'); if (hd) hd.after(f); else c.append(f) }
   let starObs: MutationObserver | null = null
   const onStar2 = (e: Event) => { onStar(e); if ((e as CustomEvent<{ id: string }>).detail.id !== 'star') return; requestAnimationFrame(() => { const c = starCard(); if (c) addFly(c); if (c && !starObs) { starObs = new MutationObserver(fixDist); starObs.observe(c, { childList: true, subtree: true }) } fixDist() }) }
   host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar2)

@@ -29,3 +29,26 @@ test('key-fact wording: the colour index and the variability sentences', () => {
   assert.equal(colourLine(1.21, 'orange-red'), 'Colour index (B-V) +1.21: orange-red'); assert.equal(colourLine(-0.05, 'blue-white'), 'Colour index (B-V) −0.05: blue-white')
   assert.equal(variability(3), 'Its brightness varies by more than 0.6 magnitudes.'); assert.equal(variability(2), 'Its brightness varies by 0.06 to 0.6 magnitudes.'); assert.equal(variability(1), null); assert.equal(variability(0), null)
 })
+
+// C3c2 S1: every fact once: the card's visible lines (cardLines, the same functions starcard.ts builds the card from) for five stars of the real catalogue contain no repeated number or name
+import { readFileSync } from 'node:fs'
+import { readStarCatalog } from '../src/globe/stars.ts'
+import { colourName, hipIndex, luminosityEstimate, readStarDetails, recordAt, spectralGloss, temperatureFromBV } from '../src/globe/stardetails.ts'
+import { allDistances, distText } from '../src/satpov2/stardist.ts'
+import { cardLines, plainSummary, repeats, subtitle } from '../src/satpov2/starfacts.ts'
+
+test('no number or name is repeated in the star card, for a named star, a Bayer-named star, a faint HIP-only star, an estimated far star and HIP 41307', () => {
+  const buf = (p: string) => { const f = readFileSync(new URL(p, import.meta.url)); return f.buffer.slice(f.byteOffset, f.byteOffset + f.byteLength) }
+  const cat = readStarCatalog(buf('../public/data/stars/hipparcos.bin')), det = readStarDetails(buf('../public/data/stars/hipparcos-details.bin')), d = allDistances(det, cat.mag, cat.bv, cat.count), idx = hipIndex(det)
+  const cases: [number, string, string, string][] = [[32349, 'Sirius', 'α Canis Majoris', 'Canis Major'], [42402, 'Minchir', 'σ Hydrae', 'Hydra'], [77615, 'HIP 77615', '', 'Serpens'], [102098, 'Deneb', 'α Cygni', 'Cygnus'], [41307, 'HIP 41307', '', 'Hydra']]
+  for (const [hip, title, desig, con] of cases) {
+    const i = idx.get(hip)!, rec = recordAt(det, i), gloss = spectralGloss(rec.spectral), bv = cat.bv[i], mag = cat.mag[i], teff = temperatureFromBV(bv), lum = luminosityEstimate(mag, bv, rec.plxMas, rec.eplxMas)
+    const dist = { ly: d.ly[i], pm: d.pm[i], cls: (['measured', 'range', 'estimated'] as const)[d.cls[i]] }
+    const lines = cardLines({ title, desig: '', hip, kind: kindWord(gloss ? gloss.gloss : null, colourName(bv)), mag, distText: distText(dist), temp: teff === null ? null : [Math.round(teff / 50) * 50, classOfTemp(teff)], lum: lum ? [String(Math.round(lum.lsun)), Math.round(lum.fractionalError * 100)] : 'Not estimated: the distance is too uncertain.', constellation: con, spectral: gloss ? gloss.type : null, colour: `Colour index (B-V) ${bv.toFixed(2)}`, variability: rec.varFlag >= 2 ? 'Its brightness varies.' : null })
+    assert.equal(subtitle(title, desig, hip, null), desig ? `${desig} \u00b7 HIP ${hip}` : title.startsWith('HIP') ? '' : `HIP ${hip}`) // the subtitle: the designation and the number, the number left out when the title is it
+    assert.deepEqual(repeats(lines), [], `${title}: ${repeats(lines).join(', ')}\n${lines.join('\n')}`)
+  }
+  assert.equal(subtitle('HIP 41307', '', 41307, null), ''); assert.equal(subtitle('Sirius', 'α Canis Majoris', 32349, null), 'α Canis Majoris · HIP 32349')
+  assert.ok(repeats(['A white star about 8.6 light-years away', 'Distance: 8.6 light-years']).includes('8.6')) // (the check itself finds a repeat)
+  assert.equal(plainSummary('orange giant', 4.4), 'An orange giant, visible to the naked eye in dark skies.')
+})

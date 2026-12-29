@@ -106,7 +106,7 @@ export function createSkyTools(c: SkyToolsCtx) {
     const [sd] = old, { ra, dec } = eq(sel), rec = details ? sd.recordAt(details, sel) : null, cn = Constellation(ra / 15, dec), iau = rec ? names?.byHip.get(rec.hip) : undefined
     title.textContent = selName = rec ? sd.starName(rec.hip, names) : 'Star'; card.setAttribute('aria-label', `Star: ${selName}`)
     const desig = iau && iau[2] ? `${iau[2]}${GEN[iau[3]] ? ' ' + GEN[iau[3]] : ''}` : '', s = rec ? simbadCache.get(rec.hip) : null
-    sub.textContent = [desig, rec ? `HIP ${rec.hip}` : '', `in ${cn.name}`, s ? `SIMBAD: ${s}` : ''].filter(Boolean).join(' \u00b7 '); sub.hidden = !sub.textContent
+    sub.textContent = [desig, rec && selName !== `HIP ${rec.hip}` ? `HIP ${rec.hip}` : '', s ? `SIMBAD: ${s}` : ''].filter(Boolean).join(' \u00b7 '); sub.hidden = !sub.textContent; card.dataset.hip = rec ? String(rec.hip) : '' // (a star named by its number says it once, in the header; the number stays in data-hip)
     const my = sel // C3c U2: the card's body (summary, scale strips, facts, source) is its own lazy chunk; the name and Deselect above show at once
     void import('./starcard').then((m) => m.render({ sd, hip: rec?.hip ?? null, vmag: cat.mag[sel], bv: cat.bv[sel], rec, cn, conOn, hint: hintText, toggle: () => { viaCard = true; setCon(!conOn) }, loading: !details && !failed, card, rows, sub, stale: () => sel !== my })).then((h) => { if (h) conHint = h })
     if (rec && !names?.byHip.has(rec.hip) && simbadHip !== rec.hip && !simbadCache.has(rec.hip)) lookup(rec.hip)

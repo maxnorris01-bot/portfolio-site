@@ -24,15 +24,13 @@ const stateOf = (s: Stars, hip: number) => { const i = s.idx.get(hip), d = i ===
 /** The star card's distance rows and Fly to here button for the mode now (the same function writes every distance: stardist.ts's distText). */
 export function sync(host: HTMLElement, s: Stars) {
   const c = host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)'); if (!c) return
-  const hip = +(/HIP (\d+)/.exec(c.querySelector('.sp2-scard-sub')?.textContent ?? '')?.[1] ?? 0), st = stateOf(s, hip)
-  const dt = [...c.querySelectorAll('dt')].find((q) => /^Distance( from here)?$/.test(q.textContent ?? '')), dd = dt?.nextElementSibling as HTMLElement | null | undefined, extra = c.querySelectorAll('.sp2-fromsun')
-  if (dt && dd && st.d) {
-    dt.textContent = mode ? 'Distance from here' : 'Distance'
-    const near = !!st.f && st.f.ly < 100 / 63241.077
-    const t = st.f && mode ? (near ? 'less than 100 AU' : distText(st.f)) : distText(st.d); if (dd.textContent !== t) dd.textContent = t
-    dd.title = st.d.cls === 'estimated' ? 'No usable parallax: estimated from brightness and colour' : 'Hipparcos parallax'
-    if (mode && !extra.length) { const a = document.createElement('dt'), b = document.createElement('dd'); a.className = 'sp2-scard-l sp2-fromsun'; b.className = 'sp2-scard-v sp2-fromsun'; a.textContent = 'Distance from the Sun'; b.textContent = distText(st.d); dd.after(a, b) } else if (mode) { const b = extra[1]; if (b && b.textContent !== distText(st.d)) b.textContent = distText(st.d) } else for (const e of extra) e.remove()
-  }
+  const hip = +(c.dataset.hip ?? 0), st = stateOf(s, hip)
+  // the star mode adds one row, "Distance from here" (the strip's title says the distance from the Sun: no second row for it); outside the mode the card has no distance row
+  const rows = c.querySelector('.sp2-scard-rows'), mine = c.querySelectorAll('.sp2-fromhere')
+  if (mode && st.f && rows) {
+    const t = st.f.ly < 100 / 63241.077 ? 'less than 100 AU' : distText(st.f)
+    if (!mine.length) { const a = document.createElement('dt'), b = document.createElement('dd'); a.className = 'sp2-scard-l sp2-fromhere'; b.className = 'sp2-scard-v sp2-fromhere'; a.textContent = 'Distance from here'; b.textContent = t; rows.prepend(a, b) } else if (mine[1].textContent !== t) mine[1].textContent = t
+  } else for (const e of mine) e.remove()
   const btn = c.querySelector<HTMLElement>('.sp2-flybtn'); if (!btn) return
   if (btn.textContent !== st.text) btn.textContent = st.text
   btn.setAttribute('aria-disabled', String(st.off)); btn.classList.toggle('sp2-flyoff', st.off)

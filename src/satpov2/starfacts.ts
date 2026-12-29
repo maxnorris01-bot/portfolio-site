@@ -30,3 +30,36 @@ export const tempPos = (k: number, w: number) => w - logPos(k, 2400, 40000, w)
 export const colourLine = (bv: number, word: string) => `Colour index (B-V) ${bv >= 0 ? '+' : '−'}${Math.abs(bv).toFixed(2)}: ${word}`
 /** The variability sentence from Hipparcos's coarse flag (2: 0.06 to 0.6 magnitudes, 3: more than 0.6); null for 0 and 1 (within the noise). */
 export const variability = (flag: number) => (flag === 3 ? 'Its brightness varies by more than 0.6 magnitudes.' : flag === 2 ? 'Its brightness varies by 0.06 to 0.6 magnitudes.' : null)
+
+// C3c2 S1: every fact once. The card's visible texts are built from these functions (starcard.ts) and from `cardLines` (the test): each number and each name appears in one line only.
+/** The plain description: the kind of star and how it can be seen, with no number (the numbers are in the strips' titles). */
+export const plainSummary = (kind: string | null, mag: number) => { const k = kind || 'star'; return `${art(k)} ${k}, ${nakedEye(mag)}.` }
+export const distCaption = (distText: string) => `Distance from the Sun: ${distText}`
+export const magCaption = (mag: number) => `Brightness in our sky: magnitude ${(Math.round(mag * 10) / 10).toFixed(1)} (smaller is brighter)`
+export const tempCaption = (k: number, cls: string) => `Temperature: about ${k.toLocaleString('en-US')} K, class ${cls} (estimated from its colour)`
+export const lumCaption = (value: string, pct: number) => `Luminosity: about ${value} \u00d7 the Sun (\u00b1${pct}% at least)`
+export const SOURCE = 'Source: Hipparcos (ESA).'
+/** The subtitle: the designation and the catalogue number; the number is left out when the star's name is the number itself (then the header says it). */
+export const subtitle = (title: string, desig: string, hip: number | null, simbad: string | null) => [desig, hip && title !== `HIP ${hip}` ? `HIP ${hip}` : '', simbad ? `SIMBAD: ${simbad}` : ''].filter(Boolean).join(' \u00b7 ')
+export type LinesIn = { title: string; desig: string; hip: number | null; kind: string | null; mag: number; distText: string | null; temp: [number, string] | null; lum: [string, number] | string | null; constellation: string; spectral: string | null; colour: string; variability: string | null; fromHere?: string }
+/** Every visible line of the card, in order (the header, the subtitle, the summary, the strips' titles and notes, the facts, the source). */
+export function cardLines(i: LinesIn): string[] {
+  const out = [i.title, subtitle(i.title, i.desig, i.hip, null), plainSummary(i.kind, i.mag)]
+  if (i.distText) out.push(distCaption(i.distText))
+  out.push(magCaption(i.mag))
+  if (i.temp) out.push(tempCaption(i.temp[0], i.temp[1]))
+  if (i.lum) out.push(typeof i.lum === 'string' ? i.lum : lumCaption(i.lum[0], i.lum[1]))
+  out.push(`Constellation: ${i.constellation}`)
+  if (i.fromHere) out.push(`Distance from here: ${i.fromHere}`)
+  if (i.spectral) out.push(`Spectral type: ${i.spectral}`)
+  out.push(i.colour); if (i.variability) out.push(i.variability)
+  out.push(SOURCE)
+  return out.filter(Boolean)
+}
+const STOP = new Set(['light-years', 'light', 'years', 'magnitude', 'magnitudes', 'class', 'about', 'star', 'brightness', 'from', 'that', 'with', 'this', 'visible', 'naked', 'dark', 'skies', 'easy', 'even', 'towns', 'faint', 'estimated', 'colour', 'index', 'smaller', 'brighter', 'temperature', 'luminosity', 'distance', 'source', 'constellation', 'spectral', 'type', 'sky', 'bright', 'varies', 'least', 'than', 'more'])
+/** The numbers and the name words that occur in more than one line (a repeat), the generic words aside. */
+export function repeats(lines: string[]): string[] {
+  const seen = new Map<string, Set<number>>()
+  lines.forEach((l, k) => { for (const t of l.toLowerCase().match(/\d[\d,.]*\d|\d|[a-z\u00e0-\u024f\u03b1-\u03c9-]{4,}/g) ?? []) { if (STOP.has(t)) continue; if (!seen.has(t)) seen.set(t, new Set()); seen.get(t)!.add(k) } })
+  return [...seen].filter(([, v]) => v.size > 1).map(([t]) => t)
+}
