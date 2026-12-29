@@ -1,63 +1,149 @@
-// C3c 2, 3, 8: the one clock (advance with rate, pause, set, clamp, the limit event, live, subscribe, no drift against a fake frame clock), the world rebuilt in place for any time equals the page's own function at that time, the orbit-loop
-// rebuild rule, the held-craft rule, and the source rule: no module of the page reads real now except the justified list.
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
-import { DAY, RANGE, caption, createClock, heldAt, loopDue, refreshWorld } from '../src/satpov2/clock.ts'
-import { computeFocusWorld } from '../src/satpov2/world.ts'
+import {
+  SPEEDS,
+  canPlay,
+  clampToEnd,
+  isPaused,
+  liveClock,
+  pauseClock,
+  playClock,
+  scrubClock,
+  simTimeAt,
+  togglePlay,
+  withSpeed,
+} from '../src/globe/clock.ts'
 
-const REAL0 = Date.UTC(2026, 11, 29, 12, 0, 0)
-test('the clock advances with the elapsed frame time times the rate, pauses, jumps, and goes live', () => {
-  let real = REAL0; const c = createClock(() => real, REAL0)
-  assert.equal(c.isLive, true); c.tick(0); real += 1000; c.tick(1000); assert.equal(c.now(), real) // Live follows real now
-  c.setRate(50); assert.equal(c.isLive, false); const t0 = c.now(); c.tick(2000); assert.equal(c.now(), t0 + 50 * 1000); real += 1000; c.tick(3000); assert.equal(c.now(), t0 + 100 * 1000)
-  c.pause(); const tp = c.now(); c.tick(4000); assert.equal(c.now(), tp); c.play(); c.tick(5000); assert.equal(c.now(), tp + 50 * 1000) // (the frame after play counts from the last frame: 1 s at 50x)
-  c.set(REAL0 - 3 * DAY); assert.equal(c.now(), REAL0 - 3 * DAY); assert.equal(c.isLive, false)
-  c.setRate(1); c.goLive(); assert.equal(c.isLive, true); assert.equal(c.now(), real)
-})
-test('the range is real now plus or minus 7 days: set clamps, an end pauses the clock and says which end', () => {
-  const real = REAL0, c = createClock(() => real, REAL0), ends: string[] = []; c.onLimit((e) => ends.push(e))
-  assert.deepEqual(c.range(), [REAL0 - RANGE, REAL0 + RANGE])
-  c.set(REAL0 + 30 * DAY); assert.equal(c.now(), REAL0 + RANGE); assert.equal(c.paused, true); assert.deepEqual(ends, ['future'])
-  c.play(); c.set(REAL0 - 30 * DAY); assert.equal(c.now(), REAL0 - RANGE); assert.deepEqual(ends, ['future', 'past'])
-  // a 50x run from 6 days back reaches the end of the future side and stops there, once
-  const d = createClock(() => real, REAL0); const e2: string[] = []; d.onLimit((x) => e2.push(x)); d.set(REAL0 - 6 * DAY); d.play(); d.setRate(50)
-  let f = 0; for (let i = 0; i < 100000 && !d.paused; i++) { f += 1000; d.tick(f) }
-  assert.equal(d.now(), REAL0 + RANGE); assert.deepEqual(e2, ['future']); assert.equal(d.paused, true)
-  const before = d.now(); d.tick(f + 100); assert.equal(d.now(), before) // paused: no more motion, no second event
-})
-test('subscribers hear every change and can leave', () => {
-  const c = createClock(() => REAL0, REAL0), heard: string[] = [], off = c.subscribe((_, w) => heard.push(w))
-  c.set(REAL0 + 1000); c.setRate(5); c.pause(); off(); c.play(); assert.deepEqual(heard, ['set', 'rate', 'pause'])
-})
-test('no drift: the time is the start plus the summed frame times times the rate, at rate 1 and at 50x, over 60 s of uneven frames', () => {
-  for (const rate of [1, 50]) {
-    const c = createClock(() => REAL0, REAL0); c.set(REAL0 - 6 * DAY); c.setRate(rate); c.play()
-    let f = 0, sum = 0, prev = 0; c.tick(0); let seed = 1
-    while (f < 60000) { seed = (seed * 16807) % 2147483647; const dt = 8 + (seed % 2000) / 100; f += dt; c.tick(f); sum += f - prev; prev = f }
-    assert.ok(Math.abs(c.now() - (REAL0 - 6 * DAY + sum * rate)) < 1e-4, `rate ${rate}: ${c.now() - (REAL0 - 6 * DAY + sum * rate)} ms`)
+const NOW = Date.parse('2026-10-08T12:00:00Z')
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+test('a scrubbed time plays forward from the picked moment at every speed', () => {
+  for (const speed of SPEEDS) {
+    for (const picked of [NOW - 6 * HOUR, NOW + 6 * HOUR]) {
+      const c = scrubClock(picked, speed, NOW)
+      assert.equal(simTimeAt(c, NOW), picked) // no jump at the pick
+      assert.equal(simTimeAt(c, NOW + 10_000), picked + 10_000 * speed)
+      assert.equal(c.kind, 'scrub') // it stays a scrubbed time; it never becomes live
+    }
   }
 })
-test('the world rebuilt in place for T equals the page\'s own function at T (positions, orbits, tracks, moon, satellites), and the arrays keep their identity', () => {
-  const T0 = new Date(Date.UTC(2026, 11, 26, 20)), w = computeFocusWorld(T0), pos0 = w.planets.map((p) => p.pos), orbit0 = w.planets.map((p) => p.orbit)
-  for (const dd of [-7, -1, 0, 1, 7, -4.5, 2.25, 5.5, -2, 3.75]) {
-    const T = new Date(REAL0 + dd * DAY); refreshWorld(w, T, computeFocusWorld); const ref = computeFocusWorld(T)
-    assert.equal(w.time.getTime(), T.getTime())
-    w.planets.forEach((p, i) => { assert.deepEqual(p.pos, ref.planets[i].pos); assert.deepEqual(p.orbit, ref.planets[i].orbit); assert.deepEqual(p.track, ref.planets[i].track); assert.equal(p.pos, pos0[i]); assert.equal(p.orbit, orbit0[i]) })
-    assert.deepEqual(w.moon!.pos, ref.moon!.pos); w.satellites!.forEach((s, i) => { assert.deepEqual(s.pos, ref.satellites![i].pos); assert.deepEqual(s.track, ref.satellites![i].track) })
+
+test('changing speed from a scrubbed time re-anchors without a jump and stays scrubbed', () => {
+  const c1 = scrubClock(NOW - 6 * HOUR, 1, NOW)
+  for (const speed of SPEEDS) {
+    const c = withSpeed(c1, speed, NOW + 5000)
+    assert.equal(c.kind, 'scrub')
+    assert.equal(simTimeAt(c, NOW + 5000), NOW - 6 * HOUR + 5000)
+    assert.equal(simTimeAt(c, NOW + 6000), NOW - 6 * HOUR + 5000 + 1000 * speed)
   }
 })
-test('the orbit-loop rebuild rule: a loop is rebuilt once the clock is one vertex spacing from the time it was built', () => {
-  const P = 88 * DAY, V = 360 // Mercury
-  assert.equal(loopDue(REAL0, REAL0, P, V), false); assert.equal(loopDue(REAL0, REAL0 + P / V - 1, P, V), false); assert.equal(loopDue(REAL0, REAL0 + P / V, P, V), true); assert.equal(loopDue(REAL0, REAL0 - 7 * DAY, P, V), true)
-  assert.equal(loopDue(REAL0, REAL0 + 7 * DAY, 164.8 * 365.25 * DAY, V), false) // Neptune: a week is a small part of one spacing
+
+test('scrubbing keeps the selected speed', () => {
+  // The slider builds its clock from the current speed: 50x live, then a scrub, is still 50x.
+  const live50 = liveClock(NOW, 50)
+  const scrubbed = scrubClock(NOW - DAY, live50.speed, NOW)
+  assert.equal(scrubbed.speed, 50)
+  assert.equal(simTimeAt(scrubbed, NOW + 1000), NOW - DAY + 50_000)
 })
-test('the caption follows the clock; a craft past the end of its table is held at its last sample (flagged with the date)', () => {
-  assert.equal(caption(Date.UTC(2026, 11, 26, 20, 0)), 'Positions at 2026-12-26 20:00 UTC')
-  assert.deepEqual(heldAt(Date.UTC(2027, 0, 4), Date.UTC(2027, 0, 5)), { held: true, lastSample: '2027-01-04' }); assert.equal(heldAt(Date.UTC(2027, 0, 4), Date.UTC(2027, 0, 3)).held, false)
+
+test('a near-miss replay plays on from its closest approach at the selected speed', () => {
+  const tca = NOW + 3 * HOUR
+  for (const speed of SPEEDS) {
+    const held = { kind: 'frozen' as const, speed, atMs: tca } // during the camera fly-in
+    assert.equal(simTimeAt(held, NOW + 99_999), tca)
+    const playing = scrubClock(tca, held.speed, NOW + 1500) // when the camera arrives
+    assert.equal(simTimeAt(playing, NOW + 1500), tca)
+    assert.equal(simTimeAt(playing, NOW + 2500), tca + 1000 * speed)
+  }
 })
-test('source rule: the only reads of real now in src/satpov2 are the justified ones (data freshness, the imagery day, the engine anchor); a new one must be added here with its reason', () => {
-  const dir = new URL('../src/satpov2/', import.meta.url), count = (re: RegExp) => { const out: Record<string, number> = {}; for (const f of readdirSync(dir).filter((n) => /\.(ts|tsx)$/.test(n))) { const m = readFileSync(new URL(f, dir), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').match(re); if (m) out[f] = m.length } return out }
-  assert.deepEqual(count(/Date\.now\(\)/g), { 'craft.ts': 1, 'earthsat.ts': 1 }) // craft.ts: a table that ended before real now is stale (data freshness: stays real); earthsat.ts: the engine's scrub anchor (follows the clock in C3d)
-  assert.deepEqual(count(/new Date\(\)/g), { 'earthsat.ts': 4 }) // the imagery day: real today in C3c (C3d adds the imagery date)
+
+test('a paused clock resumes from where it stopped when a speed is picked', () => {
+  const paused = { kind: 'frozen' as const, speed: 1, atMs: NOW - HOUR }
+  for (const speed of SPEEDS) {
+    const c = withSpeed(paused, speed, NOW)
+    assert.equal(c.kind, 'scrub')
+    assert.equal(simTimeAt(c, NOW), NOW - HOUR)
+    assert.equal(simTimeAt(c, NOW + 2000), NOW - HOUR + 2000 * speed)
+  }
+})
+
+test('playback pauses at the end of the range, keeping its speed, live or scrubbed', () => {
+  const end = NOW + DAY
+  for (const speed of SPEEDS) {
+    // From a minute before the end, 30 real seconds later: 1x is still short
+    // of it, 10x and 50x have passed it.
+    const scrub = scrubClock(end - 60_000, speed, NOW)
+    const later = NOW + 30_000
+    const r = clampToEnd(scrub, later, end)
+    if (speed === 1) {
+      assert.equal(r.clock, scrub)
+    } else {
+      assert.deepEqual(r.clock, { kind: 'frozen', speed, atMs: end })
+      assert.equal(r.simMs, end)
+    }
+    // Live works the same way: at 50x it reaches a day ahead in under half an hour.
+    const live = liveClock(NOW, speed)
+    const t = NOW + (DAY / (speed - 1 || 1)) * 1.01
+    const r2 = clampToEnd(live, t, t + DAY)
+    if (speed > 1) assert.deepEqual(r2.clock, { kind: 'frozen', speed, atMs: t + DAY })
+    else assert.equal(r2.clock, live)
+  }
+  // Before the end nothing changes.
+  const early = scrubClock(NOW - HOUR, 50, NOW)
+  assert.equal(clampToEnd(early, NOW + 1000, NOW + 1000 + DAY).clock, early)
+})
+
+test('a scrubbed past time plays through the present without becoming live', () => {
+  const c = scrubClock(NOW - 10 * 60_000, 10, NOW) // 10 minutes ago, at 10x
+  const t = NOW + 120_000 // two real minutes later: 20 sim minutes on
+  assert.equal(simTimeAt(c, t), NOW + 10 * 60_000)
+  assert.ok(simTimeAt(c, t) > t) // now ahead of real time, still a scrub
+  assert.equal(clampToEnd(c, t, t + DAY).clock.kind, 'scrub')
+})
+
+test('Pause from Live freezes the exact moment shown; Play resumes from it as a scrubbed time, not Live', () => {
+  const live = liveClock(NOW - 10_000, 10) // live at 10x for 10 s of real time
+  const shown = simTimeAt(live, NOW)
+  const paused = pauseClock(live, NOW)
+  assert.deepEqual(paused, { kind: 'frozen', speed: 10, atMs: shown })
+  assert.ok(isPaused(paused))
+  assert.equal(simTimeAt(paused, NOW + 5 * HOUR), shown) // stays put
+  const played = playClock(paused, NOW + HOUR)
+  assert.equal(played.kind, 'scrub') // only the Live button returns to live
+  assert.equal(simTimeAt(played, NOW + HOUR), shown) // no jump on resume
+  assert.equal(simTimeAt(played, NOW + HOUR + 1000), shown + 10_000) // at the kept speed
+})
+
+test('Pause and Play from a scrubbed time and from a replay keep the time and the speed', () => {
+  const scrub = scrubClock(NOW - 6 * HOUR, 50, NOW - 2000)
+  const at = simTimeAt(scrub, NOW)
+  const paused = pauseClock(scrub, NOW)
+  assert.deepEqual(paused, { kind: 'frozen', speed: 50, atMs: at })
+  const resumed = playClock(paused, NOW + 60_000)
+  assert.equal(simTimeAt(resumed, NOW + 60_000), at)
+  assert.equal(resumed.speed, 50)
+  // Pausing twice, or playing something already playing, changes nothing.
+  assert.equal(pauseClock(paused, NOW + 1), paused)
+  assert.equal(playClock(resumed, NOW + 2), resumed)
+})
+
+test('the toggle alternates, and Play does not fight the end-of-range pause', () => {
+  const end = NOW + DAY
+  let c = liveClock(NOW)
+  c = togglePlay(c, NOW + 1000, end)
+  assert.equal(c.kind, 'frozen')
+  c = togglePlay(c, NOW + 5000, end)
+  assert.equal(c.kind, 'scrub')
+  assert.equal(simTimeAt(c, NOW + 5000), NOW + 1000)
+  // Playback that ran into the end pauses there (clampToEnd); Play then has nothing ahead.
+  const atEnd = clampToEnd(scrubClock(end - 1000, 50, NOW), NOW + 1000, end).clock
+  assert.deepEqual(atEnd, { kind: 'frozen', speed: 50, atMs: end })
+  assert.equal(canPlay(atEnd, end), false)
+  assert.equal(playClock(atEnd, NOW + 2000, end), atEnd) // stays paused, no flip-flop
+  assert.equal(togglePlay(atEnd, NOW + 2000, end), atEnd)
+  // Paused before the end, Play works.
+  assert.equal(canPlay({ kind: 'frozen', speed: 1, atMs: end - 1 }, end), true)
+  // Picking a speed while paused still resumes, as before.
+  assert.equal(withSpeed(pauseClock(liveClock(NOW), NOW), 10, NOW).kind, 'scrub')
 })
