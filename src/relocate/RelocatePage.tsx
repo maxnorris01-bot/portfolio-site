@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
-import { CITIES, relocatePage, type CityId } from '../data/relocate.ts'
+import { relocatePage, type CityId, type CityInfo } from '../data/relocate.ts'
 import { usePageMeta } from '../hooks/usePageMeta.ts'
 import { MUTED, NO_VALUE, UNRANKED } from './classes.ts'
 import CityAbout from './CityAbout.tsx'
 import CityPicker from './CityPicker.tsx'
 import { colourAreas } from './colouring.ts'
-import { cityFileUrl } from './dataAddress.ts'
+import { parseCities } from './catalog.ts'
+import { cityFileUrl, cityListUrl } from './dataAddress.ts'
 import Credits from './Credits.tsx'
 import { fitGraphics } from './fit.ts'
 import { areaTitle, colourOptions, rangeLabel, type ColourBy } from './format.ts'
@@ -77,10 +78,47 @@ function useCity(id: CityId) {
   return { data: loaded[id] ?? null, failed: failed === id }
 }
 
+/** The cities there are, from the data address. */
+function useCities() {
+  const [cities, setCities] = useState<CityInfo[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    const abort = new AbortController()
+    fetch(cityListUrl(import.meta.env.VITE_RELOCATE_DATA_URL), { signal: abort.signal })
+      .then(async (r) => (r.ok ? parseCities(await r.json()) : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then(setCities)
+      .catch((error: unknown) => {
+        if (!abort.signal.aborted) {
+          console.warn(error)
+          setFailed(true)
+        }
+      })
+    return () => abort.abort()
+  }, [])
+  return { cities, failed }
+}
+
 export default function RelocatePage() {
   usePageMeta(relocatePage.pageTitle, relocatePage.pageDescription)
   useNoIndex()
-  const [cityId, setCityId] = useState<CityId>('portland')
+  const { cities, failed } = useCities()
+  if (cities) return <Places cities={cities} />
+  return (
+    <main className="rl-page">
+      <div className="rl-stage">
+        <div className="rl-head rl-card">
+          <h1>{relocatePage.title}</h1>
+        </div>
+        <p className="rl-loading" role="status">
+          {failed ? 'The list of cities could not be loaded. Reload the page to try again.' : 'Loading…'}
+        </p>
+      </div>
+    </main>
+  )
+}
+
+function Places({ cities }: { cities: CityInfo[] }) {
+  const [cityId, setCityId] = useState<CityId>(cities[0].id)
   /** What the visitor has changed of the filters: kept from city to city. */
   const [choices, setChoices] = useState<Choices>(NO_CHOICES)
   const [colourBy, setColourBy] = useState<ColourBy>('score')
@@ -114,7 +152,7 @@ export default function RelocatePage() {
   const side = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const detail = useRef<HTMLElement>(null)
-  const city = CITIES.find((c) => c.id === cityId)!
+  const city = cities.find((c) => c.id === cityId)!
   const { data, failed } = useCity(cityId)
   const weights = useMemo(() => (data ? weightsFor(data, choices) : {}), [data, choices])
   const shown = useMemo(() => (data ? panelMeasures(data, choices) : []), [data, choices])
@@ -263,7 +301,7 @@ export default function RelocatePage() {
   const head = (
     <div className="rl-head rl-card">
       <h1>{relocatePage.title}</h1>
-      <CityPicker value={cityId} onChange={chooseCity} />
+      <CityPicker cities={cities} value={cityId} onChange={chooseCity} />
     </div>
   )
 

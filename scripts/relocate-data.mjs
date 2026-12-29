@@ -1,16 +1,9 @@
-// Copies the relocate pipeline's city files into the site, keeping only what the page uses and packed small (packed.mjs). The ELA
-// and math figures, the ground image and the elevation grid are always removed. A layer's values can be removed too, so a source can be taken out quickly.
-//
-//   node scripts/relocate-data.mjs                                  copy, applying scripts/relocate-strip.json
-//   node scripts/relocate-data.mjs --strip portland:school_results  also strip this (add it to relocate-strip.json to keep it out)
-//   node scripts/relocate-data.mjs --from public/data/relocate ...  strip the published files in place, without the pipeline repo
-//
-import { readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { pack, unpack } from '../src/relocate/packed.mjs'
+// What a published city file may hold: the pipeline repository's `make page-data` imports these to pack each city, keeping only
+// what the page uses and packed small (packed.mjs). The ELA and math figures, the ground image and the elevation grid are always
+// removed. A layer's values can be removed too, so a source can be taken out quickly: name it under the city in
+// relocate-strip.json, pack again and upload.
+import { pack } from '../src/relocate/packed.mjs'
 
-export const CITIES = ['portland', 'seattle', 'los_angeles', 'washington_dc', 'houston', 'columbus', 'tulsa', 'boise']
 export const REMOVED = 'Removed from the published file.'
 
 /** Every area with values: the neighborhoods and the block groups. */
@@ -136,49 +129,4 @@ export function stripLayers(data, layers) {
     out.layers[name] = { ...out.layers[name], available: false, note: REMOVED }
   }
   return out
-}
-
-/** A pipeline file over its size limit keeps its block groups in part files beside it. */
-function readCity(from, city) {
-  const read = JSON.parse(readFileSync(join(from, `${city}.json`)))
-  if (read.packed) return unpack(read)
-  const { block_group_files: parts = [], ...data } = read
-  for (const part of parts) data.block_groups = data.block_groups.concat(JSON.parse(readFileSync(join(from, part))).block_groups)
-  return data
-}
-
-/** "city:layer" options added to the standing list; a city or layer that does not exist is an error, never silently ignored. */
-export function stripPlan(standing, options) {
-  const plan = Object.fromEntries(CITIES.map((c) => [c, new Set()]))
-  const add = (city, layer) => {
-    if (!plan[city]) throw new Error(`unknown city "${city}"`)
-    if (!Object.hasOwn(STRIP, layer)) throw new Error(`unknown layer "${layer}"`)
-    plan[city].add(layer)
-  }
-  for (const [city, layers] of Object.entries(standing)) layers.forEach((layer) => add(city, layer))
-  for (const option of options) add(...option.split(':'))
-  return plan
-}
-
-export function copyCities({ from, to, plan }) {
-  for (const city of CITIES) {
-    const layers = [...plan[city]]
-    const out = publishable(stripLayers(readCity(from, city), layers))
-    writeFileSync(join(to, `${city}.json`), JSON.stringify(out) + '\n')
-    console.log(`${city}: published${layers.length ? `, also stripped ${layers.join(', ')}` : ''}`)
-  }
-}
-
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-  const args = process.argv.slice(2)
-  let from = resolve(root, '../relocate/out')
-  const options = []
-  for (let i = 0; i < args.length; i += 2) {
-    if (args[i] === '--from' && args[i + 1]) from = resolve(args[i + 1])
-    else if (args[i] === '--strip' && args[i + 1]) options.push(args[i + 1])
-    else throw new Error(`unknown argument "${args[i]}" (use --from <folder> or --strip <city>:<layer>)`)
-  }
-  const standing = JSON.parse(readFileSync(join(root, 'scripts/relocate-strip.json'), 'utf8'))
-  copyCities({ from, to: join(root, 'public/data/relocate'), plan: stripPlan(standing, options) })
 }

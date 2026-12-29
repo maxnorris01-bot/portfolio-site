@@ -1,22 +1,22 @@
 // The city: a search box over the list of them. Typing narrows the list; arrows and Enter, or a click, choose.
 import { useId, useState } from 'react'
-import { CITIES, type CityId } from '../data/relocate.ts'
+import type { CityId, CityInfo } from '../data/relocate.ts'
 import { findCities } from './cities.ts'
 
-export default function CityPicker({ value, onChange }: { value: CityId; onChange: (id: CityId) => void }) {
+export default function CityPicker({ cities, value, onChange }: { cities: CityInfo[]; value: CityId; onChange: (id: CityId) => void }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   const list = useId()
-  const found = findCities(query)
-  const current = CITIES.find((c) => c.id === value)!
+  const found = findCities(cities, query)
+  const current = cities.find((c) => c.id === value)!
   const close = () => {
     setOpen(false)
     setQuery('')
   }
   const show = () => {
     setOpen(true)
-    setAt(Math.max(0, CITIES.findIndex((c) => c.id === value)))
+    setAt(Math.max(0, cities.findIndex((c) => c.id === value)))
   }
   const choose = (id: CityId) => {
     close()

@@ -1,55 +1,48 @@
 # (re)Locate
 
-The page is at `/relocate`, built only when `VITE_SHOW_RELOCATE=true`. It covers eight cities: Portland, Seattle, the Los Angeles
-area, Washington DC, Houston, Columbus, Tulsa and Boise.
+The page is at `/relocate`, built only when `VITE_SHOW_RELOCATE=true`. Which cities it has is not in this repository: it reads
+a city list from the data address, so uploading more cities adds them with no change here.
 
 ## Read this before merging
 
-**The flag keeps the page and its data out of a build, not out of the repository.** Without the flag, the build has no page and no
-`/data/relocate/` files. The eight files are still committed under `public/data/relocate/`, so pushing puts them in the public
-repository, and a deployment with the flag on serves them to anyone. They hold no ELA or math figures, but they do hold street and
-park names from OpenStreetMap (ODbL), city ranks and state positions, and counts of police-reported offenses for areas of a few
-hundred residents.
+**The city files are not in this repository, but they are public.** The data address serves them to anyone, and the eight first
+files remain in this repository's history. They hold no ELA or math figures, but they do hold street and park names from
+OpenStreetMap (ODbL), city ranks and state positions, and counts of police-reported offenses for areas of a few hundred
+residents.
 
 - **Washington (Seattle):** the results are CC BY-ND 4.0, which does not allow sharing adapted material. A rank may be an
   adaptation. Not settled.
 - **Oregon (Portland):** the department restricts reproduction and no permission has been obtained. Not settled either.
 
-To take a city's ranks out:
-
-```bash
-npm run data:relocate -- --strip seattle:school_results
-```
-
-and add `"school_results"` under that city in `scripts/relocate-strip.json` (adding the city if it is not listed), so a later copy
-does not bring them back.
+To take a city's ranks out, add `"school_results"` under that city in `scripts/relocate-strip.json` (adding the city if it is
+not listed), then run `make page-data` in the pipeline repository and upload.
 
 ## Run it
 
 ```bash
-VITE_SHOW_RELOCATE=true npm run dev      # then open /relocate
-npm run data:relocate                    # re-copy the city files from ../relocate/out
+npm run relocate:local     # every city in ../relocate/upload, at the address it prints
 ```
 
-`../relocate` must be on a commit with schema version 7 (branch `feat/filters`, or `main` once merged).
-On a Vercel preview, set `VITE_SHOW_RELOCATE=true` for that environment.
+Run `make page-data` in `../relocate` first. `RELOCATE_DATA_DIR` names another folder. On a Vercel preview, set
+`VITE_SHOW_RELOCATE=true` and `VITE_RELOCATE_DATA_URL` for that environment.
 
 ## Where the city files are read from
 
-`VITE_RELOCATE_DATA_URL` is the address of a data-only Vercel project, for example `https://name.vercel.app`, set in Vercel per
-environment and read when the site is built. Unset or empty, the page reads `public/data/relocate`, as before. When it is set
-the page reads only from that address: if a file cannot be loaded there, the page shows its error and does not fall back to the
-copy in the repository, so a wrong address is seen at once. The upload folder is made by `make page-data` in the pipeline
-repository, whose `docs/data-hosting.md` has the steps. The files in the repository stay until the new address works live.
+`VITE_RELOCATE_DATA_URL` is the address of a data-only Vercel project, set in Vercel per environment and read when the site is
+built. The page reads `cities.json` there (each city's id, name and the words said of it before its file loads), then the file of
+the city shown. Unset or empty, it asks this site for them under `/data/relocate/`, which only `npm run relocate:local` serves:
+a deployment without the address says the list of cities could not be loaded. The upload folder is made by `make page-data` in the
+pipeline repository, whose `docs/data-hosting.md` has the steps.
 
 ## Cities and data
 
-One file per city, loaded only when that city is chosen from the search box. Together 2.8 MB, about 772 KB compressed; the Los
-Angeles area is the largest at 1.1 MB (271 KB compressed). Loading it, served locally in headless Chromium with software WebGL:
+One file per city, loaded only when that city is chosen from the search box. The eight first files are 2.8 MB together, about
+772 KB compressed; the Los Angeles area is the largest of them at 1.1 MB (271 KB compressed). Loading it, served locally in headless Chromium with software WebGL:
 the list in 0.2 to 0.8 s and a coloured map in 0.5 to 1.7 s. No real network or phone was measured.
 
 - **Washington DC:** crime and school ranks. The ranks are calculated from DC's School Report Card score.
 - **Houston, Columbus, Tulsa, Boise:** no block group crime or school assignments. Their areas are ZIP codes, and the page says so.
+- **Cities added since:** national sources only, so as for Houston.
 - **Every city:** "About the city" gives city-wide or county-wide crime rates, climate, air quality and homes. None is scored.
 
 ## Los Angeles area
@@ -71,7 +64,7 @@ before.
   year, district lists marked as not an address assignment, and the LAUSD Resident School Identifier link.
 - **School ranks are not in yet.** California's research file could not be downloaded. Schools are listed with "Rank not yet
   available", the schools slider is disabled, schools are left out of the score and of "Color by", and no area is flagged for it.
-  Adding the file in `../relocate/data/manual/`, rebuilding and running `npm run data:relocate` switches ranks on with no page
+  Adding the file in `../relocate/data/manual/`, rebuilding, packing and uploading switches ranks on with no page
   change. That path was tested with made-up results only.
 - **With ranks on, a district list scores as the average of its schools.** This is a choice to confirm: it is not any address's school.
 - **Crime is compared across departments in the score**, although the page says the figures are not directly comparable. An area
@@ -134,7 +127,7 @@ before.
   levels. The profile's Schools section gives share, city rank and state position. No ELA or math numbers appear anywhere.
 - **If the outside services fail:** neighborhoods still draw on a plain background, with a short notice. Without the background map
   there are no names on the map (the fonts come from it); hover and the list still give them.
-- **Data:** `scripts/relocate-data.mjs` copies the city files, keeping only what the page uses: no ELA or math, ground image,
+- **Data:** `scripts/relocate-data.mjs` says what a published file holds, and `make page-data` in the pipeline repository packs with it, keeping only what the page uses: no ELA or math, ground image,
   elevation or neighborhood figures. `src/relocate/packed.mjs` packs them (outlines as whole-number steps, about 10 m; each school
   once) and the page unpacks them.
 
@@ -211,9 +204,10 @@ rapes among them), Portland of 10%. The profile says this. A low-crime ranking a
 
 ## Checks
 
-- `npm run test` covers the published files of all eight cities, the filters, and both builds of the flag. `npm run lint` and
-  `npm run build` are clean.
-- `npm run check:layout -- --relocate`: the document does not scroll at 1715x980, 1366x700 or 1280x760, in any city.
+- `npm run test` covers the page on made-up city files (`tests/relocatecity.ts`), the filters, and both builds of the flag.
+  `npm run lint` and `npm run build` are clean.
+- `npm run check:layout -- --relocate`: the document does not scroll at 1715x980, 1366x700 or 1280x760, in any city in
+  `../relocate/upload`.
 - `check:layout`'s other modes are as on `origin/main`: the default and `--style` runs crash in `runCards`; `--home` passes.
 
 ## What is missing

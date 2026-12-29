@@ -1,10 +1,10 @@
-import { CITIES, type CityInfo } from '../data/relocate.ts'
+import type { CityInfo } from '../data/relocate.ts'
 import type { CityFacts } from './types.ts'
 
 /** The cities every word typed is found in: by name, state or another word for them. */
-export function findCities(query: string): CityInfo[] {
+export function findCities(cities: CityInfo[], query: string): CityInfo[] {
   const words = query.toLowerCase().split(/[\s,]+/).filter(Boolean)
-  return CITIES.filter((c) => {
+  return cities.filter((c) => {
     const text = `${c.label} ${c.name} ${c.also ?? ''}`.toLowerCase().split(/[\s,]+/)
     return words.every((w) => text.some((t) => t.startsWith(w)))
   })

@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "test": "node --test \"tests/**/*.test.ts\"",
     "preview": "vite preview",
-    "data:relocate": "node scripts/relocate-data.mjs",
+    "relocate:local": "node scripts/relocate-local.mjs",
     "check:layout": "node scripts/check-layout.mjs",
     "check:screensaver": "node scripts/check-screensaver.mjs"
   },

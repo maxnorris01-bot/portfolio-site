@@ -1,14 +1,13 @@
-// What a visitor reads, rendered from the published files: block groups go by name, and no Census number shows anywhere.
+// What a visitor reads, rendered from city files (made-up ones, relocatecity.ts): block groups go by name, and no Census number shows anywhere.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { CITIES } from '../src/data/relocate.ts'
 import { areaTitle } from '../src/relocate/format.ts'
 import { rankPlaces } from '../src/relocate/neighborhoods.ts'
 import { crimeMedian, DEFAULT_WEIGHTS, rank } from '../src/relocate/scoring.ts'
-import { publishedCity } from './relocatecity.ts'
+import { CITIES, publishedCity } from './relocatecity.ts'
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'silent' })
 after(() => vite.close())

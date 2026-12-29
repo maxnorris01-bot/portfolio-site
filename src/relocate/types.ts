@@ -1,4 +1,4 @@
-// A city file as the page reads it: the published file in public/data/relocate, unpacked (packed.mjs). It comes from the relocate
+// A city file as the page reads it: the published file at the data address, unpacked (packed.mjs). It comes from the relocate
 // pipeline (schema_version 7) without the ELA and math figures, the ground image and the elevation grid.
 
 import { titleCase } from './names.ts'
