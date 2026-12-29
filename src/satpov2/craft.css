@@ -493,9 +493,9 @@
 .sp2-fly .sp2-satcv,
 .sp2-fly .sp2-ovcv,
 .sp2-fly .sp2-names,
-.sp2-fly .sp2-sring,
 .sp2-fly .sp2-conlabel,
-.sp2-fly .sp2-scard,
+.sp2-fly .sp2-satcard,
+.sp2-fly .sp2-mooncard,
 .sp2-fly .sp2-ccard,
 .sp2-fly .sp2-zoom,
 .sp2-fly .sp2-viewhint,
@@ -505,8 +505,7 @@
 .sp2-fly .sp2-satlabel,
 .sp2-fly .sp2-label,
 .sp2-fly .sp2-xf,
-.sp2-fly .sp2-bar > :not(.sp2-find):not(.sp2-back),
-.sp2-flystart .sp2-scard {
+.sp2-fly .sp2-bar > :not(.sp2-find):not(.sp2-back) {
   display: none !important;
 }
 
@@ -537,6 +536,12 @@
 
 .sp2-flybtn {
   margin: 2px 0 8px;
+}
+
+/* C3b4 4: in the star mode the card and its button stay in every state; while a flight runs ("Arriving…"), at the star we are at ("You are here") or with no distance the button is off but keeps its focus (aria-disabled, not disabled) */
+.sp2-flybtn.sp2-flyoff {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .sp2-flyhud {

@@ -77,3 +77,33 @@ export function positions(dir: ArrayLike<number>, ly: ArrayLike<number>, n = ly.
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const v = dir[3 * i + k] * ly[i], h = Math.fround(v); hi[3 * i + k] = h; lo[3 * i + k] = v - h }
   return { hi, lo }
 }
+
+// C3b4: stops and hops. A place is a vector from the Sun in light-years (v2's axes); a hop is the vector from the star we are at to the next star (each by its own distance by the rule above).
+export type V3 = [number, number, number]
+export const NEAR_LY = 100 / 63241.077 // within 100 AU of the viewer a star is not drawn and not offered ("You are here")
+const RANK = { measured: 0, range: 1, estimated: 2 } as const
+/** The straight hop from the place `a` to the place `b`: its length and unit direction (a zero hop looks the way it always did, toward -z). */
+export function hopOf(a: V3, b: V3): { len: number; dir: V3 } {
+  const v: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(v[0], v[1], v[2])
+  return { len, dir: len ? [v[0] / len, v[1] / len, v[2] / len] : [0, 0, -1] }
+}
+/** The hop's uncertainty (light-years): each star's distance error lies along its own direction from the Sun; each is projected on the hop's direction and the two are combined in quadrature (a = null at the Sun: no error). */
+export function hopPm(a: V3 | null, pa: number, b: V3, pb: number): number {
+  const h = hopOf(a ?? [0, 0, 0], b).dir, pr = (v: V3 | null, e: number) => (v ? (e * (h[0] * v[0] + h[1] * v[1] + h[2] * v[2])) / (Math.hypot(v[0], v[1], v[2]) || 1) : 0)
+  return Math.hypot(pr(a, pa), pr(b, pb))
+}
+/** The distance from `here` (the star we are at, `at`, or the Sun / a place on the way) to the star `b` at `B`: the hop's length, its uncertainty, and the less certain kind of the two ends. */
+export function fromHere(here: V3, at: { v: V3; d: StarDist } | null, b: StarDist, B: V3): StarDist {
+  return { ly: hopOf(here, B).len, pm: hopPm(at?.v ?? null, at?.d.pm ?? 0, B, b.pm), cls: at && RANK[at.d.cls] > RANK[b.cls] ? at.d.cls : b.cls }
+}
+/** The Fly to here button of a star's card: its text, and whether it is off (a flight is running, or the star is the one we are at, or its distance is unknown). `hereLy`: the distance from where the viewer is to the star, null outside the star mode. */
+export function btnState(hereLy: number | null, flying: boolean, d: StarDist | null): { text: string; off: boolean } {
+  if (!d || !(d.ly > 0) || !isFinite(d.ly)) return { text: 'Distance unknown', off: true }
+  if (hereLy === null) return { text: 'Fly to here', off: false }
+  return flying ? { text: 'Arriving…', off: true } : hereLy < NEAR_LY ? { text: 'You are here', off: true } : { text: 'Fly to here', off: false }
+}
+export const OC = Math.cos((23.4392911 * Math.PI) / 180), OS = Math.sin((23.4392911 * Math.PI) / 180)
+/** Equatorial J2000 to v2's axes (ecliptic J2000: x, z, -y). */
+export const ecl3 = (x: number, y: number, z: number): V3 => [x, -y * OS + z * OC, -(y * OC + z * OS)]
+/** Star i's place: a vector from the Sun in light-years (its direction times its one distance). */
+export const starVec = (s: { cat: { dirJ2000: ArrayLike<number> }; d: { ly: ArrayLike<number> } }, i: number): V3 => { const d = ecl3(s.cat.dirJ2000[3 * i], s.cat.dirJ2000[3 * i + 1], s.cat.dirJ2000[3 * i + 2]), D = s.d.ly[i]; return [d[0] * D, d[1] * D, d[2] * D] }
