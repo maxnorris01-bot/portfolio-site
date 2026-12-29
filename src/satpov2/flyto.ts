@@ -228,7 +228,7 @@ async function run(ctx: FlyCtx) {
     if (hlAt) { const e = now - hlAt; ring.classList.toggle('sp2-pulse', e < 1200); sunL.classList.toggle('sp2-bright', e < 3200); if (e >= 3200) hlAt = 0 }
     if (hopLeg) readout2.textContent = `From the Sun: ${u < 1 ? fmtL(Math.hypot(cpos[0], cpos[1], cpos[2])) : `${fmtLy(D)} ly`}`
     if (u < 1) readout.textContent = readText(u)
-    else if (!arrived) { arrived = true; sunBtn.hidden = false; phase = 'done'; at = { v: leg.t, d: dist }; readout.textContent = hopLeg ? readText(1) : `${dist.cls === 'estimated' ? 'Estimated' : 'Distance'} ${distText(dist)}`; sync(host, s); if (import.meta.env.DEV) mark?.('arrived'); if (import.meta.env.DEV) (window as unknown as { __flyDone: number }).__flyDone = now - t0 }
+    else if (!arrived) { arrived = true; sunBtn.hidden = false; phase = 'done'; at = { v: leg.t, d: dist }; readout.textContent = hopLeg ? readText(1) : dist.cls === 'estimated' ? distText(dist).replace(/^e/, 'E') : `Distance ${distText(dist)}`; sync(host, s); if (import.meta.env.DEV) mark?.('arrived'); if (import.meta.env.DEV) (window as unknown as { __flyDone: number }).__flyDone = now - t0 }
   }
   const fail = (e: unknown) => { if (failed) return; failed = true; phase = next(phase, 'error'); warn(e); stop() }
   const frame = () => { raf = requestAnimationFrame(frame); try { step() } catch (e) { fail(e) } }

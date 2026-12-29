@@ -692,6 +692,22 @@
   }
 }
 
+/* C3b4: phones: the star card stays in the star mode; it sits at the bottom of the map, above the Constellations button, short (its rows scroll), so that it covers neither the HUD at the top nor the middle of the sky where the Sun is shown */
+@media (width <= 600px) {
+  .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+    top: auto;
+    bottom: 116px;
+    max-height: 130px;
+  }
+}
+
+/* (a short phone: the title and the button only, the rows scroll, so that the Sun at the middle of the map stays clear of the card) */
+@media (width <= 600px) and (height <= 780px) {
+  .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+    max-height: 92px;
+  }
+}
+
 /* C3b3 5b: phones. The star mode's HUD is Back, Show the Sun and the readout (the title stays for screen readers, not drawn: it would reach the Sun at the middle of the view); the buttons are a little smaller so the two fit one row at 360 px;
    the stars credit may take the whole width (it wrapped into three lines at 360 px and met the Constellations button); in View from here the star card (with its Fly to here button) is kept short and the satellite card below it (they overlapped at 390 px, the satellite card on top of the button). */
 @media (width <= 600px) {
