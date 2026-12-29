@@ -810,3 +810,98 @@
   visibility: hidden;
   pointer-events: none;
 }
+
+/* C3c U2: the redesigned star card (starcard.ts): the summary, the scale strips, the key facts, the source line. Text is 12 px or more, the primary action 44 px high, the other buttons 32 px (44 px on a coarse pointer), a visible focus ring on every control */
+.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+  font-size: 13px;
+}
+
+.sp2-scard:not([data-full]) .sp2-scard-rows {
+  min-height: 240px; /* the placeholder keeps the card's room: the full card arrives without a jump */
+}
+
+.sp2-scard-sub {
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+
+.sp2-scard-l {
+  font-size: 12px;
+}
+
+.sp2-scard .sp2-flybtn {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sp2-scard .sp2-flybtn.sp2-flyoff {
+  font-weight: 500;
+}
+
+.sp2-scard .sp2-scard-x,
+.sp2-scard .sp2-conrow {
+  min-height: 32px;
+}
+
+.sp2-sc-sum {
+  margin: 4px 0 8px;
+  color: #e8eefc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sp2-sc-strip {
+  margin: 0 0 6px;
+}
+
+.sp2-sc-cap {
+  margin: 4px 0 0;
+  color: #cfd9ee;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.sp2-sc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sp2-sc-note,
+.sp2-sc-src {
+  margin: 4px 0 6px;
+  color: #b9c6df;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sp2-sc-src {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+}
+
+.sp2-scard-x:focus-visible,
+.sp2-conrow:focus-visible,
+.sp2-flybtn:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .sp2-scard .sp2-scard-x,
+  .sp2-scard .sp2-conrow {
+    min-height: 44px;
+  }
+}
+
+@media (width > 600px) {
+  .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+    max-height: calc(100% - 110px); /* the card is tall: it uses the room down to the credit line and scrolls inside itself */
+  }
+}

@@ -18,7 +18,6 @@ type Old = Awaited<ReturnType<typeof oldMods>>
 const D = '/data/stars/', PICK_TOUCH = 24 // the brief: 12 px for a mouse, 24 px on touch (the old tool's 20)
 /** the genitive of each constellation, for "γ Pegasi" */
 const GEN: Record<string, string> = { And: 'Andromedae', Ant: 'Antliae', Aps: 'Apodis', Aqr: 'Aquarii', Aql: 'Aquilae', Ara: 'Arae', Ari: 'Arietis', Aur: 'Aurigae', Boo: 'Bootis', Cae: 'Caeli', Cam: 'Camelopardalis', Cnc: 'Cancri', CVn: 'Canum Venaticorum', CMa: 'Canis Majoris', CMi: 'Canis Minoris', Cap: 'Capricorni', Car: 'Carinae', Cas: 'Cassiopeiae', Cen: 'Centauri', Cep: 'Cephei', Cet: 'Ceti', Cha: 'Chamaeleontis', Cir: 'Circini', Col: 'Columbae', Com: 'Comae Berenices', CrA: 'Coronae Australis', CrB: 'Coronae Borealis', Crv: 'Corvi', Crt: 'Crateris', Cru: 'Crucis', Cyg: 'Cygni', Del: 'Delphini', Dor: 'Doradus', Dra: 'Draconis', Equ: 'Equulei', Eri: 'Eridani', For: 'Fornacis', Gem: 'Geminorum', Gru: 'Gruis', Her: 'Herculis', Hor: 'Horologii', Hya: 'Hydrae', Hyi: 'Hydri', Ind: 'Indi', Lac: 'Lacertae', Leo: 'Leonis', LMi: 'Leonis Minoris', Lep: 'Leporis', Lib: 'Librae', Lup: 'Lupi', Lyn: 'Lyncis', Lyr: 'Lyrae', Men: 'Mensae', Mic: 'Microscopii', Mon: 'Monocerotis', Mus: 'Muscae', Nor: 'Normae', Oct: 'Octantis', Oph: 'Ophiuchi', Ori: 'Orionis', Pav: 'Pavonis', Peg: 'Pegasi', Per: 'Persei', Phe: 'Phoenicis', Pic: 'Pictoris', Psc: 'Piscium', PsA: 'Piscis Austrini', Pup: 'Puppis', Pyx: 'Pyxidis', Ret: 'Reticuli', Sge: 'Sagittae', Sgr: 'Sagittarii', Sco: 'Scorpii', Scl: 'Sculptoris', Sct: 'Scuti', Ser: 'Serpentis', Sex: 'Sextantis', Tau: 'Tauri', Tel: 'Telescopii', Tri: 'Trianguli', TrA: 'Trianguli Australis', Tuc: 'Tucanae', UMa: 'Ursae Majoris', UMi: 'Ursae Minoris', Vel: 'Velorum', Vir: 'Virginis', Vol: 'Volantis', Vul: 'Vulpeculae' }
-const VAR_NOTE = ['', 'Varies in brightness by less than 0.06 magnitudes', 'Varies in brightness by 0.06 to 0.6 magnitudes', 'Varies in brightness by more than 0.6 magnitudes']
 type V3 = [number, number, number]
 export type SkyToolsCtx = {
   host: HTMLElement
@@ -93,7 +92,6 @@ export function createSkyTools(c: SkyToolsCtx) {
   let sel = -1, simbadHip = 0, conBefore: boolean | null = null, con: Old[1] | null = null, figures: ResolvedFigure[] | null = null, figLoading: Promise<void> | null = null, lines: THREE.LineSegments | null = null, conOn = false, viaCard = false
   const simbadCache = new Map<number, string | null>()
   const eq = (i: number) => { const d = cat.dirJ2000, ra = ((Math.atan2(d[i * 3 + 1], d[i * 3]) * 180) / Math.PI + 360) % 360, dec = (Math.asin(Math.max(-1, Math.min(1, d[i * 3 + 2]))) * 180) / Math.PI; return { ra, dec } }
-  const row = (l: string, v: string | Node[]): HTMLElement[] => { const dd = el('dd', 'sp2-scard-v'); if (typeof v === 'string') dd.textContent = v; else dd.append(...v); return [el('dt', 'sp2-scard-l', l), dd] }
   // C2d 2: the figure of a star is the figure of the constellation its card names (the IAU boundary the card uses), not only a figure the star is one of the stars of: a star inside Ophiuchus that is not on its stick figure still lights Ophiuchus's lines.
   let fcSel = -2, fcN = -1, fcFig: ResolvedFigure | null = null, conName = '', conHint: HTMLElement | null = null, hintText = ''
   const figOf = (i: number) => {
@@ -106,20 +104,11 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (sel < 0) return
     if (!old) { title.textContent = 'Star'; return }
     const [sd] = old, { ra, dec } = eq(sel), rec = details ? sd.recordAt(details, sel) : null, cn = Constellation(ra / 15, dec), iau = rec ? names?.byHip.get(rec.hip) : undefined
-    title.textContent = selName = rec ? sd.starName(rec.hip, names) : 'Star'
+    title.textContent = selName = rec ? sd.starName(rec.hip, names) : 'Star'; card.setAttribute('aria-label', `Star: ${selName}`)
     const desig = iau && iau[2] ? `${iau[2]}${GEN[iau[3]] ? ' ' + GEN[iau[3]] : ''}` : '', s = rec ? simbadCache.get(rec.hip) : null
-    sub.textContent = [desig, rec ? `HIP ${rec.hip}` : '', s ? `SIMBAD: ${s}` : ''].filter(Boolean).join(', '); sub.hidden = !sub.textContent
-    const all = sd.starCardRows({ vmag: cat.mag[sel], bv: cat.bv[sel], raDeg: ra, decDeg: dec, constellation: { name: cn.name, symbol: cn.symbol }, record: rec, loading: !details && !failed, failed })
-    const cells: HTMLElement[] = []
-    const btn = el('button', 'sp2-skybtn sp2-conrow', conOn ? 'Hide all lines' : 'Show all lines'); btn.type = 'button'; btn.addEventListener('click', () => { viaCard = true; setCon(!conOn) })
-    conHint = el('span', 'sp2-conhint', hintText); conHint.setAttribute('role', 'note')
-    cells.push(...row('Constellation', [document.createTextNode(cn.name + ' '), btn, conHint]))
-    for (const r of all) {
-      if (r.label === 'Constellation' || r.label === 'Position') continue
-      if (r.label === 'Magnitude') { const note = rec ? VAR_NOTE[rec.varFlag] : ''; cells.push(...row('Magnitude', `${cat.mag[sel].toFixed(2)} (visual)${note ? '. ' + note : ''}`)); continue }
-      const dd = row(r.label, r.value + (r.estimate ? ' (estimate)' : '')); if (r.note) dd[1].title = r.note; cells.push(...dd)
-    }
-    rows.replaceChildren(...cells)
+    sub.textContent = [desig, rec ? `HIP ${rec.hip}` : '', `in ${cn.name}`, s ? `SIMBAD: ${s}` : ''].filter(Boolean).join(' \u00b7 '); sub.hidden = !sub.textContent
+    const my = sel // C3c U2: the card's body (summary, scale strips, facts, source) is its own lazy chunk; the name and Deselect above show at once
+    void import('./starcard').then((m) => m.render({ sd, hip: rec?.hip ?? null, vmag: cat.mag[sel], bv: cat.bv[sel], rec, cn, conOn, hint: hintText, toggle: () => { viaCard = true; setCon(!conOn) }, loading: !details && !failed, card, rows, sub, stale: () => sel !== my })).then((h) => { if (h) conHint = h })
     if (rec && !names?.byHip.has(rec.hip) && simbadHip !== rec.hip && !simbadCache.has(rec.hip)) lookup(rec.hip)
     label()
   }
