@@ -56,7 +56,7 @@ test('Projects: ShopAI, (re)Locate, the Satellite tool, UI Editor; without the f
   assert.ok(html.includes('Browser editor that writes visual changes back into the user&#x27;s own code, leaving other lines as written'))
   assert.match(html, /href="\/ui-editor"[^>]*>Open UI Editor/)
   if (on) {
-    assert.ok(html.includes('Map that ranks neighborhoods in 8 US cities on filters the user picks; Python pipeline over public data, React and MapLibre front end'))
+    assert.ok(html.includes('Map that ranks neighborhoods in several US cities on filters the user picks; Python pipeline over public data, React and MapLibre front end'))
     assert.match(html, /href="\/relocate"[^>]*>Open \(re\)Locate/)
   } else assert.doesNotMatch(html, /relocate|\(re\)Locate/i)
 })

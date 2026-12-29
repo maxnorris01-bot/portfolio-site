@@ -61,7 +61,7 @@ const relocateProjects: Project[] =
     ? [
         {
           title: relocate.name,
-          bullets: ['Map that ranks neighborhoods in 8 US cities on filters the user picks; Python pipeline over public data, React and MapLibre front end'],
+          bullets: ['Map that ranks neighborhoods in several US cities on filters the user picks; Python pipeline over public data, React and MapLibre front end'],
           link: { to: relocate.route, label: `Open ${relocate.name}` },
         },
       ]
