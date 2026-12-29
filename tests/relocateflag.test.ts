@@ -88,7 +88,7 @@ test('a build with the flag OFF has no page chunk, name, route or data address; 
 test('the page asks not to be indexed and requests only its own city files', () => {
   const src = (f: string) => readFileSync(new URL(`../src/relocate/${f}`, import.meta.url), 'utf8')
   assert.match(src('RelocatePage.tsx'), /'robots'[\s\S]*noindex/)
-  assert.deepEqual([...src('RelocatePage.tsx').matchAll(/fetch\(([^,)]*)/g)].map((m) => m[1]), ['`/data/relocate/${id}.json`'])
+  assert.deepEqual([...src('RelocatePage.tsx').matchAll(/fetch\(([^,)]*)/g)].map((m) => m[1]), ['cityFileUrl(id'])
   // The only other addresses the map code holds are the background map's and the terrain tiles'.
   const addresses = ['map.ts', 'mapstyle.ts', 'terrain.ts', 'MapView.tsx'].flatMap((f) => [...src(f).matchAll(/https:\/\/[^/'"` ]+(\/[^/'"` ]+)?/g)].map((m) => m[0]))
   assert.deepEqual([...new Set(addresses)].sort(), ['https://github.com/tilezen', 'https://s3.amazonaws.com/elevation-tiles-prod', 'https://tiles.openfreemap.org/styles'])

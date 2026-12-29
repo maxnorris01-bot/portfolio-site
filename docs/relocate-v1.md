@@ -34,6 +34,14 @@ npm run data:relocate                    # re-copy the city files from ../reloca
 `../relocate` must be on a commit with schema version 7 (branch `feat/filters`, or `main` once merged).
 On a Vercel preview, set `VITE_SHOW_RELOCATE=true` for that environment.
 
+## Where the city files are read from
+
+`VITE_RELOCATE_DATA_URL` is the address of a data-only Vercel project, for example `https://name.vercel.app`, set in Vercel per
+environment and read when the site is built. Unset or empty, the page reads `public/data/relocate`, as before. When it is set
+the page reads only from that address: if a file cannot be loaded there, the page shows its error and does not fall back to the
+copy in the repository, so a wrong address is seen at once. The upload folder is made by `make page-data` in the pipeline
+repository, whose `docs/data-hosting.md` has the steps. The files in the repository stay until the new address works live.
+
 ## Cities and data
 
 One file per city, loaded only when that city is chosen from the search box. Together 2.8 MB, about 772 KB compressed; the Los

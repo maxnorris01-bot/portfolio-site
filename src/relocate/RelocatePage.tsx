@@ -5,6 +5,7 @@ import { MUTED, NO_VALUE, UNRANKED } from './classes.ts'
 import CityAbout from './CityAbout.tsx'
 import CityPicker from './CityPicker.tsx'
 import { colourAreas } from './colouring.ts'
+import { cityFileUrl } from './dataAddress.ts'
 import Credits from './Credits.tsx'
 import { fitGraphics } from './fit.ts'
 import { areaTitle, colourOptions, rangeLabel, type ColourBy } from './format.ts'
@@ -59,7 +60,7 @@ function useCity(id: CityId) {
   useEffect(() => {
     if (have) return
     const abort = new AbortController()
-    fetch(`/data/relocate/${id}.json`, { signal: abort.signal })
+    fetch(cityFileUrl(id, import.meta.env.VITE_RELOCATE_DATA_URL), { signal: abort.signal })
       .then(async (r) => (r.ok ? cityData(unpack((await r.json()) as object)) : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((data) => {
         setFailed(null)
