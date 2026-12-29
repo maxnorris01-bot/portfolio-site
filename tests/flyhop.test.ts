@@ -84,6 +84,7 @@ test('source rules: Find a star stays in the mode, the hop dispatches its naviga
   assert.ok(f('flyto.ts').includes("!t.closest('.sp2-findstar')") && f('flyto.ts').includes('if (!selfNav) stop()'))
   assert.ok(f('flydata.ts').includes("'aria-disabled'") && !/\.disabled\s*=/.test(f('flydata.ts')))
   const css = f('craft.css'), hide = css.slice(css.indexOf('.sp2-fly .sp2-engine'), css.indexOf('display: none !important'))
-  assert.ok(!/\.sp2-scard[,\s]/.test(hide.replace(/\.sp2-(sat|moon)card/g, '')) && !hide.includes('.sp2-sring') && !css.includes('.sp2-flystart .sp2-scard'))
+  assert.ok(!/\.sp2-scard[,\s]/.test(hide.replace(/\.sp2-(sat|moon)card/g, '')) && !hide.includes('.sp2-sring'))
+  assert.ok(!hide.includes('.sp2-flystart'))
   assert.ok(NEAR_LY === 100 / 63241.077)
 })
