@@ -692,6 +692,13 @@
   }
 }
 
+/* C3b4: tablets: the HUD leaves room for the star card at the right */
+@media (width > 600px) and (width <= 900px) {
+  .sp2-flyhud {
+    max-width: min(390px, calc(100% - 340px));
+  }
+}
+
 /* C3b4: phones: the star card stays in the star mode; it sits at the bottom of the map, above the Constellations button, short (its rows scroll), so that it covers neither the HUD at the top nor the middle of the sky where the Sun is shown */
 @media (width <= 600px) {
   .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
