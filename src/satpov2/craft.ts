@@ -152,18 +152,19 @@ export function craft(api: CraftApi) {
   // ---- DOM: the overlay canvas, the find list, the info card, chip counts, the panel's craft ----
   const placeSheet = (s: HTMLElement) => {
     const hr = host.getBoundingClientRect(), bar = host.querySelector<HTMLElement>('.sp2-bar'), nav = host.querySelector<HTMLElement>('.sp2-nav')
-    const narrow = host.clientWidth < 600, bb = bar?.getBoundingClientRect(), top = Math.max(bb && bb.height ? bb.bottom - hr.top : 0, nav ? nav.offsetTop + nav.offsetHeight : 0) + 8
+    const narrow = host.clientWidth < 600, bb = bar?.getBoundingClientRect(); let top = Math.max(bb && bb.height ? bb.bottom - hr.top : 0, nav ? nav.offsetTop + nav.offsetHeight : 0) + 8
+    for (const m of host.querySelectorAll<HTMLElement>('.sp2-moons, .sp2-clouds, .sp2-cycle, .sp2-sunsc')) if (!m.hidden && m.offsetParent) top = Math.max(top, m.getBoundingClientRect().bottom - hr.top + 8) // (under the Earth and moon buttons too)
     s.style.left = narrow ? '8px' : ''
     s.style.right = '8px'
     s.style.width = narrow ? '' : `${Math.min(320, host.clientWidth - 16)}px`
     const sr = s.getBoundingClientRect()
     let limit = hr.height - 8
-    for (const o of host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit, .sp2-time, .sp2-satlabel, .sp2-cnote')) {
+    for (const o of host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit, .sp2-time, .sp2-satlabel, .sp2-cnote, .sp2-skybar > *')) {
       if (o.hidden || o.offsetParent === null) continue
       const r = o.getBoundingClientRect()
       if (r.left < sr.right && r.right > sr.left) limit = Math.min(limit, r.top - hr.top - 6)
     }
-    s.style.maxHeight = `${Math.max(120, limit - top)}px`
+    s.style.maxHeight = `${Math.max(64, limit - top)}px`
     // Wide: under the Back, Reset and Grid row on the right. Narrow: a sheet anchored above the caption and credits at the bottom.
     s.style.top = narrow ? 'auto' : `${top}px`
     s.style.bottom = narrow ? `${hr.height - limit}px` : ''

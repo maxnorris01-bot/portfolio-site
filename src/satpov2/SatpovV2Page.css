@@ -920,8 +920,12 @@
 }
 
 .sp2-credit {
-  bottom: 26px;
+  bottom: 30px; /* above the time caption's line */
+  max-width: calc(50% - 76px); /* C3c U1: a long credit wraps in the right half, clear of the Constellations button at the middle */
+  white-space: normal;
 }
+
+
 
 .sp2-skycredit {
   bottom: 8px;
@@ -1109,4 +1113,26 @@
 
 .sp2-conlabel.is-sel {
   text-shadow: 0 0 3px #05070d, 0 0 6px #05070d, 0 0 9px #05070d;
+}
+
+/* C3c U1: narrow maps: the texture credit wraps over the full width on its own rows above the time caption, and the Constellations button sits above it, so the three never meet */
+@media (width <= 900px) {
+  .sp2-credit {
+    bottom: 52px; /* above the (up to two lines of the) stars credit */
+    max-width: calc(100% - 24px);
+  }
+
+  .sp2-skybar {
+    bottom: 130px; /* (avoid.ts puts it just above the highest credit) */
+  }
+}
+
+@media (420px < width <= 900px) {
+  .sp2-credit {
+    bottom: 76px; /* the stars credit is two lines here */
+  }
+
+  .sp2-skybar {
+    bottom: 172px;
+  }
 }

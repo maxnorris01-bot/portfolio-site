@@ -703,8 +703,14 @@
 @media (width <= 600px) {
   .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
     top: auto;
-    bottom: 116px;
+    bottom: 170px;
     max-height: 130px;
+  }
+}
+
+@media (420px < width <= 600px) {
+  .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+    bottom: 212px;
   }
 }
 
@@ -748,4 +754,59 @@
   .sp2-skycredit {
     max-width: calc(100% - 24px);
   }
+}
+
+/* C3c U1: the cards' one layout rule (dock.ts): a card that meets another box moves toward the centre (translate, 150 ms), then below it, then collapses to a header strip: name, Expand, Deselect */
+.sp2-ccard {
+  transition: translate 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-ccard {
+    transition: none;
+  }
+}
+
+.sp2-collapsed {
+  overflow: hidden !important;
+  padding-block: 6px !important;
+}
+
+.sp2-collapsed > :not([class$='-head']) {
+  display: none !important;
+}
+
+.sp2-collapsed [class$='-head'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.sp2-expand {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #5b6b8c;
+  border-radius: 999px;
+  background: transparent;
+  color: #e8eefc;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sp2-expand:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .sp2-expand {
+    min-height: 44px;
+  }
+}
+
+.sp2-docked-away {
+  visibility: hidden;
+  pointer-events: none;
 }

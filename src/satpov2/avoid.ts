@@ -3,11 +3,7 @@
 // the satellite card (left) goes one gap (16 px) to the right of the overlay's right edge, the star card (right) one gap to the left of its left edge; when it would no longer fit
 // (a narrow window), or the overlay is one of the Find dropdowns, the card goes down below the overlay instead. The shift is a CSS `translate` (150 ms, none under prefers-reduced-motion).
 // Offsets (not bounding boxes) are read, so a card that is mid-shift is measured where it would sit unshifted.
-const GAP = 16, EDGE = 12
-type R = { l: number; t: number; r: number; b: number }
-const rect = (e: HTMLElement): R => ({ l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight })
 const shown = (e: HTMLElement | null): e is HTMLElement => !!e && !e.hidden && e.offsetWidth > 0
-const hit = (a: R, b: R) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
 
 export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HTMLElement) {
   const put = (e: HTMLElement, prop: 'top' | 'right' | 'left' | 'width' | 'maxHeight', v: string) => { if (e.style[prop] !== v) e.style[prop] = v }
@@ -17,10 +13,13 @@ export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HT
     const hdr0 = host.querySelector('.sp2-bar'), nav0 = host.querySelector('.sp2-nav') // the Tab order is the chips, then the header's buttons (Find a star, Find spacecraft, Back): the bar follows the chips in the document
     if (hdr0 && nav0 && hdr0.compareDocumentPosition(nav0) & Node.DOCUMENT_POSITION_FOLLOWING) nav0.after(hdr0)
     const hw = host.clientWidth, hr = host.getBoundingClientRect()
+    // the Constellations button and any chip panel stay clear of the credits, whatever length the texture credit has (it wraps): the button sits just above the highest credit, a panel ends above the button
+    const sb = host.querySelector<HTMLElement>('.sp2-skybar'), tops = [...host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit')].filter((e) => shown(e)).map((e) => e.getBoundingClientRect().top)
+    if (sb) { const nb = host.clientWidth <= 900 && tops.length ? `${Math.ceil(hr.bottom - Math.min(...tops)) + 8}px` : ''; if (sb.style.bottom !== nb) sb.style.bottom = nb }
     if (!findBox.hidden) { // the star list: under its button, right edges aligned (a full-width sheet on a phone)
       const b = findBtn.getBoundingClientRect()
       if (hw < 600) { put(findBox, 'left', '8px'); put(findBox, 'right', '8px'); put(findBox, 'width', 'auto') } else { put(findBox, 'left', 'auto'); put(findBox, 'width', '230px'); put(findBox, 'right', `${Math.max(8, Math.round(hr.right - b.right))}px`) }
-      const low = Math.max(b.bottom, ...[...host.querySelectorAll<HTMLElement>('.sp2-bar > .sp2-find, .sp2-bar > .sp2-back')].filter((e) => shown(e)).map((e) => e.getBoundingClientRect().bottom)) // (under the lowest of the three header buttons: on a phone Back sits on the row below)
+      const low = Math.max(b.bottom, ...[...host.querySelectorAll<HTMLElement>('.sp2-bar > .sp2-find, .sp2-bar > .sp2-back, .sp2-moons, .sp2-clouds, .sp2-cycle, .sp2-sunsc')].filter((e) => shown(e)).map((e) => e.getBoundingClientRect().bottom)) // (under the lowest of the three header buttons: on a phone Back sits on the row below)
       const top = Math.round(low - hr.top + 4), sb = host.querySelector<HTMLElement>('.sp2-skybar > *'); put(findBox, 'top', `${top}px`)
       const mh = `${Math.max(120, Math.round((shown(sb) ? sb.getBoundingClientRect().top - hr.top : host.clientHeight) - top - 8))}px`; put(findBox, 'maxHeight', mh) // (it scrolls inside the room above the bottom bar)
     }
@@ -30,35 +29,14 @@ export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HT
       const grp = hb.reduce((a, e) => a + e.offsetWidth, 0) + 4 * (hb.length - 1), v = `${grp + 12}px`
       if (host.style.getPropertyValue('--sp2-grp') !== v) host.style.setProperty('--sp2-grp', v)
     }
-    const ovs = [...host.querySelectorAll<HTMLElement>('.sp2-panel, .sp2-clist, .sp2-skyfind')].filter((o) => shown(o))
-    // what a sideways shift must not run into: the header and left-strip buttons, the bottom bar, and the other card where it ends up
-    const rel = (e: HTMLElement): R => { const r = e.getBoundingClientRect(); return { l: r.left - hr.left, t: r.top - hr.top, r: r.right - hr.left, b: r.bottom - hr.top } }
-    const hdr = [...host.querySelectorAll<HTMLElement>('.sp2-bar > *')].filter((e) => shown(e)).map(rel), fixed = [...hdr, ...[...host.querySelectorAll<HTMLElement>('.sp2-skybar > *')].filter((e) => shown(e)).map(rel)], placed: R[] = [], hh = host.clientHeight
-    const nv = host.querySelector<HTMLElement>('.sp2-nav'), hdrBottom = Math.round(Math.max(nv && shown(nv) ? nv.offsetHeight : 0, ...hdr.map((r) => r.b))) // the header's lowest edge: a phone's cards start under it
+    const hdr = [...host.querySelectorAll<HTMLElement>('.sp2-bar > *')].filter((e) => shown(e)).map((e) => e.getBoundingClientRect().bottom - hr.top)
+    const nv = host.querySelector<HTMLElement>('.sp2-nav'), hdrBottom = Math.round(Math.max(nv && shown(nv) ? nv.offsetHeight : 0, ...hdr)) // the header's lowest edge: a phone's cards start under it
     if (host.style.getPropertyValue('--sp2-hb') !== `${hdrBottom}px`) host.style.setProperty('--sp2-hb', `${hdrBottom}px`)
-    const cards = [...host.querySelectorAll<HTMLElement>('.sp2-scard')].sort((a) => (a.classList.contains('sp2-satcard') ? -1 : 1))
-    for (const card of cards) {
-      const sat = card.classList.contains('sp2-satcard')
-      let dx = 0, dy = 0
-      const n = shown(card) ? rect(card) : null
-      if (n) {
-        const others = cards.filter((o) => o !== card && shown(o)).map(rect) // (the other card where it would sit unshifted: the satellite card's shift must not land on it)
-        const free = (dx2: number) => { const c = { l: n.l + dx2, t: n.t, r: n.r + dx2, b: n.b }; return ![...fixed, ...placed, ...(sat ? others : [])].some((f) => hit(c, f)) }
-        for (const o of ovs) {
-          const r = rect(o), drop = !o.classList.contains('sp2-panel')
-          if (!hit({ l: n.l + dx, t: n.t + dy, r: n.r + dx, b: n.b + dy }, r)) continue
-          if (!drop) {
-            const want = sat ? r.r + GAP - n.l : r.l - GAP - n.r
-            if ((sat ? n.r + want <= hw - EDGE : n.l + want >= EDGE) && free(want)) { dx = sat ? Math.max(dx, want) : Math.min(dx, want); continue }
-          }
-          dy = Math.max(dy, r.b + GAP - n.t)
-        }
-        placed.push({ l: n.l + dx, t: n.t + dy, r: n.r + dx, b: n.b + dy })
-      }
-      const v = `${dx}px ${dy}px`; if (card.style.translate !== v) card.style.translate = v
-      const mh = n && dy > 0 ? `${Math.max(120, hh - (n.t + dy) - 92)}px` : '' // pushed down: it scrolls inside the room that is left above the bottom bar
-      if (card.style.maxHeight !== mh) card.style.maxHeight = mh
-    }
+    if (sb) sb.classList.toggle('sp2-docked-away', host.clientWidth <= 600 && [...host.querySelectorAll<HTMLElement>('.sp2-panel, .sp2-clist, .sp2-skyfind')].some((e) => shown(e))) // (a small map: the Constellations button waits while a panel or a list is open)
+    const lim = sb && shown(sb.firstElementChild as HTMLElement | null) ? sb.getBoundingClientRect().top - hr.top - 8 : 0
+    for (const pn of host.querySelectorAll<HTMLElement>('.sp2-panel')) if (shown(pn) && lim > 0) { const v = `${Math.max(64, Math.floor(lim - pn.offsetTop))}px`; if (pn.style.getPropertyValue('max-height') !== v) pn.style.setProperty('max-height', v, 'important') }
+    if (host.querySelector('.sp2-scard:not([hidden]), .sp2-ccard:not([hidden])')) void import('./dock').then((m) => m.place(host, () => mo.takeRecords())) // C3c U1: the cards' one layout rule (lazy)
+    else mo.takeRecords()
   }
   const go = () => { if (!raf) raf = requestAnimationFrame(run) }
   const mo = new MutationObserver(go)
