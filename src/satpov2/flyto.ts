@@ -120,7 +120,7 @@ async function run(ctx: FlyCtx) {
   const plan = { rr, ms: th < 3 ? 0 : Math.round(Math.min(4500, Math.max(1000, pn))) }, panMs = engine || calm ? 0 : plan.ms
   const gg = (y: number) => { const a = Math.min(1, y / plan.rr); return plan.rr * (a * a * a - (a * a * a * a) / 2) }, panEase = (x: number) => Math.min(1, Math.max(0, (x < plan.rr ? gg(x) : x > 1 - plan.rr ? 1 - plan.rr - gg(1 - x) : x - plan.rr / 2) / (1 - plan.rr)))
   const panPose = (t: number): Pose => { const d = slerp(dA, dStar, panEase(t / Math.max(1, plan.ms))); return { pos: A0.pos, target: [A0.pos[0] + d[0] * L0, A0.pos[1] + d[1] * L0, A0.pos[2] + d[2] * L0] } }
-  const r0AU = Math.max(1e-3, Math.hypot(...A0.pos)), r0 = r0AU * AU_LY
+  const r0AU = import.meta.env.DEV && location.search.includes('oldr0') ? Math.max(1e-3, Math.hypot(...A0.pos)) : Math.max(1e-7, Math.min(L0, Math.hypot(...A0.pos))), r0 = r0AU * AU_LY // the start's scale: the distance to what the camera looks at (a planet 1.1 radii away, the Sun 54 AU away), so the ease-in is gentle against the nearest thing
     // the page's own camera, facing the direction of travel the whole way (from the Earth engine's view it turns to it in the first 0.6 s)
   const poseA = (u: number): Pose => {
     const g = share(u, D, r0), d = engine ? slerp(dA, dStar, sm(cl((u * FLIGHT_MS) / 600))) : dStar, pos: V3 = [A0.pos[0] + (P[0] / AU_LY - A0.pos[0]) * g, A0.pos[1] + (P[1] / AU_LY - A0.pos[1]) * g, A0.pos[2] + (P[2] / AU_LY - A0.pos[2]) * g]
@@ -184,18 +184,19 @@ async function run(ctx: FlyCtx) {
     fwd.set(0, 0, -1).applyQuaternion(quat); upv.set(0, 1, 0).applyQuaternion(quat)
     if (!ring.hidden) { const dc = Math.hypot(cpos[0], cpos[1], cpos[2]), mc = SUN_M + 5 * (Math.log10(Math.max(dc, 1e-9)) - SUN_LD), t = `Sun, magnitude ${mc.toFixed(2)}, ${dc < 10 ? dc.toFixed(1) : Math.round(dc).toLocaleString('en-US')} light-years${mc > 6.5 ? ' (too faint to see)' : ''}`; if (sunL.textContent !== t) sunL.textContent = t }
   }
+  const lg = (p: Pose) => { ((window as unknown as { __poseLog?: number[][] }).__poseLog ??= []).push([performance.now(), ...p.pos, ...p.target]) }
   const step = () => {
     if (phase === 'off') return
     const now = performance.now()
     if (phase === 'pan') {
-      if (now - tp >= panMs) { phase = next(phase, 'end'); tp = now; host.classList.add('sp2-blink'); if (!engine) { host.fp = B0; ctx.request() } if (import.meta.env.DEV) mark?.('blink') } else { host.fp = panPose(now - tp); ctx.request(); return }
+      if (now - tp >= panMs) { phase = next(phase, 'end'); tp = now; host.classList.add('sp2-blink'); if (!engine) { host.fp = B0; ctx.request() } if (import.meta.env.DEV) mark?.('blink') } else { host.fp = panPose(now - tp); if (import.meta.env.DEV) lg(host.fp); ctx.request(); return }
     }
     if (phase === 'blink') { if (now - tp < BLINK_MS) return; startFlight() }
     const u = calm ? 1 : Math.min(1, (now - t0) / FLIGHT_MS)
     if (import.meta.env.DEV) ((window as unknown as { __flyLog?: number[][] }).__flyLog ??= []).push([now - t0, u, along(u, D, r0), stars ? 1 : 0])
     const p = stars ? null : poseA(u)
     if (p && Math.hypot(...p.pos) >= HAND_AU) { if (engine) { stars = true; if (import.meta.env.DEV) mark?.('stars') } else enterStars(u) }
-    if (!stars && p) { if (engine) { host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) /* (View from here's camera would be drawn instead of this pose) */; view.setFov(60); view.render(p) } else { host.fp = p; ctx.request() } }
+    if (!stars && p) { if (engine) { host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) /* (View from here's camera would be drawn instead of this pose) */; view.setFov(60); view.render(p) } else { host.fp = p; if (import.meta.env.DEV) lg(p); ctx.request() } }
     else drawStars(u)
     if (u < 1) readout.textContent = readText(u)
     else if (!arrived) { arrived = true; phase = 'done'; readout.textContent = `${dist.cls === 'estimated' ? 'Estimated' : 'Distance'} ${distText(dist)}`; if (import.meta.env.DEV) mark?.('arrived'); if (import.meta.env.DEV) (window as unknown as { __flyDone: number }).__flyDone = now - t0 }
