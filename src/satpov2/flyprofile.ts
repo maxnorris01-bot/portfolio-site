@@ -17,6 +17,8 @@ export function along(u: number, D: number, r0: number): number {
 }
 /** The share (0 to 1) of the straight way from where the camera started (r0 light-years from the Sun) to the star that the camera has covered at progress u. The camera moves on that straight line and faces along it (C3b2 1). */
 export const share = (u: number, D: number, r0: number): number => { const s0 = along(0, D, r0); return (along(u, D, r0) - s0) / (1 - s0) }
+/** The share of the way back (0 to 1) at progress u of the return flight: the outbound share mirrored in time, so the return is slow at its end (the solar system is seen to grow and arrive). */
+export const backShare = (u: number, D: number, r0: number): number => 1 - share(1 - u, D, r0)
 /** The progress u at which the camera is `ly` light-years from the Sun (bisection; along() is increasing). */
 export function whenAt(ly: number, D: number, r0: number): number {
   let lo = 0, hi = 1
@@ -24,14 +26,16 @@ export function whenAt(ly: number, D: number, r0: number): number {
   return (lo + hi) / 2
 }
 /** The states of the mode (C3b 2): the pan, the blinks, the flight, the arrival, and off. A press or key skips ahead; leaving (Escape, Back, a chip, Navigate here, Find, Back to solar system, a navigation) and an error in the frame loop always end in `off`, from any state, and off stays off. */
-export type Ph = 'pan' | 'blink' | 'fly' | 'done' | 'off'
-export const next = (p: Ph, e: 'skip' | 'end' | 'leave' | 'error'): Ph => {
+export type Ph = 'pan' | 'blink' | 'fly' | 'done' | 'ret' | 'off'
+export const next = (p: Ph, e: 'skip' | 'end' | 'leave' | 'error' | 'back'): Ph => {
   if (p === 'off' || e === 'leave' || e === 'error') return 'off'
+  if (e === 'back') return p === 'done' ? 'ret' : 'off' // (Back after the arrival flies back; before it, the mode ends at once)
+  if (p === 'ret') return e === 'end' ? 'off' : 'ret'
   if (e === 'skip') return p === 'pan' || p === 'blink' ? 'fly' : p === 'fly' ? 'done' : p
   return p === 'pan' ? 'blink' : p === 'blink' ? 'fly' : p === 'fly' ? 'done' : p
 }
 /** The controls that leave the mode before their own action runs (a click on or inside one of them). */
-export const LEAVE = '.sp2-nav, .sp2-panel, .sp2-find, .sp2-back, .sp2-flyback'
+export const LEAVE = '.sp2-nav, .sp2-panel, .sp2-find, .sp2-back'
 
 export type V3 = [number, number, number]
 export const nrm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l] }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { AU_LY, HAND_AU, LEAVE, along, next, share, slerp, sm, turnMs, whenAt, type Ph, type V3 } from '../src/satpov2/flyprofile.ts'
+import { AU_LY, HAND_AU, LEAVE, along, backShare, next, share, slerp, sm, turnMs, whenAt, type Ph, type V3 } from '../src/satpov2/flyprofile.ts'
 
 const STARS: [string, number][] = [['Alpha Centauri, 4.4 ly', 4.37], ['100 ly', 101], ['1,000 ly', 1035]]
 const R0 = 40 * AU_LY // the whole-system view: the camera about 40 AU from the Sun
@@ -40,9 +40,9 @@ test('the mode always leaves: from every state, leaving or an error in the frame
   assert.deepEqual(['pan', 'blink', 'fly', 'done'].map((p) => next(p as Ph, 'end')), ['blink', 'fly', 'done', 'done'])
 })
 
-test('every control that navigates is one the mode leaves on: the chips and their panels, Find a star, Find spacecraft, Back to solar system, its own Back', () => {
+test('every control that navigates is one the mode leaves on at once: the chips and their panels, Find a star, Find spacecraft, Back to solar system (its own Back flies back instead)', () => {
   const src = (f: string) => readFileSync(new URL(`../src/satpov2/${f}`, import.meta.url), 'utf8')
-  const need: [string, string][] = [['topnav.ts', 'sp2-nav'], ['topnav.ts', 'sp2-panel'], ['mount.ts', 'sp2-back'], ['craft.ts', 'sp2-find'], ['skytools.ts', 'sp2-find'], ['flyto.ts', 'sp2-flyback']]
+  const need: [string, string][] = [['topnav.ts', 'sp2-nav'], ['topnav.ts', 'sp2-panel'], ['mount.ts', 'sp2-back'], ['craft.ts', 'sp2-find'], ['skytools.ts', 'sp2-find']]
   for (const [f, cls] of need) { assert.ok(src(f).includes(cls), `${f} has ${cls}`); assert.ok(LEAVE.includes(`.${cls}`), `${cls} leaves`) }
 })
 
@@ -66,4 +66,24 @@ test('Show the Sun: the turn takes angle / 35 degrees per second, between 1.5 an
   let last = a, step0 = 0, maxStep = 0
   for (let i = 1; i <= 200; i++) { const p = slerp(a, b, sm(i / 200)); assert.ok(Math.abs(Math.hypot(...p) - 1) < 1e-9); assert.ok(Math.abs(ang(a, p) + ang(p, b) - 2) < 1e-9, 'on the arc'); const st = ang(last, p); if (i === 1) step0 = st; maxStep = Math.max(maxStep, st); last = p }
   assert.ok(step0 < maxStep / 20, 'no jump at the start: the first step is a small fraction of the largest'); assert.ok(ang(last, b) < 1e-9, 'ends at the Sun')
+})
+
+test('the return flight: the outbound share mirrored in time, monotonic, from the star to where the camera started in 5 s, slow at its end', () => {
+  for (const [, D] of STARS) {
+    const r0 = 40 * AU_LY; let last = backShare(0, D, r0); assert.ok(Math.abs(last) < 1e-12 && Math.abs(backShare(1, D, r0) - 1) < 1e-12)
+    for (let i = 1; i <= 1000; i++) { const g = backShare(i / 1000, D, r0); assert.ok(g >= last - 1e-12); last = g }
+    for (const u of [0.25, 0.5, 0.75]) assert.ok(Math.abs(backShare(u, D, r0) - (1 - share(1 - u, D, r0))) < 1e-12, 'mirrored')
+    const v = (u: number) => (backShare(u + 1e-4, D, r0) - backShare(u - 1e-4, D, r0)) / 2e-4
+    assert.ok(v(0.999) < v(0.5) / 1e6 && v(0.99) < v(0.5) / 1e4, 'it is slow at its end: the last stretch is a crawl against the middle')
+  }
+})
+test('the return states: Back after the arrival flies back; before it, and an error or leaving, end the mode; the return ends in off and a press skips inside it', () => {
+  assert.equal(next('done', 'back'), 'ret'); for (const p of ['pan', 'blink', 'fly'] as Ph[]) assert.equal(next(p, 'back'), 'off')
+  assert.equal(next('ret', 'skip'), 'ret'); assert.equal(next('ret', 'end'), 'off'); assert.equal(next('ret', 'leave'), 'off'); assert.equal(next('ret', 'error'), 'off'); assert.equal(next('off', 'back'), 'off')
+})
+test('speed is continuous at the hand-overs: at the 400 AU hand-over (a tenth of a millisecond either side) and 250 ms into the flight, the speed differs by under 15 percent, from any start scale (the steepness of the speed itself is reported in the notes)', () => {
+  for (const [, D] of STARS) for (const r0AU of [2.5e-5, 1e-3, 1, 53.7]) {
+    const r0 = r0AU * AU_LY, v = (u: number) => (share(u + 1e-5, D, r0) - share(u - 1e-5, D, r0)) / 2e-5, uh = whenAt(HAND_AU * AU_LY, D, r0)
+    for (const [u, e] of [[uh, 2e-6], [0.05, 2e-4]]) { const a = v(u - e), b = v(u + e); assert.ok(Math.abs(a - b) / Math.max(a, b) < 0.15, `${D} ly from ${r0AU} AU at ${u}: ${a} against ${b}`) }
+  }
 })
