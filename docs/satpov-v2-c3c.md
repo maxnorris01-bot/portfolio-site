@@ -136,3 +136,6 @@ Not checked (UNFINISHED): the Earth engine view with a satellite, View from here
 
 ## What the final heavy gate round and C3d must check
 The star card in every start (the Earth engine and View from here with the card open: `avoid.ts` and `dock.ts` position cards for `.sp2-satcard` and `.sp2-mooncard` too, untested at the six sizes), the layout in Earth/View from here with a star selected, the overlap gate (extend with those states), `earthsat`/`earthhandoff` with a clock that moves (C3d), a production entry for the clock (bytes), the imagery date, the extrapolation of craft past their data, the clock row at 360, 390, 768 px, and the chunk limits above.
+
+## Overlap gate: the run at the very end (HEAD ee0c835 plus notes, server on the working tree)
+`overlap.mjs`, six sizes: **534 of 534 states passed** (the result table is the run's log: `/tmp/c3c/gFinal.log`, screenshots `/tmp/c3c/gFinal/`). The run at the end of part U (snapshot 228b711): 534 of 534.
