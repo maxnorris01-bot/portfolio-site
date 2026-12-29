@@ -53,12 +53,15 @@ export function distanceOf(plx: number, eplx: number, est: () => number): StarDi
   if (plx > 0 && eplx > 0) ly = Math.min(plx - 2 * eplx > 0 ? LY_PER_MAS / (plx - 2 * eplx) : Infinity, Math.max(LY_PER_MAS / (plx + 2 * eplx), ly)) // a poor but positive parallax still bounds the estimate (2 sigma)
   return { ly, pm: ly * EST_REL, cls: 'estimated' }
 }
-const g = (v: number) => (v >= 100 ? Math.round(v / (v >= 1000 ? 10 : 5)) * (v >= 1000 ? 10 : 5) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10)
+/** The one way a distance in light-years is written (card, flight readout, return, the Sun's label): one decimal below 1,000 (a trailing .0 is dropped), whole numbers with a thousands comma above. */
+export const fmtLy = (v: number) => (v < 999.95 ? String(+v.toFixed(1)) : Math.round(v).toLocaleString('en-US'))
+/** The one way an uncertainty in light-years is written: two decimals below 0.1, one below 10, whole numbers above. */
+export const fmtPm = (v: number) => (v < 0.1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString('en-US'))
 /** The text of the card's distance row and the flight readout. */
 export function distText(d: StarDist): string {
-  const ly = g(d.ly).toLocaleString('en-US')
+  const ly = fmtLy(d.ly)
   if (d.cls === 'estimated') return `estimated ${ly} light-years, about ±${Math.round(EST_REL * 100)}% (from its brightness and colour)`
-  const pm = d.pm < 0.05 ? '' : ` ± ${g(d.pm).toLocaleString('en-US')}`
+  const pm = d.pm < 0.05 ? '' : ` ± ${fmtPm(d.pm)}`
   return d.cls === 'range' ? `about ${ly}${pm} light-years (parallax, uncertain)` : `${ly}${pm} light-years (parallax)`
 }
 

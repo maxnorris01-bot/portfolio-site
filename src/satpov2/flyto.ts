@@ -10,7 +10,7 @@ import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows, glowGain } from '../
 import type { Pose } from './camera'
 import { distOf, loadStars } from './flydata'
 import { AU_LY, FLIGHT_MS, HAND_AU, LEAVE, along, backShare, cl, next, nrm, share, slerp, sm, turnMs, type Ph, type V3 } from './flyprofile'
-import { distText, positions } from './stardist'
+import { distText, fmtLy, fmtPm, positions } from './stardist'
 import type { SolarView } from './view'
 
 export type FlyCtx = { host: HTMLElement; view: SolarView; hip: number; name: string; request: () => void }
@@ -62,7 +62,6 @@ function buildFigures(s: Stars, dir: Float32Array, json: { constellations: { a: 
 }
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e }
 const onScreen = (v: THREE.Vector4) => v.w > 0 && Math.abs(v.x / v.w) < 1 && Math.abs(v.y / v.w) < 1
-const fmtD = (ly: number) => (ly < 1000 ? ly.toFixed(1) : Math.round(ly).toLocaleString('en-US'))
 
 const warn = (e: unknown) => console.error('Fly to here: ' + (e instanceof Error ? e.message : String(e)))
 export async function flyTo(ctx: FlyCtx) {
@@ -129,8 +128,8 @@ async function run(ctx: FlyCtx) {
   const fwdV = (): V3 => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], setLook = (v: V3) => { yaw = Math.atan2(-v[0], -v[2]); pitch = Math.asin(Math.max(-1, Math.min(1, v[1]))) }
   const marks: { ph: string; ms: number }[] = [], mark = import.meta.env.DEV ? (ph: string) => { marks.push({ ph, ms: performance.now() }); (window as unknown as { __flyMarks?: unknown }).__flyMarks = marks } : undefined
   const cpos = [0, 0, 0]
-  const fmtL = (ly: number) => (ly < 0.1 ? `${Math.round(ly * 63241)} AU` : `${ly.toFixed(ly < 10 ? 2 : 1)} ly`)
-  const readText = (u: number) => { const trav = Math.max(0, along(u, D, r0) * D - r0); return `${fmtL(trav)} of ${fmtD(D)} ly (${dist.cls === 'estimated' ? `estimated, about ±${Math.round((dist.pm / D) * 100)}%` : `± ${dist.pm < 0.1 ? dist.pm.toFixed(2) : dist.pm < 10 ? dist.pm.toFixed(1) : Math.round(dist.pm)} ly`})` }
+  const fmtL = (ly: number) => (ly < 0.1 ? `${Math.round(ly * 63241)} AU` : `${fmtLy(ly)} ly`)
+  const readText = (u: number) => { const trav = Math.max(0, along(u, D, r0) * D - r0); return `${fmtL(trav)} of ${fmtLy(D)} ly (${dist.cls === 'estimated' ? `estimated, about ±${Math.round((dist.pm / D) * 100)}%` : `± ${fmtPm(dist.pm)} ly`})` }
   const startFlight = () => {
     phase = 'fly'; t0 = performance.now(); host.classList.remove('sp2-blink'); host.classList.add('sp2-flystart'); host.append(hud, ring, sunL, conNames); if (import.meta.env.DEV) mark?.('flight')
     if (engine) { host.classList.add('sp2-fly'); renderer.domElement.style.visibility = 'visible'; stars = false }
@@ -187,7 +186,7 @@ async function run(ctx: FlyCtx) {
     tmp.set(-cpos[0], -cpos[1], -cpos[2], 1).applyMatrix4(rot).applyMatrix4(cam.projectionMatrix)
     if (onScreen(tmp)) { sunPx = [(tmp.x / tmp.w * 0.5 + 0.5) * w, (-tmp.y / tmp.w * 0.5 + 0.5) * h]; ring.hidden = sunL.hidden = false; ring.style.left = `${sunPx[0]}px`; ring.style.top = `${sunPx[1]}px`; const lf = sunPx[0] + 20 + sunL.offsetWidth > w; sunL.style.left = `${sunPx[0] + (lf ? -20 : 20)}px`; sunL.style.transform = lf ? 'translateX(-100%)' : ''; sunL.style.top = `${sunPx[1] - 9}px` } else { sunPx = null; ring.hidden = sunL.hidden = true }
     fwd.set(0, 0, -1).applyQuaternion(quat); upv.set(0, 1, 0).applyQuaternion(quat)
-    if (!ring.hidden) { const dc = Math.hypot(cpos[0], cpos[1], cpos[2]), mc = SUN_M + 5 * (Math.log10(Math.max(dc, 1e-9)) - SUN_LD), t = `Sun, magnitude ${mc.toFixed(2)}, ${dc < 10 ? dc.toFixed(1) : Math.round(dc).toLocaleString('en-US')} light-years${mc > 6.5 ? ' (too faint to see)' : ''}`; if (sunL.textContent !== t) sunL.textContent = t }
+    if (!ring.hidden) { const dc = Math.hypot(cpos[0], cpos[1], cpos[2]), mc = SUN_M + 5 * (Math.log10(Math.max(dc, 1e-9)) - SUN_LD), t = `Sun, magnitude ${mc.toFixed(2)}, ${fmtLy(dc)} light-years${mc > 6.5 ? ' (too faint to see)' : ''}`; if (sunL.textContent !== t) sunL.textContent = t }
   }
   const lg = (p: Pose) => { ((window as unknown as { __poseLog?: number[][] }).__poseLog ??= []).push([performance.now(), ...p.pos, ...p.target]) }
   const stepRet = (now: number) => {
