@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { AU_LY, HAND_AU, LEAVE, along, next, share, whenAt, type Ph } from '../src/satpov2/flyprofile.ts'
+import { AU_LY, HAND_AU, LEAVE, along, next, share, slerp, sm, turnMs, whenAt, type Ph, type V3 } from '../src/satpov2/flyprofile.ts'
 
 const STARS: [string, number][] = [['Alpha Centauri, 4.4 ly', 4.37], ['100 ly', 101], ['1,000 ly', 1035]]
 const R0 = 40 * AU_LY // the whole-system view: the camera about 40 AU from the Sun
@@ -57,4 +57,13 @@ test('the camera moves on a straight line to the star and so always faces the st
     }
     assert.ok(Math.abs(share(0, D, r0)) < 1e-12 && Math.abs(share(1, D, r0) - 1) < 1e-12)
   }
+})
+
+test('Show the Sun: the turn takes angle / 35 degrees per second, between 1.5 and 4 s; the look turns along the great circle, smoothly, to exactly the Sun', () => {
+  assert.equal(turnMs(20), 1500); assert.equal(turnMs(90), 2571); assert.equal(turnMs(170), 4000); assert.equal(turnMs(52.5), 1500); assert.equal(turnMs(140), 4000)
+  const a: V3 = [0, 0, -1], b: V3 = [Math.sin(2), 0, -Math.cos(2)] // 2 radians apart
+  const ang = (u: V3, v: V3) => Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1] + u[2] * v[2])))
+  let last = a, step0 = 0, maxStep = 0
+  for (let i = 1; i <= 200; i++) { const p = slerp(a, b, sm(i / 200)); assert.ok(Math.abs(Math.hypot(...p) - 1) < 1e-9); assert.ok(Math.abs(ang(a, p) + ang(p, b) - 2) < 1e-9, 'on the arc'); const st = ang(last, p); if (i === 1) step0 = st; maxStep = Math.max(maxStep, st); last = p }
+  assert.ok(step0 < maxStep / 20, 'no jump at the start: the first step is a small fraction of the largest'); assert.ok(ang(last, b) < 1e-9, 'ends at the Sun')
 })

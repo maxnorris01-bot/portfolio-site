@@ -9,7 +9,7 @@ import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows, glowGain } from '../globe/glow'
 import type { Pose } from './camera'
 import { distOf, loadStars } from './flydata'
-import { AU_LY, FLIGHT_MS, HAND_AU, LEAVE, along, next, share, type Ph } from './flyprofile'
+import { AU_LY, FLIGHT_MS, HAND_AU, LEAVE, along, cl, next, nrm, share, slerp, sm, turnMs, type Ph, type V3 } from './flyprofile'
 import { distText, positions } from './stardist'
 import type { SolarView } from './view'
 
@@ -27,15 +27,10 @@ const GF = 'uniform sampler2D map; uniform mat3 toEq; uniform float gain; unifor
 const GLOW_URL = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/stars/v1/glow-o7.jpg'
 
 type Stars = Awaited<ReturnType<typeof loadStars>>
-type V3 = [number, number, number]
 type Host = HTMLElement & { fp?: Pose }
 let built: { geo: THREE.BufferGeometry; dir: Float32Array } | null = null
 let live: { stop(): void } | null = null, busy = false
 const ecl3 = (x: number, y: number, z: number): V3 => [x, -y * OS + z * OC, -(y * OC + z * OS)] // equatorial J2000 to v2's axes (ecliptic J2000: x, z, -y)
-const sm = (x: number) => x * x * (3 - 2 * x), cl = (x: number) => Math.max(0, Math.min(1, x)), nrm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l] }
-function slerp(a: V3, b: V3, t: number): V3 { // (exactly opposite directions turn through an arbitrary perpendicular: a case of measure zero)
-  const d = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])), w = Math.acos(d); if (w < 1e-9) return b
-  const s = Math.sin(w), x = Math.sin((1 - t) * w) / s, y = Math.sin(t * w) / s; return nrm([a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y]) }
 function buildGeometry(s: Stars) {
   if (built) return built
   const n = s.cat.count, dir = new Float32Array(3 * (n + 1)), ly = new Float64Array(n + 1), mag = new Float32Array(n + 1), logd = new Float32Array(n + 1), col = new Float32Array(3 * (n + 1))
@@ -98,11 +93,11 @@ async function run(ctx: FlyCtx) {
   const scene = new THREE.Scene(); scene.add(quad, pts, lines); const cam = new THREE.PerspectiveCamera(60, 1, 1e-8, 1e6)
   // the look: yaw about the pole (three's y), pitch above it; the flight looks back at the Sun, as the page's camera does (the arrival look)
   let yaw = 0, pitch = 0, fov = 60 // (set below from the direction of travel)
-  const hud = el('div', 'sp2-flyhud'), title = el('p', 'sp2-flytitle'), readout = el('p', 'sp2-flyread'), back = el('button', 'btn btn-secondary sp2-flyback', 'Back to the Solar System'), ring = el('div', 'sp2-flysun'), sunL = el('div', 'sp2-flysunl')
-  back.type = 'button'; ring.hidden = sunL.hidden = true; ring.setAttribute('aria-hidden', 'true')
+  const hud = el('div', 'sp2-flyhud'), title = el('p', 'sp2-flytitle'), readout = el('p', 'sp2-flyread'), back = el('button', 'btn btn-secondary sp2-flyback', 'Back to the Solar System'), sunBtn = el('button', 'btn btn-secondary sp2-flysunbtn', 'Show the Sun'), row = el('div', 'sp2-flyrow'), ring = el('div', 'sp2-flysun'), sunL = el('div', 'sp2-flysunl')
+  back.type = sunBtn.type = 'button'; sunBtn.hidden = true; row.append(back, sunBtn); ring.hidden = sunL.hidden = true; ring.setAttribute('aria-hidden', 'true')
   const note = el('p', 'sp2-flyread sp2-flynote', `${fg.estimated} of the ${fg.total} figure stars have estimated distances; their lines are dashed.`), gnote = el('p', 'sp2-flyread sp2-flynote', 'The Milky Way glow is as seen from Earth. Drag to look · Scroll to zoom · Esc to leave'), conNames = el('div', 'sp2-flycons'), figEls = fg.figs.map((f) => { const e = el('div', 'sp2-flycon', f.n); e.hidden = true; conNames.append(e); return e })
   note.hidden = true
-  title.textContent = `Sky from ${ctx.name}, ${distText(dist)}`; readout.setAttribute('role', 'status'); hud.append(back, title, readout, note, gnote)
+  title.textContent = `Sky from ${ctx.name}, ${distText(dist)}`; readout.setAttribute('role', 'status'); hud.append(row, title, readout, note, gnote)
   const conBtn = host.querySelector<HTMLElement>('.sp2-skybar .sp2-skybtn[aria-pressed]')
   const clear0 = renderer.getClearColor(new THREE.Color()), alpha0 = renderer.getClearAlpha(), vis0 = renderer.domElement.style.visibility
   const quat = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), fwd = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector4()
@@ -127,6 +122,9 @@ async function run(ctx: FlyCtx) {
     return { pos, target: [pos[0] + d[0] * L0, pos[1] + d[1] * L0, pos[2] + d[2] * L0] }
   }
   let phase: Ph = 'pan', tp = performance.now(), t0 = 0
+  // Show the Sun (C3b3 1): the look turns along the great circle to the Sun (the look-around state the drag changes), then the Sun's ring pulses and its label brightens
+  let turn: { t0: number; ms: number; a: V3; b: V3 } | null = null, hlAt = 0
+  const fwdV = (): V3 => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], setLook = (v: V3) => { yaw = Math.atan2(-v[0], -v[2]); pitch = Math.asin(Math.max(-1, Math.min(1, v[1]))) }
   const marks: { ph: string; ms: number }[] = [], mark = import.meta.env.DEV ? (ph: string) => { marks.push({ ph, ms: performance.now() }); (window as unknown as { __flyMarks?: unknown }).__flyMarks = marks } : undefined
   const cpos = [0, 0, 0]
   const readText = (u: number) => { const trav = Math.max(0, along(u, D, r0) * D - r0); return `${trav < 0.1 ? `${Math.round(trav * 63241)} AU` : `${trav.toFixed(trav < 10 ? 2 : 1)} ly`} of ${fmtD(D)} ly (${dist.cls === 'estimated' ? `estimated, about ±${Math.round((dist.pm / D) * 100)}%` : `± ${dist.pm < 0.1 ? dist.pm.toFixed(2) : dist.pm < 10 ? dist.pm.toFixed(1) : Math.round(dist.pm)} ly`})` }
@@ -194,12 +192,14 @@ async function run(ctx: FlyCtx) {
     if (phase === 'blink') { if (now - tp < BLINK_MS) return; startFlight() }
     const u = calm ? 1 : Math.min(1, (now - t0) / FLIGHT_MS)
     if (import.meta.env.DEV) ((window as unknown as { __flyLog?: number[][] }).__flyLog ??= []).push([now - t0, u, along(u, D, r0), stars ? 1 : 0])
+    if (turn) { const k = (now - turn.t0) / turn.ms; if (k >= 1) { setLook(turn.b); turn = null; hlAt = now; if (import.meta.env.DEV) mark?.('sun:turn1') } else setLook(slerp(turn.a, turn.b, sm(k))) }
     const p = stars ? null : poseA(u)
     if (p && Math.hypot(...p.pos) >= HAND_AU) { if (engine) { stars = true; if (import.meta.env.DEV) mark?.('stars') } else enterStars(u) }
     if (!stars && p) { if (engine) { host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) /* (View from here's camera would be drawn instead of this pose) */; view.setFov(60); view.render(p) } else { host.fp = p; if (import.meta.env.DEV) lg(p); ctx.request() } }
     else drawStars(u)
+    if (hlAt) { const e = now - hlAt; ring.classList.toggle('sp2-pulse', e < 1200); sunL.classList.toggle('sp2-bright', e < 3200); if (e >= 3200) hlAt = 0 }
     if (u < 1) readout.textContent = readText(u)
-    else if (!arrived) { arrived = true; phase = 'done'; readout.textContent = `${dist.cls === 'estimated' ? 'Estimated' : 'Distance'} ${distText(dist)}`; if (import.meta.env.DEV) mark?.('arrived'); if (import.meta.env.DEV) (window as unknown as { __flyDone: number }).__flyDone = now - t0 }
+    else if (!arrived) { arrived = true; sunBtn.hidden = false; phase = 'done'; readout.textContent = `${dist.cls === 'estimated' ? 'Estimated' : 'Distance'} ${distText(dist)}`; if (import.meta.env.DEV) mark?.('arrived'); if (import.meta.env.DEV) (window as unknown as { __flyDone: number }).__flyDone = now - t0 }
   }
   const fail = (e: unknown) => { if (failed) return; failed = true; phase = next(phase, 'error'); warn(e); stop() }
   const frame = () => { raf = requestAnimationFrame(frame); try { step() } catch (e) { fail(e) } }
@@ -207,23 +207,29 @@ async function run(ctx: FlyCtx) {
   const skip = () => { const n = next(phase, 'skip'); if (n === 'fly' && phase !== 'fly') { if (!engine) host.fp = B0; startFlight() } else if (n === 'done' && !arrived) t0 = performance.now() - FLIGHT_MS }
   let drag: { x: number; y: number } | null = null
   const onCanvas = (e: Event) => (e.target as Element | null)?.tagName === 'CANVAS'
-  const down = (e: PointerEvent) => { if (!onCanvas(e)) return; e.stopPropagation(); if (!arrived) { skip(); return } drag = { x: e.clientX, y: e.clientY }; if (e.pointerId !== undefined) (e.target as Element).setPointerCapture?.(e.pointerId) }
+  const down = (e: PointerEvent) => { if (!onCanvas(e)) return; e.stopPropagation(); if (!arrived) { skip(); return } turn = null; drag = { x: e.clientX, y: e.clientY }; if (e.pointerId !== undefined) (e.target as Element).setPointerCapture?.(e.pointerId) }
   const move = (e: PointerEvent) => { if (!drag) return; e.stopPropagation(); const k = (fov * D2R) / Math.max(200, host.clientHeight); yaw += (e.clientX - drag.x) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k)); drag = { x: e.clientX, y: e.clientY } }
   const up = (e: PointerEvent) => { if (drag) e.stopPropagation(); drag = null }
-  const wheel = (e: WheelEvent) => { if (!onCanvas(e)) return; e.preventDefault(); e.stopPropagation(); if (arrived) fov = Math.max(2, Math.min(90, fov * Math.exp(e.deltaY * 0.0014))) }
+  const wheel = (e: WheelEvent) => { if (!onCanvas(e)) return; e.preventDefault(); e.stopPropagation(); turn = null; if (arrived) fov = Math.max(2, Math.min(90, fov * Math.exp(e.deltaY * 0.0014))) }
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); stop() } else if (!arrived && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== 'Tab' && e.key !== 'Shift') skip() }
   const leave = (e: Event) => { if ((e.target as Element | null)?.closest?.(LEAVE)) stop() } // (before the control's own action, which then runs on the page as it was)
   host.addEventListener('pointerdown', down, true); host.addEventListener('pointermove', move, true); host.addEventListener('pointerup', up, true); host.addEventListener('pointercancel', up, true); host.addEventListener('wheel', wheel, { capture: true, passive: false }); window.addEventListener('keydown', key, true); host.addEventListener('click', leave, true)
   const nav = () => stop(); host.addEventListener('sp2-nav', nav)
   const stop = () => {
     if (live?.stop !== stop) return
-    live = null; phase = next(phase, 'leave'); cancelAnimationFrame(raf); host.fp = undefined; host.classList.remove('sp2-fly', 'sp2-flystart', 'sp2-blink', 'sp2-flysel'); hud.remove(); ring.remove(); sunL.remove(); conNames.remove()
+    live = null; phase = next(phase, 'leave'); cancelAnimationFrame(raf); host.fp = undefined; host.classList.remove('sp2-fly', 'sp2-flystart', 'sp2-blink', 'sp2-flysel'); turn = null; hud.remove(); ring.remove(); sunL.remove(); conNames.remove()
     try { mat.dispose(); lineMat.dispose(); glowMat.dispose(); glowTex.dispose(); sphere.geometry.dispose(); rt.dispose(); quad.geometry.dispose(); (quad.material as THREE.Material).dispose() } catch { /* nothing left to free */ }
     renderer.setClearColor(clear0, alpha0); renderer.domElement.style.visibility = vis0
     host.removeEventListener('pointerdown', down, true); host.removeEventListener('pointermove', move, true); host.removeEventListener('pointerup', up, true); host.removeEventListener('pointercancel', up, true); host.removeEventListener('wheel', wheel, true); window.removeEventListener('keydown', key, true); host.removeEventListener('click', leave, true); host.removeEventListener('sp2-nav', nav)
     ctx.request()
   }
   back.addEventListener('click', () => stop())
+  sunBtn.addEventListener('click', () => {
+    if (!arrived || turn || phase !== 'done') return // (pressed during the turn: the highlight follows at its end anyway)
+    const a = fwdV(), b = nrm([-cpos[0], -cpos[1], -cpos[2]]), ang = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / D2R, ms = turnMs(ang), now = performance.now()
+    if (import.meta.env.DEV) mark?.(`sun:press:${ang.toFixed(1)}:${ms}`)
+    if (calm) { setLook(b); hlAt = now } else if (ang < 3) hlAt = now; else turn = { t0: now, ms, a, b }
+  })
   live = { stop }
   if (import.meta.env.DEV) mark?.('start'); frame()
   // the glow: the sky chunk's atlas (read again from the browser's cache) filled into a map in slices, then switched on
@@ -236,6 +242,6 @@ async function run(ctx: FlyCtx) {
       glowTex.needsUpdate = true; glowOn = true
     } catch { /* no glow: the stars alone, as before */ }
   })()
-  if (import.meta.env.DEV) (window as unknown as { __fly: unknown }).__fly = { dist, P, fov: () => fov, look: () => ({ f: fwd.toArray(), u: upv.toArray(), fov }), sunPx: () => sunPx, setLook(y: number, p: number) { yaw = y; pitch = p }, cpos: () => [...cpos], state: () => ({ phase, stars, arrived, glowOn, panMs, engine, r0AU }), setGlow: (v: boolean) => { glowOn = v }, bench: (n: number) => { cancelAnimationFrame(raf); const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); stars = true; phase = 'fly'; for (let k = 0; k < n; k++) { drawStars(0.55 + 0.4 * (k % 50) / 50); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) } const ms = (performance.now() - t) / n; raf = requestAnimationFrame(frame); return ms }, stop }
+  if (import.meta.env.DEV) (window as unknown as { __fly: unknown }).__fly = { dist, P, fov: () => fov, look: () => ({ f: fwd.toArray(), u: upv.toArray(), fov }), sunPx: () => sunPx, setLook(y: number, p: number) { yaw = y; pitch = p }, cpos: () => [...cpos], sunAng: () => { const a = fwdV(), b = nrm([-cpos[0], -cpos[1], -cpos[2]]); return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / D2R }, state: () => ({ phase, stars, turn: !!turn, hl: hlAt, arrived, glowOn, panMs, engine, r0AU }), setGlow: (v: boolean) => { glowOn = v }, bench: (n: number) => { cancelAnimationFrame(raf); const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); stars = true; phase = 'fly'; for (let k = 0; k < n; k++) { drawStars(0.55 + 0.4 * (k % 50) / 50); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) } const ms = (performance.now() - t) / n; raf = requestAnimationFrame(frame); return ms }, stop }
 }
 export const leave = () => live?.stop()

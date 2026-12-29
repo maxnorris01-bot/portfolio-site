@@ -586,7 +586,8 @@
   max-width: min(300px, calc(50% - 30px));
 }
 
-.sp2-flyback {
+.sp2-flyback,
+.sp2-flysunbtn {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid #cfd9ee;
@@ -598,6 +599,7 @@
   cursor: pointer;
 }
 
+.sp2-flysunbtn:focus-visible,
 .sp2-flyback:focus-visible {
   outline: 2px solid #ffd24a;
   outline-offset: 1px;
@@ -640,5 +642,47 @@
 @media (max-width: 600px) {
   .sp2-flyhud .sp2-flynote {
     display: none;
+  }
+}
+
+/* C3b3 1: Show the Sun: the button sits next to Back (a row that does not move); the Sun's ring pulses outward three times (1.2 s) and its label brightens (3.2 s); under reduced motion both are steady for the same time */
+.sp2-flyrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 6px;
+}
+
+.sp2-flysunbtn[hidden] {
+  display: none;
+}
+
+.sp2-flysun.sp2-pulse {
+  animation: sp2-sunp 0.4s ease-out 3;
+}
+
+@keyframes sp2-sunp {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(3);
+    opacity: 0.15;
+  }
+}
+
+.sp2-flysunl.sp2-bright {
+  color: #fff3c4;
+  font-weight: 600;
+  text-shadow: 0 0 6px #ffd24a, 0 0 3px #05070d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-flysun.sp2-pulse {
+    animation: none;
+    box-shadow: 0 0 0 5px rgb(255 210 74 / 60%);
   }
 }

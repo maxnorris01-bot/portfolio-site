@@ -6,7 +6,8 @@ export const R1 = AU_LY // the log profile ends 1 AU short of the star; the last
 export const HAND_AU = 400 // the page's own camera (planets, orbits, craft) draws the first stretch, up to its own 400 AU limit; the star sky takes over there
 export const FLIGHT_MS = 5000
 const SLOW = 1.5 // the exponent that holds the first second back (the Sun about twice as far after 1 s, 10 times after 1.5 s: the hand-over); the log keeps its steady pace after that
-const sm = (x: number) => x * x * (3 - 2 * x), cl = (x: number) => Math.max(0, Math.min(1, x))
+export const sm = (x: number) => x * x * (3 - 2 * x)
+export const cl = (x: number) => Math.max(0, Math.min(1, x))
 /** The share (0 to 1) of the distance D (light-years) the camera has left the Sun behind at progress u (0 to 1), starting r0 (light-years) from the Sun. */
 export function along(u: number, D: number, r0: number): number {
   const a = Math.log(Math.min(r0, D / 4) / D), b = Math.log(D / R1)
@@ -31,3 +32,13 @@ export const next = (p: Ph, e: 'skip' | 'end' | 'leave' | 'error'): Ph => {
 }
 /** The controls that leave the mode before their own action runs (a click on or inside one of them). */
 export const LEAVE = '.sp2-nav, .sp2-panel, .sp2-find, .sp2-back, .sp2-flyback'
+
+export type V3 = [number, number, number]
+export const nrm = (v: V3): V3 => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l] }
+/** The point at fraction t of the shorter great-circle arc from the unit vector a to b (exactly opposite directions turn through an arbitrary perpendicular: a case of measure zero). */
+export function slerp(a: V3, b: V3, t: number): V3 {
+  const w = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))); if (w < 1e-9) return b
+  const s = Math.sin(w), x = Math.sin((1 - t) * w) / s, y = Math.sin(t * w) / s; return nrm([a[0] * x + b[0] * y, a[1] * x + b[1] * y, a[2] * x + b[2] * y])
+}
+/** Show the Sun: the turn takes angle / 35 degrees per second, between 1.5 and 4 seconds (milliseconds). */
+export const turnMs = (deg: number) => Math.round(Math.min(4000, Math.max(1500, (deg / 35) * 1000)))
