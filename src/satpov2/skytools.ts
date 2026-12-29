@@ -8,7 +8,7 @@ import type { ResolvedFigure } from '../globe/constellations'
 import type { NameTable, StarDetails, StarMatch } from '../globe/stardetails'
 import { pickStarScored, STAR_PICK_PX, wideLimitWeight, type StarCatalog } from '../globe/stars'
 import { STAR_LOOK_DEFAULT } from '../globe/glowtuning'
-import { clipSeg } from './starline'
+import { arcLine } from './starline'
 import type { SolarView } from './view'
 import { createAvoid } from './avoid'
 
@@ -51,6 +51,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   // ---- the live region and the canvas's accessible name (U11) ----
   const sr = el('p', 'sp2-sr sp2-sr-sky'); sr.setAttribute('role', 'status'); sr.setAttribute('aria-live', 'polite'); host.append(sr)
   const emit = (n: string, d?: unknown) => host.dispatchEvent(new CustomEvent(n, d === undefined ? undefined : { detail: d }))
+  const isE = () => host.classList.contains('sp2-eshown'), tanF = () => Math.tan((c.bcam.fov * Math.PI) / 360), qInv = () => c.bcam.quaternion.clone().invert(), size = () => view.renderer.getSize(new THREE.Vector2())
   const announce = (t: string) => { sr.textContent = ''; setTimeout(() => { sr.textContent = t }, 30) }
   const cv = view.renderer.domElement; cv.setAttribute('role', 'img')
   let satName: string | null = null, viewLook: string | null = null, selName = ''
@@ -195,7 +196,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   // satellite card (top left) the upper left when it is open, so the nearest free corner is used then. The star goes 70 percent of the way from the centre to the corner, moved into the free area so that its figure fits (when it cannot, the
   // figure is centred in the free area). The turn is the pan of C2c; only its end differs. The look direction F that puts the star at a pixel is solved from the camera's own frame (right = F x up, up = right x F).
   const placeStar = (A: THREE.Vector3, S: THREE.Vector3, fig: ResolvedFigure | null) => {
-    const sz = view.renderer.getSize(new THREE.Vector2()), w = sz.x, h = sz.y, t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h
+    const sz = size(), w = sz.x, h = sz.y, t = tanF(), asp = w / h
     if (!basisOf(S)) return null
     const hr = host.getBoundingClientRect(), hb = parseFloat(host.style.getPropertyValue('--sp2-hb')) || 56, sb = host.querySelector<HTMLElement>('.sp2-skybar > *'), skyTop = sb && !sb.hidden && sb.offsetWidth ? sb.getBoundingClientRect().top - hr.top : h - 86
     const sat = host.querySelector<HTMLElement>('.sp2-satcard'), satOn = !!sat && !sat.hidden && sat.offsetWidth > 0, wide = w > 600
@@ -249,7 +250,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   }
   const aimAt = (i: number) => {
     cancelPan()
-    const eShown = host.classList.contains('sp2-eshown'), ps = c.pose?.()
+    const eShown = isE(), ps = c.pose?.()
     let A: THREE.Vector3, B: THREE.Vector3, apply: (v: THREE.Vector3) => void, placeInfo: unknown = null
     if (eShown) { // View from here turns its own look (earthsat.ts hears sp2-aim); the Earth view proper keeps its orbit camera on the Earth
       if (!vcf) return
@@ -287,7 +288,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   const bodies = () => { const w = view.world, out: { p: V3; r: number }[] = [{ p: [0, 0, 0], r: 695700 / 149597870.7 }]; for (const q of w.planets) out.push({ p: q.pos, r: q.radiusKm / 149597870.7 }); for (const m of w.satellites ?? []) out.push({ p: m.pos, r: m.radiusKm / 149597870.7 }); return out }
   const behindDisc = (px: number, py: number, w: number, h: number) => {
     const ps = c.pose?.(); if (!ps) return false
-    const fov = (c.bcam.fov * Math.PI) / 360, q = c.bcam.quaternion.clone().invert(), v = new THREE.Vector3()
+    const fov = (c.bcam.fov * Math.PI) / 360, q = qInv(), v = new THREE.Vector3()
     for (const b of bodies()) {
       v.set(b.p[0] - ps.pos[0], b.p[1] - ps.pos[1], b.p[2] - ps.pos[2]); const d = v.length(); if (d < 1e-12 || b.r / d >= 1) return true
       v.applyQuaternion(q); if (v.z >= 0) continue
@@ -299,7 +300,7 @@ export function createSkyTools(c: SkyToolsCtx) {
 
   // ---- per frame: the ring, the figure names ----
   const v3 = new THREE.Vector3()
-  const toPx = (dir: THREE.Vector3, w: number, h: number) => { v3.copy(dir).applyQuaternion(c.bcam.quaternion.clone().invert()); if (v3.z >= 0) return null; v3.copy(dir).project(c.bcam); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h] as const }
+  const toPx = (dir: THREE.Vector3, w: number, h: number) => { v3.copy(dir).applyQuaternion(qInv()); if (v3.z >= 0) return null; v3.copy(dir).project(c.bcam); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h] as const }
   let eDisc: { d: THREE.Vector3; a: number } | null = null // View from here: the Earth's disc as the satellite sees it (direction in scene axes, angular radius)
   const setEarth = (d: THREE.Vector3 | null, a: number) => { eDisc = d && { d, a } }
   // C2c 2: while the Earth engine shows (View from here, the Earth view) its picture hides the sky beneath it, so the SELECTED star's figure is also drawn on a canvas above the engine: a dark halo under a light core so it reads over bright cloud, and its name
@@ -313,14 +314,14 @@ export function createSkyTools(c: SkyToolsCtx) {
   let lastCover: Cover | null = null, lastRing: [number, number] | null = null
   /** a direction to screen pixels with the camera the sky is drawn with */
   const camProj = (w: number, h: number): Proj => {
-    const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, q = new THREE.Vector3()
+    const qi = qInv(), t = tanF(), asp = w / h, q = new THREE.Vector3()
     return (p, o) => { q.copy(p).applyQuaternion(qi); if (q.z >= 0) return false; o[0] = (q.x / -q.z / (t * asp) * 0.5 + 0.5) * w; o[1] = (-q.y / -q.z / t * 0.5 + 0.5) * h; return true }
   }
   const UPV = new THREE.Vector3(0, 1, 0)
   /** the camera's right and up vectors for a look direction F (the mount's camera looks along F with world up); null straight up or down */
   const basisOf = (F: THREE.Vector3) => { const r = new THREE.Vector3().crossVectors(F, UPV); if (r.lengthSq() < 1e-10) return null; r.normalize(); return { r, u: new THREE.Vector3().crossVectors(r, F) } }
   const basisProj = (F: THREE.Vector3, w: number, h: number): Proj | null => {
-    const bs = basisOf(F); if (!bs) return null; const t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h
+    const bs = basisOf(F); if (!bs) return null; const t = tanF(), asp = w / h
     return (p, o) => { const d = p.dot(F); if (d <= 0.02) return false; o[0] = (p.dot(bs.r) / d / (t * asp) * 0.5 + 0.5) * w; o[1] = (-p.dot(bs.u) / d / t * 0.5 + 0.5) * h; return true }
   }
   const cover = (f: ResolvedFigure, w: number, h: number, centre?: THREE.Vector3, pj: Proj = camProj(w, h)): Cover => {
@@ -342,16 +343,16 @@ export function createSkyTools(c: SkyToolsCtx) {
     return { pct: tot ? (100 * on) / tot : 0, label: lab, box }
   }
   const drawOv = (w: number, h: number, fig: ResolvedFigure | null, line: number[] | null) => {
-    const figOn = !!fig && host.classList.contains('sp2-eshown')
+    const figOn = !!fig && isE()
     if (!figOn && !line) { if (ovOn) { og.clearRect(0, 0, ov.width, ov.height); ovOn = false } return }
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); ov.style.width = `${w}px`; ov.style.height = `${h}px` }
     og.setTransform(dpr, 0, 0, dpr, 0, 0); og.clearRect(0, 0, w, h); ovOn = true
     // C2d 4: the thin line from the selected star to the focused body (the Sun in the system view): 1.5 px, white at 0.35, no label
-    if (line) { og.lineWidth = 1.5; og.strokeStyle = 'rgba(255,255,255,0.35)'; og.lineCap = 'butt'; og.beginPath(); og.moveTo(line[0], line[1]); og.lineTo(line[2], line[3]); og.stroke() }
+    if (line) { og.lineWidth = 1.5; og.strokeStyle = 'rgba(255,255,255,0.35)'; og.lineCap = 'butt'; og.beginPath(); og.moveTo(line[0], line[1]); for (let k = 2; k < line.length; k += 2) og.lineTo(line[k], line[k + 1]); og.stroke() }
     if (!figOn) return
     // every segment that reaches the screen is drawn: its ends are taken to the near plane when one is behind the camera
-    const qi = c.bcam.quaternion.clone().invert(), t = Math.tan((c.bcam.fov * Math.PI) / 360), asp = w / h, A = new THREE.Vector3(), B = new THREE.Vector3(), E = 0.02, segs: number[][] = []
+    const qi = qInv(), t = tanF(), asp = w / h, A = new THREE.Vector3(), B = new THREE.Vector3(), E = 0.02, segs: number[][] = []
     for (let k = 0; k + 1 < fig!.segments.length; k += 2) {
       const s0 = fig!.segments[k], s1 = fig!.segments[k + 1]; if (s0 >= cap || s1 >= cap) continue
       A.set(pos[s0 * 3], pos[s0 * 3 + 1], pos[s0 * 3 + 2]).normalize().applyQuaternion(qi); B.set(pos[s1 * 3], pos[s1 * 3 + 1], pos[s1 * 3 + 2]).normalize().applyQuaternion(qi)
@@ -370,7 +371,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   }
   const frame = (off = false) => {
     if (off) { ring.hidden = true; for (const l of labels) l.e.hidden = true; return } // the Earth engine is showing: its own sky; no names or ring of ours over it
-    const s = view.renderer.getSize(new THREE.Vector2()), w = s.x, h = s.y
+    const s = size(), w = s.x, h = s.y
     syncHi()
     let sp: [number, number] | null = null
     if (sel >= 0) { const p = toPx(new THREE.Vector3(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]).normalize(), w, h); ring.hidden = !p; sp = p ? [p[0], p[1]] : null; if (p) ring.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)` }
@@ -378,8 +379,8 @@ export function createSkyTools(c: SkyToolsCtx) {
     // C2d 4, C3b2 2: the line to the Sun, in the views that pan (not the Earth engine's)
     let line: number[] | null = null
     const ps = c.pose?.()
-    if (sp && ps && !host.classList.contains('sp2-eshown')) { const fp = toPx(new THREE.Vector3(-ps.pos[0], -ps.pos[1], -ps.pos[2]), w, h); if (fp) line = clipSeg(sp, fp, w, h) } // C3b2 2: the line joins the star to the SUN (the origin) where it is drawn; the part inside the map is drawn (it stops at the map's edge); the Sun behind the camera: none
-    if (import.meta.env.DEV) (window as unknown as { __starLine?: unknown }).__starLine = line && [...line, w, h, sp?.[0], sp?.[1]]
+    if (sel >= 0 && ps && !isE()) { const qi = qInv(), dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(qi).toArray(); line = arcLine(dir(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]), dir(-ps.pos[0], -ps.pos[1], -ps.pos[2]), w, h, tanF()) } // C3b3 4: the line joins the star to the SUN along the shorter great-circle arc, from every angle (the Sun behind the camera too)
+    if (import.meta.env.DEV) (window as unknown as { __starLine?: unknown }).__starLine = line && { pts: line, w, h }
     drawOv(w, h, sel >= 0 ? figOf(sel) : null, line)
     const selFig = sel >= 0 ? figOf(sel) : null
     const selLab = selFig ? labels.find((l) => l.fig.index === selFig.index) : undefined
@@ -397,7 +398,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   }
   /** A click or tap at (x, y) css px: the nearest star under it is selected (true), or the star selection is dropped (false). */
   const tap = (px: number, py: number, type: string) => {
-    const s = view.renderer.getSize(new THREE.Vector2()), cam = c.bcam
+    const s = size(), cam = c.bcam
     const ray = new THREE.Vector3((px / s.x) * 2 - 1, -((py / s.y) * 2 - 1), 0.5).unproject(cam).normalize()
     const lim = STAR_LOOK_DEFAULT.limitOffset * wideLimitWeight(cam.fov)
     const r = pickStarScored(pos, cat.mag, cap, [ray.x, ray.y, ray.z], cam.fov, s.y, type === 'mouse' ? STAR_PICK_PX.mouse : PICK_TOUCH, R, 12, lim)
