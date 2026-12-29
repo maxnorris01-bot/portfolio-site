@@ -1,33 +1,48 @@
-import { useState } from 'react'
-import { HomeInfoCard, HomePlanetSlot } from '../components/HomePanel'
-import SolarSystem from '../components/SolarSystem'
-import { HOME_DEFAULT_PLANET, HOME_INFO, HOME_PLANETS, HOME_TITLE, type PlanetId } from '../content/home'
+import { Link } from 'react-router-dom'
+import { HOME_BUILT, HOME_INTRO, HOME_RELOCATE, HOME_TITLE_FOUR, HOME_TITLE_THREE, HOME_TOOLS } from '../content/home'
 import './Home.css'
 
-export default function Home() {
-  // A planet is chosen from the start, so the card is never empty; choosing the chosen one again does nothing.
-  const [selected, setSelected] = useState<PlanetId>(HOME_DEFAULT_PLANET)
-  const panel = HOME_PLANETS.find((p) => p.id === selected) ?? HOME_PLANETS[0]
+// Read in full here (as in App.tsx) so that with the flag off the build drops (re)Locate's card, words and picture address.
+const title = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? HOME_TITLE_FOUR : HOME_TITLE_THREE
+const tools = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? [HOME_RELOCATE, ...HOME_TOOLS] : HOME_TOOLS
 
+export default function Home() {
   return (
     <main className="page home-page">
-      <div className="page-container">
-        {/* From 1280px two columns, 49% / 2% / 49% of the content width: on the left the title and the two text cards, on the
-            right the solar system and the chosen planet's card. Below that they stack: title, system, planet card, the two cards. */}
-        <div className="home-grid">
-          <div className="home-left">
-            <h1 className="home-title">{HOME_TITLE}</h1>
-            {HOME_INFO.map((p) => (
-              <HomeInfoCard key={p.id} panel={p} />
-            ))}
-          </div>
-          <div className="home-right">
-            <div className="home-system">
-              <SolarSystem selected={selected} onSelect={setSelected} />
+      <div className="page-container is-scaled">
+        <h1 className="home-title">{title}</h1>
+        <p className="home-intro">{HOME_INTRO}</p>
+        <ul className="home-tools">
+          {tools.map((t) => (
+            <li key={t.id}>
+              <Link to={t.to} className="home-tool">
+                <span className="home-picture">
+                  <img
+                    className={t.image.fit ? `home-shot is-${t.image.fit}` : 'home-shot'}
+                    src={t.image.src}
+                    width={t.image.width}
+                    height={t.image.height}
+                    alt={t.image.alt}
+                  />
+                  {t.credit && <span className="home-tool-credit">{t.credit}</span>}
+                </span>
+                <div className="home-tool-body">
+                  <h2 className="home-tool-name">{t.name}</h2>
+                  <span className="home-tool-text">{t.text}</span>
+                  <span className="home-tool-open">Open {t.name}</span>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <dl className="home-built">
+          {HOME_BUILT.map((b) => (
+            <div key={b.term}>
+              <dt>{b.term}</dt>
+              <dd>{b.text}</dd>
             </div>
-            <HomePlanetSlot panel={panel} />
-          </div>
-        </div>
+          ))}
+        </dl>
       </div>
     </main>
   )

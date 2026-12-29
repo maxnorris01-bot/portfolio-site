@@ -1,105 +1,54 @@
 import { uiEditor } from '../data/uiEditor.ts'
 
-// The Home page's words, in one place.
-// Background and About this site are always on the page (left column); the planets (SatPOV, ShopAI, Résumé) each fill the card under the solar system (right column).
+// The Home page's words and pictures, in one place.
+// The (re)Locate card and the four-tool headline are separate exports: pages/Home.tsx reads them only when VITE_SHOW_RELOCATE is
+// on, so a build with it off drops them, name and picture address included.
 
-export const HOME_TITLE = 'Applied AI & Data Engineer · Project Portfolio'
+export const HOME_TITLE_THREE = 'Three tools you can try right now.'
+export const HOME_TITLE_FOUR = 'Four tools you can try right now.'
 
-export type InfoPanelId = 'background' | 'site'
-export type PlanetId = 'satpov' | 'shopai' | 'resume' | 'uieditor'
+export const HOME_INTRO =
+  'I’m Max Norris, an applied AI and data engineer. Before this I spent 10+ years as an aerospace engineer at Northrop Grumman and Joby Aviation, after studying physics at Cal State Northridge.'
 
-/**
- * Text in two cuts (see Home.css): `text` for a window tall enough for it, `compact` for a shorter one (under 880px), where the
- * type stays on the same scale and the page must still fit without scrolling. A row with `compactHide` is left out there.
- */
-export type Copy = { text: string; compact?: string }
+/** One card per tool: the whole card is a link to its page. `fit: 'whole'` shows all of a picture, never cropped; `credit` sits on its bottom edge. */
+export type Tool = { id: string; name: string; to: string; text: string; image: { src: string; width: number; height: number; alt: string; fit?: 'whole' }; credit?: string }
 
-/** A row of a text card: a bold label and its text. */
-export type Bullet = { lead: string; compactHide?: boolean } & Copy
+export const HOME_RELOCATE: Tool = {
+  id: 'relocate',
+  name: '(re)Locate',
+  to: '/relocate',
+  text: 'Moving? See which neighborhoods in 8 US cities fit what you care about.',
+  image: { src: '/home/relocate.webp', width: 1060, height: 818, alt: 'Map of Portland with each neighborhood shaded from red to green by how well it scores' },
+  credit: '© OpenMapTiles © OpenStreetMap | Mapzen, USGS, NOAA',
+}
 
-/** Always on the page, as label | text rows: the Background card and the About card. */
-export type InfoPanel = { id: InfoPanelId; label: string; bullets: Bullet[] }
-
-/** One card per planet: its text and a button-styled link to its page. */
-export type PlanetPanel = { id: PlanetId; label: string; paragraphs: Copy[]; link: { to: string; text: string } }
-
-/** The planet chosen when the page opens, so the card is never empty. */
-export const HOME_DEFAULT_PLANET: PlanetId = 'satpov'
-export const HOME_SLOT_LABEL = 'Explore the site'
-
-/** The info cards; the long Backend copy ends with the UI Editor sentence, the compact copy has none. */
-export const HOME_INFO: InfoPanel[] = [
-  {
-    id: 'background',
-    label: 'Background',
-    bullets: [
-      { lead: 'Experience', text: '10+ years at Northrop Grumman and Joby Aviation, as an aerospace mass-properties engineer.', compact: '10+ years, Northrop Grumman and Joby Aviation.' },
-      { lead: 'Focus', text: 'applied AI and data tools that are fast, transparent and tested, built by an engineer who checks the numbers.', compact: 'applied AI and data tools that are fast, transparent and tested.' },
-      { lead: 'Education', text: 'Physics degrees, Cal State Northridge.' },
-    ],
-  },
-  {
-    id: 'site',
-    label: 'About this site',
-    bullets: [
-      { lead: 'Purpose', text: 'a working portfolio of applied AI and data projects. Every tool here runs live; none of it is a mock-up.', compact: 'a working portfolio of applied AI and data projects; every tool here runs live.' },
-      {
-        lead: 'Backend',
-        text: `SatPOV and ShopAI run on Python services (Fly.io); ShopAI adds Postgres, spending caps per session, per visitor and per day, 1,700+ automated tests and a locked evaluation set. UI Editor runs in your browser.`,
-        compact: 'SatPOV and ShopAI: Python on Fly.io; ShopAI adds Postgres, spending caps, 1,700+ tests.',
-      },
-      { lead: 'What it shows', text: 'end-to-end ownership: data pipelines, LLM ranking with cost controls, evaluation, deployment, and the physics background to sanity-check results.', compact: 'end-to-end ownership: pipelines, LLM ranking with cost controls, evaluation, deployment.' },
-      { lead: 'Stack', text: 'Python, Fly.io, Postgres, React, TypeScript, Vercel.', compactHide: true },
-    ],
-  },
-]
-
-const BASE_PLANETS: PlanetPanel[] = [
+export const HOME_TOOLS: Tool[] = [
   {
     id: 'satpov',
-    label: 'SatPOV',
-    paragraphs: [
-      { text: 'SatPOV shows every tracked satellite on a 3D globe and lets you ride along with any one of them to see what it sees.' },
-      {
-        text: "You see Earth below, the Sun, Moon and planets, and millions of real stars from ESA's Hipparcos and Gaia catalogues; a daily screening of public tracking data flags close approaches between satellites.",
-        compact: "You see Earth below, the Sun, Moon and planets, and real stars from ESA's Hipparcos and Gaia.",
-      },
-    ],
-    link: { to: '/satellite-conjunction-screening', text: 'Open SatPOV' },
+    name: 'SatPOV',
+    to: '/satellite-conjunction-screening',
+    text: 'See every tracked satellite on a 3D globe, then ride along with one.',
+    image: { src: '/home/satpov.webp', width: 920, height: 739, alt: 'Thousands of tracked satellites drawn as dots around a globe of the Earth' },
   },
   {
     id: 'shopai',
-    label: 'ShopAI',
-    paragraphs: [
-      { text: 'ShopAI is a shopping search: describe a product in plain words and it searches Google Shopping for matches.' },
-      {
-        text: 'An AI model ranks the matches. Rate results with Love, Like or Dislike, narrow them with Refine search, then press Shop Again for a new batch. Saved items can be printed, emailed or texted to yourself.',
-        compact: 'An AI model ranks the matches; rate them, refine by colour, material or price, then press Shop Again for a new batch.',
-      },
-    ],
-    link: { to: '/shop', text: 'Open ShopAI' },
+    name: 'ShopAI',
+    to: '/shop',
+    text: 'Describe what you want to buy. AI ranks real listings and learns from your ratings.',
+    image: { src: '/home/shopai.webp', width: 1172, height: 596, alt: 'The ShopAI search box with example searches such as “modern couch under $1000”', fit: 'whole' },
   },
   {
-    id: 'resume',
-    label: 'Résumé',
-    paragraphs: [
-      { text: 'My Résumé: Applied AI & Data Engineer with 10+ years in aerospace, Senior Mass Properties Engineer at Joby Aviation and previously Northrop Grumman.' },
-      {
-        text: 'It lists my projects, my DoD Secret clearance and my physics degrees from Cal State Northridge.',
-        compact: 'It lists my projects, my DoD Secret clearance and my physics degrees.',
-      },
-    ],
-    link: { to: '/resume', text: 'Open Résumé' },
+    id: 'uieditor',
+    name: uiEditor.name,
+    to: uiEditor.route,
+    text: 'Paste your HTML, drag things around, and get your code back with only your changes.',
+    image: { src: '/home/uied.webp', width: 990, height: 499, alt: `A sample landing page open in ${uiEditor.name}`, fit: 'whole' },
   },
 ]
 
-/** The UI Editor's planet. */
-const UI_EDITOR_PLANET: PlanetPanel = {
-  id: 'uieditor',
-  label: uiEditor.name,
-  paragraphs: uiEditor.planet,
-  link: { to: uiEditor.route, text: `Open ${uiEditor.name}` },
-}
-
-/** The planets a visitor can choose: the three of the site, and the UI Editor as the fourth. */
-export const HOME_PLANETS: PlanetPanel[] = [...BASE_PLANETS, UI_EDITOR_PLANET]
+/** The row under the cards. */
+export const HOME_BUILT: { term: string; text: string }[] = [
+  { term: 'Data', text: 'Python pipelines that pull, check and score public data.' },
+  { term: 'AI', text: 'Product ranking with spending limits and 1,700+ automated tests.' },
+  { term: 'Web', text: 'React and TypeScript, running on Vercel and Fly.io.' },
+]

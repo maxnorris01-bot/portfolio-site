@@ -3,12 +3,10 @@
 // are tested against this file (tests/uieditor*.test.ts).
 
 export interface UiEditorInfo {
-  /** The tool's name: the nav button, the Home planet, the page title and the tab title. */
+  /** The tool's name: the nav button, the Home card, the page title and the tab title. */
   name: string
   /** The page's address. */
   route: string
-  /** Two sentences, in the style of the other Home cards (Max approves the wording before release). */
-  planet: { text: string; compact: string }[]
   /** Where the "View on GitHub" button goes (the engine repository, public); null draws no button. */
   repoUrl: string | null
   /** The browser tab title and meta description while the page is open. */
@@ -19,16 +17,6 @@ export interface UiEditorInfo {
 export const uiEditor: UiEditorInfo = {
   name: 'UI Editor',
   route: '/ui-editor',
-  planet: [
-    {
-      text: 'UI Editor lets you paste or upload your own HTML or SVG, change its text, size, colours or position from a ribbon or by dragging, and see it at three sizes.',
-      compact: 'UI Editor lets you paste your own HTML or SVG, change it from a ribbon or by dragging, and see it at three sizes.',
-    },
-    {
-      text: 'It writes each change back into your own code and leaves every other line as you wrote it, then you copy or download the updated code. Everything runs in your browser.',
-      compact: 'It writes each change back into your code and leaves every other line alone. Everything runs in your browser.',
-    },
-  ],
   repoUrl: 'https://github.com/maxnorris01-bot/ui-editor',
   pageTitle: 'UI Editor — Max Norris',
   pageDescription: 'Paste or upload your own HTML or SVG, change it from a ribbon or by dragging, check it at Desktop, Tablet and Phone sizes, then copy the updated code. Runs entirely in your browser.',

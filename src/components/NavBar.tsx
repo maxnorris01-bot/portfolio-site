@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import ContactModal from './ContactModal.tsx'
 import { CONTACT_LABEL } from './contact.ts'
 import { withUiEditor, type Tab } from './navtabs.ts'
-import { withSatpovV2 } from './navtabs.ts'
+import { withRelocate, withSatpovV2 } from './navtabs.ts'
 import { SATPOV_V2_ON } from '../satpov2/flag.ts'
 import './NavBar.css'
 
@@ -13,11 +13,13 @@ const pages: Tab[] = [
   { to: '/resume', label: 'Résumé' },
 ]
 
-/** The tools, at the right, as buttons (the UI Editor is the third). */
-const tools: Tab[] = withSatpovV2(withUiEditor([
+/** The tools, at the right, as buttons: (re)Locate (when on), SatPOV, ShopAI, UI Editor. */
+const released: Tab[] = withSatpovV2(withUiEditor([
   { to: '/satellite-conjunction-screening', label: 'SatPOV' },
   { to: '/shop', label: 'ShopAI' },
 ]), SATPOV_V2_ON)
+// Read in full here (as in App.tsx) so that with the flag off the build drops (re)Locate's name and address altogether.
+const tools: Tab[] = import.meta.env.VITE_SHOW_RELOCATE === 'true' ? withRelocate(released, true) : released
 
 function Tabs({ tabs, className, linkClass, after }: { tabs: Tab[]; className: string; linkClass: string; after?: ReactNode }) {
   return (
