@@ -162,7 +162,7 @@ test('point in polygon with a hole', () => {
   assert.equal(contains(holed, 2, 0.5), false)
 })
 
-test('the published city files rank both cities, schools included, from state positions', () => {
+test('the city files rank both cities, schools included, from state positions', () => {
   for (const id of ['portland', 'seattle']) {
     const data = publishedCity(id)
     assert.equal(data.schema_version, 7)

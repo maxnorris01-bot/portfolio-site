@@ -1,18 +1,16 @@
 // (re)Locate on a wide window: with the credits closed, the header, the map stage and the credits bar fill the window and the document
 // does not scroll, in every city, with every "Color by" option, with and without an area open. With an area open the profile runs to
 // the foot and the bar stops at its edge. Opening the bar (by keyboard) brings it to the top and closing it goes back. Run by check-layout.mjs, alone with --relocate.
-import { createServer } from 'vite'
+import { serveRelocate } from './relocate-local.mjs'
 
 const SIZES = [[1715, 980], [1366, 700], [1280, 760]]
-const CITIES = ['Portland, OR', 'Seattle, WA', 'Los Angeles area, CA', 'Washington, DC', 'Houston, TX', 'Columbus, OH', 'Tulsa, OK', 'Boise, ID']
 
 export async function checkRelocate(chromium) {
   const misses = []
-  // The page is behind a build-time flag: on for this server only, so the other checks measure the site as it is released.
+  // The page is behind a build-time flag: on for this server only, so the other checks measure the site as it is released. The
+  // cities are the ones in the pipeline's upload folder (relocate-local.mjs).
   const flag = process.env.VITE_SHOW_RELOCATE
-  process.env.VITE_SHOW_RELOCATE = 'true'
-  const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'silent' })
-  await server.listen()
+  const server = await serveRelocate({ port: 0 })
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   try {
     for (const [w, h] of SIZES) {
@@ -22,7 +20,10 @@ export async function checkRelocate(chromium) {
       const size = () => page.evaluate(() => ({ down: document.documentElement.scrollHeight - innerHeight, across: document.documentElement.scrollWidth - innerWidth }))
       let states = 0
       let worst = 0
-      for (const city of CITIES) {
+      await page.getByRole('combobox', { name: 'City' }).click()
+      const cities = await page.getByRole('listbox', { name: 'Cities' }).getByRole('option').allInnerTexts()
+      await page.keyboard.press('Escape')
+      for (const city of cities) {
         await page.getByRole('combobox', { name: 'City' }).click()
         await page.getByRole('option', { name: city, exact: true }).click()
         await page.waitForSelector('.rl-list button', { timeout: 60000 })

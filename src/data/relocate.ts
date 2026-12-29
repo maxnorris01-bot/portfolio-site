@@ -1,6 +1,7 @@
-// (re)Locate's words and per-city choices. Everything about a particular city that the city file does not say is here.
+// (re)Locate's words. Which cities there are, and what is said of each before its file loads, come from the city list at the data
+// address (src/relocate/catalog.ts).
 
-export type CityId = 'portland' | 'seattle' | 'los_angeles' | 'washington_dc' | 'houston' | 'columbus' | 'tulsa' | 'boise'
+export type CityId = string
 
 export type CityInfo = {
   id: CityId
@@ -24,58 +25,6 @@ export type CityInfo = {
     addressCheck: { district: string; label: string; url: string }
   }
 }
-
-export const CITIES: CityInfo[] = [
-  {
-    id: 'portland',
-    name: 'Portland',
-    label: 'Portland, OR',
-    also: 'oregon',
-    state: 'Oregon',
-    crimeYear: 'Jan–Nov 2026 (11 months)',
-    partYear: 'Jan–Nov 2026 only',
-    crimePeriod: 'January to November 2026 (11 months, not a full year), counted by the month each offense was reported.',
-  },
-  {
-    id: 'seattle',
-    name: 'Seattle',
-    label: 'Seattle, WA',
-    also: 'washington state',
-    state: 'Washington',
-    crimeYear: '2025',
-    crimePeriod: 'Calendar year 2025, counted by the date each offense happened.',
-  },
-  {
-    id: 'los_angeles',
-    name: 'Los Angeles area',
-    label: 'Los Angeles area, CA',
-    also: 'california la santa monica pasadena beverly hills west hollywood culver city glendale burbank',
-    state: 'California',
-    crimeYear: '2025',
-    crimePeriod: 'Calendar year 2025, except Santa Monica, which is 2023.',
-    region: {
-      ranksPending: 'California’s test results have not been downloaded yet.',
-      addressCheck: {
-        district: 'Los Angeles Unified',
-        label: 'Check an address with the LAUSD Resident School Identifier',
-        url: 'https://rsi.lausd.net/ResidentSchoolIdentifier/',
-      },
-    },
-  },
-  {
-    id: 'washington_dc',
-    name: 'Washington DC',
-    label: 'Washington, DC',
-    also: 'district of columbia dc',
-    state: 'DC',
-    crimeYear: '2025',
-    crimePeriod: 'Calendar year 2025.',
-  },
-  { id: 'houston', name: 'Houston', label: 'Houston, TX', also: 'texas', state: 'Texas', crimeYear: '', crimePeriod: '' },
-  { id: 'columbus', name: 'Columbus', label: 'Columbus, OH', also: 'ohio', state: 'Ohio', crimeYear: '', crimePeriod: '' },
-  { id: 'tulsa', name: 'Tulsa', label: 'Tulsa, OK', also: 'oklahoma', state: 'Oklahoma', crimeYear: '', crimePeriod: '' },
-  { id: 'boise', name: 'Boise', label: 'Boise, ID', also: 'idaho', state: 'Idaho', crimeYear: '', crimePeriod: '' },
-]
 
 export const relocatePage = {
   title: '(re)Locate',

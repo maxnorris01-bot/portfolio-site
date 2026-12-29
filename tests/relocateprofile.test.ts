@@ -5,12 +5,12 @@ import { after, test } from 'node:test'
 import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { CITIES, relocatePage } from '../src/data/relocate.ts'
+import { relocatePage } from '../src/data/relocate.ts'
 import { memberOf } from '../src/relocate/region.ts'
 import { histogram, quantile } from '../src/relocate/distribution.ts'
 import { byDifference, byRatio, caveat, facts, sharedLevels, statsOf, takeaway, warnings, type SectionId } from '../src/relocate/takeaways.ts'
 import type { Area, CityData, School } from '../src/relocate/types.ts'
-import { publishedCity } from './relocatecity.ts'
+import { CITIES, publishedCity } from './relocatecity.ts'
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'silent' })
 after(() => vite.close())

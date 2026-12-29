@@ -4,12 +4,11 @@ import { after, test } from 'node:test'
 import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { CITIES } from '../src/data/relocate.ts'
 import { rankPlaces } from '../src/relocate/neighborhoods.ts'
 import { cityBeside, memberOf } from '../src/relocate/region.ts'
 import { crimeGap, DEFAULT_WEIGHTS, percentileRank, rank, ranksPending, schoolLevels, sortedRank, measureState, MEASURES } from '../src/relocate/scoring.ts'
 import type { Area, CityData, School } from '../src/relocate/types.ts'
-import { published, publishedCity } from './relocatecity.ts'
+import { CITIES, publishedCity } from './relocatecity.ts'
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'silent' })
 after(() => vite.close())
@@ -32,7 +31,6 @@ test('the eight cities are there, and their neighborhoods say which city they ar
   assert.equal(cityBeside(region, 'Pasadena'), null)
   const listed = rankPlaces(region, rank(region, DEFAULT_WEIGHTS).ranked, 'best').places.map((p) => p.name)
   for (const name of ['Santa Monica', 'Pasadena', 'Silver Lake']) assert.ok(listed.includes(name), name)
-  assert.ok(published('los_angeles').length < 1_200_000)
 })
 
 test('crime is missing where a police department publishes no incidents, and says why', () => {

@@ -53,7 +53,8 @@ function buildCommit(): string {
   }
 }
 
-// public/ is copied whole, so a build without (re)Locate takes its city files and Home card picture back out: nothing of it is published.
+// public/ is copied whole, so a build without (re)Locate takes its Home card picture back out (and any city files left in
+// public/data/relocate): nothing of it is published.
 function relocateData(): Plugin {
   let paths: string[] = []
   return {

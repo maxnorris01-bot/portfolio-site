@@ -1,12 +1,11 @@
 // The filters: the city file's defaults, what a visitor changes, and what a city cannot rank by.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CITIES } from '../src/data/relocate.ts'
 import { findCities } from '../src/relocate/cities.ts'
 import { isOn, NO_CHOICES, onMeasures, panelMeasures, weightsFor, type Choices } from '../src/relocate/filters.ts'
 import { placeWords } from '../src/relocate/region.ts'
 import { measureState, MEASURES, rank } from '../src/relocate/scoring.ts'
-import { publishedCity } from './relocatecity.ts'
+import { CITIES, publishedCity } from './relocatecity.ts'
 
 const all: Choices = { on: Object.fromEntries(MEASURES.map((m) => [m.id, true])), weight: {} }
 const none: Choices = { on: Object.fromEntries(MEASURES.map((m) => [m.id, false])), weight: {} }
@@ -45,11 +44,11 @@ test('a choice carries over to the next city; what was never touched follows tha
 })
 
 test('the cities are found by any of their words, and ZIP cities say ZIP codes', () => {
-  assert.equal(findCities('').length, 8)
-  assert.deepEqual(findCities('tul').map((c) => c.id), ['tulsa'])
-  assert.deepEqual(findCities('TX').map((c) => c.id), ['houston'])
-  assert.deepEqual(findCities('pasadena').map((c) => c.id), ['los_angeles'])
-  assert.deepEqual(findCities('washington').map((c) => c.id), ['seattle', 'washington_dc'])
-  assert.deepEqual(findCities('nowhere'), [])
+  assert.equal(findCities(CITIES, '').length, 8)
+  assert.deepEqual(findCities(CITIES, 'tul').map((c) => c.id), ['tulsa'])
+  assert.deepEqual(findCities(CITIES, 'TX').map((c) => c.id), ['houston'])
+  assert.deepEqual(findCities(CITIES, 'pasadena').map((c) => c.id), ['los_angeles'])
+  assert.deepEqual(findCities(CITIES, 'washington').map((c) => c.id), ['seattle', 'washington_dc'])
+  assert.deepEqual(findCities(CITIES, 'nowhere'), [])
   assert.deepEqual(CITIES.filter((c) => placeWords(publishedCity(c.id)).one === 'ZIP code').map((c) => c.id), ['houston', 'columbus', 'tulsa', 'boise'])
 })
