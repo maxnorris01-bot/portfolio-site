@@ -21,6 +21,9 @@ export type Mode = { at: () => V3; from: () => { v: V3; d: StarDist } | null; fl
 let mode: Mode | null = null
 export const setMode = (m: Mode | null) => { mode = m }
 const stateOf = (s: Stars, hip: number) => { const i = s.idx.get(hip), d = i === undefined ? null : distOf(s, i), B = i === undefined ? null : starVec(s, i), f = d && B && mode ? fromHere(mode.at(), mode.from(), d, B) : null; return { d, f, B, ...btnState(mode ? (f?.ly ?? 0) : null, !!mode?.flying(), d) } }
+const HINT: Record<string, string> = { 'Fly to here': 'Travel to this star.', 'Arriving…': 'A flight is running.', 'You are here': 'You are at this star.', 'Distance unknown': 'Its distance is unknown, so there is no flight.', 'Preparing flight…': 'Loading the stars.' }
+/** The button's label (its icon stays) and the grey line under it that says what it does, as the satellite card's View from here. */
+const setBtn = (btn: HTMLElement, text: string) => { const l = btn.querySelector('span') ?? btn; if (l.textContent !== text) l.textContent = text; const h = btn.nextElementSibling; if (h?.classList.contains('sp2-flyhint') && h.textContent !== HINT[text]) h.textContent = HINT[text] ?? '' }
 /** The star card's distance rows and Fly to here button for the mode now (the same function writes every distance: stardist.ts's distText). */
 export function sync(host: HTMLElement, s: Stars) {
   const c = host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)'); if (!c) return
@@ -32,12 +35,12 @@ export function sync(host: HTMLElement, s: Stars) {
     if (!mine.length) { const a = document.createElement('dt'), b = document.createElement('dd'); a.className = 'sp2-scard-l sp2-fromhere'; b.className = 'sp2-scard-v sp2-fromhere'; a.textContent = 'Distance from here'; b.textContent = t; rows.prepend(a, b) } else if (mine[1].textContent !== t) mine[1].textContent = t
   } else for (const e of mine) e.remove()
   const btn = c.querySelector<HTMLElement>('.sp2-flybtn'); if (!btn) return
-  if (btn.textContent !== st.text) btn.textContent = st.text
+  setBtn(btn, st.text)
   btn.setAttribute('aria-disabled', String(st.off)); btn.classList.toggle('sp2-flyoff', st.off)
 }
 /** The Fly to here button: outside the star mode "Preparing flight…" while the data and the flight are made ready; in it (a hop) at once. An off button (aria-disabled, so it keeps its focus) does nothing. */
 export async function press(b: HTMLElement, ctx: FlyCtx) {
   if (b.getAttribute('aria-disabled') === 'true') return
-  if (!mode) { b.setAttribute('aria-disabled', 'true'); b.textContent = 'Preparing flight…' }
+  if (!mode) { b.setAttribute('aria-disabled', 'true'); setBtn(b, 'Preparing flight…') }
   try { const s = await loadStars(); if (stateOf(s, ctx.hip).off) return; await (await import('./flyto')).flyTo(ctx) } finally { void loadStars().then((s) => sync(ctx.host, s)) }
 }

@@ -830,17 +830,19 @@
 }
 
 .sp2-scard .sp2-flybtn {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  margin: 6px 0 8px;
-  font-size: 14px;
-  font-weight: 600;
+  min-height: 44px; /* the primary action: 44 px (the View from here button's look, .sp2-satview, is 40) */
+  margin: 6px 0 0;
 }
 
-.sp2-scard .sp2-flybtn.sp2-flyoff {
-  font-weight: 500;
+.sp2-scard .sp2-flybtn.sp2-flyoff,
+.sp2-scard .sp2-flybtn.sp2-flyoff:hover {
+  background: #f4f6fb;
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sp2-scard .sp2-flyhint {
+  margin: 6px 0 10px; /* the colour and size are the satellite card's (.sp2-sathint) */
 }
 
 .sp2-scard .sp2-scard-x,
