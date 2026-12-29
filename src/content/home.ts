@@ -24,7 +24,7 @@ export const HOME_RELOCATE: Tool = {
   id: 'relocate',
   name: '(re)Locate',
   to: '/relocate',
-  text: 'Moving? See which neighborhoods in 8 US cities fit what you care about.',
+  text: 'Moving? See which neighborhoods in several US cities fit what you care about.',
   image: { src: '/home/relocate.webp', width: 1060, height: 818, alt: 'Map of Portland with each neighborhood shaded from red to green by how well it scores' },
   credit: '© OpenMapTiles © OpenStreetMap | Mapzen, USGS, NOAA',
 }
