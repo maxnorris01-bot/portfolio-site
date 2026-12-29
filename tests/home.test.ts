@@ -31,7 +31,7 @@ async function home(flag: 'true' | 'false') {
 const cardsOf = (html: string) => [...html.matchAll(/<a class="home-tool" href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map((m) => ({ to: m[1], body: m[2] }))
 
 const CARDS = [
-  ['(re)Locate', '/relocate', 'Moving? See which neighborhoods in 8 US cities fit what you care about.'],
+  ['(re)Locate', '/relocate', 'Moving? See which neighborhoods in several US cities fit what you care about.'],
   ['SatPOV', '/satellite-conjunction-screening', 'See every tracked satellite on a 3D globe, then ride along with one.'],
   ['ShopAI', '/shop', 'Describe what you want to buy. AI ranks real listings and learns from your ratings.'],
   ['UI Editor', '/ui-editor', 'Paste your HTML, drag things around, and get your code back with only your changes.'],
