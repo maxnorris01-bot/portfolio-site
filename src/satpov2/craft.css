@@ -686,3 +686,38 @@
     box-shadow: 0 0 0 5px rgb(255 210 74 / 60%);
   }
 }
+
+/* C3b3 5b: phones. The star mode's HUD is Back, Show the Sun and the readout (the title stays for screen readers, not drawn: it would reach the Sun at the middle of the view); the buttons are a little smaller so the two fit one row at 360 px;
+   the stars credit may take the whole width (it wrapped into three lines at 360 px and met the Constellations button); in View from here the star card (with its Fly to here button) is kept short and the satellite card below it (they overlapped at 390 px, the satellite card on top of the button). */
+@media (width <= 600px) {
+  .sp2-flytitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sp2-flyback,
+  .sp2-flysunbtn {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .sp2-vfh .sp2-scard:not(.sp2-satcard) {
+    z-index: 5;
+    max-height: 120px;
+  }
+
+  .sp2-vfh .sp2-satcard {
+    max-height: calc(100% - 400px);
+  }
+}
+
+@media (width <= 420px) {
+  .sp2-skycredit {
+    max-width: calc(100% - 24px);
+  }
+}
