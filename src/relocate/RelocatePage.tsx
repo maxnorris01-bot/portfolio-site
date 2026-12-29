@@ -5,7 +5,7 @@ import { MUTED, NO_VALUE, UNRANKED } from './classes.ts'
 import CityAbout from './CityAbout.tsx'
 import CityPicker from './CityPicker.tsx'
 import { colourAreas } from './colouring.ts'
-import { parseCities } from './catalog.ts'
+import { openingCity, parseCities } from './catalog.ts'
 import { cityFileUrl, cityListUrl } from './dataAddress.ts'
 import Credits from './Credits.tsx'
 import { fitGraphics } from './fit.ts'
@@ -118,7 +118,7 @@ export default function RelocatePage() {
 }
 
 function Places({ cities }: { cities: CityInfo[] }) {
-  const [cityId, setCityId] = useState<CityId>(cities[0].id)
+  const [cityId, setCityId] = useState<CityId>(() => openingCity(cities))
   /** What the visitor has changed of the filters: kept from city to city. */
   const [choices, setChoices] = useState<Choices>(NO_CHOICES)
   const [colourBy, setColourBy] = useState<ColourBy>('score')

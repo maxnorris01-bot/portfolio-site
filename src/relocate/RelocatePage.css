@@ -1670,6 +1670,11 @@ h3 .rl-flag {
   top: calc(100% + 4px);
   right: 0;
   left: 0;
+  /* Down to the foot of the window at most, under the header and the search box; the rest is scrolled to. */
+  max-height: max(10rem, calc(100vh - 11.5rem));
+  max-height: max(10rem, calc(100dvh - 11.5rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 4px;
   list-style: none;

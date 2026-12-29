@@ -1,5 +1,5 @@
 // The city: a search box over the list of them. Typing narrows the list; arrows and Enter, or a click, choose.
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { CityId, CityInfo } from '../data/relocate.ts'
 import { findCities } from './cities.ts'
 
@@ -10,6 +10,11 @@ export default function CityPicker({ cities, value, onChange }: { cities: CityIn
   const list = useId()
   const found = findCities(cities, query)
   const current = cities.find((c) => c.id === value)!
+  const atId = open && found[at] ? `${list}-${found[at].id}` : undefined
+  // The list scrolls when it is taller than the window: the city the arrows are on stays in sight.
+  useEffect(() => {
+    if (atId) document.getElementById(atId)?.scrollIntoView({ block: 'nearest' })
+  }, [atId])
   const close = () => {
     setOpen(false)
     setQuery('')
@@ -39,7 +44,7 @@ export default function CityPicker({ cities, value, onChange }: { cities: CityIn
         aria-expanded={open}
         aria-controls={list}
         aria-autocomplete="list"
-        aria-activedescendant={open && found[at] ? `${list}-${found[at].id}` : undefined}
+        aria-activedescendant={atId}
         autoComplete="off"
         spellCheck={false}
         value={open ? query : current.label}
@@ -54,7 +59,8 @@ export default function CityPicker({ cities, value, onChange }: { cities: CityIn
           setOpen(true)
         }}
       />
-      <ul id={list} role="listbox" aria-label="Cities" hidden={!open}>
+      {/* A press in the list, or on its scrollbar, is kept from taking the focus, which would close it before the click lands. */}
+      <ul id={list} role="listbox" aria-label="Cities" hidden={!open} onMouseDown={(e) => e.preventDefault()}>
         {found.map((c, i) => (
           <li
             key={c.id}
@@ -62,8 +68,6 @@ export default function CityPicker({ cities, value, onChange }: { cities: CityIn
             role="option"
             aria-selected={c.id === value}
             className={i === at ? 'is-at' : undefined}
-            // Kept from taking the focus, which would close the list before the click lands.
-            onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               choose(c.id)
               ;(e.currentTarget.closest('.rl-picker-city')?.querySelector('input') as HTMLInputElement).blur()
