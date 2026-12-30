@@ -604,6 +604,23 @@
   cursor: pointer;
 }
 
+/* C3d P1a: Recentre (the offset's way back to the star): the 44 px target */
+.sp2-flyhud .sp2-flyrec {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.sp2-flyrec[hidden],
+.sp2-flyoffnote[hidden] {
+  display: none;
+}
+
+.sp2-flyoffnote {
+  color: #cfd9ee;
+  font-size: 12px;
+}
+
 .sp2-flysunbtn:focus-visible,
 .sp2-flyback:focus-visible {
   outline: 2px solid #ffd24a;

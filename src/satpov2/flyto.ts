@@ -11,6 +11,7 @@ import type { Pose } from './camera'
 import { distOf, loadStars, setMode, sync } from './flydata'
 import { AU_LY, FLIGHT_MS, HAND_AU, LEAVE, along, backShare, cl, next, nrm, share, slerp, sm, turnMs, type Ph, type V3 } from './flyprofile'
 import { NEAR_LY, OC, OS, distText, ecl3, fmtLy, fmtPm, fromHere, hopOf, positions, starVec, type StarDist } from './stardist'
+import { OFF_SHOW_LY, fifthNearestLy, offLen, pivotR, slideOffset } from './parallax'
 import type { SolarView } from './view'
 
 export type FlyCtx = { host: HTMLElement; view: SolarView; hip: number; name: string; request: () => void }
@@ -90,11 +91,11 @@ async function run(ctx: FlyCtx) {
   const scene = new THREE.Scene(); scene.add(quad, pts, lines); const cam = new THREE.PerspectiveCamera(60, 1, 1e-8, 1e6)
   // the look: yaw about the pole (three's y), pitch above it; the flight looks back at the Sun, as the page's camera does (the arrival look)
   let yaw = 0, pitch = 0, fov = 60 // (set below from the direction of travel)
-  const hud = el('div', 'sp2-flyhud'), title = el('p', 'sp2-flytitle'), readout = el('p', 'sp2-flyread'), readout2 = el('p', 'sp2-flyread'), back = el('button', 'btn btn-secondary sp2-flyback', 'Back to the Solar System'), sunBtn = el('button', 'btn btn-secondary sp2-flysunbtn', 'Show the Sun'), row = el('div', 'sp2-flyrow'), ring = el('div', 'sp2-flysun'), sunL = el('div', 'sp2-flysunl')
-  back.type = sunBtn.type = 'button'; sunBtn.hidden = true; row.append(back, sunBtn); ring.hidden = sunL.hidden = true; ring.setAttribute('aria-hidden', 'true')
+  const hud = el('div', 'sp2-flyhud'), title = el('p', 'sp2-flytitle'), readout = el('p', 'sp2-flyread'), readout2 = el('p', 'sp2-flyread'), back = el('button', 'btn btn-secondary sp2-flyback', 'Back to the Solar System'), sunBtn = el('button', 'btn btn-secondary sp2-flysunbtn', 'Show the Sun'), recBtn = el('button', 'btn btn-secondary sp2-flysunbtn sp2-flyrec', 'Recentre'), offNote = el('p', 'sp2-flyread sp2-flyoffnote'), row = el('div', 'sp2-flyrow'), ring = el('div', 'sp2-flysun'), sunL = el('div', 'sp2-flysunl')
+  back.type = sunBtn.type = recBtn.type = 'button'; sunBtn.hidden = recBtn.hidden = offNote.hidden = true; offNote.setAttribute('aria-live', 'polite'); row.append(back, sunBtn, recBtn); ring.hidden = sunL.hidden = true; ring.setAttribute('aria-hidden', 'true')
   const note = el('p', 'sp2-flyread sp2-flynote', `${fg.estimated} of the ${fg.total} figure stars have estimated distances; their lines are dashed.`), gnote = el('p', 'sp2-flyread sp2-flynote', 'The Milky Way glow is as seen from Earth. Drag to look · Scroll to zoom · Esc to leave'), conNames = el('div', 'sp2-flycons'), figEls = fg.figs.map((f) => { const e = el('div', 'sp2-flycon', f.n); e.hidden = true; conNames.append(e); return e })
   note.hidden = true
-  title.textContent = `Sky from ${ctx.name}, ${distText(dist)}`; readout.setAttribute('role', 'status'); readout2.hidden = true; hud.append(row, title, readout, readout2, note, gnote)
+  title.textContent = `Sky from ${ctx.name}, ${distText(dist)}`; readout.setAttribute('role', 'status'); readout2.hidden = true; hud.append(row, title, readout, readout2, offNote, note, gnote)
   const conBtn = host.querySelector<HTMLElement>('.sp2-skybar .sp2-skybtn[aria-pressed]')
   const clear0 = renderer.getClearColor(new THREE.Color()), alpha0 = renderer.getClearAlpha(), vis0 = renderer.domElement.style.visibility
   const quat = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ'), fwd = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector4()
@@ -128,6 +129,11 @@ async function run(ctx: FlyCtx) {
   const fwdV = (): V3 => [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)], setLook = (v: V3) => { yaw = Math.atan2(-v[0], -v[2]); pitch = Math.asin(Math.max(-1, Math.min(1, v[1]))) }
   const marks: { ph: string; ms: number }[] = [], mark = import.meta.env.DEV ? (ph: string) => { marks.push({ ph, ms: performance.now() }); (window as unknown as { __flyMarks?: unknown }).__flyMarks = marks } : undefined
   const cpos = [0, 0, 0]
+  // C3d P1a: at a stop a drag also slides the camera (parallax.ts): the offset from the star, the pivot's distance (computed at the first drag of a stop), the recentre ease
+  let off: V3 = [0, 0, 0], offR = 0, offEase: { t0: number; from: V3; ms: number } | null = null, offShown = ''
+  const pivot = () => offR || (offR = pivotR(fifthNearestLy(s.cat.dirJ2000, s.d.ly, s.cat.count, leg.t, curI)))
+  const dropOff = () => { off = [0, 0, 0]; offEase = null }
+  const updOff = () => { const l = phase === 'done' ? offLen(off) : 0, on = l > OFF_SHOW_LY, t = on ? `${fmtLy(l)} ly from ${nameNow}` : ''; if (t === offShown) return; offShown = t; recBtn.hidden = offNote.hidden = !on; if (on) { offNote.textContent = t; recBtn.setAttribute('aria-label', `Recentre on ${nameNow}`) } }
   const fmtL = (ly: number) => (ly < 0.1 ? `${Math.round(ly * 63241)} AU` : `${fmtLy(ly)} ly`)
   const readText = (u: number) => { const L = legDist, trav = Math.max(0, hopLeg ? share(u, leg.D, leg.r0) * leg.D : along(u, D, r0) * D - r0); return `${fmtL(trav)} of ${fmtLy(L.ly)} ly (${L.cls === 'estimated' ? `estimated, about ±${Math.round((L.pm / L.ly) * 100)}%` : `± ${fmtPm(L.pm)} ly`})` }
   const startFlight = () => {
@@ -157,7 +163,7 @@ async function run(ctx: FlyCtx) {
   const drawStars = (u: number) => {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return
     if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio())) renderer.setSize(w, h, false)
-    if (phase !== 'ret') { const f = u >= 1 ? 1 : share(u, leg.D, leg.r0); for (let k = 0; k < 3; k++) cpos[k] = f === 1 ? leg.t[k] : leg.f[k] + (leg.t[k] - leg.f[k]) * f }
+    if (phase !== 'ret') { const f = u >= 1 ? 1 : share(u, leg.D, leg.r0); for (let k = 0; k < 3; k++) cpos[k] = (f === 1 ? leg.t[k] : leg.f[k] + (leg.t[k] - leg.f[k]) * f) + (phase === 'done' ? off[k] : 0) }
     cam.fov = fov; cam.aspect = w / h; cam.updateProjectionMatrix()
     eul.set(pitch, yaw, 0); quat.setFromEuler(eul); cam.quaternion.copy(quat); cam.updateMatrixWorld(); const rot = new THREE.Matrix4().makeRotationFromQuaternion(quat).invert(); mat.uniforms.uRot.value.copy(rot)
     for (let k = 0; k < 3; k++) { const hi = Math.fround(cpos[k]); mat.uniforms.uCamHi.value.setComponent(k, hi); mat.uniforms.uCamLo.value.setComponent(k, cpos[k] - hi) }
@@ -189,7 +195,7 @@ async function run(ctx: FlyCtx) {
     const si = sky()?.tools?.selected ?? -1, sr = si >= 0 ? host.querySelector<HTMLElement>('.sp2-sring') : null
     if (sr) { const x = dir[3 * si] * s.d.ly[si] - cpos[0], y = dir[3 * si + 1] * s.d.ly[si] - cpos[1], z = dir[3 * si + 2] * s.d.ly[si] - cpos[2]; tmp.set(x, y, z, 1).applyMatrix4(rot).applyMatrix4(cam.projectionMatrix); const ok = Math.hypot(x, y, z) >= MIN_LY && onScreen(tmp); sr.hidden = !ok; if (ok) sr.style.transform = `translate(${((tmp.x / tmp.w * 0.5 + 0.5) * w).toFixed(1)}px, ${((-tmp.y / tmp.w * 0.5 + 0.5) * h).toFixed(1)}px)` }
     fwd.set(0, 0, -1).applyQuaternion(quat); upv.set(0, 1, 0).applyQuaternion(quat)
-    if (!ring.hidden) { const dc = phase === 'done' ? D : Math.hypot(cpos[0], cpos[1], cpos[2]), mc = SUN_M + 5 * (Math.log10(Math.max(dc, 1e-9)) - SUN_LD), t = `Sun, magnitude ${mc.toFixed(2)}, ${fmtLy(dc)} light-years${mc > 6.5 ? ' (too faint to see)' : ''}`; if (sunL.textContent !== t) sunL.textContent = t }
+    if (!ring.hidden) { const dc = phase === 'done' && !offLen(off) ? D : Math.hypot(cpos[0], cpos[1], cpos[2]), mc = SUN_M + 5 * (Math.log10(Math.max(dc, 1e-9)) - SUN_LD), t = `Sun, magnitude ${mc.toFixed(2)}, ${fmtLy(dc)} light-years${mc > 6.5 ? ' (too faint to see)' : ''}`; if (sunL.textContent !== t) sunL.textContent = t }
   }
   const lg = (p: Pose) => { ((window as unknown as { __poseLog?: number[][] }).__poseLog ??= []).push([performance.now(), ...p.pos, ...p.target]) }
   const stepRet = (now: number) => {
@@ -218,6 +224,8 @@ async function run(ctx: FlyCtx) {
     }
     if (phase === 'blink') { if (now - tp < BLINK_MS) { if (hopLeg) drawStars(0); return } startFlight() }
     const u = calm ? 1 : Math.min(1, (now - t0) / FLIGHT_MS); uNow = u
+    if (offEase) { const k = offEase.ms ? Math.min(1, (now - offEase.t0) / offEase.ms) : 1, g = 1 - sm(k); off = [offEase.from[0] * g, offEase.from[1] * g, offEase.from[2] * g]; if (k >= 1) dropOff() }
+    updOff()
     if (now - lastSync > 250) { lastSync = now; sync(host, s) } // the card's distance from here and the button follow the flight
     if (import.meta.env.DEV) ((window as unknown as { __flyLog?: number[][] }).__flyLog ??= []).push([now - t0, u, along(u, D, r0), stars ? 1 : 0])
     if (turn) { const k = (now - turn.t0) / turn.ms; if (k >= 1) { setLook(turn.b); turn = null; hlAt = now; if (import.meta.env.DEV) mark?.('sun:turn1') } else setLook(slerp(turn.a, turn.b, sm(k))) }
@@ -261,7 +269,7 @@ async function run(ctx: FlyCtx) {
     if (hit < 0 && (!arrived || phase === 'ret')) { press = null; skip(); return }
     if (arrived && phase !== 'ret') { turn = null; drag = { x: e.clientX, y: e.clientY }; if (e.pointerId !== undefined) (e.target as Element).setPointerCapture?.(e.pointerId) }
   }
-  const move = (e: PointerEvent) => { if (!drag) return; e.stopPropagation(); const k = (fov * D2R) / Math.max(200, host.clientHeight); yaw += (e.clientX - drag.x) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k)); drag = { x: e.clientX, y: e.clientY } }
+  const move = (e: PointerEvent) => { if (!drag) return; e.stopPropagation(); const k = (fov * D2R) / Math.max(200, host.clientHeight), a = phase === 'done' ? fwdV() : null; yaw += (e.clientX - drag.x) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k)); drag = { x: e.clientX, y: e.clientY }; if (a) { offEase = null; off = slideOffset(off, a, fwdV(), pivot()) } }
   const up = (e: PointerEvent) => {
     if (drag) e.stopPropagation()
     const p = press; press = null
@@ -284,8 +292,9 @@ async function run(ctx: FlyCtx) {
   back.addEventListener('click', () => {
     if (phase === 'ret') return skip() // (a press during the return: to its arrival)
     if (phase !== 'done' || calm) return stop() // (before the arrival, and under reduced motion: at once)
-    phase = next(phase, 'back'); tr0 = performance.now(); C0 = [cpos[0], cpos[1], cpos[2]]; D2 = Math.max(1e-9, Math.hypot(C0[0] - Pa[0], C0[1] - Pa[1], C0[2] - Pa[2])); dTr = nrm([Pa[0] - C0[0], Pa[1] - C0[1], Pa[2] - C0[2]]); look0 = fwdV(); turn = null; hlAt = 0; sunBtn.hidden = true; readout2.hidden = true; ring.classList.remove('sp2-pulse'); sunL.classList.remove('sp2-bright'); sync(host, s); if (import.meta.env.DEV) mark?.('ret')
+    phase = next(phase, 'back'); tr0 = performance.now(); C0 = [cpos[0], cpos[1], cpos[2]]; dropOff(); D2 = Math.max(1e-9, Math.hypot(C0[0] - Pa[0], C0[1] - Pa[1], C0[2] - Pa[2])); dTr = nrm([Pa[0] - C0[0], Pa[1] - C0[1], Pa[2] - C0[2]]); look0 = fwdV(); turn = null; hlAt = 0; sunBtn.hidden = true; readout2.hidden = true; ring.classList.remove('sp2-pulse'); sunL.classList.remove('sp2-bright'); sync(host, s); if (import.meta.env.DEV) mark?.('ret')
   })
+  recBtn.addEventListener('click', () => { if (phase !== 'done' || !offLen(off)) return; offEase = { t0: performance.now(), from: [off[0], off[1], off[2]], ms: calm ? 0 : 1500 } })
   sunBtn.addEventListener('click', () => {
     if (!arrived || turn || phase !== 'done') return // (pressed during the turn: the highlight follows at its end anyway)
     const a = fwdV(), b = nrm([-cpos[0], -cpos[1], -cpos[2]]), ang = Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / D2R, ms = turnMs(ang), now = performance.now()
@@ -293,12 +302,12 @@ async function run(ctx: FlyCtx) {
     if (calm) { setLook(b); hlAt = now } else if (ang < 3) hlAt = now; else turn = { t0: now, ms, a, b }
   })
   // C3b4 2: a hop to another star from the star we are at (the Fly to here button of its card): a straight line from here to there
-  const posNow = (): V3 => (phase === 'done' ? leg.t : phase === 'ret' ? [cpos[0], cpos[1], cpos[2]] : phase === 'fly' ? (() => { const g = share(uNow, leg.D, leg.r0); return [0, 1, 2].map((k) => leg.f[k] + (leg.t[k] - leg.f[k]) * g) as V3 })() : leg.f)
+  const posNow = (): V3 => (phase === 'done' ? [leg.t[0] + off[0], leg.t[1] + off[1], leg.t[2] + off[2]] : phase === 'ret' ? [cpos[0], cpos[1], cpos[2]] : phase === 'fly' ? (() => { const g = share(uNow, leg.D, leg.r0); return [0, 1, 2].map((k) => leg.f[k] + (leg.t[k] - leg.f[k]) * g) as V3 })() : leg.f)
   const hop = (c: FlyCtx) => {
-    const j = s.idx.get(c.hip); if (phase !== 'done' || !arrived || j === undefined || j === curI) return
-    const B = starVec(s, j), h = hopOf(leg.t, B), here = leg.t; if (!(h.len >= NEAR_LY)) return
+    const j = s.idx.get(c.hip); if (phase !== 'done' || !arrived || j === undefined || (j === curI && offLen(off) < NEAR_LY)) return
+    const B = starVec(s, j), here = posNow(), h = hopOf(here, B); if (!(h.len >= NEAR_LY)) return // (from an offset the star we are at is a hop too: back to it)
     selfNav = true; host.dispatchEvent(new CustomEvent('sp2-nav', { detail: { keep: 'star' } })); selfNav = false // (everything else is deselected; the star stays)
-    const from = { v: here, d: dist }; dist = distOf(s, j); D = dist.ly; P = B; curI = j; nameNow = c.name; legDist = fromHere(here, from, dist, B); leg = { f: here, t: B, D: h.len, r0: NEAR_LY }
+    const from = { v: leg.t, d: dist }; dropOff(); offR = 0; dist = distOf(s, j); D = dist.ly; P = B; curI = j; nameNow = c.name; legDist = fromHere(here, from, dist, B); leg = { f: here, t: B, D: h.len, r0: NEAR_LY }
     const a = fwdV(), deg = Math.acos(Math.max(-1, Math.min(1, a[0] * h.dir[0] + a[1] * h.dir[1] + a[2] * h.dir[2]))) / D2R
     hopLeg = true; hopDir = h.dir; hopA = a; plan = planFor(deg); panMs = calm ? 0 : plan.ms; arrived = false; turn = null; hlAt = 0; sunBtn.hidden = true; readout2.hidden = false; ring.classList.remove('sp2-pulse'); sunL.classList.remove('sp2-bright')
     title.textContent = `Sky from ${nameNow}, ${distText(dist)}`; readout.textContent = readText(0); phase = 'pan'; tp = performance.now(); uNow = 0; if (import.meta.env.DEV) mark?.('hop')
@@ -317,5 +326,18 @@ async function run(ctx: FlyCtx) {
     } catch { /* no glow: the stars alone, as before */ }
   })()
   if (import.meta.env.DEV) (window as unknown as { __fly: unknown }).__fly = { leg: () => ({ f: leg.f, t: leg.t, D: leg.D, r0: leg.r0, legDist, hopLeg, hip: curI, D0: D, name: nameNow }), here: () => posNow(), px: (hip: number) => { const k = s.idx.get(hip); if (k === undefined) return null; const w = host.clientWidth, h = host.clientHeight; eul.set(pitch, yaw, 0); quat.setFromEuler(eul); const rot = new THREE.Matrix4().makeRotationFromQuaternion(quat).invert(), c = new THREE.PerspectiveCamera(fov, w / h, 1e-8, 1e6); c.updateProjectionMatrix(); const v = new THREE.Vector4(dir[3 * k] * s.d.ly[k] - cpos[0], dir[3 * k + 1] * s.d.ly[k] - cpos[1], dir[3 * k + 2] * s.d.ly[k] - cpos[2], 1).applyMatrix4(rot).applyMatrix4(c.projectionMatrix); return v.w > 0 ? [(v.x / v.w * 0.5 + 0.5) * w, (-v.y / v.w * 0.5 + 0.5) * h] : null }, pickAt: (x: number, y: number) => pick(x, y, 'mouse'), dist, P, fov: () => fov, look: () => ({ f: fwd.toArray(), u: upv.toArray(), fov }), sunPx: () => sunPx, setLook(y: number, p: number) { yaw = y; pitch = p }, cpos: () => [...cpos], ret: () => ({ phase, retPage }), sunAng: () => { const a = fwdV(), b = nrm([-cpos[0], -cpos[1], -cpos[2]]); return Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / D2R }, state: () => ({ phase, stars, turn: !!turn, hl: hlAt, arrived, glowOn, panMs, engine, r0AU }), setGlow: (v: boolean) => { glowOn = v }, bench: (n: number) => { cancelAnimationFrame(raf); const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); stars = true; phase = 'fly'; for (let k = 0; k < n; k++) { drawStars(0.55 + 0.4 * (k % 50) / 50); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) } const ms = (performance.now() - t) / n; raf = requestAnimationFrame(frame); return ms }, stop }
+  if (import.meta.env.DEV) Object.assign((window as unknown as { __fly: object }).__fly, { off: () => ({ off: [...off], len: offLen(off), R: offR, shown: !recBtn.hidden, note: offNote.textContent, ease: !!offEase }), R: () => pivot(), setOff: (o: V3) => { off = o }, idxOf: (hip: number) => s.idx.get(hip), Rms: () => { const t = performance.now(); const r = pivotR(fifthNearestLy(s.cat.dirJ2000, s.d.ly, s.cat.count, leg.t, curI)); return [r, performance.now() - t] },
+    vis: (lim = 5.5) => { // the stars drawn on screen now: [hip, distance from the camera (ly), x, y, magnitude from here]
+      const w = host.clientWidth, h = host.clientHeight, t = Math.tan((fov * D2R) / 2), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')), inv = q.clone().invert(), out: number[][] = [], v = new THREE.Vector3(), hips: number[] = []
+      for (const [hp, i] of s.idx) hips[i] = hp
+      for (let k = 0; k < s.cat.count; k++) {
+        const x = dir[3 * k] * s.d.ly[k] - cpos[0], y = dir[3 * k + 1] * s.d.ly[k] - cpos[1], z = dir[3 * k + 2] * s.d.ly[k] - cpos[2], l = Math.hypot(x, y, z); if (l < MIN_LY) continue
+        const m = s.cat.mag[k] + 5 * (Math.log10(l) - Math.log10(s.d.ly[k])); if (m > lim) continue
+        v.set(x / l, y / l, z / l).applyQuaternion(inv); if (v.z >= 0) continue
+        const sx = (v.x / -v.z / (t * (w / h)) * 0.5 + 0.5) * w, sy = (-v.y / -v.z / t * 0.5 + 0.5) * h; if (sx < 0 || sx > w || sy < 0 || sy > h) continue
+        out.push([hips[k], l, sx, sy, m])
+      }
+      return out
+    } })
 }
 export const leave = () => live?.stop()
