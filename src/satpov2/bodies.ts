@@ -199,7 +199,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
   /** Where a body's object is drawn now. */
   const frameFor = (n: BodyName): FrameId => chain(n).find(active)!
 
-  return {
+  const api = {
     passes, attachments, attach, frameFor,
     setMarkerSize(px: number) { basePx = px },
     /** Per frame: each marker's size from the settings (planets and the Moon by inner or outer, the Galilean moons outer). */
@@ -321,5 +321,15 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     orientation(n: BodyName) { const q = n === 'Earth' ? earthLook!.mesh.getWorldQuaternion(new THREE.Quaternion()) : passes.get(n)!.globe.quaternion; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return { x: [x.x, x.y, x.z] as Vec3, y: [y.x, y.y, y.z] as Vec3 } },
     dispose() { for (const e of passes.values()) e.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.() }) },
   }
+  /** C3c2 W (DEV only: a production build has no clock yet; assigned here so that a production build carries not even the property): the clock moved to `t`: every globe's orientation from the world's new orientations, Saturn's ring, the Moon copy in Earth's pass, and the engine-built Earth's spin, its Sun direction (day and night) and its axes. */
+  if (import.meta.env.DEV) (api as { retime?: (t: Date) => void }).retime = (t: Date) => {
+      for (const p of world.planets) { const e = passes.get(p.name as BodyName); if (!e || !p.orient || p.name === 'Earth') continue; e.globe.quaternion.copy(basisQuat(p.orient)); if (e.ring) e.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...p.orient.pole)) }
+      const m = passes.get('Moon'); if (m && moon.orient) m.globe.quaternion.copy(basisQuat(moon.orient))
+      const ep = passes.get('Earth'); if (ep?.moonCopy && moon.orient) ep.moonCopy.quaternion.copy(basisQuat(moon.orient))
+      const ax = axesAt(t), ex = ax.engineToV2([1, 0, 0]), ey = ax.engineToV2([0, 1, 0]), ez = ax.engineToV2([0, 0, 1]), earth = world.planets.find((q) => q.name === 'Earth')!
+      earthLook!.mesh.rotation.y = ax.spinY; earthLook!.uniforms.sunDir.value.set(...norm(mul(earth.pos, -1)))
+      earthLook!.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...ex), new THREE.Vector3(...ey), new THREE.Vector3(...ez)))
+  }
+  return api
 }
 export type BodyPasses = ReturnType<typeof createBodyPasses>

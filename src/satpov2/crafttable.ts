@@ -96,3 +96,9 @@ export function cluster(pts: [number, number][], px: number): number[][] {
   pts.forEach((_, i) => { const r = find(i); out.set(r, [...(out.get(r) ?? []), i]) })
   return [...out.values()]
 }
+
+// C3c2 W 1, 5: a craft at the clock's time. The time is held at the table's first or last sample outside the table (and the date of that sample says so: no extrapolation here), and a path is rebuilt only when the clock has left the part that is drawn.
+/** The time to read the table at for the clock time `ms` (unix ms) and, when held, the date (YYYY-MM-DD) of the sample it is held at. */
+export const heldState = (t: Table, ms: number): { T: number; held: string | null } => { const a = t.t0 * 1000, b = tEnd(t) * 1000; return { T: Math.min(b, Math.max(a, ms)), held: ms > b || ms < a ? new Date(ms > b ? b : a).toISOString().slice(0, 10) : null } }
+/** A path built at `built` (ms) is due for a rebuild at `ms`: one `spanMs` away (an osculating ellipse: a 720th of its period; a tabulated path: a 200th of its window), or the clock left the window `win` (seconds). */
+export const pathDue = (ms: number, built: number, spanMs: number, win?: { from: number; to: number } | null) => Math.abs(ms - built) >= spanMs || (!!win && (ms < win.from * 1000 || ms > win.to * 1000))

@@ -490,17 +490,14 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     nav.update()
   }
 
-  return {
+  const api = {
     view,
     get state() { return state },
     /** PR 3: the focus (null in the solar view), whether a flight is running, the hand-off log, and the focus and back actions. */
     get focus() { return focus },
     get flying() { return !!flight },
     /** DEV (the gates read it): the plan's phases. */
-    plan: import.meta.env.DEV ? () => flight?.plan ?? null : undefined,
     /** DEV (A17 gates): the moon globes' clock setter (loads their chunk), and the globes once loaded. */
-    clock: import.meta.env.DEV ? (ms: number) => loadMg().then(() => { mg!.setClock(ms); request() }) : undefined,
-    mgDev: import.meta.env.DEV ? () => mg : undefined,
     handoffs,
     focusOn,
     back,
@@ -531,4 +528,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
       host.replaceChildren()
     },
   }
+  /** DEV (C3c2 W): the craft layer for the clock's hook (assigned here so that a production build carries not even the property). */
+  if (import.meta.env.DEV) Object.assign(api, { craftApi: () => craft, plan: () => flight?.plan ?? null, clock: (ms: number) => loadMg().then(() => { mg!.setClock(ms); request() }), mgDev: () => mg }) // (DEV only: the gates and the clock's hook read them; assigned here so that a production build carries not even the properties)
+  return api
 }

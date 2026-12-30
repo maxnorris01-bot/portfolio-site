@@ -36,7 +36,7 @@ export function createClock(realNow: () => number, start = realNow()) {
 export const loopDue = (builtMs: number, nowMs: number, periodMs: number, vertices: number) => Math.abs(nowMs - builtMs) >= periodMs / vertices
 export type Vec = [number, number, number]
 type PlanetLike = { name: string; pos: Vec; orbit: Vec[]; orient?: unknown; track?: Vec[]; trackU?: number[] }
-type WorldLike = { time: Date; planets: PlanetLike[]; moon?: { pos: Vec; orient?: unknown }; satellites?: { pos: Vec; offset: Vec; track: Vec[] }[] }
+type WorldLike = { time: Date; planets: PlanetLike[]; moon?: { pos: Vec; orient?: unknown }; satellites?: { name?: string; pos: Vec; offset: Vec; track: Vec[] }[] }
 const copyV = (d: Vec, s: Vec) => { d[0] = s[0]; d[1] = s[1]; d[2] = s[2] }
 const copyArr = (d: Vec[], s: Vec[]) => { for (let i = 0; i < s.length; i++) { if (d[i]) copyV(d[i], s[i]); else d[i] = [s[i][0], s[i][1], s[i][2]] } d.length = s.length }
 /** Rebuild `world` in place for the time `t` with the page's own function (the arrays keep their identity: every module that holds a planet's `pos`, an orbit or a track by reference sees the new numbers; the Date object is replaced). Returns the world's new time. */
@@ -45,7 +45,7 @@ export function refreshWorld(world: WorldLike, t: Date, build: (time: Date) => W
   world.time = t
   world.planets.forEach((p, i) => { const q = n.planets[i]; copyV(p.pos, q.pos); copyArr(p.orbit, q.orbit); p.orient = q.orient; if (q.track && p.track) copyArr(p.track, q.track); else p.track = q.track; p.trackU = q.trackU })
   if (world.moon && n.moon) { copyV(world.moon.pos, n.moon.pos); world.moon.orient = n.moon.orient }
-  if (world.satellites && n.satellites) world.satellites.forEach((s, i) => { copyV(s.pos, n.satellites![i].pos); copyV(s.offset, n.satellites![i].offset); copyArr(s.track, n.satellites![i].track) })
+  if (world.satellites && n.satellites) world.satellites.forEach((s, i) => { const q = n.satellites![i]; if (!q || q.name !== s.name) return; copyV(s.pos, q.pos); copyV(s.offset, q.offset); copyArr(s.track, q.track) }) // (the table moons added later are not in the world function: moons.ts retime moves them)
   return t
 }
 /** The caption the page shows: "Positions at YYYY-MM-DD HH:MM UTC" for the clock's time. */

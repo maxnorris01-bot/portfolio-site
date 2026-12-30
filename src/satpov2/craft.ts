@@ -5,7 +5,7 @@
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import { Body, MakeTime, RotateVector, RotationAxis, Rotation_ECL_EQJ, Vector } from 'astronomy-engine'
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
-import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { GM, chipOf, cluster, covers, groupCraft, heldState, hermite, inTransit, parseTable, pathDue, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
 import { CRAFT_IMAGES, CRAFT_NOTES, imageCredit } from './craftimages'
 import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
@@ -30,7 +30,7 @@ export type CraftApi = {
   now?: () => number
 }
 type PathPt = { t: number; p: Vec3; a: number }
-type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
+type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; built?: number; held?: { body: string; date: string }; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
 
 const BASE = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/craft/v1/'
 const AU_KM = 149597870.7, SUN_RADIUS_AU = 695700 / AU_KM
@@ -58,7 +58,7 @@ function hidden(cam: Vec3, p: Vec3, c: Vec3, r: number) {
 
 export function craft(api: CraftApi) {
   const { host, view, project, clampState } = api
-  const world = view.world, time = world.time, ms = time.getTime()
+  const world = view.world, time = world.time; let ms = time.getTime()
   const live: Live[] = []
   let drawn: { x: number; y: number; m: Live[]; lead?: [number, number] }[] = []
   let last: { pose: Pose; w: number; h: number } | null = null
@@ -109,7 +109,7 @@ export function craft(api: CraftApi) {
     for (let i = Math.ceil((8 * (win.from - tb.t0)) / tb.step); i <= Math.floor((8 * (win.to - tb.t0)) / tb.step); i++) ts.add(tb.t0 + (i * tb.step) / 8) // P3: eight points on the Hermite curve per table step, so a halo orbit (JWST) turns a fraction of a degree at each vertex, not 3
     // Comet fade: bright at the craft, fading along the path behind it, and a short fading lead ahead (the direction reads from the fade).
     const alpha = (t: number) => (t <= now ? 0.1 + 0.8 * (1 - (now - t) / Math.max(1e-9, now - win.from)) ** 1.5 : 0.02 + 0.88 * Math.exp((-9 * (t - now)) / Math.max(1e-9, win.to - now)))
-    c.win = win
+    c.win = win; c.built = ms
     return (c.tpath = [...ts].sort((a, b) => a - b).filter((t) => t >= win.from && t <= win.to).map((t) => ({ t, p: toWorld(c, t), a: alpha(t) })))
   }
   /**
@@ -130,6 +130,7 @@ export function craft(api: CraftApi) {
       const a = k <= 0 ? 0.1 + 0.8 * (1 - -phi / (2 * Math.PI)) ** 1.5 : 0.02 + 0.88 * Math.exp((-9 * phi) / LEAD)
       out.push({ t: ms / 1000, p: [base[0] + x[0] / AU_KM, base[1] + x[2] / AU_KM, base[2] - x[1] / AU_KM], a })
     }
+    c.built = ms
     return (c.path = out)
   }
   const pathOf = (c: Live): PathPt[] => (c.ellipse && !c.long ? ellipseOf(c) : tablePathOf(c))
@@ -149,6 +150,19 @@ export function craft(api: CraftApi) {
   }
   const PLANET_A: [number, string][] = [[0.387, 'Mer'], [0.723, 'Ven'], [1, 'Ear'], [1.524, 'Mar'], [5.203, 'Jup'], [9.537, 'Sat'], [19.19, 'Ura'], [30.07, 'Nep']] // semi-major axes, AU
 
+  /** C3c2 W 1, 5: the clock moved to `t` (unix ms): every craft is placed at its table's state for t (held at the table's first or last sample outside it, flagged with the body and the date of that sample), and a path is rebuilt only when the clock has left the part of it that is drawn:
+   *  an osculating ellipse after one 720th of its period (its comet fade starts at the craft), a tabulated path after one 200th of its window or when t leaves the window. Positions change in place (the arrays keep their identity). Returns the number of paths dropped. */
+  const retime = (t: number) => {
+    ms = t; let rebuilt = 0
+    for (const c of live) {
+      const { T, held } = heldState(c.tb, t), h = hermite(c.tb, T)!, base = c.planet ? planetPos(c.planet)! : ([0, 0, 0] as Vec3)
+      c.held = held ? { body: c.planet ?? 'Sun', date: held } : undefined
+      c.pos[0] = base[0] + h.p[0] / AU_KM; c.pos[1] = base[1] + h.p[2] / AU_KM; c.pos[2] = base[2] - h.p[1] / AU_KM; c.rv = h.p as Vec3; c.vv = h.v as Vec3; c.speed = Math.hypot(...h.v); c.relKm = Math.hypot(...h.p)
+      const ell = c.ellipse && !c.long, span = ell ? (period(c.relKm, c.speed, GM[c.planet ?? 'Sun']) * 1000) / 720 : c.win ? ((c.win.to - c.win.from) * 1000) / 200 : Infinity
+      if ((c.path || c.tpath) && pathDue(t, c.built ?? t, span, ell ? null : c.win)) { c.path = c.tpath = undefined; rebuilt++ }
+    }
+    return rebuilt
+  }
   // ---- DOM: the overlay canvas, the find list, the info card, chip counts, the panel's craft ----
   const placeSheet = (s: HTMLElement) => {
     const hr = host.getBoundingClientRect(), bar = host.querySelector<HTMLElement>('.sp2-bar'), nav = host.querySelector<HTMLElement>('.sp2-nav')
@@ -522,5 +536,5 @@ export function craft(api: CraftApi) {
   const onStar2 = (e: Event) => { onStar(e); if ((e as CustomEvent<{ id: string }>).detail.id !== 'star') return; requestAnimationFrame(() => { const c = starCard(); if (c) addFly(c); if (c && !starObs) { starObs = new MutationObserver(fixDist); starObs.observe(c, { childList: true, subtree: true }) } fixDist() }) }
   host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar2)
   stopNav = () => { host.removeEventListener('sp2-nav', onNav); host.removeEventListener('sp2-cardopen', onStar2); starObs?.disconnect() }
-  return { draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null, rects: (): Rect[] => [...drawn.map((d): Rect => [d.x - HALF - 2, d.y - HALF - 2, d.x + HALF + 2, d.y + HALF + 2]), ...labelRects.map((l) => l.rect)] }
+  return { retime, held: () => live.filter((c) => c.held).map((c) => [c.e.slug, c.held!.body, c.held!.date]), draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null, rects: (): Rect[] => [...drawn.map((d): Rect => [d.x - HALF - 2, d.y - HALF - 2, d.x + HALF + 2, d.y + HALF + 2]), ...labelRects.map((l) => l.rect)] }
 }

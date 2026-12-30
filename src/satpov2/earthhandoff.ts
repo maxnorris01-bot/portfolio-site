@@ -34,7 +34,7 @@ const rampAlpha = (k: number) => Math.pow(Math.max(0, Math.min(1, k / RAMP_FRAME
 export type EarthHandoff = ReturnType<typeof createEarthHandoff>
 
 export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onShown: (shown: boolean) => void; onZoomOut: () => void; onPickName: (name: string | null) => void; onTick?: () => void }, now: () => number = () => performance.now()) {
-  const axes = axesAt(time)
+  let axes = axesAt(time)
   const box = document.createElement('div')
   box.className = 'sp2-engine'
   box.style.visibility = 'hidden'
@@ -97,7 +97,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
   }
   const ready = () => !!engine && catalogSet && framesSinceMount > 1 && texturesReady()
 
-  return {
+  const api = {
     box,
     log,
     get engine() { return engine },
@@ -177,4 +177,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
       log.push({ kind: clear ? 'out-back' : 'out', at: performance.now() })
       return { rel, up }
   }
+  /** C3c2 W (DEV only: assigned here so that a production build carries not even the property): the clock moved to `ms` and runs at `rate` (0 paused): the fixed axes between v2 and the engine (the Earth's orientation at that time) and the engine's own clock (its Earth rotation, Sun direction, day and night, the satellites by SGP4, the Moon) follow. */
+  if (import.meta.env.DEV) (api as { retime?: (ms: number, rate: number) => void }).retime = (ms: number, rate: number) => { axes = axesAt(new Date(ms)); engine?.setClock({ kind: 'scrub', speed: rate, anchorSimMs: ms, anchorRealMs: Date.now() }, true) }
+  return api
 }
