@@ -530,6 +530,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     },
   }
   /** DEV (C3c2 W): the craft layer for the clock's hook (assigned here so that a production build carries not even the property). */
-  if (import.meta.env.DEV) Object.assign(api, { craftApi: () => craft, plan: () => flight?.plan ?? null, clock: (ms: number) => loadMg().then(() => { mg!.setClock(ms); request() }), mgDev: () => mg }) // (DEV only: the gates and the clock's hook read them; assigned here so that a production build carries not even the properties)
+  ;(api as { craftApi?: unknown }).craftApi = () => craft // C3d B: the clock's lazy engine reads the craft layer
+  if (import.meta.env.DEV) Object.assign(api, { plan: () => flight?.plan ?? null, clock: (ms: number) => loadMg().then(() => { mg!.setClock(ms); request() }), mgDev: () => mg }) // (DEV only: the gates and the clock's hook read them; assigned here so that a production build carries not even the properties)
   return api
 }

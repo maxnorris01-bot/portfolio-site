@@ -4,7 +4,7 @@ import PageHeader from '../components/PageHeader'
 import { usePageMeta } from '../hooks/usePageMeta'
 import { satpovV2 } from './flag'
 import { mountSolarView } from './mount'
-import { clockFrom } from './world'
+import { ORBIT_VERTICES, clockFrom, computeFocusWorld, helio, moonPos, orientationOf } from './world'
 import './SatpovV2Page.css'
 
 /**
@@ -25,12 +25,13 @@ export default function SatpovV2Page() {
     const topNav = new URLSearchParams(window.location.search).get('nav') !== 'select'
     const mounted = mountSolarView(host, renderer, clockFrom(window.location.search), undefined, { topNav })
     if (import.meta.env.DEV) (window as unknown as { __sp2: unknown }).__sp2 = mounted // A15 (O4): the orbit-line gate reads the real page's view
-    if (import.meta.env.DEV) { // C3c 2 (DEV only, loaded on first use): the one clock's hook
-      let h: Promise<ReturnType<typeof import('./clockhook').devHook>> | null = null
-      const load = () => (h ??= Promise.all([import('./clockhook'), import('./world'), import('./moons')]).then(([c, w, m]) => c.devHook(mounted as never, w, m)))
-      ;(window as unknown as { __sp2clock: unknown }).__sp2clock = { get: () => load().then((x) => x.get()), range: () => load().then((x) => x.range()), info: () => load().then((x) => x.info()), set: (ms: number) => load().then((x) => x.set(ms)), rate: (n: number) => load().then((x) => x.rate(n)), pause: () => load().then((x) => x.pause()), play: () => load().then((x) => x.play()), live: () => load().then((x) => x.live()), probe: (on: boolean) => load().then((x) => x.probe(on)), samples: () => load().then((x) => x.samples()), p95: () => load().then((x) => x.p95()), resetCost: () => load().then((x) => x.resetCost()) }
-    }
+    // C3d B: the clock row (its own chunk, after the first paint); its engine is loaded by the first press. The DEV hook `window.__sp2clock` calls the same engine.
+    let row: Promise<import('./clockrow').ClockRow> | undefined, gone = false
+    const getRow = () => (row ??= import('./clockrow').then((m) => m.mountRow(host, mounted, { helio, orientationOf, moonPos, computeFocusWorld, ORBIT_VERTICES } as never, { Vector3: THREE.Vector3, Matrix4: THREE.Matrix4 })))
+    const idle = setTimeout(() => { if (!gone) void getRow() }, 400)
+    if (import.meta.env.DEV) (window as unknown as { __sp2clock: unknown }).__sp2clock = new Proxy({}, { get: (_, k: string) => (...a: unknown[]) => getRow().then((r) => r.engine()).then((x) => (x as unknown as Record<string, (...b: unknown[]) => unknown>)[k](...a)) })
     return () => {
+      gone = true; clearTimeout(idle); void row?.then((r) => r.dispose())
       mounted.dispose()
       renderer.dispose()
       renderer.forceContextLoss()

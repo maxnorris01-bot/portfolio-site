@@ -177,7 +177,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
       log.push({ kind: clear ? 'out-back' : 'out', at: performance.now() })
       return { rel, up }
   }
-  /** C3c2 W (DEV only: assigned here so that a production build carries not even the property): the clock moved to `ms` and runs at `rate` (0 paused): the fixed axes between v2 and the engine (the Earth's orientation at that time) and the engine's own clock (its Earth rotation, Sun direction, day and night, the satellites by SGP4, the Moon) follow. */
-  if (import.meta.env.DEV) (api as { retime?: (ms: number, rate: number) => void }).retime = (ms: number, rate: number) => { axes = axesAt(new Date(ms)); engine?.setClock({ kind: 'scrub', speed: rate, anchorSimMs: ms, anchorRealMs: Date.now() }, true) }
+  /** C3d B: the clock's lazy engine sets the axes between v2 and the engine and the engine's clock through these. */
+  ;(api as { rt?: unknown }).rt = { ax: axesAt, set: (a: typeof axes) => { axes = a }, eng: () => engine }
   return api
 }
