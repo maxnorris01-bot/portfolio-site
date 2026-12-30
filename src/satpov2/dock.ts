@@ -7,13 +7,13 @@ const G = 12, M = 8, STRIP = 48, MINH = 160
 type R = { l: number; t: number; r: number; b: number }
 const seq = new WeakMap<HTMLElement, number>()
 let counter = 0
-const SKIP = /sp2-canvas|sp2-sring|sp2-flysun|sp2-flycons|sp2-names|sp2-pname|sp2-conlabel|sp2-sr-|sp2-engine|sp2-satcv|sp2-ovcv|sp2-craft\b|sp2-label\b|sp2-scard|sp2-ccard|sp2-clist|sp2-skyfind|sp2-panel|sp2-zoom|sp2-clouds|sp2-sunsc|sp2-moons/
+const SKIP = /sp2-canvas|sp2-sring|sp2-flysun|sp2-flycons|sp2-names|sp2-pname|sp2-conlabel|sp2-sr-|sp2-engine|sp2-satcv|sp2-ovcv|sp2-craft\b|sp2-label\b|sp2-scard|sp2-ccard|sp2-clist|sp2-skyfind|sp2-panel|sp2-zoom/
 const shown = (e: HTMLElement) => !e.hidden && e.offsetWidth > 1 && e.offsetHeight > 1 && getComputedStyle(e).display !== 'none'
 const hit = (a: R, b: R) => a.l < b.r + 1 && b.l < a.r + 1 && a.t < b.b + 1 && b.t < a.b + 1 // (one pixel of margin: rounding never lets two boxes touch)
 
 export function place(host: HTMLElement, done?: () => void) {
   const hr = host.getBoundingClientRect(), W = host.clientWidth, H = host.clientHeight
-  const STAR = '.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)', cards = [...host.querySelectorAll<HTMLElement>('.sp2-scard, .sp2-ccard, .sp2-clist, .sp2-skyfind, .sp2-panel, .sp2-zoom, .sp2-clouds, .sp2-sunsc, .sp2-moons')]
+  const STAR = '.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)', cards = [...host.querySelectorAll<HTMLElement>('.sp2-scard, .sp2-ccard, .sp2-clist, .sp2-skyfind, .sp2-panel, .sp2-zoom')]
   for (const c of cards) { if (shown(c) || (c.hidden === false && c.style.display !== 'none' && c.offsetWidth > 1)) { if (!seq.has(c)) seq.set(c, ++counter) } else seq.delete(c) }
   for (const c of cards) if (!seq.has(c)) { if (c.style.translate) c.style.translate = ''; if ('origMh' in c.dataset) { c.style.maxHeight = c.dataset.origMh ?? ''; delete c.dataset.origMh } c.classList.remove('sp2-collapsed', 'sp2-docked-away'); c.querySelector('.sp2-expand')?.remove() } // (a box that is not shown is left as its owner puts it: what an earlier pass did to it is undone)
   const all = cards.filter((c) => seq.has(c)).sort((a, b) => seq.get(b)! - seq.get(a)!), star = all.find((c) => c.matches(STAR)), live = all.filter((c) => c !== star)
