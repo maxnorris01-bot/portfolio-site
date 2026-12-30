@@ -216,6 +216,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
     view.setFov(60 - 20 * k * k * (3 - 2 * k))
     const lk = flight?.plan ? lockAt(flight.plan, Math.max(0, now() - flight.t0)) : null // A13: [phase, progress]: the travel's progress feeds the marker growth, the hold's the targeting pulse (craft chunk)
     craft?.draw(pose, w, h, focusedBody(), flight ? { from: flight.from.target, to: flight.to.target, label: flight.label ?? '', p: lk ? (lk[0] === 2 ? lk[1] : 0) : Math.min(1, (now() - flight.t0) / (flight.dur ?? FLIGHT_MS)), hold: lk && lk[0] === 1 ? lk[1] : -1, body: flight.body, calm: !!flight.calm, fromR: len(flight.from.pos), toR: len(flight.to.pos) } : null)
+    { const fx = `${focusedBody() ?? ''}|${len(flight ? flight.to.target : pose.target).toFixed(3)}`; if (host.dataset.fx !== fx) host.dataset.fx = fx } // C3d P1b: the view the star-depth effect asks (parfx.ts)
     moonMod?.lock(view.bodies?.sats, focusedBody(), lk, !!flight?.calm) // A17b U1: a moon's marker pulses in the lock and grows on the way in
     if (near && dE < 100) { if (!linesOff) { view.setLayers({ orbits: false }); linesOff = true } } else if (linesOff) { view.setLayers({ orbits: true }); linesOff = false }
     if (earth?.shown) {

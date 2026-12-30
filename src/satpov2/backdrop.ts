@@ -7,6 +7,7 @@ import { GLOW_ATLAS_HEIGHT, GLOW_ATLAS_WIDTH, fillGlowRows, glowGain } from '../
 import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import { readStarCatalog, starColor, starUniforms, wideLimitWeight } from '../globe/stars'
 import type { Settings } from './settings'
+import { effectOn } from './parfx'
 import { createSkyTools, type SkyToolsCtx } from './skytools'
 import { attachSun } from './sun'
 import type { SolarView } from './view'
@@ -94,6 +95,10 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
       render0({ pos: pos.toArray(), target: pos.clone().add(f).toArray(), up: ev(vc.u).toArray() } as typeof po)
     }
     view.setFov = (d) => setFov0(vc ? vc.fov : d)
+    // C3d P1b: the first drag in a view where star depth is on loads it (skypar.ts); until then the sky is exactly as it was
+    let par: (() => void) | undefined, parLoad = false
+    const onDrag = (e: Event) => { if (parLoad || !((e as PointerEvent).buttons || (e as KeyboardEvent).key?.startsWith('Arrow'))) return; const [b, t] = (host.dataset.fx ?? '|0').split('|'); if (!effectOn(b, +t)) return; parLoad = true; void import('./skypar').then((m) => { par = m.start({ host, pos, cap, R, geom: sg, pose, repos: tools.repos, redraw }) }) }
+    host.addEventListener('pointermove', onDrag, true); host.addEventListener('keydown', onDrag, true)
     const bd = {
       tap: tools.tap,
       tools,
@@ -102,6 +107,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
         const off = cv.style.visibility === 'hidden'
         credit.hidden = off
         if (off) { tools.frame(true); return }
+        par?.()
         bcam.fov = camera.fov; bcam.aspect = camera.aspect; bcam.quaternion.copy(camera.quaternion)
         if (import.meta.env.DEV) (bd as unknown as { lastCam: unknown }).lastCam = { q: camera.quaternion.toArray(), fov: camera.fov } // (the check: v2's own camera against the satellite's)
         // (the up vector is squared against the forward one, as the engine's lookAt does)

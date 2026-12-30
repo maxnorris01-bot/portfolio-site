@@ -23,3 +23,21 @@ export function slideOffset(off: V3, dOld: V3, dNew: V3, R: number): V3 {
 export const offLen = (o: V3) => Math.hypot(o[0], o[1], o[2])
 /** The offset shows (the note and the Recentre button) while it is longer than this, light-years. */
 export const OFF_SHOW_LY = 0.01
+
+// ---- (b) the solar-system views: the star sky's camera offset, exaggerated (the planets, orbits and craft stay to scale) ----
+/** The exaggeration's scale (light-years): the sky camera moves by this much for a turn of the page camera from one side of its target to the other (tunable). */
+export const RSYS = 8
+/** The sky camera's offset (light-years, v2's axes): s * Rsys * (n - n0), n the unit vector from the view's target to the page camera, n0 its value when the effect was switched on; never longer than 2 Rsys. It depends on the direction only: not on the zoom. */
+export function skyOffset(n: V3, n0: V3, s: number, R = RSYS): V3 {
+  const o: V3 = [s * R * (n[0] - n0[0]), s * R * (n[1] - n0[1]), s * R * (n[2] - n0[2])], l = Math.hypot(o[0], o[1], o[2]), cap = 2 * R
+  return l > cap ? [(o[0] * cap) / l, (o[1] * cap) / l, (o[2] * cap) / l] : o
+}
+/** The effect's strength after `dtMs`: it moves toward 1 (on) or 0 (off) in 0.5 s, so the sky never jumps. */
+export const easeS = (s: number, on: boolean, dtMs: number): number => (on ? Math.min(1, s + dtMs / 500) : Math.max(0, s - dtMs / 500))
+/** A star's place seen from the sky camera at `off`: its direction `u` (unit) times its distance `ly`, minus the offset, written as a point on the sphere of radius `R` at `out[3i..]`. */
+export function shiftSky(out: Float32Array, base: Float32Array, ly: ArrayLike<number>, n: number, off: V3, R: number): void {
+  for (let i = 0; i < n; i++) {
+    const D = ly[i] / R, x = base[3 * i] * D - off[0], y = base[3 * i + 1] * D - off[1], z = base[3 * i + 2] * D - off[2], l = Math.hypot(x, y, z) || 1
+    out[3 * i] = (x / l) * R; out[3 * i + 1] = (y / l) * R; out[3 * i + 2] = (z / l) * R
+  }
+}

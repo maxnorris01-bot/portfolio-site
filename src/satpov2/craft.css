@@ -925,3 +925,26 @@
     max-height: calc(100% - 110px); /* the card is tall: it uses the room down to the credit line and scrolls inside itself */
   }
 }
+
+/* C3d P1b: "Star depth is exaggerated" (the solar-system views, while the stars are shifted by more than half a light-year) */
+.sp2-depthnote {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  z-index: 2;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #0b0f1a;
+  color: #cfd9ee;
+  font-size: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.sp2-depthnote[hidden] {
+  display: none;
+}

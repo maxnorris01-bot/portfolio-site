@@ -161,6 +161,11 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (hiFig !== f.index) { hiFig = f.index; const v: number[] = []; for (const s of f.segments) if (s < cap) v.push(pos[s * 3], pos[s * 3 + 1], pos[s * 3 + 2]); hi.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); hi.geometry.computeBoundingSphere() }
     hi.visible = true
   }
+  // C3d P1b: the stars' places moved (skypar.ts): the figures' lines and names follow
+  const repos = () => {
+    if (lines) { const a = lines.geometry.getAttribute('position') as THREE.BufferAttribute; let j = 0; for (const f of figures ?? []) for (const s of f.segments) if (s < cap) a.setXYZ(j++, pos[s * 3], pos[s * 3 + 1], pos[s * 3 + 2]); a.needsUpdate = true }
+    hiFig = -1; if (con) for (const l of labels) { const fc = con.figureCentre(l.fig.stars.map((s): [number, number, number] => [pos[s * 3] / R, pos[s * 3 + 1] / R, pos[s * 3 + 2] / R])); l.centre.set(...fc.centre); l.extent = fc.extentDeg }
+  }
   const setCon = (on: boolean) => { conOn = on; conBtn.setAttribute('aria-pressed', String(on)); if (lines) lines.visible = on; void loadFigures().then(() => { if (lines) lines.visible = conOn; fill(); c.redraw() }); fill(); c.redraw() }
   conBtn.addEventListener('click', () => { viaCard = false; if (sel < 0) conBefore = null; setCon(!conOn) })
 
@@ -405,7 +410,7 @@ export function createSkyTools(c: SkyToolsCtx) {
   host.addEventListener('pointerdown', onDown); host.addEventListener('pointerup', onUp)
   label()
   return {
-    tap, frame, clear, select, setEarth, goTo: (i: number) => { void loadFigures().then(() => { aimAt(i); select(i) }) }, load, loadFigures, announce, label,
+    tap, frame, clear, select, setEarth, repos, goTo: (i: number) => { void loadFigures().then(() => { aimAt(i); select(i) }) }, load, loadFigures, announce, label,
     get selected() { return sel },
     dispose() { host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointerup', onUp); host.removeEventListener('sp2-cardopen', onOpen); host.removeEventListener('sp2-cardclose', onClose); host.removeEventListener('sp2-note', onNote); window.removeEventListener('keydown', onKey); mo.disconnect(); cancelPan(); host.removeEventListener('sp2-viewcam', onVc); document.removeEventListener('pointerdown', onOut, true); avoid.dispose(); host.removeEventListener('sp2-dropopen', onDrop); bar.remove(); findBtn.remove(); findBox.remove(); ov.remove(); ring.remove(); card.remove(); sr.remove(); for (const l of labels) l.e.remove(); lines?.geometry.dispose(); hi.geometry.dispose() },
     /** DEV (the gate): what the tools know now */

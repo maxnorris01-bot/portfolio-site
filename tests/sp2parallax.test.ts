@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { OFF_SHOW_LY, fifthNearestLy, offLen, pivotR, slideOffset, type V3 } from '../src/satpov2/parallax.ts'
+import { OFF_SHOW_LY, RSYS, easeS, fifthNearestLy, offLen, pivotR, shiftSky, skyOffset, slideOffset, type V3 } from '../src/satpov2/parallax.ts'
+import { effectOn } from '../src/satpov2/parfx.ts'
 import { NEAR_LY, btnState } from '../src/satpov2/stardist.ts'
 
 const OC = Math.cos((23.4392911 * Math.PI) / 180), OS = Math.sin((23.4392911 * Math.PI) / 180)
@@ -86,4 +87,53 @@ test('only a drag at a stop changes the offset: programmatic turns, the wheel an
   assert.ok(move.includes('slideOffset(') && move.includes("phase === 'done'"), 'the drag handler, at a stop')
   const wheel = src.slice(src.indexOf('const wheel = '), src.indexOf('const key = '))
   assert.ok(!wheel.includes('off'), 'the wheel does not touch the offset')
+})
+
+// ---- (b) the solar-system views ----
+test('effectOn: the System view and outer heliocentric craft are on; every body view, inner craft and the Sun view are off', () => {
+  const cases: [string, string, number, boolean][] = [
+    ['System', '', 0, true], ['the free camera panned 2 AU from the Sun', '', 2, false],
+    ['Voyager 1 (free camera on a heliocentric craft, 172.8 AU)', '', 172.764, true], ['New Horizons (about 60 AU)', '', 60, true], ['an outer craft at 120 AU', '', 120, true],
+    ['an inner heliocentric craft at 1 AU (JWST)', '', 1.01, false], ['Parker Solar Probe at 0.2 AU', '', 0.2, false], ['a heliocentric craft at exactly 5 AU', '', 5, false],
+    ['Sun view (the chip: off by default)', 'Sun', 0, false],
+    ['Mercury', 'Mercury', 0.39, false], ['Venus', 'Venus', 0.72, false], ['Earth view', 'Earth', 1, false], ['View from here (the Earth body)', 'Earth', 1, false], ['Mars', 'Mars', 1.5, false],
+    ['Jupiter', 'Jupiter', 5.2, false], ['Saturn', 'Saturn', 9.5, false], ['Uranus', 'Uranus', 19, false], ['Neptune', 'Neptune', 30, false],
+    ['the Moon', 'Moon', 1, false], ['a craft that orbits the Moon (LRO)', 'Moon', 1, false], ['a craft that orbits Mars (MRO)', 'Mars', 1.5, false], ['Juno at Jupiter (a planet craft)', 'Jupiter', 5.2, false], ['a Jovian moon (Europa)', 'Europa', 5.2, false],
+  ]
+  for (const [what, body, t, want] of cases) assert.equal(effectOn(body, t), want, what)
+})
+
+test('the sky offset: zero at n = n0, only the direction counts (not the zoom), never longer than 2 Rsys', () => {
+  const n0 = unit([0.3, 0.5, 0.8])
+  assert.ok(offLen(skyOffset(n0, n0, 1)) === 0)
+  assert.ok(offLen(skyOffset(unit([1, 0, 0]), unit([0, 1, 0]), 0)) === 0) // off: no offset
+  const n: V3 = unit([-0.4, 0.2, 0.9]), a = skyOffset(n, n0, 1)
+  // scaling the camera's distance leaves n (the unit vector) alone: the same offset
+  const camFar: V3 = [n[0] * 200, n[1] * 200, n[2] * 200], camNear: V3 = [n[0] * 0.5, n[1] * 0.5, n[2] * 0.5]
+  const f1 = skyOffset(unit(camFar), n0, 1), f2 = skyOffset(unit(camNear), n0, 1)
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(f1[k] - f2[k]) < 1e-12)
+  for (let k = 0; k < 3; k++) assert.ok(Math.abs(a[k] - RSYS * (n[k] - n0[k])) < 1e-12)
+  assert.ok(offLen(skyOffset([0, 0, 1], [0, 0, -1], 1)) <= 2 * RSYS + 1e-12) // the opposite side: |n - n0| = 2 -> 2 Rsys
+  assert.ok(Math.abs(offLen(skyOffset([0, 0, 1], [0, 0, -1], 1)) - 2 * RSYS) < 1e-12)
+  assert.ok(offLen(skyOffset(n, n0, 0.5)) < offLen(a)) // half strength: half the offset
+  assert.equal(RSYS, 8)
+})
+
+test('the strength eases over 0.5 s: from 0 to 1 and back, with no jump', () => {
+  let s = 0; for (let i = 0; i < 30; i++) s = easeS(s, true, 16.6667)
+  assert.ok(Math.abs(s - 1) < 1e-9 || s >= 0.999)
+  assert.equal(easeS(0, true, 250), 0.5); assert.equal(easeS(0, true, 500), 1); assert.equal(easeS(0.25, true, 1000), 1)
+  assert.equal(easeS(1, false, 250), 0.5); assert.equal(easeS(1, false, 600), 0)
+  let t = 0, x = 0; while (x < 1) { x = easeS(x, true, 16); t += 16; assert.ok(t < 600) } assert.ok(t >= 480 && t <= 520, `${t} ms`)
+})
+
+test('shiftSky: near stars move more than far ones; the zero offset leaves every star where it was', () => {
+  const R = 100, dirs = [unit([1, 0, 0]), unit([1, 0, 0]), unit([0, 0, -1])]
+  const base = Float32Array.from(dirs.flatMap((d) => [d[0] * R, d[1] * R, d[2] * R])), out = new Float32Array(base.length)
+  shiftSky(out, base, [10, 1000, 50], 3, [0, 0, 0], R)
+  for (let i = 0; i < 9; i++) assert.ok(Math.abs(out[i] - base[i]) < 1e-4)
+  shiftSky(out, base, [10, 1000, 50], 3, [0, 3, 0], R) // the sky camera moved up 3 light-years: a star 10 ly away shifts far more than one 1000 ly away
+  const ang = (i: number) => Math.acos(Math.min(1, (out[3 * i] * base[3 * i] + out[3 * i + 1] * base[3 * i + 1] + out[3 * i + 2] * base[3 * i + 2]) / (R * R)))
+  assert.ok(ang(0) > 50 * ang(1), `${ang(0)} against ${ang(1)}`)
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(Math.hypot(out[3 * i], out[3 * i + 1], out[3 * i + 2]) - R) < 1e-3) // still on the sphere: picks and figures need directions only
 })
