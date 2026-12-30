@@ -13,7 +13,7 @@ export type SkyParCtx = {
 /** Starts the effect; returns the per-frame function the sky's draw calls first. */
 export function start(c: SkyParCtx): () => void {
   const base = Float32Array.from(c.pos.subarray(0, 3 * c.cap)); let ly: Float32Array | null = null, n0: V3 | null = null, cur = '', s = 0, t = performance.now(), applied: V3 = [0, 0, 0], want = false
-  const note = document.createElement('p'); note.className = 'sp2-depthnote'; note.textContent = 'Star depth is exaggerated'; note.hidden = true; note.setAttribute('aria-live', 'polite'); c.host.append(note)
+  const note = document.createElement('p'); note.className = 'sp2-depthnote'; note.textContent = 'Star depth is exaggerated'; note.hidden = true; note.setAttribute('aria-live', 'polite'); const slot = c.host.querySelector('.sp2-clockscrub'); if (slot) slot.insertBefore(note, slot.querySelector('.sp2-scrubwrap')); else c.host.append(note) // (in the clock row when it is there: one box, laid out with the time)
   void loadStars().then((st) => { ly = Float32Array.from(st.d.ly as ArrayLike<number>); c.redraw() })
   const put = (o: V3) => { // the stars at the offset `o` (zero: back where they were)
     if (o[0] === 0 && o[1] === 0 && o[2] === 0) c.pos.set(base); else shiftSky(c.pos, base, ly!, Math.min(c.cap, ly!.length), o, c.R)

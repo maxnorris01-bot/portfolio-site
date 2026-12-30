@@ -1076,3 +1076,13 @@
     flex-basis: 100%;
   }
 }
+
+/* in the clock row: part of its line, not a box of its own */
+.sp2-clockscrub .sp2-depthnote {
+  position: static;
+  flex: none;
+  max-width: none;
+  padding: 1px 8px;
+  border: 1px dashed #9fb0cc;
+  translate: none;
+}

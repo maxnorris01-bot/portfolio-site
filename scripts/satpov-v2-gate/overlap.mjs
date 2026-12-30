@@ -104,11 +104,22 @@ for (const [W, H] of SIZES) {
     STARKEY = ''; await click('button:has-text("Show moons")'); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('View from here: Show moons')
     await p.waitForFunction(() => window.__sp2.earth?.shown, null, { timeout: 15000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('Earth: moons shown (View from here left)')
   })
+  // C3d A, P1b: the clock row's states and the star-depth note (the System view: a real drag shifts the sky, so the note shows)
+  await stepOk('clock row', async () => {
+    STARKEY = ''; await goTo('System'); await p.waitForTimeout(800); await state('clock row: nothing pressed')
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500) // (the chip panel closes, as a user closes it before dragging the map)
+    const hb = await p.locator('.sp2-view').boundingBox(); await p.mouse.move(hb.x + hb.width / 2, hb.y + hb.height * 0.45); await p.mouse.down(); for (let i = 1; i <= 16; i++) { await p.mouse.move(hb.x + hb.width / 2 + i * 12, hb.y + hb.height * 0.45); await p.waitForTimeout(25) } await p.mouse.up(); await p.waitForTimeout(2500)
+    await state('clock row: star depth note after a drag')
+    const sb = await p.locator('.sp2-scrub').boundingBox(); await p.mouse.move(sb.x + sb.width - 1, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(2500); await state('clock row: the end of the range (message, prediction)')
+    await p.mouse.move(sb.x + 1, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(2500); await state('clock row: the other end (message)')
+    await click('.sp2-clockbtn:nth-child(2)'); await p.waitForTimeout(1500)
+  })
   await stepOk('star mode', async () => {
     await goTo('System'); await findStar('Sirius'); await click('.sp2-flybtn'); await p.waitForTimeout(2500); await state('star mode: flight out, card')
     await p.waitForFunction(() => window.__fly?.state().phase === 'done', null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(500); await state('star mode: arrival, card')
     await findStar('Procyon'); await state('star mode: arrival, other star selected'); await click('.sp2-flybtn'); await p.waitForTimeout(3500); await state('star mode: hop flight')
     await p.waitForFunction(() => window.__fly?.state().phase === 'done', null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(500); await state('star mode: stop after a hop')
+    { const hb = await p.locator('.sp2-view').boundingBox(); await p.mouse.move(hb.x + hb.width * 0.35, hb.y + hb.height * 0.55); await p.mouse.down(); for (let i = 1; i <= 16; i++) { await p.mouse.move(hb.x + hb.width * 0.35 + i * 10, hb.y + hb.height * 0.55); await p.waitForTimeout(25) } await p.mouse.up(); await p.waitForTimeout(800); await state('star mode: stop after a drag (Recentre and the note)') }
     await click('.sp2-skybtn[aria-pressed]').catch(() => {}); await state('star mode: Constellations on')
     await click('.sp2-find:not(.sp2-findstar)'); await state('star mode: Find spacecraft list'); await click('.sp2-find:not(.sp2-findstar)').catch(() => {})
     await click('.sp2-flyback').catch(() => {}); await p.waitForTimeout(7000)
