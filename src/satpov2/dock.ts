@@ -7,13 +7,13 @@ const G = 12, M = 8, STRIP = 48, MINH = 160
 type R = { l: number; t: number; r: number; b: number }
 const seq = new WeakMap<HTMLElement, number>()
 let counter = 0
-const SKIP = /sp2-canvas|sp2-sring|sp2-flysun|sp2-flycons|sp2-names|sp2-pname|sp2-conlabel|sp2-sr-|sp2-engine|sp2-satcv|sp2-ovcv|sp2-craft\b|sp2-label\b|sp2-scard|sp2-ccard|sp2-clist|sp2-skyfind|sp2-panel|sp2-zoom/
+const SKIP = /sp2-canvas|sp2-sring|sp2-flysun|sp2-flycons|sp2-names|sp2-pname|sp2-conlabel|sp2-sr-|sp2-engine|sp2-satcv|sp2-ovcv|sp2-craft\b|sp2-label\b|sp2-scard|sp2-ccard|sp2-clist|sp2-skyfind|sp2-panel|sp2-zoom|sp2-clouds|sp2-sunsc|sp2-moons/
 const shown = (e: HTMLElement) => !e.hidden && e.offsetWidth > 1 && e.offsetHeight > 1 && getComputedStyle(e).display !== 'none'
 const hit = (a: R, b: R) => a.l < b.r + 1 && b.l < a.r + 1 && a.t < b.b + 1 && b.t < a.b + 1 // (one pixel of margin: rounding never lets two boxes touch)
 
 export function place(host: HTMLElement, done?: () => void) {
   const hr = host.getBoundingClientRect(), W = host.clientWidth, H = host.clientHeight
-  const STAR = '.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)', cards = [...host.querySelectorAll<HTMLElement>('.sp2-scard, .sp2-ccard, .sp2-clist, .sp2-skyfind, .sp2-panel, .sp2-zoom')]
+  const STAR = '.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)', cards = [...host.querySelectorAll<HTMLElement>('.sp2-scard, .sp2-ccard, .sp2-clist, .sp2-skyfind, .sp2-panel, .sp2-zoom, .sp2-clouds, .sp2-sunsc, .sp2-moons')]
   for (const c of cards) { if (shown(c) || (c.hidden === false && c.style.display !== 'none' && c.offsetWidth > 1)) { if (!seq.has(c)) seq.set(c, ++counter) } else seq.delete(c) }
   for (const c of cards) if (!seq.has(c)) { if (c.style.translate) c.style.translate = ''; if ('origMh' in c.dataset) { c.style.maxHeight = c.dataset.origMh ?? ''; delete c.dataset.origMh } c.classList.remove('sp2-collapsed', 'sp2-docked-away'); c.querySelector('.sp2-expand')?.remove() } // (a box that is not shown is left as its owner puts it: what an earlier pass did to it is undone)
   const all = cards.filter((c) => seq.has(c)).sort((a, b) => seq.get(b)! - seq.get(a)!), star = all.find((c) => c.matches(STAR)), live = all.filter((c) => c !== star)
@@ -27,7 +27,7 @@ export function place(host: HTMLElement, done?: () => void) {
   let starBox: R[] = star ? [{ l: star.offsetLeft, t: star.offsetTop, r: star.offsetLeft + star.offsetWidth, b: star.offsetTop + star.offsetHeight }] : []
   if (star && starBox[0]) { // the star card keeps its place; where its natural height would run into the bottom bar, a credit or a button it is shorter (its rows scroll inside it)
     const sb = starBox[0], below = fixed.filter((f) => f.l < sb.r && sb.l < f.r && f.t > sb.t + 40 && f.t < sb.b + 1).map((f) => f.t)
-    if (below.length) { const cap = Math.min(...below) - G - sb.t; if (cap >= MINH) { star.dataset.origMh = star.style.maxHeight; star.style.maxHeight = `${Math.floor(cap)}px`; starBox = [{ ...sb, b: sb.t + Math.floor(cap) }] } }
+    if (below.length) { const cap = Math.min(...below) - G - sb.t; if (cap >= 96) { star.dataset.origMh = star.style.maxHeight; star.style.maxHeight = `${Math.floor(cap)}px`; starBox = [{ ...sb, b: sb.t + Math.floor(cap) }] } }
   }
   for (const c of live) nat.set(c, { l: c.offsetLeft, t: c.offsetTop, r: c.offsetLeft + c.offsetWidth, b: c.offsetTop + c.offsetHeight })
   type Out = { dx: number; dy: number; h: number; collapsed: boolean; away: boolean }

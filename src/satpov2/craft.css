@@ -711,6 +711,7 @@
 @media (420px < width <= 600px) {
   .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
     bottom: 212px;
+    max-height: 120px;
   }
 }
 
