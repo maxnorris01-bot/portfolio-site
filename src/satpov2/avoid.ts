@@ -14,7 +14,7 @@ export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HT
     if (hdr0 && nav0 && hdr0.compareDocumentPosition(nav0) & Node.DOCUMENT_POSITION_FOLLOWING) nav0.after(hdr0)
     const hw = host.clientWidth, hr = host.getBoundingClientRect()
     // the Constellations button and any chip panel stay clear of the credits, whatever length the texture credit has (it wraps): the button sits just above the highest credit, a panel ends above the button
-    const sb = host.querySelector<HTMLElement>('.sp2-skybar'), tops = [...host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit')].filter((e) => shown(e)).map((e) => e.getBoundingClientRect().top)
+    const sb = host.querySelector<HTMLElement>('.sp2-skybar'), tops = [...host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit, .sp2-zoom, .sp2-viewhint')].filter((e) => shown(e)).map((e) => e.getBoundingClientRect().top)
     if (sb) { const nb = host.clientWidth <= 900 && tops.length ? `${Math.ceil(hr.bottom - Math.min(...tops)) + 8}px` : ''; if (sb.style.bottom !== nb) sb.style.bottom = nb }
     if (!findBox.hidden) { // the star list: under its button, right edges aligned (a full-width sheet on a phone)
       const b = findBtn.getBoundingClientRect()
