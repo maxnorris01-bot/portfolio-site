@@ -5,7 +5,7 @@
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
 import { Body, MakeTime, RotateVector, RotationAxis, Rotation_ECL_EQJ, Vector } from 'astronomy-engine'
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
-import { GM, chipOf, cluster, covers, groupCraft, heldState, hermite, inTransit, parseTable, pathDue, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { GM, chipOf, cluster, covers, groupCraft, heldState, hermite, inTransit, parseTable, pathDue, period, rank, stretch, tEnd, type Entry, type Manifest, type Table } from './crafttable'
 import { CRAFT_IMAGES, CRAFT_NOTES, imageCredit } from './craftimages'
 import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
@@ -30,7 +30,7 @@ export type CraftApi = {
   now?: () => number
 }
 type PathPt = { t: number; p: Vec3; a: number }
-type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; built?: number; held?: { body: string; date: string }; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
+type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; built?: number; held?: { body: string; date: string }; ex?: 'extrapolate' | 'freeze'; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
 
 const BASE = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/craft/v1/'
 const AU_KM = 149597870.7, SUN_RADIUS_AU = 695700 / AU_KM
@@ -152,11 +152,20 @@ export function craft(api: CraftApi) {
 
   /** C3c2 W 1, 5: the clock moved to `t` (unix ms): every craft is placed at its table's state for t (held at the table's first or last sample outside it, flagged with the body and the date of that sample), and a path is rebuilt only when the clock has left the part of it that is drawn:
    *  an osculating ellipse after one 720th of its period (its comet fade starts at the craft), a tabulated path after one 200th of its window or when t leaves the window. Positions change in place (the arrays keep their identity). Returns the number of paths dropped. */
+  let xm: typeof import('./extrap') | null = null
+  const mark = (c: Live) => (xm && c.held && c.ex ? xm.labelMark(c.ex) : '')
+  const heldLine = (c: Live) => { const e = card?.querySelector<HTMLElement>('.sp2-ccard-held'); if (!e) return; const t = !xm || !c.held ? '' : c.ex === 'extrapolate' ? xm.EXTRAP_STATUS : xm.frozenStatus(c.held.body, c.held.date); if (e.textContent !== t) e.textContent = t; e.hidden = !t }
   const retime = (t: number) => {
     ms = t; let rebuilt = 0
     for (const c of live) {
-      const { T, held } = heldState(c.tb, t), h = hermite(c.tb, T)!, base = c.planet ? planetPos(c.planet)! : ([0, 0, 0] as Vec3)
+      const { T, held } = heldState(c.tb, t), base = c.planet ? planetPos(c.planet)! : ([0, 0, 0] as Vec3)
+      let h = hermite(c.tb, T)!
       c.held = held ? { body: c.planet ?? 'Sun', date: held } : undefined
+      // C3d D: past its table's end a craft is extrapolated from its orbit when the back test of extrap.ts allows it, else it stays at the last sample (flagged either way); the module loads the first time one is needed
+      if (held && t > tEnd(c.tb) * 1000) {
+        if (!xm) { void import('./extrap').then((m) => { xm = m; retime(ms) }) } else { c.ex ??= xm.decide(c.tb, hermite, GM[c.planet ?? 'Sun'], xm.pxPerKmOf(c.planet, len(c.pos))); if (c.ex === 'extrapolate') h = xm.extrapolate(c.tb, hermite, GM[c.planet ?? 'Sun'], t) ?? h }
+      } else c.ex = undefined
+      if (c === selected) heldLine(c)
       c.pos[0] = base[0] + h.p[0] / AU_KM; c.pos[1] = base[1] + h.p[2] / AU_KM; c.pos[2] = base[2] - h.p[1] / AU_KM; c.rv = h.p as Vec3; c.vv = h.v as Vec3; c.speed = Math.hypot(...h.v); c.relKm = Math.hypot(...h.p)
       const ell = c.ellipse && !c.long, span = ell ? (period(c.relKm, c.speed, GM[c.planet ?? 'Sun']) * 1000) / 720 : c.win ? ((c.win.to - c.win.from) * 1000) / 200 : Infinity
       if ((c.path || c.tpath) && pathDue(t, c.built ?? t, span, ell ? null : c.win)) { c.path = c.tpath = undefined; rebuilt++ }
@@ -236,7 +245,7 @@ export function craft(api: CraftApi) {
       img.addEventListener('error', () => fig.remove()); fig.append(img, el('figcaption', 'sp2-ccard-figcap', imageCredit(im))); card!.append(fig)
     }
     card!.append(
-      head, nb, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`),
+      head, nb, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`), (() => { const p = el('p', 'sp2-ccard-held'); p.hidden = true; return p })(),
       ...(CRAFT_NOTES[e.slug] ? [el('p', 'sp2-ccard-datanote', CRAFT_NOTES[e.slug])] : []),
       ...graphics(c, s),
       row('Launched', e.launch), row('Distance from the Sun', dist(s.sunKm), 'sunKm', s.sunKm), row('Distance from the Earth', dist(s.earthKm), 'earthKm', s.earthKm),
@@ -440,7 +449,7 @@ export function craft(api: CraftApi) {
       if (d.lead) { cx.lineWidth = 1; cx.strokeStyle = 'rgba(228,247,255,0.55)'; cx.beginPath(); cx.moveTo(d.lead[0], d.lead[1]); cx.lineTo(d.x, d.y); cx.stroke() }
       drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y, gs) // A4: the craft's class icon; a merged group is the generic one
       if (sel) { cx.beginPath(); cx.arc(d.x, d.y, (HALF + 6) * gs, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
-      const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name : ''
+      const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name + mark(selected!) : ''
       if (text && sel && d.m.length === 1) { const tw = cx.measureText(text).width; nameRect = [d.x + HALF + 9, d.y - 8, d.x + HALF + 9 + tw, d.y + 7] }
       if (text) { cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.fillStyle = sel ? '#ffd24a' : '#e8eefc'; cx.strokeText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4); cx.fillText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4) }
       cx.globalAlpha = 1
@@ -456,7 +465,7 @@ export function craft(api: CraftApi) {
       if (nameRect) solid.push([nameRect[0] - 2, nameRect[1] - 1, nameRect[2] + 2, nameRect[3] + 1])
       for (const d of drawn) {
         if (d.m.length !== 1 || d.m[0] === selected) continue
-        const text = d.m[0].e.name, x = d.x + HALF + 5, tw = cx.measureText(text).width, r: Rect = [x - 1, d.y - 8, x + tw + 2, d.y + 8]
+        const text = d.m[0].e.name + mark(d.m[0]), x = d.x + HALF + 5, tw = cx.measureText(text).width, r: Rect = [x - 1, d.y - 8, x + tw + 2, d.y + 8]
         if (labelRule && (r[0] < 0 || r[2] > w || r[1] < top || r[3] > h || solid.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]))) continue
         cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.strokeText(text, x, d.y + 4); cx.fillStyle = '#e8eefc'; cx.fillText(text, x, d.y + 4)
         solid.push(r); labelRects.push({ slug: d.m[0].e.slug, rect: r })
