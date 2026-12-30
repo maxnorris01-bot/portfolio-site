@@ -97,7 +97,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     view.setFov = (d) => setFov0(vc ? vc.fov : d)
     // C3d P1b: the first drag in a view where star depth is on loads it (skypar.ts); until then the sky is exactly as it was
     let par: (() => void) | undefined, parLoad = false
-    const onDrag = (e: Event) => { if (parLoad || !((e as PointerEvent).buttons || (e as KeyboardEvent).key?.startsWith('Arrow'))) return; const [b, t] = (host.dataset.fx ?? '|0').split('|'); if (!effectOn(b, +t)) return; parLoad = true; void import('./skypar').then((m) => { par = m.start({ host, pos, cap, R, geom: sg, pose, repos: tools.repos, redraw }) }) }
+    const onDrag = (e: Event) => { if (parLoad || (e.target as HTMLElement).tagName === 'INPUT' || !((e as PointerEvent).buttons || (e as KeyboardEvent).key?.startsWith('Arrow'))) return; const [b, t] = (host.dataset.fx ?? '|0').split('|'); if (!effectOn(b, +t)) return; parLoad = true; void import('./skypar').then((m) => { par = m.start({ host, pos, cap, R, geom: sg, pose, repos: tools.repos, redraw }) }) }
     host.addEventListener('pointermove', onDrag, true); host.addEventListener('keydown', onDrag, true)
     const bd = {
       tap: tools.tap,

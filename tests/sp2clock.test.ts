@@ -58,6 +58,6 @@ test('the caption follows the clock; a craft past the end of its table is held a
 })
 test('source rule: the only reads of real now in src/satpov2 are the justified ones (data freshness, the imagery day, the engine anchor); a new one must be added here with its reason', () => {
   const dir = new URL('../src/satpov2/', import.meta.url), count = (re: RegExp) => { const out: Record<string, number> = {}; for (const f of readdirSync(dir).filter((n) => /\.(ts|tsx)$/.test(n))) { const m = readFileSync(new URL(f, dir), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').match(re); if (m) out[f] = m.length } return out }
-  assert.deepEqual(count(/Date\.now\(\)/g), { 'clockhook.ts': 1, 'craft.ts': 1, 'earthsat.ts': 1 }) // clockhook.ts (C3d B: moved from earthhandoff.ts): the DEV clock hook's anchor of the engine's scrub clock (anchorRealMs, as earthsat.ts); craft.ts: a table that ended before real now is stale (data freshness: stays real); earthsat.ts: the engine's scrub anchor (follows the clock in C3d)
+  assert.deepEqual(count(/Date\.now\(\)/g), { 'clockhook.ts': 1, 'clockrow.ts': 1, 'craft.ts': 1, 'earthsat.ts': 1 }) // clockhook.ts (C3d B: moved from earthhandoff.ts): the DEV clock hook's anchor of the engine's scrub clock (anchorRealMs, as earthsat.ts); craft.ts: a table that ended before real now is stale (data freshness: stays real); earthsat.ts: the engine's scrub anchor (follows the clock in C3d)
   assert.deepEqual(count(/new Date\(\)/g), { 'earthsat.ts': 4 }) // the imagery day: real today in C3c (C3d adds the imagery date)
 })

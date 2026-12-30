@@ -194,7 +194,7 @@
 .sp2-cnote {
   position: absolute;
   left: 8px;
-  bottom: 28px;
+  bottom: calc(28px + var(--sp2-rowx, 0px));
   z-index: 2;
   max-width: 40%;
   margin: 0;
@@ -930,7 +930,7 @@
 .sp2-depthnote {
   position: absolute;
   left: 50%;
-  bottom: 56px;
+  bottom: calc(56px + var(--sp2-rowx, 0px));
   z-index: 2;
   margin: 0;
   padding: 3px 10px;
@@ -947,4 +947,132 @@
 
 .sp2-depthnote[hidden] {
   display: none;
+}
+
+/* C3d A: the clock row along the bottom of the map: the controls, the time (the page's caption), the scrubber; two or three lines on a narrow screen. The credits, the Constellations button and the zoom control sit above it (--sp2-rowx, --sp2-rowy). */
+.sp2-clockrow.sp2-time {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.sp2-clockrow > * {
+  pointer-events: auto;
+}
+
+.sp2-clockbtns {
+  display: flex;
+  gap: 4px;
+}
+
+.sp2-clockbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #cfd9ee;
+  border-radius: 10px;
+  background: #0b0f1a;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* the pressed one is told apart by more than colour: a filled box, bold text, a thicker border */
+.sp2-clockbtn[aria-pressed='true'] {
+  border-width: 3px;
+  background: #f4f6fb;
+  color: #0b0f1a;
+  font-weight: 700;
+}
+
+.sp2-clockbtn:focus-visible,
+.sp2-scrub:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+.sp2-clockscrub {
+  display: flex;
+  flex: 1 1 260px;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  border-radius: 8px;
+  background: rgb(5 7 13 / 70%);
+}
+
+.sp2-clockrow .sp2-time {
+  position: static;
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.sp2-scrubwrap {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 100px;
+  height: 44px;
+}
+
+.sp2-scrub {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #f4f6fb;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sp2-ticks {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 6px;
+  display: flex;
+  justify-content: space-between;
+  color: #9fb0cc;
+  font-size: 12px;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+.sp2-predict {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid #ffd24a;
+  border-radius: 8px;
+  color: #ffd24a;
+  font-size: 12px;
+}
+
+.sp2-predict[hidden],
+.sp2-clockmsg[hidden] {
+  display: none;
+}
+
+.sp2-clockmsg {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #0b0f1a;
+  color: #ffd24a;
+  font-size: 12px;
+}
+
+@media (width <= 600px) {
+  .sp2-clockscrub {
+    flex-basis: 100%;
+  }
 }

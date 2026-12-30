@@ -32,7 +32,7 @@ export function clockEngine(mounted: Mounted, w: W, moons: typeof import('./moon
   const clock = createClock(Date.now.bind(Date)), world = mounted.view.world, MERCURY = 87.969 * DAY // Mercury's period: the fastest orbit sets how often the loops are rebuilt
   const costs: number[] = [], samples: { lum: number; calls: number; t: number }[] = []; let probing = false, rebuilt = 0, raf = 0, builtAt = world.time.getTime(), last = 0, maxFrame = 0, frames = 0, sumMs = 0
   const ticks = new Set<(ms: number) => void>()
-  const stamp = (ms: number) => { const e = document.querySelector('.sp2-time'); if (e) e.textContent = caption(ms) }
+  const stamp = (ms: number) => { const e = document.querySelector('.sp2-time:not(.sp2-clockrow)'); if (e) e.textContent = caption(ms) }
   const cheap = (ms: number) => {
     const d = new Date(ms)
     for (const p of world.planets) { const v = w.helio(p.name as never, d); p.pos[0] = v[0]; p.pos[1] = v[1]; p.pos[2] = v[2]; p.orient = w.orientationOf(p.name as never, d) as never }
