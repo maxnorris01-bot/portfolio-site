@@ -102,8 +102,7 @@ for (const [W, H] of SIZES) {
     STARKEY = `${W}x${H} View from here`; await findStar('Vega'); await state('View from here: satellite card + star card')
     await click('.sp2-find:not(.sp2-findstar)').catch(() => {}); await state('View from here: Find spacecraft list'); await click('.sp2-find:not(.sp2-findstar)').catch(() => {})
     STARKEY = ''; await click('button:has-text("Show moons")'); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('View from here: Show moons')
-    await p.waitForFunction(() => window.__sp2.earth?.shown, null, { timeout: 15000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); if (!(await open('.sp2-satcard'))) { await p.evaluate(() => window.__earthsatApi.select(300)); await p.waitForTimeout(1000) }
-    await click('button:has-text("Show moons")'); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('Earth: Show moons (the engine view is left)')
+    await p.waitForFunction(() => window.__sp2.earth?.shown, null, { timeout: 15000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('Earth: moons shown (View from here left)')
   })
   await stepOk('star mode', async () => {
     await goTo('System'); await findStar('Sirius'); await click('.sp2-flybtn'); await p.waitForTimeout(2500); await state('star mode: flight out, card')
