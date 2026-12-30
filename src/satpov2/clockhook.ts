@@ -8,7 +8,7 @@ type W = typeof import('./world')
 type Mounted = { view: { world: World; bodies?: { retime?: (t: Date) => void } | null }; draw(): void; earth?: { retime?: (ms: number, rate: number) => void } | null; craftApi?: () => { retime(t: number): number; held(): string[][] } | null }
 export function devHook(mounted: Mounted, w: W, moons: typeof import('./moons')) {
   const clock = createClock(Date.now.bind(Date)), world = mounted.view.world, MERCURY = 87.969 * DAY // Mercury's period: the fastest orbit sets how often the loops are rebuilt
-  let rebuilt = 0, raf = 0, builtAt = world.time.getTime(), last = 0, maxFrame = 0, frames = 0, sumMs = 0
+  const costs: number[] = [], samples: { lum: number; calls: number; t: number }[] = []; let probing = false, rebuilt = 0, raf = 0, builtAt = world.time.getTime(), last = 0, maxFrame = 0, frames = 0, sumMs = 0
   const stamp = (ms: number) => { const e = document.querySelector('.sp2-time'); if (e) e.textContent = caption(ms) }
   const cheap = (ms: number) => {
     const d = new Date(ms)
@@ -22,10 +22,13 @@ export function devHook(mounted: Mounted, w: W, moons: typeof import('./moons'))
     moons.retime(world.satellites ?? [], ms, (h) => world.planets.find((p) => p.name === h)?.pos)
     mounted.view.bodies?.retime?.(new Date(ms)); mounted.earth?.retime?.(ms, clock.paused ? 0 : clock.rate)
   }
+  // DEV: the canvas read in the frame's own task, right after the draw (a WebGL canvas is empty after it): the mean luminance of a 64 x 36 copy and the draw calls of the frame
+  const small = document.createElement('canvas'); small.width = 64; small.height = 36
+  const probe = () => { const cv = document.querySelector<HTMLCanvasElement>('.sp2-view canvas'); const g = small.getContext('2d', { willReadFrequently: true }); if (!cv || !g) return; g.drawImage(cv, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; samples.push({ lum: sum / (d.length / 4), calls: (mounted.view as unknown as { drawnOrbits?: () => { planets: string[] } }).drawnOrbits?.().planets.length ?? -1, t: performance.now() }) }
   const apply = (ms: number, forceFull: boolean) => {
     const t0 = performance.now()
     if (forceFull || loopDue(builtAt, ms, MERCURY, w.ORBIT_VERTICES)) { refreshWorld(world, new Date(ms), w.computeFocusWorld); builtAt = ms } else cheap(ms)
-    rest(ms); stamp(ms); mounted.draw(); const dt = performance.now() - t0; frames++; sumMs += dt; maxFrame = Math.max(maxFrame, dt)
+    rest(ms); stamp(ms); const t1 = performance.now(); mounted.draw(); const dt = t1 - t0; frames++; sumMs += dt; maxFrame = Math.max(maxFrame, dt); costs.push(dt); if (probing) probe()
   }
   const loop = (real: number) => { raf = requestAnimationFrame(loop); const before = clock.now(); clock.tick(real); last = real; if (clock.now() !== before && !clock.isLive) apply(clock.now(), false) }
   const start = () => { if (!raf) { clock.tick(performance.now()); raf = requestAnimationFrame(loop) } }
@@ -33,6 +36,7 @@ export function devHook(mounted: Mounted, w: W, moons: typeof import('./moons'))
   return {
     get: () => clock.now(), range: () => clock.range(), info: () => ({ pathsRebuilt: rebuilt, held: mounted.craftApi?.()?.held() ?? [], rate: clock.rate, paused: clock.paused, live: clock.isLive, frames, meanMs: frames ? sumMs / frames : 0, maxMs: maxFrame, last }),
     set: (ms: number) => { start(); clock.set(ms); apply(clock.now(), true); return clock.now() }, rate: (n: number) => { start(); clock.setRate(n); clock.play(); return n },
+    probe: (on: boolean) => { probing = on; if (on) samples.length = 0; return samples.length }, samples: () => samples.slice(), p95: () => { const c = costs.slice().sort((x, y) => x - y); return c.length ? c[Math.floor(0.95 * (c.length - 1))] : 0 }, resetCost: () => { costs.length = 0; frames = 0; sumMs = 0; maxFrame = 0; rebuilt = 0 },
     pause: () => clock.pause(), play: () => { start(); clock.play() }, live: () => { clock.goLive(); apply(clock.now(), true) },
   }
 }

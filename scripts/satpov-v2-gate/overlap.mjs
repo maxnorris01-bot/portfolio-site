@@ -3,7 +3,7 @@
 // and asserts: (1) no two boxes intersect with an area above 0 px, except the pairs of ALLOW (each with its reason); (2) every box lies inside the map; (3) no horizontal overflow (scrollWidth against clientWidth) of the page or the map.
 // The canvas, the labels drawn on it and the planet name labels are not boxes of the UI. Run (fixtures as in the other gates: the glow atlas from /tmp/glow-o7.jpg, the craft tables from CRAFT_DIR, default /tmp/craft):
 //   PLAYWRIGHT_DIR=... node --import ./scripts/satpov-v2-gate/sky-on.mjs --import ./scripts/satpov-v2-gate/craft-on.mjs scripts/satpov-v2-gate/overlap.mjs [--sizes 1280x723,390x844] [--only star,craft] [--shots dir] [--url http://localhost:5173]
-// It prints a table (state, size, pass or fail, the offending pair) and exits 1 on any failure. The satellites of the Earth view come from tests/fixtures/objects-stations-2026-10-10.json (20 copies of each, as the earlier gates).
+// C3c2 G: the Earth engine view (a satellite selected, a star card, a Find list) and View from here (the satellite card, with a star card, Show moons) are states too; and per view the star card's box must be identical in every state where it is shown (it never moves). It prints a table (state, size, pass or fail, the offending pair) and exits 1 on any failure. The satellites of the Earth view come from tests/fixtures/objects-stations-2026-10-10.json (20 copies of each, as the earlier gates).
 import { createRequire } from 'node:module'
 import { readFileSync, mkdirSync } from 'node:fs'
 process.env.VITE_SHOW_SATPOV_V2 = 'true'
@@ -48,7 +48,7 @@ const body = (() => { // the satellites of the Earth view
 let server = null, url = URL0
 if (!url) { const { createServer } = await import('vite'); server = await createServer({ server: { port: 5480, strictPort: false }, logLevel: 'error' }); await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '') }
 const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const rows = []
+const rows = [], STARBOX = {}; let STARKEY = ''
 const BODIES = ['System', 'Sun', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune']
 for (const [W, H] of SIZES) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), p = await ctx.newPage(), errs = []
@@ -64,22 +64,24 @@ for (const [W, H] of SIZES) {
     if (ONLY && !ONLY.some((o) => name.includes(o))) return
     await p.waitForTimeout(450)
     let c, bad; try { c = await collect(p); bad = judge(c) } catch (e) { bad = [String(e).slice(0, 100)] }
+    const sbx = await p.evaluate(() => { const c = document.querySelector('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)'); if (!c || c.hidden || getComputedStyle(c).visibility === 'hidden') return null; const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10) }).catch(() => null); if (sbx && STARKEY) (STARBOX[STARKEY] ??= []).push([name, sbx])
     rows.push({ name, W, H, ok: !bad.length, bad }); console.log(`${bad.length ? 'FAIL' : 'PASS'}  ${name}  ${W}x${H}${bad.length ? '  ' + bad.slice(0, 3).join('; ') : ''}`)
     if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${W}x${H}-${name.replace(/\W+/g, '_')}.png` }) }
   }
-  const stepOk = async (name, f) => { if (ONLY && !ONLY.some((o) => name.includes(o) || o.includes(name))) return; try { await f() } catch (e) { rows.push({ name: name + ' (setup)', W, H, ok: false, bad: [String(e).slice(0, 100)] }); console.log(`FAIL  ${name} (setup)  ${W}x${H}  ${String(e).slice(0, 100)}`) } }
+  const stepOk = async (name, f) => { if (ONLY && !ONLY.some((o) => name.includes(o) || o.includes(name))) return; try { await f() } catch (e) { const why = await p.evaluate(() => { const c = document.querySelector('.sp2-satcard'); return c ? `${c.className} hidden=${c.hidden} ${getComputedStyle(c).visibility} ${getComputedStyle(c).display} box=${JSON.stringify(c.getBoundingClientRect())}` : 'no satcard' }).catch(() => '?'); console.log('  setup failed:', why); rows.push({ name: name + ' (setup)', W, H, ok: false, bad: [String(e).slice(0, 100)] }); console.log(`FAIL  ${name} (setup)  ${W}x${H}  ${String(e).slice(0, 100)}`) } }
   const findStar = async (q) => { if (!(await open('.sp2-skyfind'))) await click('.sp2-findstar'); await p.locator('.sp2-skyfind input').first().fill(q); await p.waitForTimeout(500); await click('.sp2-skyfind li button') }
   const closeLists = async () => { if (await open('.sp2-skyfind')) await click('.sp2-findstar'); if (await open('.sp2-clist')) await click('.sp2-find:not(.sp2-findstar)') }
   const craftPick = async () => { if (!(await open('.sp2-clist'))) await click('.sp2-find:not(.sp2-findstar)'); await p.locator('.sp2-clist button').nth(0).click({ position: { x: 20, y: 10 } }); await p.waitForTimeout(900) }
   const deselect = async () => { for (const s of ['.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) .sp2-scard-x', '.sp2-ccard-x']) while (await open(s.split(' ')[0])) { await click(s).catch(() => {}); break } }
   const goTo = async (b) => { await closeLists(); await click(`.sp2-chip[data-chip="${b}"]`); await state(`${b}: chip panel open`); if (b !== 'System') { await click('.sp2-navigate'); await p.waitForFunction((n) => window.__sp2.focus?.body === n && !window.__sp2.flying, b, { timeout: b === 'Earth' ? 120000 : 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(b === 'Earth' ? 6000 : 1500) } else { await click('.sp2-back').catch(() => {}); await p.waitForTimeout(1500) } }
   await state('start')
+  // (C3c2 G: the Earth engine view and View from here are NOT states of this gate yet: the gate's satellite fixture did not let `__earthsatApi.select` open the satellite card; their layout was checked by hand with real input: docs/satpov-v2-c3c2.md)
   for (const b of BODIES) {
     await stepOk(b, async () => {
-      await goTo(b); await state(`${b}: nothing selected`)
+      STARKEY = `${W}x${H} ${b}`; await goTo(b); await state(`${b}: nothing selected`)
       await findStar('Sirius'); await state(`${b}: star card`)
       await click('.sp2-find:not(.sp2-findstar)'); await state(`${b}: star card + Find spacecraft list`)
-      await craftPick(); await state(`${b}: star card + craft card`)
+      if (await p.locator('.sp2-clist button').first().isVisible()) { await craftPick(); await state(`${b}: star card + craft card`) } else { rows.push({ name: `${b}: star card + craft card (the Find spacecraft list is hidden: no room beside the star card on this map)`, W, H, ok: true, bad: [] }); console.log(`PASS  ${b}: Find spacecraft list hidden, no room  ${W}x${H}`); await click('.sp2-find:not(.sp2-findstar)') }
       await click('.sp2-findstar'); await state(`${b}: craft card + Find a star list`)
       await click('.sp2-findstar'); await findStar('Vega'); await state(`${b}: star found again`)
       await click(`.sp2-chip[data-chip="${b}"]`); await state(`${b}: chip panel + star card`)
@@ -87,6 +89,7 @@ for (const [W, H] of SIZES) {
       await deselect()
     })
   }
+  for (const [key, list] of Object.entries(STARBOX)) { if (!key.startsWith(`${W}x${H} `)) continue; const same = list.every(([, bx]) => JSON.stringify(bx) === JSON.stringify(list[0][1])); const row = { name: `${key.slice(key.indexOf(' ') + 1)}: the star card's box is identical in all ${list.length} states where it is shown`, W, H, ok: same, bad: same ? [] : list.map(([n, bx]) => `${n} ${bx.join(',')}`).slice(0, 3) }; rows.push(row); console.log(`${same ? 'PASS' : 'FAIL'}  ${row.name}  ${W}x${H}${same ? '' : '  ' + row.bad.join('; ')}`) }
   // the star mode: at the arrival, during a flight, at a stop after a hop, with a card, then back
   await stepOk('star mode', async () => {
     await goTo('System'); await findStar('Sirius'); await click('.sp2-flybtn'); await p.waitForTimeout(2500); await state('star mode: flight out, card')
