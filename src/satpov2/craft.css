@@ -447,7 +447,7 @@
 
 @media (width > 600px) and (width <= 900px) {
   .sp2-view .sp2-scard:not(.sp2-satcard) {
-    top: 100px;
+    top: max(100px, calc(var(--sp2-hb, 0px) + 8px)); /* C3c2: under the header however many rows its buttons wrap into */
     max-height: calc(100% - 214px);
   }
 
