@@ -592,7 +592,8 @@
 }
 
 .sp2-flyback,
-.sp2-flysunbtn {
+.sp2-flysunbtn,
+.sp2-flyrec {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid #cfd9ee;
@@ -622,6 +623,7 @@
 }
 
 .sp2-flysunbtn:focus-visible,
+.sp2-flyrec:focus-visible,
 .sp2-flyback:focus-visible {
   outline: 2px solid #ffd24a;
   outline-offset: 1px;
@@ -676,7 +678,8 @@
   margin: 0 0 6px;
 }
 
-.sp2-flysunbtn[hidden] {
+.sp2-flysunbtn[hidden],
+.sp2-flyrec[hidden] {
   display: none;
 }
 
@@ -752,7 +755,8 @@
   }
 
   .sp2-flyback,
-  .sp2-flysunbtn {
+  .sp2-flysunbtn,
+  .sp2-flyrec {
     min-height: 32px;
     padding: 0 10px;
     font-size: 12px;
