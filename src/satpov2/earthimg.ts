@@ -8,30 +8,32 @@ import { LEVEL_KM, domainsUrl, matrixHeight, matrixWidth, parseDomain, pickImage
 const LEVEL = 3
 type Tex = { image: unknown; dispose(): void; needsUpdate: boolean }
 type Eng = { earthUniforms: { dayMap: { value: Tex | null } }; renderer: { capabilities: { maxTextureSize: number } } }
-let mosaic: Promise<HTMLCanvasElement> | null = null, requests = 0, shownDay = ''
+let last: { cv: HTMLCanvasElement; day: string } | null = null, mosaic: { key: string; p: Promise<{ cv: HTMLCanvasElement; day: string }> } | null = null, requests = 0, shownDay = '', seq = 0 // (C3d C: one mosaic at a time, for the clock's UTC day; a new day loads a new one while the old picture stays)
 const grab = async (u: string) => { requests++; const r = await fetch(u); if (!r.ok) throw new Error(String(r.status)); return r }
 
-/** The world mosaic for the displayed day (once per page). Rejects on any failure. */
-const build = (date: Date, max: number) => (mosaic ??= (async () => {
+/** The world mosaic for the clock's UTC day (once per day asked for). The day shown is the newest the service has up to it. Rejects on any failure (the old mosaic is then asked for again next time). */
+const build = (date: Date, max: number) => { const key = utcDate(date.getTime()); if (mosaic?.key === key) return mosaic.p; const p = (async () => {
   const to = utcDate(date.getTime()), from = utcDate(date.getTime() - 30 * 864e5)
   const xml = await (await grab(domainsUrl(from, to))).text(), dom = /<Domain>([^<]*)<\/Domain>/.exec(xml)?.[1]
   const day = dom ? pickImageryDate(to, parseDomain(dom)) : null; if (!day) throw new Error('no date')
+  if (last?.day === day) return last // (the newest day is already shown: a later clock day asks the service once, loads nothing)
   const cols = matrixWidth(LEVEL), rows = matrixHeight(LEVEL), full = cols * TILE_PX, w = Math.min(full, max), k = w / full
-  shownDay = day
   const cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round(rows * TILE_PX * k); const g = cv.getContext('2d')!
   const jobs: Promise<void>[] = []
   for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) jobs.push(grab(tileUrl({ z: LEVEL, row, col }, day)).then((r) => r.blob()).then(createImageBitmap).then((b) => { g.drawImage(b, col * TILE_PX * k, row * TILE_PX * k, TILE_PX * k, TILE_PX * k); b.close() }))
-  await Promise.all(jobs); return cv
-})().catch((e) => { mosaic = null; throw e }))
+  await Promise.all(jobs); return (last = { cv, day })
+})(); mosaic = { key, p }; p.catch(() => { if (mosaic?.p === p) mosaic = null }); return p }
 
 let keep: unknown = null
 /** on: today's mosaic as the Earth's day map (rejects if it cannot load); off: the static map back. */
-export async function setToday(engine: unknown, date: Date, on: boolean) {
+export async function setToday(engine: unknown, date: Date, on: boolean): Promise<string | undefined> {
   const e = engine as Eng, u = e.earthUniforms.dayMap, t = u.value; if (!t) return
+  const my = ++seq
   if (!on) { if (keep) { t.image = keep; t.dispose(); t.needsUpdate = true; keep = null } return }
-  const cv = await build(date, Math.min(5120, e.renderer.capabilities.maxTextureSize))
+  const { cv, day } = await build(date, Math.min(5120, e.renderer.capabilities.maxTextureSize))
+  if (my !== seq) return shownDay // (a later call has taken over; the old picture stays until its own is in)
   if (!keep) keep = t.image
-  t.image = cv; t.dispose(); t.needsUpdate = true
+  t.image = cv; t.dispose(); t.needsUpdate = true; shownDay = day; return day
 }
 /** DEV (the check): the tile and domain requests made so far, and the mosaic's size */
 export const stats = () => ({ requests, day: shownDay, level: LEVEL, kmPerPx: (40030 / (matrixWidth(LEVEL) * TILE_PX)) })

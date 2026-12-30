@@ -2,6 +2,7 @@
 // touched nothing here runs. Each frame at a rate: the cheap path moves the planets, the Moon and their orientations in place (`helio`, `moonPos`, `orientationOf`, the arrays keep their identity: orbit vertex 0 is the planet); every
 // `loopDue` (one vertex spacing of the fastest orbit) the full rebuild (orbit loops, tracks, Galilean moons) runs, in one frame of its own. Craft paths, the table moons, SGP4 and the Earth engine are NOT followed yet (C3c task 3, UNFINISHED).
 import { DAY, caption, createClock, loopDue, refreshWorld } from './clock'
+import { dayChanged } from './imgday'
 import type { World } from './world'
 
 type V3 = [number, number, number]
@@ -31,7 +32,9 @@ const retimeBodies = (b: NonNullable<Mounted['view']['bodies']>, world: World, t
 export function clockEngine(mounted: Mounted, w: W, moons: typeof import('./moons'), three: Three) {
   const clock = createClock(Date.now.bind(Date)), world = mounted.view.world, MERCURY = 87.969 * DAY // Mercury's period: the fastest orbit sets how often the loops are rebuilt
   const costs: number[] = [], samples: { lum: number; calls: number; t: number }[] = []; let probing = false, rebuilt = 0, raf = 0, builtAt = world.time.getTime(), last = 0, maxFrame = 0, frames = 0, sumMs = 0
-  const ticks = new Set<(ms: number) => void>()
+  const ticks = new Set<(ms: number) => void>(), host = document.querySelector('.sp2-view')
+  let dayMs = mounted.view.world.time.getTime()
+  const dayEvent = (ms: number) => { if (dayChanged(dayMs, ms)) host?.dispatchEvent(new CustomEvent('sp2-clockday', { detail: ms })); dayMs = ms } // C3d C: the imagery day follows the clock's UTC day
   const stamp = (ms: number) => { const e = document.querySelector('.sp2-time:not(.sp2-clockrow)'); if (e) e.textContent = caption(ms) }
   const cheap = (ms: number) => {
     const d = new Date(ms)
@@ -52,7 +55,7 @@ export function clockEngine(mounted: Mounted, w: W, moons: typeof import('./moon
   const apply = (ms: number, forceFull: boolean) => {
     const t0 = performance.now()
     if (forceFull || loopDue(builtAt, ms, MERCURY, w.ORBIT_VERTICES)) { refreshWorld(world, new Date(ms), w.computeFocusWorld); builtAt = ms } else cheap(ms)
-    rest(ms); stamp(ms); for (const f of ticks) f(ms); const t1 = performance.now(); mounted.draw(); const dt = t1 - t0; frames++; sumMs += dt; maxFrame = Math.max(maxFrame, dt); costs.push(dt); if (probing) probe()
+    rest(ms); stamp(ms); dayEvent(ms); for (const f of ticks) f(ms); const t1 = performance.now(); mounted.draw(); const dt = t1 - t0; frames++; sumMs += dt; maxFrame = Math.max(maxFrame, dt); costs.push(dt); if (probing) probe()
   }
   const loop = (real: number) => { raf = requestAnimationFrame(loop); const before = clock.now(); clock.tick(real); last = real; if (clock.now() !== before && !clock.isLive) apply(clock.now(), false); else if (clock.isLive && Math.abs(clock.now() - world.time.getTime()) > 60000) apply(clock.now(), true) /* Live follows real time: the world is refreshed when it is a minute old */ }
   const start = () => { if (!raf) { clock.tick(performance.now()); raf = requestAnimationFrame(loop) } }

@@ -7,7 +7,8 @@ import type { CatalogObject } from '../globe/types'
 import type { GlobeEngine } from '../globe/engine'
 import { LEVEL_KM, minFovForImagery } from '../globe/gibs'
 import { POV_FOV_MIN } from '../globe/pov'
-import { createTiles, setToday, stats as imgStats } from './earthimg' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
+import { createTiles, setToday, stats as imgStats } from './earthimg'
+import { DEBOUNCE_MS, dayOf, imageryLabel } from './imgday' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
 
 const R = 6378.135 // the WGS72 Earth radius (km), as SGP4 uses
 const FOV = 40 // the Earth engine's vertical field of view in v2 (earthhandoff's E3 gate measures it against v2's own 40)
@@ -61,7 +62,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
   const cloudBtn = el('button', 'btn btn-secondary sp2-clouds'), imgNote = el('p', 'sp2-imgnote'); cloudBtn.type = 'button'; imgNote.setAttribute('role', 'status'); imgNote.setAttribute('aria-live', 'polite'); imgNote.hidden = true; host.append(imgNote); host.querySelector('.sp2-bar')?.append(cloudBtn)
   const cloudsOn = { view: true, globe: false }
-  let imgFailed = false, imgSeq = 0
+  let imgFailed = false, imgSeq = 0, ct = 0, dayT = 0 // ct: the clock's time (the engine sets it; 0: real now): the imagery day is its UTC day
+  const clockDate = () => new Date(ct || Date.now()), credit = (d: string | null | undefined) => imageryLabel(d ?? '', dayOf(clockDate().getTime()))
   const tilesApi = createTiles(engine)
   const clouds = () => (mode === 'view' ? cloudsOn.view : cloudsOn.globe)
   // The Earth view keeps the coarse world mosaic (its own switch, off by default); View from here streams tiles (its own switch, on by default) over whatever map the Earth has.
@@ -69,17 +71,19 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     const on = clouds(); cloudBtn.textContent = `Today's clouds: ${on ? 'on' : 'off'}`; cloudBtn.setAttribute('aria-pressed', String(on))
     const my = ++imgSeq
     tilesApi.set(mode === 'view' && cloudsOn.view)
-    if (mode === 'view') { noteTick(); void setToday(engine, new Date(), cloudsOn.globe).catch(() => {}); return }
-    if (!cloudsOn.globe) { imgNote.hidden = true; void setToday(engine, new Date(), false).catch(() => {}); return }
+    if (mode === 'view') { noteTick(); void setToday(engine, clockDate(), cloudsOn.globe).catch(() => {}); return }
+    if (!cloudsOn.globe) { imgNote.hidden = true; void setToday(engine, clockDate(), false).catch(() => {}); return }
     if (imgFailed) return
     imgNote.hidden = false; imgNote.textContent = "Loading today's imagery"
-    void setToday(engine, new Date(), true).then(() => { if (my === imgSeq) imgNote.textContent = `Imagery: NASA GIBS, VIIRS NOAA-20, ${imgStats().day}` }).catch(() => { imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; void setToday(engine, new Date(), false).catch(() => {}) })
+    void setToday(engine, clockDate(), true).then((d) => { if (my === imgSeq) imgNote.textContent = credit(d) }).catch(() => { imgFailed = true; imgNote.hidden = false; imgNote.textContent = "Couldn't load today's imagery; showing the standard map"; void setToday(engine, clockDate(), false).catch(() => {}) })
   }
+  // C3d C: the clock moved to another UTC day (the engine says so): the Earth view's mosaic loads that day once things have settled (the old picture stays until it is in; a failure keeps it)
+  host.addEventListener('sp2-clockday', (e) => { ct = (e as CustomEvent<number>).detail; clearTimeout(dayT); dayT = window.setTimeout(() => { if (mode === 'view' || !cloudsOn.globe || imgFailed) return; const my = ++imgSeq; void setToday(engine, clockDate(), true).then((d) => { if (my === imgSeq) imgNote.textContent = credit(d) }).catch(() => { if (my === imgSeq) imgNote.textContent = credit(imgStats().day) }) }, DEBOUNCE_MS) })
   /** View from here: the note follows the tile layer (loading, credit with the day, or the failure) */
   const noteTick = () => {
     if (mode !== 'view' || !tilesApi.isOn()) return
     const st = tilesApi.status(); if (preset === 'outward' && st.state !== 'offline' && st.drawn === 0) { imgNote.hidden = true; return } // C2g 7: looking Out no Earth tile is wanted, so the loading line has nothing to wait for
-    const want = st.state === 'offline' ? "Couldn't load today's imagery; showing the standard map" : st.drawn > 0 ? `Imagery: NASA GIBS, VIIRS NOAA-20, ${st.date}` : "Loading today's imagery"
+    const want = st.state === 'offline' ? "Couldn't load today's imagery; showing the standard map" : st.drawn > 0 ? credit(st.date) : "Loading today's imagery"
     if (imgNote.hidden || imgNote.textContent !== want) { imgNote.hidden = false; imgNote.textContent = want }
   }
   cloudBtn.addEventListener('click', () => { if (mode === 'view') cloudsOn.view = !cloudsOn.view; else cloudsOn.globe = !cloudsOn.globe; imgFailed = false; applyClouds(); if (mode === 'view' && !cloudsOn.view) imgNote.hidden = true })
