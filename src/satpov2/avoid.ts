@@ -7,7 +7,7 @@ const shown = (e: HTMLElement | null): e is HTMLElement => !!e && !e.hidden && e
 
 export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HTMLElement) {
   const put = (e: HTMLElement, prop: 'top' | 'right' | 'left' | 'width' | 'maxHeight', v: string) => { if (e.style[prop] !== v) e.style[prop] = v }
-  let raf = 0
+  let raf = 0, dockLoaded = false
   const run = () => {
     raf = 0
     const hdr0 = host.querySelector('.sp2-bar'), nav0 = host.querySelector('.sp2-nav') // the Tab order is the chips, then the header's buttons (Find a star, Find spacecraft, Back): the bar follows the chips in the document
@@ -35,7 +35,7 @@ export function createAvoid(host: HTMLElement, findBox: HTMLElement, findBtn: HT
     if (sb) sb.classList.toggle('sp2-docked-away', host.clientWidth <= 600 && [...host.querySelectorAll<HTMLElement>('.sp2-panel, .sp2-clist, .sp2-skyfind')].some((e) => shown(e))) // (a small map: the Constellations button waits while a panel or a list is open)
     const lim = sb && shown(sb.firstElementChild as HTMLElement | null) ? sb.getBoundingClientRect().top - hr.top - 8 : 0
     for (const pn of host.querySelectorAll<HTMLElement>('.sp2-panel')) if (shown(pn) && lim > 0) { const v = `${Math.max(64, Math.floor(lim - pn.offsetTop))}px`; if (pn.style.getPropertyValue('max-height') !== v) pn.style.setProperty('max-height', v, 'important') }
-    if (host.querySelector('.sp2-scard:not([hidden]), .sp2-ccard:not([hidden])')) void import('./dock').then((m) => m.place(host, () => mo.takeRecords())) // C3c U1: the cards' one layout rule (lazy)
+    if (dockLoaded || host.querySelector('.sp2-scard:not([hidden]), .sp2-ccard:not([hidden])')) { dockLoaded = true; void import('./dock').then((m) => m.place(host, () => mo.takeRecords())) } // C3c U1: the boxes' one layout rule (lazy); once it has run it keeps running (a box that was moved is put back when the card that moved it is gone)
     else mo.takeRecords()
   }
   const go = () => { if (!raf) raf = requestAnimationFrame(run) }
