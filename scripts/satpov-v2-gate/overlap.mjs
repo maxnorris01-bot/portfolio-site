@@ -43,6 +43,7 @@ const judge = (c) => {
 const body = (() => { // the satellites of the Earth view
   const file = JSON.parse(readFileSync(root + '/tests/fixtures/objects-stations-2026-10-10.json', 'utf8')), objects = []
   file.objects.forEach((o, i) => { for (let k = 0; k < 20; k++) { const ma = (parseFloat(o.tle_line2.slice(43, 51)) + k * 18) % 360, l2 = o.tle_line2.slice(0, 43) + ma.toFixed(4).padStart(8, ' ') + o.tle_line2.slice(51); objects.push({ ...o, norad_id: 900000 + i * 100 + k, name: `${o.name} #${k}`, tle_line2: l2 }) } })
+  objects.push({ norad_id: 37393, name: 'YAHSAT 1A', international_designator: '2011-004A', tle_line1: '1 37393U 11004A   26361.15047905  .00000010  00000-0  00000-0 0  9991', tle_line2: '2 37393   0.0517  80.0000 0003000 100.0000  22.5000  1.00271000 99998', element_epoch_utc: '2026-12-27T03:36:41.390Z', object_type: 'PAY', active_payload: true }) // C3d E: a geostationary satellite (a synthetic TLE of the earlier rounds' fixture), index 300: it is above the engine's altitude filter, so its card opens
   return JSON.stringify({ schema_version: 1, run_id: 'f', ...file, generated_at_utc: new Date(Date.now() - 6 * 3600000).toISOString(), object_count: objects.length, objects })
 })()
 let server = null, url = URL0
@@ -75,7 +76,6 @@ for (const [W, H] of SIZES) {
   const deselect = async () => { for (const s of ['.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) .sp2-scard-x', '.sp2-ccard-x']) while (await open(s.split(' ')[0])) { await click(s).catch(() => {}); break } }
   const goTo = async (b) => { await closeLists(); await click(`.sp2-chip[data-chip="${b}"]`); await state(`${b}: chip panel open`); if (b !== 'System') { await click('.sp2-navigate'); await p.waitForFunction((n) => window.__sp2.focus?.body === n && !window.__sp2.flying, b, { timeout: b === 'Earth' ? 120000 : 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(b === 'Earth' ? 6000 : 1500) } else { await click('.sp2-back').catch(() => {}); await p.waitForTimeout(1500) } }
   await state('start')
-  // (C3c2 G: the Earth engine view and View from here are NOT states of this gate yet: the gate's satellite fixture did not let `__earthsatApi.select` open the satellite card; their layout was checked by hand with real input: docs/satpov-v2-c3c2.md)
   for (const b of BODIES) {
     await stepOk(b, async () => {
       STARKEY = `${W}x${H} ${b}`; await goTo(b); await state(`${b}: nothing selected`)
@@ -91,6 +91,20 @@ for (const [W, H] of SIZES) {
   }
   for (const [key, list] of Object.entries(STARBOX)) { if (!key.startsWith(`${W}x${H} `)) continue; const same = list.every(([, bx]) => JSON.stringify(bx) === JSON.stringify(list[0][1])); const row = { name: `${key.slice(key.indexOf(' ') + 1)}: the star card's box is identical in all ${list.length} states where it is shown`, W, H, ok: same, bad: same ? [] : list.map(([n, bx]) => `${n} ${bx.join(',')}`).slice(0, 3) }; rows.push(row); console.log(`${same ? 'PASS' : 'FAIL'}  ${row.name}  ${W}x${H}${same ? '' : '  ' + row.bad.join('; ')}`) }
   // the star mode: at the arrival, during a flight, at a stop after a hop, with a card, then back
+  // C3d E: the Earth engine view and View from here (the satellite card is the layout's model), from a clean Earth view; the satellite is the fixture's geostationary one (index 300)
+  await stepOk('Earth', async () => {
+    STARKEY = ''; if (await p.evaluate(() => window.__sp2.focus?.body !== 'Earth')) await goTo('Earth'); await p.waitForFunction(() => window.__sp2.earth?.shown, null, { timeout: 120000, polling: 200 }); await p.waitForTimeout(4000)
+    await p.evaluate(() => window.__earthsatApi.select(300)); await p.waitForTimeout(1200); await state('Earth engine: satellite selected')
+    await findStar('Sirius'); await state('Earth engine: star card (it replaces the satellite card outside View from here)')
+    await p.evaluate(() => window.__earthsatApi.select(300)); await p.waitForTimeout(1200); await click('.sp2-findstar'); await state('Earth engine: satellite card, Find a star list open'); await click('.sp2-findstar')
+    if (!(await open('.sp2-satcard'))) { await p.evaluate(() => window.__earthsatApi.select(300)); await p.waitForTimeout(1000) } // (selecting the selected satellite again would deselect it)
+    await click('.sp2-satcard .sp2-satview'); await p.waitForTimeout(3500); await state('View from here: satellite card')
+    STARKEY = `${W}x${H} View from here`; await findStar('Vega'); await state('View from here: satellite card + star card')
+    await click('.sp2-find:not(.sp2-findstar)').catch(() => {}); await state('View from here: Find spacecraft list'); await click('.sp2-find:not(.sp2-findstar)').catch(() => {})
+    STARKEY = ''; await click('button:has-text("Show moons")'); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('View from here: Show moons')
+    await p.waitForFunction(() => window.__sp2.earth?.shown, null, { timeout: 15000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); if (!(await open('.sp2-satcard'))) { await p.evaluate(() => window.__earthsatApi.select(300)); await p.waitForTimeout(1000) }
+    await click('button:has-text("Show moons")'); await p.waitForFunction(() => !window.__sp2.flying, null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(3000); await state('Earth: Show moons (the engine view is left)')
+  })
   await stepOk('star mode', async () => {
     await goTo('System'); await findStar('Sirius'); await click('.sp2-flybtn'); await p.waitForTimeout(2500); await state('star mode: flight out, card')
     await p.waitForFunction(() => window.__fly?.state().phase === 'done', null, { timeout: 60000, polling: 200 }).catch(() => {}); await p.waitForTimeout(500); await state('star mode: arrival, card')
