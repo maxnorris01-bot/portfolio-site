@@ -6,4 +6,10 @@
  * OFF: every body view (planets, their moons and the craft that orbit them, the Moon, the Earth view and View from here), a free camera within 5 AU of the Sun (inner-system craft such as Parker Solar Probe),
  * and the Sun view (the Sun chip: off by default).
  */
-export const effectOn = (body: string, tAU: number): boolean => body === '' && (tAU < 1e-3 || tAU > 5)
+export const effectRule = (body: string, tAU: number): boolean => body === '' && (tAU < 1e-3 || tAU > 5)
+/**
+ * C3f: THE WHOLE DRAG PARALLAX IS OFF (the star-depth effect of the solar-system views and the camera slide at a star stop): the user found it disorienting. The code stays; this one constant switches it. When false: no sky offset in any view
+ * (`effectOn` is false everywhere, so nothing is requested or loaded on a drag), no slide at a star stop (a drag there is rotation only, as before C3d P1a), no Recentre button, no "N ly from <star>" note, no "Star depth is exaggerated" note.
+ */
+export const DEPTH_PARALLAX_ENABLED = false
+export const effectOn = (body: string, tAU: number): boolean => DEPTH_PARALLAX_ENABLED && effectRule(body, tAU)

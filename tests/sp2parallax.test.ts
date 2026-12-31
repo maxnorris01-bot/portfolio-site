@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { OFF_SHOW_LY, RSYS, easeS, fifthNearestLy, offLen, pivotR, shiftSky, skyOffset, slideOffset, type V3 } from '../src/satpov2/parallax.ts'
-import { effectOn } from '../src/satpov2/parfx.ts'
+import { DEPTH_PARALLAX_ENABLED, effectOn, effectRule } from '../src/satpov2/parfx.ts'
+import { readFileSync as readSrc } from 'node:fs'
 import { NEAR_LY, btnState } from '../src/satpov2/stardist.ts'
 
 const OC = Math.cos((23.4392911 * Math.PI) / 180), OS = Math.sin((23.4392911 * Math.PI) / 180)
@@ -100,7 +101,7 @@ test('effectOn: the System view and outer heliocentric craft are on; every body 
     ['Jupiter', 'Jupiter', 5.2, false], ['Saturn', 'Saturn', 9.5, false], ['Uranus', 'Uranus', 19, false], ['Neptune', 'Neptune', 30, false],
     ['the Moon', 'Moon', 1, false], ['a craft that orbits the Moon (LRO)', 'Moon', 1, false], ['a craft that orbits Mars (MRO)', 'Mars', 1.5, false], ['Juno at Jupiter (a planet craft)', 'Jupiter', 5.2, false], ['a Jovian moon (Europa)', 'Europa', 5.2, false],
   ]
-  for (const [what, body, t, want] of cases) assert.equal(effectOn(body, t), want, what)
+  for (const [what, body, t, want] of cases) assert.equal(effectRule(body, t), want, what) // (the rule itself: which views the effect WOULD be on in)
 })
 
 test('the sky offset: zero at n = n0, only the direction counts (not the zoom), never longer than 2 Rsys', () => {
@@ -136,4 +137,14 @@ test('shiftSky: near stars move more than far ones; the zero offset leaves every
   const ang = (i: number) => Math.acos(Math.min(1, (out[3 * i] * base[3 * i] + out[3 * i + 1] * base[3 * i + 1] + out[3 * i + 2] * base[3 * i + 2]) / (R * R)))
   assert.ok(ang(0) > 50 * ang(1), `${ang(0)} against ${ang(1)}`)
   for (let i = 0; i < 3; i++) assert.ok(Math.abs(Math.hypot(out[3 * i], out[3 * i + 1], out[3 * i + 2]) - R) < 1e-3) // still on the sphere: picks and figures need directions only
+})
+
+test('C3f: the drag parallax is off everywhere: one constant, the rule is never on, a drag at a stop is rotation only', () => {
+  assert.equal(DEPTH_PARALLAX_ENABLED, false)
+  for (const [body, t] of [['', 0], ['', 172.8], ['', 120], ['Mars', 1.5], ['Earth', 1], ['Sun', 0], ['Moon', 1]] as [string, number][]) assert.equal(effectOn(body, t), false, `${body} ${t}`)
+  // the star stop: the slide is behind the constant too, and the sky's drag trigger asks effectOn (so nothing is loaded)
+  const fly = readSrc(new URL('../src/satpov2/flyto.ts', import.meta.url), 'utf8'), move = fly.slice(fly.indexOf('const move = '), fly.indexOf('const up = '))
+  assert.ok(move.includes('DEPTH_PARALLAX_ENABLED && phase'), 'the slide at a stop is behind the constant')
+  const sky = readSrc(new URL('../src/satpov2/backdrop.ts', import.meta.url), 'utf8')
+  assert.ok(sky.includes('!effectOn(b, +t)'), 'the sky only loads the effect when the rule says it is on')
 })

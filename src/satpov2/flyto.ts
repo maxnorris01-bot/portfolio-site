@@ -12,6 +12,7 @@ import { distOf, loadStars, setMode, sync } from './flydata'
 import { AU_LY, FLIGHT_MS, HAND_AU, LEAVE, along, backShare, cl, next, nrm, share, slerp, sm, turnMs, type Ph, type V3 } from './flyprofile'
 import { NEAR_LY, OC, OS, distText, ecl3, fmtLy, fmtPm, fromHere, hopOf, positions, starVec, type StarDist } from './stardist'
 import { OFF_SHOW_LY, fifthNearestLy, offLen, pivotR, slideOffset } from './parallax'
+import { DEPTH_PARALLAX_ENABLED } from './parfx'
 import type { SolarView } from './view'
 
 export type FlyCtx = { host: HTMLElement; view: SolarView; hip: number; name: string; request: () => void }
@@ -269,7 +270,7 @@ async function run(ctx: FlyCtx) {
     if (hit < 0 && (!arrived || phase === 'ret')) { press = null; skip(); return }
     if (arrived && phase !== 'ret') { turn = null; drag = { x: e.clientX, y: e.clientY }; if (e.pointerId !== undefined) (e.target as Element).setPointerCapture?.(e.pointerId) }
   }
-  const move = (e: PointerEvent) => { if (!drag) return; e.stopPropagation(); const k = (fov * D2R) / Math.max(200, host.clientHeight), a = phase === 'done' ? fwdV() : null; yaw += (e.clientX - drag.x) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k)); drag = { x: e.clientX, y: e.clientY }; if (a) { offEase = null; off = slideOffset(off, a, fwdV(), pivot()) } }
+  const move = (e: PointerEvent) => { if (!drag) return; e.stopPropagation(); const k = (fov * D2R) / Math.max(200, host.clientHeight), a = DEPTH_PARALLAX_ENABLED && phase === 'done' ? fwdV() : null; yaw += (e.clientX - drag.x) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag.y) * k)); drag = { x: e.clientX, y: e.clientY }; if (a) { offEase = null; off = slideOffset(off, a, fwdV(), pivot()) } }
   const up = (e: PointerEvent) => {
     if (drag) e.stopPropagation()
     const p = press; press = null
