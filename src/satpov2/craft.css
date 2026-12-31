@@ -1160,5 +1160,10 @@
 
 /* with the credits out, the Constellations button and the zoom control sit just above the row */
 .sp2-credits-out .sp2-skybar {
-  bottom: calc(8px + var(--sp2-rowx, 0px));
+  bottom: calc(14px + var(--sp2-rowy, 0px));
+}
+
+/* on a narrow map the View from here hint gives way to the star card (which never moves) */
+.sp2-view.sp2-credits-out:has(.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden])) .sp2-viewhint {
+  display: none;
 }

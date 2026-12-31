@@ -112,7 +112,7 @@ for (const [W, H] of SIZES) {
     await state('clock row: star depth note after a drag')
     const sb = await p.locator('.sp2-scrub').boundingBox(); await p.mouse.move(sb.x + sb.width - 1, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(2500); await state('clock row: the end of the range (message, prediction)')
     await p.mouse.move(sb.x + 1, sb.y + sb.height / 2); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(2500); await state('clock row: the other end (message)')
-    await click('.sp2-clockbtn:nth-child(2)'); await p.waitForTimeout(1500)
+    await click('.sp2-clockbtns:not([hidden]) .sp2-clockbtn:has-text("Live")'); await p.waitForTimeout(1500) // (the visible row's Live: the cassette or the speed row)
   })
   await stepOk('star mode', async () => {
     await goTo('System'); await findStar('Sirius'); await click('.sp2-flybtn'); await p.waitForTimeout(2500); await state('star mode: flight out, card')
