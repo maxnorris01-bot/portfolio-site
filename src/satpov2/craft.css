@@ -1122,3 +1122,43 @@
   line-height: 14px;
   pointer-events: none;
 }
+
+/* C3f: under 520 px the credits are a block below the map (clockrow.ts moves the same two elements): normal flow, readable text on the page, not an overlay */
+.sp2-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sp2-credits:empty {
+  display: none;
+}
+
+.sp2-credits .sp2-credit,
+.sp2-credits .sp2-skycredit {
+  position: static;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.sp2-credits .sp2-credit[hidden],
+.sp2-credits .sp2-skycredit[hidden] {
+  display: none;
+}
+
+/* with the credits out, the Constellations button and the zoom control sit just above the row */
+.sp2-credits-out .sp2-skybar {
+  bottom: calc(8px + var(--sp2-rowx, 0px));
+}
