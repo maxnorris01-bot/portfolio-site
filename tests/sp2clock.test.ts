@@ -61,20 +61,3 @@ test('source rule: the only reads of real now in src/satpov2 are the justified o
   assert.deepEqual(count(/Date\.now\(\)/g), { 'clockhook.ts': 1, 'clockrow.ts': 1, 'craft.ts': 1, 'earthsat.ts': 2 }) // clockhook.ts (C3d B: moved from earthhandoff.ts): the DEV clock hook's anchor of the engine's scrub clock (anchorRealMs, as earthsat.ts); craft.ts: a table that ended before real now is stale (data freshness: stays real); earthsat.ts: the engine's scrub anchor (follows the clock in C3d)
   assert.deepEqual(count(/new Date\(\)/g), {}) // C3d C: the imagery day is the clock's UTC day (earthsat.ts `clockDate`: the clock's time the engine reports, real now only until the clock is touched: the second Date.now() above)
 })
-
-// ---- C3f: the range and the rate alone ----
-test('C3f: the clock\'s range each way is settable (a year at solar-system scale, 7 days at Earth scale); a rate alone does not unpause', () => {
-  const real = 1_000_000_000_000
-  const c = createClock(() => real, real)
-  assert.deepEqual(c.range(), [real - 7 * DAY, real + 7 * DAY]); assert.equal(c.span, 7 * DAY)
-  c.setRange(365 * DAY); assert.deepEqual(c.range(), [real - 365 * DAY, real + 365 * DAY])
-  assert.equal(c.set(real + 300 * DAY), real + 300 * DAY) // a year's range holds 300 days
-  c.setRange(7 * DAY); assert.equal(c.set(real + 300 * DAY), real + 7 * DAY) // the seven days' does not
-  // negative rates run the clock backwards; an end pauses it
-  const d = createClock(() => real, real, 365 * DAY); let hit: string | null = null; d.onLimit((e) => { hit = e })
-  d.setRate(-86400); d.play(); d.tick(0); d.tick(1000); assert.ok(Math.abs(d.now() - (real - 86400000)) < 1, `${d.now() - real}`)
-  for (let i = 2; i <= 400; i++) d.tick(i * 1000)
-  assert.equal(hit, 'past'); assert.equal(d.paused, true); assert.equal(d.now(), real - 365 * DAY)
-  // setRateOnly keeps a pause
-  const e = createClock(() => real, real); e.setRate(50); e.pause(); e.setRateOnly(1); assert.equal(e.paused, true); assert.equal(e.rate, 1)
-})

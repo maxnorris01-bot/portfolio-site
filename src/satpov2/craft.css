@@ -1100,14 +1100,9 @@
   background: #0b0f1a;
 }
 
-/* C3f: the cassette and the speed row take turns */
-.sp2-clockbtns[hidden] {
+/* C3g: the row exists only at Earth scale (clockrow.ts hides it everywhere else) */
+.sp2-clockrow[hidden] {
   display: none;
-}
-
-.sp2-casbtn {
-  padding: 0 12px;
-  white-space: nowrap;
 }
 
 /* C3f: the prediction and history labels sit over the top edge of the scrubber (no layout shift when one shows) */

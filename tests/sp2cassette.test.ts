@@ -1,52 +1,34 @@
+// C3g: there is no cassette any more (it was the solar-system views' Rewind and Fast forward at a day a second over a year each way): the time controls exist only at Earth scale. This file (added in C3f) now tests the rule.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { CASSETTE_LABELS, CASSETTE_RATE, cassetteAct, pressedCassette, type ClockState } from '../src/satpov2/rowlogic.ts'
-import { createClock } from '../src/satpov2/clock.ts'
+import * as rowlogic from '../src/satpov2/rowlogic.ts'
+import { RANGE, createClock } from '../src/satpov2/clock.ts'
 
-const idle: ClockState = { live: true, paused: false, rate: 1 }
+const src = (f: string) => readFileSync(new URL(`../src/satpov2/${f}`, import.meta.url), 'utf8')
 
-test('the cassette: Rewind, Pause, Live, Fast forward, in that order; a day each second', () => {
-  assert.deepEqual(CASSETTE_LABELS, ['Rewind', 'Pause', 'Live', 'Fast forward'])
-  assert.equal(CASSETTE_RATE, 86400)
+test('no cassette exists: no Rewind, no Fast forward, no 86,400x, no year range, no end-of-range message for a year', () => {
+  const names = Object.keys(rowlogic)
+  for (const n of names) assert.ok(!/cassette|CASSETTE|YEAR/i.test(n), n)
+  for (const f of ['clockrow.ts', 'rowlogic.ts', 'clock.ts', 'clockhook.ts', 'craft.css']) {
+    const t = src(f)
+    assert.ok(!/Fast forward|Rewind|\b86400\b|CASSETTE|cassette|1 year|-1 y|\+1 y|YEAR_RANGE|CLAMP_MESSAGE/.test(t.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')), `${f}: a cassette word is left in code`)
+  }
 })
 
-test('Fast forward and Rewind are toggles: a second press stops, the other one switches direction', () => {
-  assert.deepEqual(cassetteAct(idle, 'Fast forward'), { kind: 'rate', rate: 86400 })
-  const ff: ClockState = { live: false, paused: false, rate: 86400 }, rw: ClockState = { live: false, paused: false, rate: -86400 }
-  assert.deepEqual(cassetteAct(ff, 'Fast forward'), { kind: 'pause' }) // again: stops
-  assert.deepEqual(cassetteAct(rw, 'Rewind'), { kind: 'pause' })
-  assert.deepEqual(cassetteAct(ff, 'Rewind'), { kind: 'rate', rate: -86400 }) // direction switches
-  assert.deepEqual(cassetteAct(rw, 'Fast forward'), { kind: 'rate', rate: 86400 })
-  assert.deepEqual(cassetteAct({ live: false, paused: true, rate: 86400 }, 'Fast forward'), { kind: 'rate', rate: 86400 }) // from a pause it starts again
-  assert.deepEqual(cassetteAct(idle, 'Rewind'), { kind: 'rate', rate: -86400 })
-})
-
-test('Pause and Live stop it', () => {
-  for (const s of [{ live: false, paused: false, rate: 86400 }, { live: false, paused: false, rate: -86400 }]) { assert.deepEqual(cassetteAct(s, 'Pause'), { kind: 'pause' }); assert.deepEqual(cassetteAct(s, 'Live'), { kind: 'live' }) }
-})
-
-test('only one of Rewind and Fast forward is marked at a time; Pause and Live are marked as such', () => {
-  assert.equal(pressedCassette({ live: false, paused: false, rate: 86400 }), 'Fast forward')
-  assert.equal(pressedCassette({ live: false, paused: false, rate: -86400 }), 'Rewind')
-  assert.equal(pressedCassette({ live: false, paused: true, rate: 86400 }), 'Pause')
-  assert.equal(pressedCassette(idle), 'Live')
-  assert.equal(pressedCassette({ live: false, paused: false, rate: 1 }), null) // a speed row's 1x carried in: nothing marked
-})
-
-test('on the clock: a day passes in a real second, forwards and backwards, and the end of a year pauses it', () => {
+test('the clock\'s range is 7 days each way, always', () => {
   const real = 1_700_000_000_000, DAY = 86400000
-  const c = createClock(() => real, real, 365 * DAY); let hit: string | null = null; c.onLimit((e) => { hit = e })
-  let s: ClockState = { live: c.isLive, paused: c.paused, rate: c.rate }
-  const press = (b: Parameters<typeof cassetteAct>[1]) => { const a = cassetteAct({ live: c.isLive, paused: c.paused, rate: c.rate }, b); if (a.kind === 'pause') c.pause(); else if (a.kind === 'live') c.goLive(); else { c.setRate(a.rate); c.play() } s = { live: c.isLive, paused: c.paused, rate: c.rate } }
-  c.tick(0); press('Fast forward'); c.tick(0); c.tick(3000)
-  assert.ok(Math.abs(c.now() - real - 3 * DAY) < 1000, `${(c.now() - real) / DAY} days in 3 s`) // the clock moved 3 days in 3 real seconds
-  press('Fast forward'); const t = c.now(); c.tick(5000); assert.equal(c.now(), t) // the second press stopped it
-  press('Rewind'); c.tick(5000); c.tick(8000); assert.ok(Math.abs(c.now() - (t - 3 * DAY)) < 1000) // backwards at the same rate
-  press('Fast forward') // switches direction
-  assert.equal(s.rate, 86400)
-  press('Pause'); assert.equal(s.paused, true); const u = c.now(); c.tick(20000); assert.equal(c.now(), u)
-  // to the end of the range: pauses and says which end
-  press('Fast forward'); for (let i = 21; i < 21 + 400; i++) c.tick(i * 1000)
-  assert.equal(hit, 'future'); assert.equal(c.paused, true); assert.equal(c.now(), real + 365 * DAY)
-  press('Live'); assert.equal(s.live, true); assert.equal(c.paused, false); assert.equal(c.rate, 1)
+  assert.equal(RANGE, 7 * DAY)
+  const c = createClock(() => real, real)
+  assert.deepEqual(c.range(), [real - 7 * DAY, real + 7 * DAY])
+  assert.equal(c.set(real + 30 * DAY), real + 7 * DAY) // a year's worth of time does not exist any more
+  assert.equal((c as unknown as { setRange?: unknown }).setRange, undefined)
+})
+
+test('no clock row outside Earth scale: the row is hidden there and the page never shows the time', () => {
+  const row = src('clockrow.ts')
+  assert.ok(row.includes('earthScale(bodyOf(host), inStar(host))'), 'the row follows the Earth-scale rule')
+  assert.ok(row.includes('row.hidden = !on'), 'hidden, not styled away, outside it')
+  for (const b of ['', 'Sun', 'Mars', 'Jupiter', 'Saturn', 'Neptune']) assert.equal(rowlogic.earthScale(b), false, b)
+  assert.equal(rowlogic.earthScale('Earth'), true)
 })
