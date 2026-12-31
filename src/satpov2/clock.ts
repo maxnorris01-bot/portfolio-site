@@ -2,20 +2,24 @@
 // three.js, no import of the page's own modules (world.ts holds astronomy-engine and is in the page chunk: its functions are passed in), so node tests run it with a fake frame clock.
 // The clock's time advances with the frame loop's real elapsed time times the rate (`tick(realMs)` once per frame: no timer, no drift: the time is the start plus the sum of the elapsed times times the rate, nothing is re-read from the system clock
 // except in Live). The range is real now minus 7 days to real now plus 7 days; at an end the clock pauses and says so (the event "clock-limit" with the end: "past" or "future").
-export const DAY = 86400000, RANGE = 7 * DAY
+export const DAY = 86400000, RANGE = 7 * DAY, YEAR_RANGE = 365 * DAY // C3f: the solar-system views' clock spans a year each way
 export type Limit = 'past' | 'future'
 export type Clock = ReturnType<typeof createClock>
-export function createClock(realNow: () => number, start = realNow()) {
-  let base = start, acc = 0, rate = 1, paused = false, live = true, last: number | null = null // the time is base + acc: the elapsed times are summed apart from the big epoch number, so no rounding builds up
+export function createClock(realNow: () => number, start = realNow(), span0 = RANGE) {
+  let span = span0, base = start, acc = 0, rate = 1, paused = false, live = true, last: number | null = null // the time is base + acc: the elapsed times are summed apart from the big epoch number, so no rounding builds up
   const T = () => base + acc
   const subs = new Set<(ms: number, why: string) => void>(), limits = new Set<(end: Limit) => void>()
-  const range = (): [number, number] => [realNow() - RANGE, realNow() + RANGE]
+  const range = (): [number, number] => [realNow() - span, realNow() + span]
   const emit = (why: string) => { for (const f of subs) f(T(), why) }
   const clamp = (ms: number) => { const [lo, hi] = range(); if (ms <= lo) return [lo, 'past' as Limit] as const; if (ms >= hi) return [hi, 'future' as Limit] as const; return [ms, null] as const }
   const hit = (end: Limit) => { paused = true; live = false; for (const f of limits) f(end) }
   return {
     /** The clock's time (ms since 1970). */
     now: T, get rate() { return rate }, get paused() { return paused }, get isLive() { return live && !paused && rate === 1 }, range,
+    /** C3f: the range each way (ms) changes with the view class (7 days at Earth scale, a year at solar-system scale); the time is not moved (the caller clamps it). */
+    setRange(ms: number) { span = ms }, get span() { return span },
+    /** C3f: the rate alone (a paused clock stays paused). */
+    setRateOnly(n: number) { rate = n; if (n !== 1) live = false },
     /** One call per frame with the frame's real time (ms, any origin): advances the clock by the elapsed time times the rate; Live follows real now. */
     tick(realMs: number) {
       const dt = last === null ? 0 : realMs - last; last = realMs

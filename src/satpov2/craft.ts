@@ -30,7 +30,7 @@ export type CraftApi = {
   now?: () => number
 }
 type PathPt = { t: number; p: Vec3; a: number }
-type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; built?: number; held?: { body: string; date: string }; ex?: 'extrapolate' | 'freeze'; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
+type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; built?: number; held?: { body: string; date: string; first?: boolean }; ex?: 'extrapolate' | 'freeze'; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
 
 const BASE = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/craft/v1/'
 const AU_KM = 149597870.7, SUN_RADIUS_AU = 695700 / AU_KM
@@ -154,17 +154,17 @@ export function craft(api: CraftApi) {
    *  an osculating ellipse after one 720th of its period (its comet fade starts at the craft), a tabulated path after one 200th of its window or when t leaves the window. Positions change in place (the arrays keep their identity). Returns the number of paths dropped. */
   let xm: typeof import('./extrap') | null = null
   const mark = (c: Live) => (xm && c.held && c.ex ? xm.labelMark(c.ex) : '')
-  const heldLine = (c: Live) => { const e = card?.querySelector<HTMLElement>('.sp2-ccard-held'); if (!e) return; const t = !xm || !c.held ? '' : c.ex === 'extrapolate' ? xm.EXTRAP_STATUS : xm.frozenStatus(c.held.body, c.held.date); if (e.textContent !== t) e.textContent = t; e.hidden = !t }
+  const heldLine = (c: Live) => { const e = card?.querySelector<HTMLElement>('.sp2-ccard-held'); if (!e) return; const t = !xm || !c.held ? '' : c.ex === 'extrapolate' ? xm.EXTRAP_STATUS : xm.frozenStatus(c.held.body, c.held.date, c.held.first); if (e.textContent !== t) e.textContent = t; e.hidden = !t }
   const retime = (t: number) => {
     ms = t; let rebuilt = 0
     for (const c of live) {
       const { T, held } = heldState(c.tb, t), base = c.planet ? planetPos(c.planet)! : ([0, 0, 0] as Vec3)
       let h = hermite(c.tb, T)!
-      c.held = held ? { body: c.planet ?? 'Sun', date: held } : undefined
+      c.held = held ? { body: c.planet ?? 'Sun', date: held, first: t < c.tb.t0 * 1000 } : undefined
       // C3d D: past its table's end a craft is extrapolated from its orbit when the back test of extrap.ts allows it, else it stays at the last sample (flagged either way); the module loads the first time one is needed
       if (held && t > tEnd(c.tb) * 1000) {
         if (!xm) { void import('./extrap').then((m) => { xm = m; retime(ms) }) } else { c.ex ??= xm.decide(c.tb, hermite, GM[c.planet ?? 'Sun'], xm.pxPerKmOf(c.planet, len(c.pos))); if (c.ex === 'extrapolate') h = xm.extrapolate(c.tb, hermite, GM[c.planet ?? 'Sun'], t) ?? h }
-      } else c.ex = undefined
+      } else c.ex = held ? 'freeze' : undefined // (before the table's first row: held at it, said so)
       if (c === selected) heldLine(c)
       c.pos[0] = base[0] + h.p[0] / AU_KM; c.pos[1] = base[1] + h.p[2] / AU_KM; c.pos[2] = base[2] - h.p[1] / AU_KM; c.rv = h.p as Vec3; c.vv = h.v as Vec3; c.speed = Math.hypot(...h.v); c.relKm = Math.hypot(...h.p)
       const ell = c.ellipse && !c.long, span = ell ? (period(c.relKm, c.speed, GM[c.planet ?? 'Sun']) * 1000) / 720 : c.win ? ((c.win.to - c.win.from) * 1000) / 200 : Infinity
@@ -253,7 +253,7 @@ export function craft(api: CraftApi) {
       row('Data until', until, 'until', c.tb.t0 + c.tb.step * (c.tb.n - 1)), pathLine(c), el('p', 'sp2-ccard-desc', e.description),
       el('p', 'sp2-ccard-credit', `${manifest!.attribution.credit}, retrieved ${manifest!.retrieved.slice(0, 10)}; redistribution terms unconfirmed`),
     )
-    card!.setAttribute('aria-labelledby', 'sp2-ccard-title')
+    card!.setAttribute('aria-labelledby', 'sp2-ccard-title'); heldLine(c) // (C3f: a craft selected while the clock is past its data says so at once, not at the next tick)
   }
   function select(c: Live | null, restoreFocus = false) {
     selected = c

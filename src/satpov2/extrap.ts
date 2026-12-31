@@ -41,7 +41,7 @@ export function extrapolate<T extends TableLike>(tb: T, hermite: Hermite<T>, mu:
 }
 /** The texts: the card's status line, the label's mark. */
 export const EXTRAP_STATUS = 'Extrapolated from its orbit (approximate)'
-export const frozenStatus = (body: string, date: string) => `Position frozen at the last data: ${body}, ${date}`
+export const frozenStatus = (body: string, date: string, first = false) => `Position frozen at the ${first ? 'first' : 'last'} data: ${body}, ${date}` // C3f: a clock before a table's start holds the first row
 export const labelMark = (mode: 'extrapolate' | 'freeze') => (mode === 'extrapolate' ? ' (approx.)' : ' (frozen)')
 /** The default zoom's size of a kilometre in pixels (the map's height `h` px, a 60 degree view): a planet's orbiter (the planet's disc fills half the view's height: 0.25 h per radius) or a free camera at 5 percent of the craft's distance from the Sun (at least 0.05 AU). */
 export const PLANET_R_KM: Record<string, number> = { Mercury: 2439.7, Mars: 3389.5, Jupiter: 69911, Moon: 1737.4 }

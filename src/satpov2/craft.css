@@ -1099,3 +1099,26 @@
   border-radius: 8px;
   background: #0b0f1a;
 }
+
+/* C3f: the cassette and the speed row take turns */
+.sp2-clockbtns[hidden] {
+  display: none;
+}
+
+.sp2-casbtn {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+/* C3f: the prediction and history labels sit over the top edge of the scrubber (no layout shift when one shows) */
+.sp2-scrubwrap .sp2-predict {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  z-index: 1;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgb(5 7 13 / 85%);
+  line-height: 14px;
+  pointer-events: none;
+}
