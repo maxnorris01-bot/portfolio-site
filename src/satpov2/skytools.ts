@@ -336,6 +336,10 @@ export function createSkyTools(c: SkyToolsCtx) {
     }
     return { pct: tot ? (100 * on) / tot : 0, label: lab, box }
   }
+  let CB: typeof import('./conbehind') | null = null
+  const tmpB = new THREE.Vector3()
+  /** the discs in front of the sky as the camera sees them (the same bodies the names hide behind): unit direction and angular radius */
+  const occluders = () => { const ps = c.pose?.(), out: { c: [number, number, number]; lim: number }[] = []; if (!ps || !CB || (import.meta.env.DEV && (window as unknown as { __conBehindOff?: boolean }).__conBehindOff)) return out; if (eDisc) { out.push({ c: [eDisc.d.x, eDisc.d.y, eDisc.d.z], lim: eDisc.a }); return out } /* View from here: the Earth's disc as the satellite sees it (the engine's own camera) is the occluder */ for (const b of bodies()) { const dx = b.p[0] - ps.pos[0], dy = b.p[1] - ps.pos[1], dz = b.p[2] - ps.pos[2], d = Math.hypot(dx, dy, dz), lim = CB.limbAngle(b.r, d); if (lim > 0) out.push({ c: [dx / d, dy / d, dz / d], lim }) } return out }
   const drawOv = (w: number, h: number, fig: ResolvedFigure | null, line: number[] | null) => {
     const figOn = !!fig && isE()
     if (!figOn && !line) { if (ovOn) { og.clearRect(0, 0, ov.width, ov.height); ovOn = false } return }
@@ -346,22 +350,37 @@ export function createSkyTools(c: SkyToolsCtx) {
     if (line) { og.lineWidth = 1.5; og.strokeStyle = 'rgba(255,255,255,0.35)'; og.lineCap = 'butt'; og.beginPath(); og.moveTo(line[0], line[1]); for (let k = 2; k < line.length; k += 2) og.lineTo(line[k], line[k + 1]); og.stroke() }
     if (!figOn) return
     // every segment that reaches the screen is drawn: its ends are taken to the near plane when one is behind the camera
-    const qi = qInv(), t = tanF(), asp = w / h, A = new THREE.Vector3(), B = new THREE.Vector3(), E = 0.02, segs: number[][] = []
+    // C3h item 0: the parts of the figure behind a body's disc (the Earth seen from a satellite or from the Earth view; the same bodies the names already hide behind) are drawn dashed and fainter (conbehind.ts, loaded the first time it is needed)
+    const qi = qInv(), t = tanF(), asp = w / h, A = new THREE.Vector3(), B = new THREE.Vector3(), E = 0.02, segs: number[][] = [], faint: number[][] = []
+    const occ = CB ? occluders() : [], a0 = new THREE.Vector3(), b0 = new THREE.Vector3()
+    if (!CB) void import('./conbehind').then((m) => { CB = m; c.redraw() })
+    const one = (P: THREE.Vector3, Q: THREE.Vector3, out: number[][]) => {
+      A.copy(P).applyQuaternion(qi); B.copy(Q).applyQuaternion(qi)
+      if (A.z > -E && B.z > -E) return
+      if (A.z > -E) A.lerp(B, (-E - A.z) / (B.z - A.z)); else if (B.z > -E) B.lerp(A, (-E - B.z) / (A.z - B.z))
+      out.push([(A.x / -A.z / (t * asp) * 0.5 + 0.5) * w, (-A.y / -A.z / t * 0.5 + 0.5) * h, (B.x / -B.z / (t * asp) * 0.5 + 0.5) * w, (-B.y / -B.z / t * 0.5 + 0.5) * h])
+    }
+    let blockedLen = 0, totalLen = 0, totalRuns = 0
     for (let k = 0; k + 1 < fig!.segments.length; k += 2) {
       const s0 = fig!.segments[k], s1 = fig!.segments[k + 1]; if (s0 >= cap || s1 >= cap) continue
-      A.set(pos[s0 * 3], pos[s0 * 3 + 1], pos[s0 * 3 + 2]).normalize().applyQuaternion(qi); B.set(pos[s1 * 3], pos[s1 * 3 + 1], pos[s1 * 3 + 2]).normalize().applyQuaternion(qi)
-      if (A.z > -E && B.z > -E) continue
-      if (A.z > -E) A.lerp(B, (-E - A.z) / (B.z - A.z)); else if (B.z > -E) B.lerp(A, (-E - B.z) / (A.z - B.z))
-      segs.push([(A.x / -A.z / (t * asp) * 0.5 + 0.5) * w, (-A.y / -A.z / t * 0.5 + 0.5) * h, (B.x / -B.z / (t * asp) * 0.5 + 0.5) * w, (-B.y / -B.z / t * 0.5 + 0.5) * h])
+      a0.set(pos[s0 * 3], pos[s0 * 3 + 1], pos[s0 * 3 + 2]).normalize(); b0.set(pos[s1 * 3], pos[s1 * 3 + 1], pos[s1 * 3 + 2]).normalize()
+      if (!CB || !occ.length) { one(a0, b0, segs); continue }
+      const r = CB.splitSegment([a0.x, a0.y, a0.z], [b0.x, b0.y, b0.z], occ); blockedLen += r.blocked; totalLen += r.total; totalRuns += r.runs.length
+      if (!r.blocked) { one(a0, b0, segs); continue } // (nothing of this segment is behind a disc: drawn exactly as before)
+      for (const run of r.runs) for (let m = 0; m + 1 < run.pts.length; m++) one(v3.set(...run.pts[m]), tmpB.set(...run.pts[m + 1]), run.blocked ? faint : segs)
     }
+    if (import.meta.env.DEV) (window as unknown as { __conBehind?: unknown }).__conBehind = { blockedDeg: (blockedLen * 180) / Math.PI, totalDeg: (totalLen * 180) / Math.PI, pct: totalLen ? (100 * blockedLen) / totalLen : 0, occluders: occ.length, occ: occ.map((o) => [...o.c, o.lim]), runs: totalRuns }
+    if (import.meta.env.DEV) (window as unknown as { __ovSegs?: unknown }).__ovSegs = { n: segs.length, faint: faint.length, sum: segs.reduce((q, g) => q + g[0] * 1.1 + g[1] * 1.3 + g[2] * 1.7 + g[3] * 1.9, 0), occ: occ.length }
     og.save(); og.beginPath(); og.rect(0, HEAD, w, h - HEAD); og.clip() // (nothing under the header)
     og.lineCap = 'round'
-    for (const [lw, col] of [[5, 'rgba(5,7,13,0.85)'], [2, '#ffffff']] as const) {
-      og.lineWidth = lw; og.strokeStyle = col; og.beginPath()
-      for (const g of segs) { og.moveTo(g[0], g[1]); og.lineTo(g[2], g[3]) }
+    const strokeAll = (list: number[][], lw: number, col: string, dash: number[]) => { // (the visible parts: one subpath per segment exactly as before; the dashed ones run on along a polyline so the pattern continues)
+      og.setLineDash(dash); og.lineWidth = lw; og.strokeStyle = col; og.beginPath(); let ex = NaN, ey = NaN
+      for (const g of list) { if (!dash.length || Math.abs(g[0] - ex) > 0.01 || Math.abs(g[1] - ey) > 0.01) og.moveTo(g[0], g[1]); og.lineTo(g[2], g[3]); ex = g[2]; ey = g[3] }
       og.stroke()
     }
-    og.restore()
+    if (faint.length && CB) for (const p of [CB.BLOCKED.halo, CB.BLOCKED.core]) strokeAll(faint, p.width, p.colour, CB.BLOCKED.dash)
+    for (const [lw, col] of [[5, 'rgba(5,7,13,0.85)'], [2, '#ffffff']] as const) strokeAll(segs, lw, col, [])
+    og.setLineDash([]); og.restore()
   }
   const frame = (off = false) => {
     if (off) { ring.hidden = true; for (const l of labels) l.e.hidden = true; return } // the Earth engine is showing: its own sky; no names or ring of ours over it
@@ -375,7 +394,9 @@ export function createSkyTools(c: SkyToolsCtx) {
     const ps = c.pose?.()
     if (sel >= 0 && ps && !isE()) { const qi = qInv(), dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(qi).toArray(); line = arcLine(dir(pos[sel * 3], pos[sel * 3 + 1], pos[sel * 3 + 2]), dir(-ps.pos[0], -ps.pos[1], -ps.pos[2]), w, h, tanF()) } // C3b3 4: the line joins the star to the SUN along the shorter great-circle arc, from every angle (the Sun behind the camera too)
     if (import.meta.env.DEV) (window as unknown as { __starLine?: unknown }).__starLine = line && { pts: line, w, h }
+    const t0 = import.meta.env.DEV ? performance.now() : 0
     drawOv(w, h, sel >= 0 ? figOf(sel) : null, line)
+    if (import.meta.env.DEV) { const o = ((window as unknown as { __ovCost?: { n: number; sum: number; max: number } }).__ovCost ??= { n: 0, sum: 0, max: 0 }), dt = performance.now() - t0; o.n++; o.sum += dt; o.max = Math.max(o.max, dt) }
     const selFig = sel >= 0 ? figOf(sel) : null
     const selLab = selFig ? labels.find((l) => l.fig.index === selFig.index) : undefined
     lastCover = selFig && selFig.segments.length ? cover(selFig, w, h, selLab?.centre) : null
