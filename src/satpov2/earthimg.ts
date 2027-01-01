@@ -3,6 +3,7 @@
 // A lazy chunk of its own (earthsat.ts imports it on first use). LABELLED EXCEPTION to v2's no-third-party-request rule (gibs.earthdata.nasa.gov), approved by Max; any failure keeps the static map.
 import { Vector3, type Mesh, type PerspectiveCamera } from 'three'
 import { overlayFade } from '../globe/imagery'
+import { clearHoles } from './imagegap'
 import { LEVEL_KM, domainsUrl, matrixHeight, matrixWidth, parseDomain, pickImageryDate, tileUrl, utcDate, TILE_PX } from '../globe/gibs'
 
 const LEVEL = 3
@@ -12,15 +13,18 @@ let last: { cv: HTMLCanvasElement; day: string } | null = null, mosaic: { key: s
 const grab = async (u: string) => { requests++; const r = await fetch(u); if (!r.ok) throw new Error(String(r.status)); return r }
 
 /** The world mosaic for the clock's UTC day (once per day asked for). The day shown is the newest the service has up to it. Rejects on any failure (the old mosaic is then asked for again next time). */
-const build = (date: Date, max: number) => { const key = utcDate(date.getTime()); if (mosaic?.key === key) return mosaic.p; const p = (async () => {
+const build = (date: Date, max: number, baseImage: unknown) => { const key = utcDate(date.getTime()); if (mosaic?.key === key) return mosaic.p; const p = (async () => {
   const to = utcDate(date.getTime()), from = utcDate(date.getTime() - 30 * 864e5)
   const xml = await (await grab(domainsUrl(from, to))).text(), dom = /<Domain>([^<]*)<\/Domain>/.exec(xml)?.[1]
   const day = dom ? pickImageryDate(to, parseDomain(dom)) : null; if (!day) throw new Error('no date')
   if (last?.day === day) return last // (the newest day is already shown: a later clock day asks the service once, loads nothing)
   const cols = matrixWidth(LEVEL), rows = matrixHeight(LEVEL), full = cols * TILE_PX, w = Math.min(full, max), k = w / full
   const cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round(rows * TILE_PX * k); const g = cv.getContext('2d')!
-  const jobs: Promise<void>[] = []
-  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) jobs.push(grab(tileUrl({ z: LEVEL, row, col }, day)).then((r) => r.blob()).then(createImageBitmap).then((b) => { g.drawImage(b, col * TILE_PX * k, row * TILE_PX * k, TILE_PX * k, TILE_PX * k); b.close() }))
+  // C3i 4: the canvas starts as the Earth's own base map; a hole in a tile (no swath that day: transparent or GIBS's black fill) leaves it showing, instead of black
+  if (baseImage) g.drawImage(baseImage as CanvasImageSource, 0, 0, cv.width, cv.height)
+  const jobs: Promise<void>[] = [], sc = document.createElement('canvas'), sg = sc.getContext('2d', { willReadFrequently: true })!; sc.width = sc.height = TILE_PX
+  let queue: Promise<void> = Promise.resolve() // (the scratch canvas is shared: the tiles are painted one after the other)
+  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) jobs.push(grab(tileUrl({ z: LEVEL, row, col }, day)).then((r) => r.blob()).then(createImageBitmap).then((b) => { queue = queue.then(() => { sg.clearRect(0, 0, TILE_PX, TILE_PX); sg.drawImage(b, 0, 0, TILE_PX, TILE_PX); const im = sg.getImageData(0, 0, TILE_PX, TILE_PX), holes = clearHoles(im.data); if (holes > 0) sg.putImageData(im, 0, 0); g.drawImage(holes > 0 ? sc : b, col * TILE_PX * k, row * TILE_PX * k, TILE_PX * k, TILE_PX * k); b.close() }); return queue })) // (a tile with no hole is painted as it came: complete imagery is unchanged to the pixel)
   await Promise.all(jobs); return (last = { cv, day })
 })(); mosaic = { key, p }; p.catch(() => { if (mosaic?.p === p) mosaic = null }); return p }
 
@@ -30,7 +34,7 @@ export async function setToday(engine: unknown, date: Date, on: boolean): Promis
   const e = engine as Eng, u = e.earthUniforms.dayMap, t = u.value; if (!t) return
   const my = ++seq
   if (!on) { if (keep) { t.image = keep; t.dispose(); t.needsUpdate = true; keep = null } return }
-  const { cv, day } = await build(date, Math.min(5120, e.renderer.capabilities.maxTextureSize))
+  const { cv, day } = await build(date, Math.min(5120, e.renderer.capabilities.maxTextureSize), keep ?? t.image)
   if (my !== seq) return shownDay // (a later call has taken over; the old picture stays until its own is in)
   if (!keep) keep = t.image
   t.image = cv; t.dispose(); t.needsUpdate = true; shownDay = day; return day
