@@ -61,7 +61,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   host.addEventListener('sp2-aim', (e) => { if (mode !== 'view' || !base) return; const q = (e as CustomEvent<V3>).detail, t: V3 = nrm([q[0], q[2], -q[1]]), r0 = nrm(cr(base[0], base[1])); yaw = Math.atan2(dot(t, r0), dot(t, base[0])); pitch = Math.asin(Math.max(-1, Math.min(1, dot(t, base[1])))) })
   // ---- U7, U8: Today's clouds (a lazy chunk: GIBS's daily mosaic as the Earth's day map). On by default in View from here, off by default in the Earth view (the old tool's Globe mode has no cloud layer). ----
   const cloudBtn = el('button', 'btn btn-secondary sp2-clouds'), imgNote = el('p', 'sp2-imgnote'); cloudBtn.type = 'button'; imgNote.setAttribute('role', 'status'); imgNote.setAttribute('aria-live', 'polite'); imgNote.hidden = true; ;(host.querySelector('.sp2-clockrow') ?? host).append(imgNote); // (C3d: in the clock row, a line of its own: the row is one box and everything above it moves with its height) host.querySelector('.sp2-bar')?.append(cloudBtn)
-  const cloudsOn = { view: true, globe: false }
+  const cloudsOn = { view: true, globe: true } // C3i 3: the Earth view shows today's clouds too (it was off, and the control that turned it on had been lost since C3d: the line that appended the button sits inside a comment)
   let imgFailed = false, imgSeq = 0, ct = 0, dayT = 0 // ct: the clock's time (the engine sets it; 0: real now): the imagery day is its UTC day
   const clockDate = () => new Date(ct || Date.now()), credit = (d: string | null | undefined) => imageryLabel(d ?? '', dayOf(clockDate().getTime()))
   const tilesApi = createTiles(engine)
@@ -96,7 +96,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   let sel = -1, rec: ReturnType<typeof twoline2satrec> | null = null, obj: CatalogObject | null = null, mode: 'globe' | 'view' = 'globe', preset: Preset = 'down', saved: { pose: ReturnType<GlobeEngine['getCameraPose']>; clock: ReturnType<GlobeEngine['getClock']>; touched: boolean } | null = null
   let raf = 0, last = 0, dev: { sat: [number, number] | null; centre: [number, number] | null; marker: [number, number] | null; orbit: ([number, number] | null)[]; orbitR: [number, number]; width: number; height: number } | null = null, centreOffset: V3 = [0, 0, 0] // (the offset is a DEV control: a line to the wrong centre)
   const E = () => engine
-  const cloudTimer = setInterval(() => { cloudBtn.hidden = !shown() }, 300)
+  let cloudsStarted = false // C3i 3: the first time the engine is on screen the Earth view's imagery is asked for (once; a later day follows the clock)
+  const cloudTimer = setInterval(() => { cloudBtn.hidden = !shown(); if (!cloudsStarted && shown()) { cloudsStarted = true; applyClouds() } }, 300)
   // B1, B2: the engine's frame starts with applyFovCap(), which put the camera back to its own 40 degrees every frame, so the Earth never followed the zoom (only v2's stars did). In View from here the cap gives way to ours.
   const cap0 = (engine as unknown as { applyFovCap(): void }).applyFovCap.bind(engine); (engine as unknown as { applyFovCap(): void }).applyFovCap = () => { if (mode === 'view') { const c = eng().camera; if (c.fov !== fov) { c.fov = fov; c.updateProjectionMatrix() } } else cap0() }
   const inView = (e: Event) => mode === 'view' && (e.target as Element | null)?.tagName === 'CANVAS'
