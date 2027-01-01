@@ -1,7 +1,7 @@
 // C3c 2 and 3, C3d B (the clock ENGINE: loaded by clockrow.ts the first time a clock control is pressed, and by the DEV hook `window.__sp2clock`; a page whose clock is never touched never requests it): drives the page's world from the one clock. While the clock is Live and never
 // touched nothing here runs. Each frame at a rate: the cheap path moves the planets, the Moon and their orientations in place (`helio`, `moonPos`, `orientationOf`, the arrays keep their identity: orbit vertex 0 is the planet); every
 // `loopDue` (one vertex spacing of the fastest orbit) the full rebuild (orbit loops, tracks, Galilean moons) runs, in one frame of its own. Craft paths, the table moons, SGP4 and the Earth engine are NOT followed yet (C3c task 3, UNFINISHED).
-import { DAY, caption, createClock, loopDue, refreshWorld } from './clock'
+import { DAY, caption, createClock, engineClockFor, loopDue, refreshWorld } from './clock'
 import { dayChanged } from './imgday'
 import type { World } from './world'
 
@@ -47,8 +47,11 @@ export function clockEngine(mounted: Mounted, w: W, moons: typeof import('./moon
     const c = mounted.craftApi?.(); if (c) rebuilt += c.retime(ms)
     moons.retime(world.satellites ?? [], ms, (h) => world.planets.find((p) => p.name === h)?.pos)
     const b = mounted.view.bodies; if (b) retimeBodies(b, world, new Date(ms), three)
-    const r = mounted.earth?.rt; if (r) { r.set(r.ax(new Date(ms))); r.eng()?.setClock({ kind: 'scrub', speed: clock.paused ? 0 : clock.rate, anchorSimMs: ms, anchorRealMs: Date.now() }, true) }
+    const r = mounted.earth?.rt; if (r) { r.set(r.ax(new Date(ms))); r.eng()?.setClock(engineAt(ms), true) }
   }
+  const engineAt = (ms: number) => engineClockFor(ms, clock.paused, clock.rate, Date.now()) // (the one real-now read of this file: the engine clock's anchor)
+  // C3i 1: Pause, Play and a change of rate reach the Earth engine's own clock at once (before, only a frame that moved the time did, so a paused clock left the engine's satellites running at 1x)
+  const pushEngine = () => { const r = mounted.earth?.rt; r?.eng()?.setClock(engineAt(clock.now()), true) }
   // DEV: the canvas read in the frame's own task, right after the draw (a WebGL canvas is empty after it): the mean luminance of a 64 x 36 copy and the draw calls of the frame
   const small = document.createElement('canvas'); small.width = 64; small.height = 36
   const probe = () => { const cv = document.querySelector<HTMLCanvasElement>('.sp2-view canvas'); const g = small.getContext('2d', { willReadFrequently: true }); if (!cv || !g) return; g.drawImage(cv, 0, 0, 64, 36); const d = g.getImageData(0, 0, 64, 36).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; samples.push({ lum: sum / (d.length / 4), calls: (mounted.view as unknown as { drawnOrbits?: () => { planets: string[] } }).drawnOrbits?.().planets.length ?? -1, t: performance.now() }) }
@@ -62,8 +65,8 @@ export function clockEngine(mounted: Mounted, w: W, moons: typeof import('./moon
   return {
     onTick: (f: (ms: number) => void) => { ticks.add(f); return () => void ticks.delete(f) }, onLimit: clock.onLimit.bind(clock), isLive: () => clock.isLive, paused: () => clock.paused, rateNow: () => clock.rate,
     get: () => clock.now(), range: () => clock.range(), info: () => ({ pathsRebuilt: rebuilt, held: mounted.craftApi?.()?.held() ?? [], rate: clock.rate, paused: clock.paused, live: clock.isLive, frames, meanMs: frames ? sumMs / frames : 0, maxMs: maxFrame, last }),
-    set: (ms: number) => { start(); clock.set(ms); apply(clock.now(), true); return clock.now() }, rate: (n: number) => { start(); clock.setRate(n); clock.play(); return n },
+    set: (ms: number) => { start(); clock.set(ms); apply(clock.now(), true); return clock.now() }, rate: (n: number) => { start(); clock.setRate(n); clock.play(); pushEngine(); return n },
     probe: (on: boolean) => { probing = on; if (on) samples.length = 0; return samples.length }, samples: () => samples.slice(), p95: () => { const c = costs.slice().sort((x, y) => x - y); return c.length ? c[Math.floor(0.95 * (c.length - 1))] : 0 }, resetCost: () => { costs.length = 0; frames = 0; sumMs = 0; maxFrame = 0; rebuilt = 0 },
-    pause: () => clock.pause(), play: () => { start(); clock.play() }, live: () => { clock.goLive(); apply(clock.now(), true) },
+    pause: () => { clock.pause(); pushEngine() }, play: () => { start(); clock.play(); pushEngine() }, live: () => { clock.goLive(); apply(clock.now(), true) },
   }
 }

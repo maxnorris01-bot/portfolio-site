@@ -52,3 +52,5 @@ export function refreshWorld(world: WorldLike, t: Date, build: (time: Date) => W
 export const caption = (ms: number) => `Positions at ${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`
 /** A craft whose table ends before the clock's time holds its last known position; this says which end is flagged: the body and the date of the last sample (no extrapolation in C3c). */
 export const heldAt = (tableEndMs: number, clockMs: number): { held: boolean; lastSample: string } => ({ held: clockMs > tableEndMs, lastSample: new Date(tableEndMs).toISOString().slice(0, 10) })
+/** C3i 1: the Earth engine's own clock for the page's clock: a scrub clock anchored at the page's time, running at the page's rate, or at speed 0 while it is paused (the engine's satellites, Earth spin and imagery day then hold). */
+export const engineClockFor = (ms: number, paused: boolean, rate: number, realMs: number) => ({ kind: 'scrub' as const, speed: paused ? 0 : rate, anchorSimMs: ms, anchorRealMs: realMs })

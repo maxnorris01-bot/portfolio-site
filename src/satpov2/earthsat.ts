@@ -93,7 +93,7 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   zOut.addEventListener('click', () => setFov(fov * 1.25)); zIn.addEventListener('click', () => setFov(fov / 1.25)); setFov(FOV_DEF)
   const g = cv.getContext('2d')!
 
-  let sel = -1, rec: ReturnType<typeof twoline2satrec> | null = null, obj: CatalogObject | null = null, mode: 'globe' | 'view' = 'globe', preset: Preset = 'down', saved: { pose: ReturnType<GlobeEngine['getCameraPose']>; clock: ReturnType<GlobeEngine['getClock']> } | null = null
+  let sel = -1, rec: ReturnType<typeof twoline2satrec> | null = null, obj: CatalogObject | null = null, mode: 'globe' | 'view' = 'globe', preset: Preset = 'down', saved: { pose: ReturnType<GlobeEngine['getCameraPose']>; clock: ReturnType<GlobeEngine['getClock']>; touched: boolean } | null = null
   let raf = 0, last = 0, dev: { sat: [number, number] | null; centre: [number, number] | null; marker: [number, number] | null; orbit: ([number, number] | null)[]; orbitR: [number, number]; width: number; height: number } | null = null, centreOffset: V3 = [0, 0, 0] // (the offset is a DEV control: a line to the wrong centre)
   const E = () => engine
   const cloudTimer = setInterval(() => { cloudBtn.hidden = !shown() }, 300)
@@ -128,12 +128,12 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'sat', close: deselect, opener: null } })); note({ text: `Selected ${o.name}`, sat: o.name, look: null })
   }
   const enterView = () => {
-    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock() }; mode = 'view'; preset = 'down'; yaw = pitch = 0; setFov(FOV_DEF); applyClouds() // C2c 5: View from here always opens looking Down
-    e.setClock({ kind: 'scrub', speed: 1, anchorSimMs: e.simTimeMs(), anchorRealMs: Date.now() }, true) // the clock runs from here
+    const e = E(); saved = { pose: e.getCameraPose(), clock: e.getClock(), touched: e.getClock().kind === 'scrub' }; mode = 'view'; preset = 'down'; yaw = pitch = 0; setFov(FOV_DEF); applyClouds() // C2c 5: View from here always opens looking Down
+    const c0 = e.getClock(); e.setClock({ kind: 'scrub', speed: c0.kind === 'scrub' ? c0.speed : 1, anchorSimMs: e.simTimeMs(), anchorRealMs: Date.now() }, true) // the clock runs from here (C3i 1: at the page clock's speed: a paused clock stays paused, 10x stays 10x; the engine's own clock only when the page clock was never touched)
     sync(); loop()
     host.dispatchEvent(new CustomEvent('sp2-cardopen', { detail: { id: 'satview', close: () => { exitView(); loop() }, opener: viewBtn } })); note({ text: `Viewing from ${obj?.name}, looking ${lookName()}`, look: lookName() }); back.focus()
   }
-  const exitView = () => { const e = E(); mode = 'globe'; deselectMoon(); if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); if (!quiet) host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) }
+  const exitView = () => { const e = E(); mode = 'globe'; deselectMoon(); if (saved) { e.setCameraPose(saved.pose.position, saved.pose.up, saved.pose.target); if (!saved.touched) e.setClock(saved.clock, true); saved = null } sync(); applyClouds(); if (!quiet) host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'satview' } })); note({ text: 'Exited view from here', look: null }); viewBtn.focus(); eng().camera.fov = FOV; eng().camera.updateProjectionMatrix(); host.dispatchEvent(new CustomEvent('sp2-viewcam', { detail: null })) } // (C3i 1: a clock the page has touched (a scrub clock) keeps running as the page set it: Pause, Play and the rate pressed in View from here stay)
   host.addEventListener('click', (e) => { if (mode === 'view' && (e.target as Element | null)?.closest?.('.sp2-moons')) { exitView(); loop() } }, true) // C3b 1: Show moons in View from here first leaves it (as Exit view from here does), the satellite stays selected; the page's own handler then flies out as in the Earth view
   x.addEventListener('click', deselect); viewBtn.addEventListener('click', enterView); back.addEventListener('click', () => { exitView(); loop() })
   // Escape: the sky's tools keep the stack of open cards (each announces itself above) and close the newest first
