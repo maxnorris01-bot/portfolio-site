@@ -1162,3 +1162,26 @@
 .sp2-view.sp2-credits-out:has(.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden])) .sp2-viewhint {
   display: none;
 }
+
+/* C3i 5: the satellite picked from View from here: its card takes the right-hand slot, where the star card is (one selection at a time); the viewing satellite's card stays on the left */
+.sp2-view .sp2-scard.sp2-pickcard {
+  top: 56px;
+  right: 12px;
+  left: auto;
+  z-index: 5;
+  max-height: calc(100% - 130px);
+}
+
+@media (width > 600px) and (width <= 900px) {
+  .sp2-view .sp2-scard.sp2-pickcard {
+    top: max(100px, calc(var(--sp2-hb, 0px) + 8px));
+    max-height: calc(100% - 214px);
+  }
+}
+
+@media (width <= 600px) {
+  .sp2-view .sp2-scard.sp2-pickcard {
+    top: calc(var(--sp2-hb, 150px) + 8px);
+    max-height: max(120px, calc(100% - var(--sp2-hb, 150px) - 208px));
+  }
+}

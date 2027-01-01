@@ -63,13 +63,13 @@ export function createSkyTools(c: SkyToolsCtx) {
   // ---- the Escape stack: the most recently opened card closes first (a second Escape the next one) and focus returns to the control that opened it ----
   type Entry = { id: string; close: () => void; opener: HTMLElement | null }
   const stack: Entry[] = []
-  const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d); if (d.id === 'sat') clear() } // B3: selecting a satellite clears the star card (a satellite is only selected outside View from here)
+  const onOpen = (e: Event) => { const d = (e as CustomEvent<Entry>).detail, i = stack.findIndex((q) => q.id === d.id); if (i >= 0) stack.splice(i, 1); stack.push(d); if (d.id === 'sat' || d.id === 'vpick') clear() } // C3i 5: a satellite picked from View from here clears the star card too; B3: selecting a satellite clears the star card (a satellite is only selected outside View from here)
   const onClose = (e: Event) => { const id = (e as CustomEvent<{ id: string }>).detail.id, i = stack.findIndex((q) => q.id === id); if (i >= 0) stack.splice(i, 1); if (id === 'satview') clear() } // B3: leaving View from here keeps the satellite card and clears the star card
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && !e.defaultPrevented && !findBox.hidden) { e.preventDefault(); closeFind(); findBtn.focus(); return } // B6: Escape closes the star list wherever the focus is
     if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return
     if (document.activeElement instanceof HTMLInputElement && findBox.contains(document.activeElement)) return // Escape in the search closes the search first
-    const v = stack.findIndex((q) => q.id === 'satview'), top = stack.splice(v >= 0 ? v : stack.length - 1, 1)[0]; e.preventDefault(); top.close(); top.opener?.focus() // View from here exits first, then the newest card
+    const v = stack.findIndex((q) => q.id === 'satview'), at = stack[stack.length - 1]?.id === 'vpick' ? stack.length - 1 : v >= 0 ? v : stack.length - 1, top = stack.splice(at, 1)[0]; e.preventDefault(); top.close(); top.opener?.focus() // a satellite picked in View from here closes first (C3i 5), then View from here exits, then the newest card
   }
   const onNote = (e: Event) => { const d = (e as CustomEvent<{ text?: string; sat?: string | null; look?: string | null }>).detail; if (d.text) announce(d.text); if (d.sat !== undefined) satName = d.sat; if (d.look !== undefined) viewLook = d.look; label() }
   host.addEventListener('sp2-cardopen', onOpen); host.addEventListener('sp2-cardclose', onClose); host.addEventListener('sp2-note', onNote); window.addEventListener('keydown', onKey)
