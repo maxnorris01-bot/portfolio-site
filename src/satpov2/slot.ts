@@ -9,7 +9,7 @@ export function panelSlot(host: HTMLElement) {
     const panel = host.querySelector<HTMLElement>('.sp2-panel'), card = host.querySelector<HTMLElement>('.sp2-satcard')
     if (!panel) return
     let slot = false
-    if (!panel.hidden && panel.offsetWidth > 0 && card && !card.hidden && card.offsetWidth > 0) {
+    if (!panel.hidden && panel.offsetWidth > 0 && card && !card.hidden && card.offsetWidth > 0 && panel.style.left !== 'auto') { // (C3j 2: in View from here the panel is right-aligned (left auto): it is never in the left slot)
       const l = parseFloat(panel.style.left) || 0, r = l + panel.offsetWidth
       slot = l < card.offsetLeft + card.offsetWidth + GAP && card.offsetLeft < r + GAP && panel.offsetTop < card.offsetTop + card.offsetHeight + GAP && card.offsetTop < panel.offsetTop + panel.offsetHeight + GAP
     }

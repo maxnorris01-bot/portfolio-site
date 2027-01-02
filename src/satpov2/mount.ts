@@ -488,6 +488,7 @@ export function mountSolarView(host: HTMLElement, renderer: WebGLRenderer, time:
   // L1: the top navigation row. A chip opens a panel; its Navigate here button calls focusOn, exactly what the drop-down did.
   if (opts.topNav) {
     nav = createTopNav({ host, bar, time, getFocused: () => focus?.body ?? (flight && flight.kind !== 'out' ? flight.body ?? null : null), navigate: focusOn, reset: back, extra: (n) => moonMod?.facts(sats, n) ?? null })
+    host.addEventListener('sp2-navselect', (e) => nav?.select((e as CustomEvent<string>).detail)); host.addEventListener('sp2-navclose', () => nav?.close()) // C3j 2: View from here's tap on a planet or the Sun opens the same panel as the chips; a satellite or a star closes it
     nav.update()
   }
 
