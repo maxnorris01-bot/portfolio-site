@@ -1,7 +1,7 @@
 // C3i 5: picking another satellite from View from here. Pure (no imports): the engine's positions are in Earth radii, the camera is the viewing satellite. A click within a small radius of a satellite's dot selects the nearest one; a satellite beats a
 // star (it is nearer); a satellite behind the Earth's disc (the line from the camera to it crosses the Earth) and the viewing satellite itself are not pickable.
 export type V3 = [number, number, number]
-export const PICK_PX = { mouse: 10, touch: 16 }
+export const PICK_PX = { mouse: 16, touch: 24 } // C3k: was 10 / 16 (the dots are tiny)
 /** Whether the straight line from the camera `c` to the point `p` passes through the Earth (a unit sphere), i.e. the point is behind the Earth's disc. */
 export function occludedByEarth(c: V3, p: V3): boolean {
   const dx = p[0] - c[0], dy = p[1] - c[1], dz = p[2] - c[2], a = dx * dx + dy * dy + dz * dz

@@ -8,8 +8,8 @@ import type { GlobeEngine } from '../globe/engine'
 import { LEVEL_KM, minFovForImagery } from '../globe/gibs'
 import { POV_FOV_MIN } from '../globe/pov'
 import { createTiles, setToday, stats as imgStats } from './earthimg'
-import { PICK_PX, pickSatellite } from './vfhpick'
-import { priority } from './vfhbody'
+import { PICK_PX, occludedByEarth, pickSatellite } from './vfhpick'
+import { priority, ringShows, ringSize } from './vfhbody'
 import { STEPS, drawn, orbitDue, spreadGap, surfacePoint, visibleRuns } from './vfhline'
 import { DEBOUNCE_MS, dayOf, imageryLabel } from './imgday' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
 
@@ -33,11 +33,11 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const eye = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
   const viewBtn = el('button', 'sp2-satview', ''), hint = el('p', 'sp2-sathint', 'See Earth and the sky from this satellite.'), vw = el('div', 'sp2-satvw'), presets = el('div', 'sp2-satpresets'), back = el('button', 'sp2-satexit', '')
   viewBtn.innerHTML = `${eye}<span>View from here</span>`; back.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Exit view from here</span>'
-  const vname = el('p', 'sp2-satvname'), vline = el('p', 'sp2-satvline')
+  const vname = el('p', 'sp2-satvname'), vline = el('p', 'sp2-satvline'), dhint = el('p', 'sp2-sathint sp2-satdhint', 'Satellites show in the sky. Look Ahead or Out to pick one')
   x.type = viewBtn.type = back.type = 'button'; card.hidden = true; vw.hidden = true; card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Satellite details')
   presets.setAttribute('role', 'group'); presets.setAttribute('aria-label', 'Look')
   const pbtn = PRESETS.map(([k, label, sub]) => { const b = el('button', 'sp2-look', ''); b.type = 'button'; b.dataset.preset = k; b.innerHTML = `<b>${label}</b><small>${sub}</small>`; b.addEventListener('click', () => { preset = k; yaw = pitch = 0; sync(); note({ text: `Looking ${lookName()}`, look: lookName() }) }); presets.append(b); return b })
-  const lookEl = el('p', 'sp2-satlook', 'Look'); vw.append(el('p', 'sp2-satvfrom', 'You are viewing from'), vname, lookEl, presets, vline, back)
+  const lookEl = el('p', 'sp2-satlook', 'Look'); vw.append(el('p', 'sp2-satvfrom', 'You are viewing from'), vname, lookEl, presets, vline, dhint, back)
   head.append(title, x); acts.append(viewBtn, hint); card.append(head, acts, vw, rows); host.append(card)
   const cv = el('canvas', 'sp2-satcv'); cv.setAttribute('aria-hidden', 'true'); host.append(cv)
   // ---- C2g 5: the Moon in View from here (a true disc under the engine, drawn by the Earth pass): a click on it or on its name opens this card and selects no star. mount.ts sends the Moon's place, size, distance and lit fraction (`sp2-moon`) ----
@@ -130,7 +130,8 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   // ---- C3i 5: another satellite picked from View from here: its card (the right-hand slot), a ring at its dot, and View from here on it hops the viewpoint (no leaving the view) ----
   const pcard = el('div', 'sp2-scard sp2-satcard sp2-pickcard'), phead = el('div', 'sp2-scard-head'), ptitle = el('h3', 'sp2-scard-title'), px = el('button', 'sp2-scard-x', 'Deselect'), prows = el('dl', 'sp2-scard-rows'), pacts = el('div', 'sp2-satacts'), pview = el('button', 'sp2-satview', ''), phint = el('p', 'sp2-sathint', 'See Earth and the sky from this satellite.'), pring = el('div', 'sp2-sring')
   pview.innerHTML = viewBtn.innerHTML; pview.type = px.type = 'button'; pcard.hidden = pring.hidden = true; pcard.setAttribute('role', 'region'); pcard.setAttribute('aria-label', 'Selected satellite'); pring.setAttribute('role', 'img')
-  phead.append(ptitle, px); pacts.append(pview, phint); pcard.append(phead, pacts, prows); host.append(pcard, pring)
+  phead.append(ptitle, px); pacts.append(pview, phint); pcard.append(phead, pacts, prows); const bring = el('div', 'sp2-sring sp2-bring'), hring = el('div', 'sp2-sring sp2-hring'); bring.hidden = hring.hidden = dhint.hidden = true; bring.setAttribute('aria-hidden', 'true'); hring.setAttribute('aria-hidden', 'true')
+  host.append(pcard, pring, bring, hring)
   let vsel = -1, vrec: ReturnType<typeof twoline2satrec> | null = null, vobj: CatalogObject | null = null, lastCam: { f: V3; u: V3; pos: V3 } | null = null, orb: { i: number; at: number; P3: (V3 | null)[] } | null = null // (orb: the picked satellite's orbit loop, built around a time and kept until the time has moved a quarter of a sample step)
   const pfill = () => { if (!vobj || !vrec) return; const s = stateOf(vrec, E().simTimeMs()); if (!s) return; ptitle.textContent = vobj.name; pring.setAttribute('aria-label', `${vobj.name}, selected satellite`); prows.replaceChildren(...factList(vobj, vrec, s).flatMap(([l, v]) => [el('dt', 'sp2-scard-l', l), el('dd', 'sp2-scard-v', v)])) }
   const deselectPick = () => { if (vsel < 0) return; vsel = -1; orb = null; vobj = null; vrec = null; pcard.hidden = pring.hidden = true; host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'vpick' } })) }
@@ -144,16 +145,38 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   /** View from here on the selected satellite: the viewpoint moves to it; the clock, the look preset and the zoom stay */
   const hop = () => { if (vsel < 0 || !vobj || !vrec) return; const i = vsel, o = vobj, r = vrec; deselectPick(); sel = i; obj = o; rec = r; yaw = pitch = 0; fill(); note({ text: `Viewing from ${o.name}, looking ${lookName()}`, sat: o.name, look: lookName() }); loop() }
   px.addEventListener('click', deselectPick); pview.addEventListener('click', hop)
+  let lastProj: ((x: number, y: number, z: number) => [number, number] | null) | null = null, hov: [number, number] | null = null, hovDirty = false, hovT = 0, hoverPos: [number, number] | null = null, hintT = 0, selBody: string | null = null
+  host.addEventListener('sp2-navopen', (e) => { selBody = (e as CustomEvent<string | null>).detail }) // C3k: the open planet or Sun panel (topnav.ts) is the selected body
   /** the satellite under a click in View from here (within PICK_PX of its dot; not one behind the Earth, not the viewing one) */
   const satAt = (cx: number, cy: number, touch: boolean): number | null => {
     const en = engine as unknown as { positions: Float32Array; rgba: ArrayLike<number>; satrecs: unknown[] }, cam = eng().camera as unknown as { updateMatrixWorld(): void; projectionMatrix: { elements: number[] }; matrixWorldInverse: { elements: number[] }; position: { x: number; y: number; z: number } }
     cam.updateMatrixWorld(); const br = box.getBoundingClientRect(), P = cam.projectionMatrix.elements, M = cam.matrixWorldInverse.elements, m = new Array<number>(16).fill(0)
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) m[c * 4 + r] += P[k * 4 + r] * M[c * 4 + k]
     const project = (x: number, y: number, z: number): [number, number] | null => { const w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w <= 0) return null; return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) * 0.5 * br.width, (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * 0.5 * br.height] }
+    lastProj = project
     return pickSatellite(en.positions, (i) => en.rgba[i * 4 + 3] > 0 && en.satrecs[i] !== null, project, [cam.position.x, cam.position.y, cam.position.z], cx - br.left, cy - br.top, touch ? PICK_PX.touch : PICK_PX.mouse, sel)
   }
   /** C3j 2: the planet or the Sun under a tap in View from here (backdrop.ts answers in the event's detail) */
-  const bodyAt = (cx: number, cy: number, touch: boolean): string | null => { const br = box.getBoundingClientRect(), d = { x: cx - br.left, y: cy - br.top, touch, name: null as string | null }; host.dispatchEvent(new CustomEvent('sp2-vfhbody', { detail: d })); return d.name }
+  type BodyPos = { x: number; y: number; r: number; behind: boolean }
+  let lastBodyPos: BodyPos | null = null
+  const bodyAt = (cx: number, cy: number, touch: boolean): string | null => { const br = box.getBoundingClientRect(), d = { x: cx - br.left, y: cy - br.top, touch, name: null as string | null, pos: null as BodyPos | null }; host.dispatchEvent(new CustomEvent('sp2-vfhbody', { detail: d })); lastBodyPos = d.name ? d.pos : null; return d.name }
+  /** C3k: where a named body is on screen (css px of the box), for the ring on the selected planet or the Sun */
+  const bodyAtName = (name: string): BodyPos | null => { const d = { x: -1e6, y: -1e6, touch: false, name: null as string | null, at: name, pos: null as BodyPos | null }; host.dispatchEvent(new CustomEvent('sp2-vfhbody', { detail: d })); return d.pos }
+  /** C3k: a satellite's dot on screen (css px of the box), from the projection the last pick used */
+  const satXY = (k: number): [number, number] | null => { const en = engine as unknown as { positions: Float32Array }; return lastProj ? lastProj(en.positions[k * 3], en.positions[k * 3 + 1], en.positions[k * 3 + 2]) : null }
+  /** C3k: whether any satellite can be picked on screen now (in the box, not behind the Earth, not hidden, not the viewing one) */
+  const anySat = (): boolean => {
+    satAt(-1e6, -1e6, false); if (!lastProj) return true
+    const en = engine as unknown as { positions: Float32Array; rgba: ArrayLike<number>; satrecs: unknown[] }, cp = (eng().camera as unknown as { position: { x: number; y: number; z: number } }).position, br = box.getBoundingClientRect(), n = Math.floor(en.positions.length / 3)
+    for (let i = 0; i < n; i++) {
+      if (i === sel || !(en.rgba[i * 4 + 3] > 0) || en.satrecs[i] === null) continue
+      const x = en.positions[i * 3], y = en.positions[i * 3 + 1], z = en.positions[i * 3 + 2]; if (x === 0 && y === 0 && z === 0) continue
+      const s = lastProj(x, y, z); if (!s || s[0] < 0 || s[1] < 0 || s[0] > br.width || s[1] > br.height) continue
+      if (occludedByEarth([cp.x, cp.y, cp.z], [x, y, z])) continue
+      return true
+    }
+    return false
+  }
   /** the body's own panel (the one the solar-system chips open, with its Navigate here) opens in the right-hand slot (topnav.ts); a picked satellite, a star and the Moon card give way */
   const selectBody = (name: string) => { deselectPick(); deselectMoon(); host.dispatchEvent(new CustomEvent('sp2-bodysel', { detail: name })); host.dispatchEvent(new CustomEvent('sp2-navselect', { detail: name })); note({ text: `Selected ${name}` }) }
   const stop = () => { cancelAnimationFrame(raf); raf = 0; g.clearRect(0, 0, cv.width, cv.height); dev = null }
@@ -226,6 +249,14 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
         if (import.meta.env.DEV) { const c = ((window as unknown as { __pickCost?: { n: number; sum: number; max: number } }).__pickCost ??= { n: 0, sum: 0, max: 0 }), d = performance.now() - t0; c.n++; c.sum += d; c.max = Math.max(c.max, d); (window as unknown as { __pickDraw: unknown }).__pickDraw = { sp, mp, cp, runs: visibleRuns(pts, vis).length, marker: !!(mp && sf.visible) } }
       }
     } else { pcard.hidden = true; pring.hidden = true }
+    // C3k: the ring on the selected planet or the Sun, the hover ring and cursor, and the Look Down hint (View from here only)
+    if (mode === 'view' && selBody) { const bp = bodyAtName(selBody); if (bp && ringShows(bp, w, h)) { const dd = ringSize(bp.r); bring.hidden = false; bring.style.width = bring.style.height = `${dd.toFixed(0)}px`; bring.style.margin = `${(-dd / 2).toFixed(1)}px 0 0 ${(-dd / 2).toFixed(1)}px`; bring.style.transform = `translate(${(bp.x + br.left - hr.left).toFixed(1)}px, ${(bp.y + br.top - hr.top).toFixed(1)}px)` } else bring.hidden = true } else bring.hidden = true
+    if (mode === 'view' && hov && ptrs.size === 0) {
+      if (hovDirty || ++hovT % 12 === 0) { hovDirty = false; const k = satAt(hov[0], hov[1], false); let hp: [number, number] | null = k !== null ? satXY(k) : null; if (!hp) { const nm = bodyAt(hov[0], hov[1], false); if (nm && lastBodyPos) hp = [lastBodyPos.x, lastBodyPos.y] } hoverPos = hp }
+      if (hoverPos) { hring.hidden = false; hring.style.transform = `translate(${(hoverPos[0] + br.left - hr.left).toFixed(1)}px, ${(hoverPos[1] + br.top - hr.top).toFixed(1)}px)` } else hring.hidden = true
+      box.style.cursor = hoverPos ? 'pointer' : ''
+    } else { hring.hidden = true; hoverPos = null; if (box.style.cursor) box.style.cursor = '' }
+    if (mode === 'view' && preset === 'down') { if (performance.now() - hintT > 500) { hintT = performance.now(); dhint.hidden = anySat() } } else dhint.hidden = true
     if (mode === 'globe') {
       const pose = e.getCameraPose(), f = nrm(sub(pose.target, pose.position)), r = nrm(cr(f, pose.up)), u = cr(r, f), c = { f, r, u, pos: pose.position as V3 }
       const out: ([number, number] | null)[] = []
@@ -261,7 +292,9 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const ptrs = new Map<number, [number, number]>()
   let pinch = 0
   const onDown = (e: PointerEvent) => { delete box.dataset.pick; if (inView(e)) { tap0 = [e.clientX, e.clientY]; ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]) } } }
+  const onLeave = () => { hov = null }
   const onMove = (e: PointerEvent) => {
+    if (mode === 'view' && e.pointerType === 'mouse' && ptrs.size === 0 && inView(e)) { hov = [e.clientX, e.clientY]; hovDirty = true } else if (ptrs.size > 0 || !inView(e)) hov = null // C3k: hover
     const q = ptrs.get(e.pointerId); if (!q || mode !== 'view') return
     if (ptrs.size === 1) { const k = (fov * Math.PI) / 180 / Math.max(200, box.clientHeight); yaw += (e.clientX - q[0]) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - q[1]) * k)) } // dragging moves the sky with the pointer
     ptrs.set(e.pointerId, [e.clientX, e.clientY])
@@ -270,11 +303,11 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const onUp = (e: PointerEvent) => { ptrs.delete(e.pointerId); pinch = 0; if (mode === 'view' && e.type === 'pointerup' && tap0 && inView(e) && Math.hypot(e.clientX - tap0[0], e.clientY - tap0[1]) < 6 && moonHit(e)) { e.stopImmediatePropagation(); e.preventDefault(); selectMoon() } else if (mode === 'view' && e.type === 'pointerup' && tap0 && inView(e) && Math.hypot(e.clientX - tap0[0], e.clientY - tap0[1]) < 6) { const touch = e.pointerType === 'touch', k = satAt(e.clientX, e.clientY, touch), nm = k === null ? bodyAt(e.clientX, e.clientY, touch) : null, hit = priority({ moon: false, sat: k !== null, body: nm !== null, star: false }); if (hit !== 'none') { box.dataset.pick = '1'; e.stopImmediatePropagation(); e.preventDefault(); if (hit === 'sat') selectPick(k!); else selectBody(nm!) } } tap0 = null } // (C3i 5: a tap on a satellite's dot is the satellite's: a satellite beats a star) // (a tap on the Moon is the Moon's: no star under it is picked) // (C3j 2: the order is the Moon (above), a satellite, a planet or the Sun, a star (left to the sky tools))
   const onWheel = (e: WheelEvent) => { if (!inView(e)) return; e.preventDefault(); e.stopPropagation(); setFov(fov * Math.exp(e.deltaY * 0.0014)) }
   const onDbl = (e: MouseEvent) => { if (inView(e)) { yaw = pitch = 0; setFov(FOV_DEF) } }
-  box.addEventListener('pointerdown', onDown, true); box.addEventListener('pointermove', onMove, true); box.addEventListener('pointerup', onUp, true); box.addEventListener('pointercancel', onUp, true); box.addEventListener('wheel', onWheel, { capture: true, passive: false }); box.addEventListener('dblclick', onDbl, true)
+  box.addEventListener('pointerleave', onLeave); box.addEventListener('pointerdown', onDown, true); box.addEventListener('pointermove', onMove, true); box.addEventListener('pointerup', onUp, true); box.addEventListener('pointercancel', onUp, true); box.addEventListener('wheel', onWheel, { capture: true, passive: false }); box.addEventListener('dblclick', onDbl, true)
   if (import.meta.env.DEV) (window as unknown as { __earthsatApi: unknown }).__earthsatApi = { look: (y: number, pt: number) => { yaw = y; pitch = pt }, vpick: (x: number, y: number) => satAt(x, y, false), vstate: () => ({ vsel, sel, hidden: pcard.hidden }), state: state_, select, deselect, enterView, exitView, setPreset: (p: Preset) => { preset = p; sync() }, setFov, setCentreOffset: (o: V3) => { centreOffset = o } }
   return {
     /** the engine's pick (a click on a satellite dot, or on nothing: null) */
     pick(i: number | null) { if (mode === 'view') return; if (i === null) { if (sel >= 0 && mode === 'globe') deselect() } else { box.dataset.pick = '1'; select(i) } },
-    dispose() { pcard.remove(); pring.remove(); stop(); clearInterval(cloudTimer); cloudBtn.remove(); imgNote.remove(); card.remove(); mc.remove(); host.classList.remove('sp2-vfh'); cv.remove(); zoomBox.remove(); hintEl.remove(); box.removeEventListener('pointerdown', onDown, true); box.removeEventListener('pointermove', onMove, true); box.removeEventListener('pointerup', onUp, true); box.removeEventListener('pointercancel', onUp, true); box.removeEventListener('wheel', onWheel, true); box.removeEventListener('dblclick', onDbl, true) },
+    dispose() { box.removeEventListener('pointerleave', onLeave); bring.remove(); hring.remove(); pcard.remove(); pring.remove(); stop(); clearInterval(cloudTimer); cloudBtn.remove(); imgNote.remove(); card.remove(); mc.remove(); host.classList.remove('sp2-vfh'); cv.remove(); zoomBox.remove(); hintEl.remove(); box.removeEventListener('pointerdown', onDown, true); box.removeEventListener('pointermove', onMove, true); box.removeEventListener('pointerup', onUp, true); box.removeEventListener('pointercancel', onUp, true); box.removeEventListener('wheel', onWheel, true); box.removeEventListener('dblclick', onDbl, true) },
   }
 }

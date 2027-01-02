@@ -8,7 +8,7 @@ import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import { readStarCatalog, starColor, starUniforms, wideLimitWeight } from '../globe/stars'
 import type { Settings } from './settings'
 import { effectOn } from './parfx'
-import { pickBody, projectPose, type BodyCand } from './vfhbody'
+import { behindEarthDisc, pickBody, projectPose, type BodyCand } from './vfhbody'
 import { createSkyTools, type SkyToolsCtx } from './skytools'
 import { attachSun } from './sun'
 import type { SolarView } from './view'
@@ -99,7 +99,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
     // C3j 2: a tap in View from here on a planet or the Sun. The solar bodies are drawn with the satellite's camera (view.render above) but the engine's box takes the clicks and mount.ts's own pick uses the page's pose, so nothing hit-tested them and the tap went on to the stars.
     // earthsat.ts asks (the detail carries the tap, in css px of the box; `name` comes back): the nearest planet or the Sun within 10 px (16 touch) of its marker or disc, not one behind the Earth's disc.
     host.addEventListener('sp2-vfhbody', (e) => {
-      const d = (e as CustomEvent<{ x: number; y: number; touch: boolean; name?: string | null }>).detail, earth = view.world.planets.find((q) => q.name === 'Earth')
+      const d = (e as CustomEvent<{ x: number; y: number; touch: boolean; name?: string | null; at?: string; pos?: { x: number; y: number; r: number; behind: boolean } | null }>).detail, earth = view.world.planets.find((q) => q.name === 'Earth')
       if (!vc || !earth) return
       const cv = view.renderer.domElement, w = cv.clientWidth, h = cv.clientHeight, n = Math.hypot(...vc.p) || 1, k = earth.radiusKm / 149597870.7, c = ev(vc.p).multiplyScalar(k).add(new THREE.Vector3(...earth.pos)), f = ev(vc.f)
       const pose = { pos: c.toArray(), target: c.clone().add(f).toArray(), up: ev(vc.u).toArray() }, toE = new THREE.Vector3(...earth.pos).sub(c).normalize(), limb = Math.asin(Math.min(1, 1 / n))
@@ -111,6 +111,8 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
       }
       const best = pickBody(cands, d.x, d.y, d.touch, limb)
       d.name = best
+      const want = d.at ?? best, cc = want ? cands.find((q) => q.name === want) : undefined // C3k: where a named body is (the ring on the selected one, the hover ring)
+      d.pos = cc ? { x: cc.x, y: cc.y, r: cc.discPx, behind: behindEarthDisc(cc.angle, limb) } : null
     })
     // C3d P1b: the first drag in a view where star depth is on loads it (skypar.ts); until then the sky is exactly as it was
     let par: (() => void) | undefined, parLoad = false

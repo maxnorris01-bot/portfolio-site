@@ -11,13 +11,13 @@ const bodies: BodyCand[] = [
   { name: 'Sun', x: 700, y: 300, discPx: 4, angle: far },
 ]
 
-test('the nearest body within 10 px (16 for touch) is picked; none beyond', () => {
+test('the nearest body within 16 px (24 for touch) is picked; none beyond', () => {
   assert.equal(pickBody(bodies, 503, 402, false, LIMB), 'Mars')
   assert.equal(pickBody(bodies, 520, 400, false, LIMB), 'Jupiter', 'between the two: the nearer')
   assert.equal(pickBody(bodies, 500 + BODY_PX.mouse + 1, 400 + 40, false, LIMB), null)
   assert.equal(pickBody(bodies, 508, 400, false, LIMB), 'Mars', 'within 8 px of Mars and 22 of Jupiter')
-  assert.equal(pickBody([bodies[0]], 514, 400, false, LIMB), null, '14 px: beyond a mouse')
-  assert.equal(pickBody([bodies[0]], 514, 400, true, LIMB), 'Mars', '14 px: within a finger')
+  assert.equal(pickBody([bodies[0]], 518, 400, false, LIMB), null, '18 px: beyond a mouse')
+  assert.equal(pickBody([bodies[0]], 518, 400, true, LIMB), 'Mars', '18 px: within a finger')
 })
 
 test('a body larger than the reach is picked anywhere on its disc', () => {

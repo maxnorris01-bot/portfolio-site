@@ -138,11 +138,13 @@ export function createTopNav(d: TopNavDeps) {
     const c = chips.get(open)
     c?.setAttribute('aria-expanded', 'false'); c?.classList.remove('sp2-chip-open')
     open = null; panel.hidden = true
+    d.host.dispatchEvent(new CustomEvent('sp2-navopen', { detail: null })) // C3k: View from here rings the open body
     if (returnFocus) c?.focus()
   }
   function show(name: string, fromKeyboard: boolean) {
     if (open) close(false)
     open = name
+    d.host.dispatchEvent(new CustomEvent('sp2-navopen', { detail: name }))
     const c = chips.get(name)
     c?.setAttribute('aria-expanded', 'true'); c?.classList.add('sp2-chip-open'); c?.setAttribute('aria-controls', panel.id)
     render(name); panel.hidden = false; place(); reveal(name); place()
