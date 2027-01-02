@@ -20,6 +20,7 @@ const build = (date: Date, max: number, baseImage: unknown) => { const key = utc
   if (last?.day === day) return last // (the newest day is already shown: a later clock day asks the service once, loads nothing)
   const cols = matrixWidth(LEVEL), rows = matrixHeight(LEVEL), full = cols * TILE_PX, w = Math.min(full, max), k = w / full
   const cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round(rows * TILE_PX * k); const g = cv.getContext('2d')!
+  ;(cv as unknown as { complete: boolean }).complete = true // C3j: the engine's texturesLoaded() reads `image.complete` (an <img> has it, a canvas does not): without it the mosaic made the engine look unloaded and it was never handed in again after the first time (the Earth view, Show moons and back)
   // C3i 4: the canvas starts as the Earth's own base map; a hole in a tile (no swath that day: transparent or GIBS's black fill) leaves it showing, instead of black
   if (baseImage) g.drawImage(baseImage as CanvasImageSource, 0, 0, cv.width, cv.height)
   const jobs: Promise<void>[] = [], sc = document.createElement('canvas'), sg = sc.getContext('2d', { willReadFrequently: true })!; sc.width = sc.height = TILE_PX
