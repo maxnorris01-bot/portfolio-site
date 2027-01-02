@@ -721,24 +721,36 @@
 
 /* C3b4: phones: the star card stays in the star mode; it sits at the bottom of the map, above the Constellations button, short (its rows scroll), so that it covers neither the HUD at the top nor the middle of the sky where the Sun is shown */
 @media (width <= 600px) {
+  .sp2-flystart {
+    --sp2-cb: 170px; /* the star card's bottom edge and height on a phone (C3j 3: the HUD above it is kept clear of it by these) */
+    --sp2-ch: 130px;
+  }
+
   .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
     top: auto;
-    bottom: 170px;
-    max-height: 130px;
+    bottom: var(--sp2-cb);
+    max-height: var(--sp2-ch);
+  }
+
+  /* C3j 3: the star card never moves, so the HUD makes way: it is never taller than the room between the header and the card (its readout scrolls inside it when the lines wrap), and its padding is smaller; at 360 px the HUD reached 20 px into the card */
+  .sp2-flystart .sp2-flyhud {
+    max-height: max(52px, calc(100% - var(--sp2-hb, 150px) - 8px - var(--sp2-cb) - var(--sp2-ch) - 8px));
+    padding-block: 6px;
+    overflow-y: auto;
   }
 }
 
 @media (420px < width <= 600px) {
-  .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
-    bottom: 212px;
-    max-height: 120px;
+  .sp2-flystart {
+    --sp2-cb: 212px;
+    --sp2-ch: 120px;
   }
 }
 
 /* (a short phone: the title and the button only, the rows scroll, so that the Sun at the middle of the map stays clear of the card) */
 @media (width <= 600px) and (height <= 780px) {
-  .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
-    max-height: 92px;
+  .sp2-flystart {
+    --sp2-ch: 92px;
   }
 }
 

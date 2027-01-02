@@ -66,6 +66,7 @@ for (const [W, H] of SIZES) {
     await p.waitForTimeout(450)
     let c, bad; try { c = await collect(p); bad = judge(c) } catch (e) { bad = [String(e).slice(0, 100)] }
     const sbx = await p.evaluate(() => { const c = document.querySelector('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)'); if (!c || c.hidden || getComputedStyle(c).visibility === 'hidden') return null; const r = c.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10) }).catch(() => null); if (sbx && STARKEY) (STARBOX[STARKEY] ??= []).push([name, sbx])
+    if (bad.length && process.env.GATE_DUMP && c) console.log('   boxes (l t r b, css px in the page):', JSON.stringify(c.boxes.map((b) => [b.n, Math.round(b.l), Math.round(b.t), Math.round(b.r), Math.round(b.b)]))) // (GATE_DUMP=1: the boxes of a failing state, for finding the cause)
     rows.push({ name, W, H, ok: !bad.length, bad }); console.log(`${bad.length ? 'FAIL' : 'PASS'}  ${name}  ${W}x${H}${bad.length ? '  ' + bad.slice(0, 3).join('; ') : ''}`)
     if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${W}x${H}-${name.replace(/\W+/g, '_')}.png` }) }
   }
