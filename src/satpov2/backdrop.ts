@@ -8,8 +8,7 @@ import { GLOW_DEFAULT, STAR_LOOK_DEFAULT } from '../globe/glowtuning'
 import { readStarCatalog, starColor, starUniforms, wideLimitWeight } from '../globe/stars'
 import type { Settings } from './settings'
 import { effectOn } from './parfx'
-import { project } from './camera'
-import { pickBody, type BodyCand } from './vfhbody'
+import { pickBody, projectPose, type BodyCand } from './vfhbody'
 import { createSkyTools, type SkyToolsCtx } from './skytools'
 import { attachSun } from './sun'
 import type { SolarView } from './view'
@@ -106,7 +105,7 @@ export async function sky(view: SolarView, host: HTMLElement, redraw: () => void
       const pose = { pos: c.toArray(), target: c.clone().add(f).toArray(), up: ev(vc.u).toArray() }, toE = new THREE.Vector3(...earth.pos).sub(c).normalize(), limb = Math.asin(Math.min(1, 1 / n))
       const cands: BodyCand[] = []
       for (const t of [{ name: 'Sun', pos: [0, 0, 0] as [number, number, number], rAU: 0.00465 }, ...view.world.planets.filter((q) => q.name !== 'Earth').map((q) => ({ name: q.name as string, pos: q.pos, rAU: q.radiusKm / 149597870.7 }))]) {
-        const pp = project(pose, t.pos, w, h, vc.fov); if (!pp) continue
+        const pp = projectPose(pose.pos, pose.target, pose.up, t.pos, w, h, vc.fov); if (!pp) continue
         const v = new THREE.Vector3(...t.pos).sub(c), dist = v.length()
         cands.push({ name: t.name, x: pp[0], y: pp[1], discPx: (Math.atan(t.rAU / dist) / ((vc.fov * Math.PI) / 360)) * (h / 2), angle: Math.acos(Math.max(-1, Math.min(1, v.normalize().dot(toE)))) })
       }

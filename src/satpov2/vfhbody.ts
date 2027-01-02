@@ -17,3 +17,11 @@ export function pickBody(cands: BodyCand[], px: number, py: number, touch: boole
 export type Hit = 'moon' | 'sat' | 'body' | 'star' | 'none'
 /** What a tap selects when several are in reach: the Moon, then a satellite, then a planet or the Sun, then a star. */
 export const priority = (h: { moon: boolean; sat: boolean; body: boolean; star: boolean }): Hit => (h.moon ? 'moon' : h.sat ? 'sat' : h.body ? 'body' : h.star ? 'star' : 'none')
+/** The pinhole projection of camera.ts project(), kept here so that backdrop.ts needs no import of camera.ts (which would make a chunk of its own): a point to css px for a camera at `pos` looking at `target` with `up`, vertical field of view `fovDeg`; null when behind the camera. */
+export function projectPose(pos: number[], target: number[], up: number[], p: number[], w: number, h: number, fovDeg: number): [number, number] | null {
+  const n = (a: number[]) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }, cr = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const f = n([target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]]), r = n(cr(f, up)), u = cr(r, f), d = [p[0] - pos[0], p[1] - pos[1], p[2] - pos[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]
+  if (z <= 0) return null
+  const k = h / 2 / Math.tan((fovDeg * Math.PI) / 360)
+  return [w / 2 + ((d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z) * k, h / 2 - ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z) * k]
+}
