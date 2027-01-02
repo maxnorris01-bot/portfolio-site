@@ -28,6 +28,8 @@ const IMG: Record<string, string> = {
   Ariel: U, Umbriel: U, Titania: U, Oberon: U, Miranda: U, Triton: `Global map: Voyager 2, ${JPL}. Partial coverage; colour approximate.${FILL}`,
 }
 export const SIMPLE = ['Phobos', 'Deimos', 'Hyperion', 'Proteus', 'Phoebe', 'Mimas']
+/** Moons left out of the sky for now: no global map has been vetted for them, so they would be plain grey balls. Their table rows stay (the moon indexes do not change); remove a name here to bring it back. */
+export const HIDDEN = new Set(['Hyperion', 'Phoebe', 'Proteus'])
 /** The tables read so far, kept so a moon's place can be asked at any time (the landed view follows it). */
 const TBL = new Map<string, { tb: MoonTable; names: string[] }>()
 
@@ -90,6 +92,7 @@ export async function loadMoons(host: string, ms: number, hostPos: Vec3): Promis
   if (!tb) return []
   TBL.set(host, { tb, names: pa.moons.map((q) => q.name) })
   pa.moons.forEach((mo, m) => {
+    if (HIDDEN.has(mo.name)) return
     const q = moonAt(host, tb, m, ms)
     if (!q) return
     out.push({ host: host as Satellite['host'], name: mo.name, color: COLOR[host], radiusKm: R[mo.name] ?? 0, pos: [hostPos[0] + q.off[0], hostPos[1] + q.off[1], hostPos[2] + q.off[2]], offset: q.off, track: q.track, days: q.days, kmFromHost: q.km })
