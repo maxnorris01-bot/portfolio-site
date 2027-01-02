@@ -9,6 +9,7 @@ import { LEVEL_KM, minFovForImagery } from '../globe/gibs'
 import { POV_FOV_MIN } from '../globe/pov'
 import { createTiles, setToday, stats as imgStats } from './earthimg'
 import { PICK_PX, pickSatellite } from './vfhpick'
+import { STEPS, drawn, orbitDue, spreadGap, surfacePoint, visibleRuns } from './vfhline'
 import { DEBOUNCE_MS, dayOf, imageryLabel } from './imgday' // (a static import: a chunk of its own would add one entry to the main and the page chunks' preload lists, 28 bytes each, past their budgets)
 
 const R = 6378.135 // the WGS72 Earth radius (km), as SGP4 uses
@@ -129,9 +130,9 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
   const pcard = el('div', 'sp2-scard sp2-satcard sp2-pickcard'), phead = el('div', 'sp2-scard-head'), ptitle = el('h3', 'sp2-scard-title'), px = el('button', 'sp2-scard-x', 'Deselect'), prows = el('dl', 'sp2-scard-rows'), pacts = el('div', 'sp2-satacts'), pview = el('button', 'sp2-satview', ''), phint = el('p', 'sp2-sathint', 'See Earth and the sky from this satellite.'), pring = el('div', 'sp2-sring')
   pview.innerHTML = viewBtn.innerHTML; pview.type = px.type = 'button'; pcard.hidden = pring.hidden = true; pcard.setAttribute('role', 'region'); pcard.setAttribute('aria-label', 'Selected satellite'); pring.setAttribute('role', 'img')
   phead.append(ptitle, px); pacts.append(pview, phint); pcard.append(phead, pacts, prows); host.append(pcard, pring)
-  let vsel = -1, vrec: ReturnType<typeof twoline2satrec> | null = null, vobj: CatalogObject | null = null, lastCam: { f: V3; u: V3; pos: V3 } | null = null
+  let vsel = -1, vrec: ReturnType<typeof twoline2satrec> | null = null, vobj: CatalogObject | null = null, lastCam: { f: V3; u: V3; pos: V3 } | null = null, orb: { i: number; at: number; P3: (V3 | null)[] } | null = null // (orb: the picked satellite's orbit loop, built around a time and kept until the time has moved a quarter of a sample step)
   const pfill = () => { if (!vobj || !vrec) return; const s = stateOf(vrec, E().simTimeMs()); if (!s) return; ptitle.textContent = vobj.name; pring.setAttribute('aria-label', `${vobj.name}, selected satellite`); prows.replaceChildren(...factList(vobj, vrec, s).flatMap(([l, v]) => [el('dt', 'sp2-scard-l', l), el('dd', 'sp2-scard-v', v)])) }
-  const deselectPick = () => { if (vsel < 0) return; vsel = -1; vobj = null; vrec = null; pcard.hidden = pring.hidden = true; host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'vpick' } })) }
+  const deselectPick = () => { if (vsel < 0) return; vsel = -1; orb = null; vobj = null; vrec = null; pcard.hidden = pring.hidden = true; host.dispatchEvent(new CustomEvent('sp2-cardclose', { detail: { id: 'vpick' } })) }
   const selectPick = (i: number) => {
     const o = objects()[i]; if (!o || i === sel) return
     const r = twoline2satrec(o.tle_line1, o.tle_line2); if (r.error) return
@@ -203,6 +204,21 @@ export function attach(engine: GlobeEngine, box: HTMLElement, objects: () => Cat
     if (mode === 'view' && vsel >= 0 && vrec && lastCam) { // C3i 5: the ring at the selected satellite's dot (hidden behind the Earth or the camera)
       const vs = stateOf(vrec, t), f = lastCam.f, r = nrm(cr(f, lastCam.u)), pp = vs && !hiddenByEarth(lastCam.pos, vs.P) ? project(vs.P, { f, r, u: cr(r, f), pos: lastCam.pos }, w, h, fov) : null
       pcard.hidden = false; pring.hidden = !pp; if (pp) pring.style.transform = `translate(${(pp[0] + br.left - hr.left).toFixed(1)}px, ${(pp[1] + br.top - hr.top).toFixed(1)}px)`
+      // C3j 1: the picked satellite's orbit loop and the line to the Earth's centre, as in the Earth view (the colours and widths are the same), projected with the viewing camera; nothing behind the Earth
+      if (vs && drawn(vsel, sel) && !hiddenByEarth(lastCam.pos, vs.P)) {
+        const t0 = import.meta.env.DEV ? performance.now() : 0, cb = { f, r, u: cr(r, f), pos: lastCam.pos }, period = ((2 * Math.PI) / vrec.no) * 60000
+        if (!orb || orb.i !== vsel || orbitDue(orb.at, t, period)) { const P3: (V3 | null)[] = []; for (let k = 0; k <= STEPS; k++) { const q = propagate(vrec, new Date(t - period / 2 + (k * period) / STEPS)); P3.push(q && typeof q.position !== 'boolean' ? scene(q.position) : null) } orb = { i: vsel, at: t, P3: spreadGap(P3) } }
+        const pts = orb.P3.map((q) => (q ? project(q, cb, w, h, fov) : null)), vis = orb.P3.map((q) => !!q && !hiddenByEarth(lastCam!.pos, q))
+        g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = 'rgba(228,247,255,0.9)'; g.beginPath()
+        for (const run of visibleRuns(pts, vis)) { g.moveTo(run[0][0], run[0][1]); for (let k = 1; k < run.length; k++) g.lineTo(run[k][0], run[k][1]) }
+        g.stroke()
+        const sp = project(vs.P, cb, w, h, fov), sf = surfacePoint(vs.P, lastCam.pos), mp = project(sf.point, cb, w, h, fov), cp = project([0, 0, 0], cb, w, h, fov)
+        if (sp && mp) { g.strokeStyle = 'rgba(255,210,74,0.95)'; g.lineWidth = 2; g.beginPath(); g.moveTo(sp[0], sp[1]); g.lineTo(mp[0], mp[1]); g.stroke() }
+        if (mp && cp) { g.setLineDash([4, 4]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,210,74,0.6)'; g.beginPath(); g.moveTo(mp[0], mp[1]); g.lineTo(cp[0], cp[1]); g.stroke(); g.setLineDash([]) }
+        if (cp) { g.beginPath(); g.arc(cp[0], cp[1], 2.5, 0, 6.2832); g.fillStyle = 'rgba(255,210,74,0.9)'; g.fill() }
+        if (mp && sf.visible) { g.lineWidth = 2; g.strokeStyle = '#ffd24a'; g.beginPath(); g.arc(mp[0], mp[1], 5, 0, 6.2832); g.stroke() }
+        if (import.meta.env.DEV) { const c = ((window as unknown as { __pickCost?: { n: number; sum: number; max: number } }).__pickCost ??= { n: 0, sum: 0, max: 0 }), d = performance.now() - t0; c.n++; c.sum += d; c.max = Math.max(c.max, d); (window as unknown as { __pickDraw: unknown }).__pickDraw = { sp, mp, cp, runs: visibleRuns(pts, vis).length, marker: !!(mp && sf.visible) } }
+      }
     } else { pcard.hidden = true; pring.hidden = true }
     if (mode === 'globe') {
       const pose = e.getCameraPose(), f = nrm(sub(pose.target, pose.position)), r = nrm(cr(f, pose.up)), u = cr(r, f), c = { f, r, u, pos: pose.position as V3 }
