@@ -12,7 +12,7 @@ export function occludedByEarth(c: V3, p: V3): boolean {
   return t > 0 && t < 1
 }
 /** The index of the satellite nearest to the click (px, py) within `radius` css px, or null. `project` gives a satellite's screen position (null when it is behind the camera); `visible` is false for a hidden one (the Satellites control); `skip` is the viewing satellite. */
-export function pickSatellite(pos: ArrayLike<number>, visible: (i: number) => boolean, project: (x: number, y: number, z: number) => [number, number] | null, camera: V3, px: number, py: number, radius: number, skip = -1): number | null {
+export function pickSatellite(pos: ArrayLike<number>, visible: (i: number) => boolean, project: (x: number, y: number, z: number) => [number, number] | null, camera: V3, px: number, py: number, radius: number, skip = -1, through = false): number | null {
   let best: number | null = null, bestD2 = radius * radius
   const n = Math.floor(pos.length / 3)
   for (let i = 0; i < n; i++) {
@@ -22,7 +22,7 @@ export function pickSatellite(pos: ArrayLike<number>, visible: (i: number) => bo
     const s = project(x, y, z); if (!s) continue
     const d2 = (s[0] - px) ** 2 + (s[1] - py) ** 2
     if (d2 >= bestD2) continue
-    if (occludedByEarth(camera, [x, y, z])) continue
+    if (!through && occludedByEarth(camera, [x, y, z])) continue // C3k: `through` picks a dot drawn through the Earth too
     best = i; bestD2 = d2
   }
   return best
