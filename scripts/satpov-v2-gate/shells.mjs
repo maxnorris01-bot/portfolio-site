@@ -44,7 +44,7 @@ const ANALYSE = async ([onB, offB, strips, probes]) => {
 async function grabs(url, from, to, conds, ctl) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`page: ${e}`))
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=1280&h=720&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 }); await p.waitForTimeout(1500)
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-20T12:00:00Z&w=1280&h=720&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 }); await p.waitForTimeout(1500)
   await p.evaluate(([from, to]) => { const M = window.M, W = M.view.world, isPlanet = (k) => k === 'Sun' || W.planets.some((q) => q.name === k)
     const go = (k) => { if (k === 'system') { M.back(); return } if (isPlanet(k)) M.focusOn(k); else { window.__craft.select(k); document.querySelector('.sp2-ccard .sp2-cnav').click() } }
     const finish = () => { for (let i = 0; i < 20 && !M.flying; i++) { window.__T += 1000 / 60; M.draw() } let n = 0; while (M.flying && n++ < 3000) { window.__T += 1000 / 60; M.draw() } }
@@ -122,7 +122,7 @@ try {
   // fade, rest, calm
   const fadeOut = W.map(({ id, r }) => ({ id, late: r.after.filter((x) => x.t > 540 && x.on).length }))
   check(`B6 the bands fade out within 0.5 s after arrival (frames still drawn later than 0.54 s): ${fadeOut.map((x) => `${x.id} ${x.late}`).join('; ')}`, fadeOut.every((x) => x.late === 0))
-  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(); await p.goto(`${URL_CUR}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=1280&h=720&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 }); await p.waitForTimeout(1500)
+  { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(); await p.goto(`${URL_CUR}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-20T12:00:00Z&w=1280&h=720&dpr=1`); await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 }); await p.waitForTimeout(1500)
     const sys = await p.evaluate(() => { let on = 0; for (let i = 0; i < 40; i++) { window.__T += 1000 / 60; window.M.draw(); if (window.__craft.shells?.on) on++ } return { on, shells: !!window.__craft.shells, label: !!document.querySelector('.sp2-shell-label:not([hidden])') } }); await ctx.close()
     check(`B6 none at rest in the whole-system view (40 frames; frames with bands ${sys.on}, a label showing ${sys.label}, layer loaded ${sys.shells})`, sys.on === 0 && sys.shells && !sys.label) }
   const calm = await record(URL_CUR, by('System view to Voyager 2'), '', { reducedMotion: 'reduce' })

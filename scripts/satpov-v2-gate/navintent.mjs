@@ -19,8 +19,8 @@ const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED
 async function open(url, w, h) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: w < 700 }), p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1`, { waitUntil: 'load' })
-  await p.waitForFunction(() => window.__craft?.live?.length === 10 && window.CH, null, { timeout: 90000 })
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-20T12:00:00Z&w=${w}&h=${h}&dpr=1`, { waitUntil: 'load' })
+  await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
   return { ctx, p }
 }
 const pose = (p) => p.evaluate(() => { const q = window.M.pose(); return { pos: q.pos, target: q.target, flying: window.M.flying, focus: window.M.focus?.body ?? null } })
