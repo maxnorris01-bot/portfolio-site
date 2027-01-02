@@ -96,6 +96,9 @@ export function createTopNav(d: TopNavDeps) {
     if (f.sunAU !== null) panel.append(line('Distance from the Sun', `${fmt(f.sunAU, 3)} AU`, 'sunAu', f.sunAU))
     if (f.earthAU !== null) panel.append(line('Distance from the Earth', `${fmt(f.earthAU, 3)} AU`, 'earthAu', f.earthAU))
     if (f.periodDays !== null) panel.append(line('Orbital period', `${fmt(f.periodDays, 1)} days (${fmt(f.periodYears!, 2)} years)`, 'periodDays', f.periodDays))
+    if (d.host.classList.contains('sp2-vfh')) { // C3j 2: in View from here the panel has a Deselect, as the star and satellite cards do
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'sp2-scard-x'; x.textContent = 'Deselect'; x.addEventListener('click', () => close(false)); head.append(x)
+    }
     if (d.getFocused() === name) {
       const p = document.createElement('span'); p.className = 'sp2-panel-note sp2-panel-viewing'; p.dataset.viewing = 'true'; p.textContent = "You're viewing this body"; head.append(p)
     } else if (chips.has(name) || d.extra?.(name)) { // A17: every moon the viewer knows has the button
@@ -110,7 +113,10 @@ export function createTopNav(d: TopNavDeps) {
     const hw = d.host.clientWidth, narrow = hw < 600, belowBar = d.bar.offsetTop + d.bar.offsetHeight + 8
     if (narrow) {
       panel.style.left = '8px'; panel.style.width = `${hw - 16}px`; panel.style.top = `${belowBar}px`
+    } else if (d.host.classList.contains('sp2-vfh')) { // C3j 2: in View from here the panel takes the right-hand slot, where the star card is
+      panel.style.width = `${Math.min(300, hw - 16)}px`; panel.style.left = 'auto'; panel.style.right = '12px'; panel.style.top = '56px'
     } else {
+      panel.style.right = ''
       const hr = d.host.getBoundingClientRect(), cr = (chips.get(open) ?? chips.get('Earth')!).getBoundingClientRect(), w = Math.min(300, hw - 16)
       const left = Math.max(8, Math.min(cr.left - hr.left, hw - w - 8))
       panel.style.width = `${w}px`; panel.style.left = `${left}px`
@@ -132,11 +138,13 @@ export function createTopNav(d: TopNavDeps) {
     const c = chips.get(open)
     c?.setAttribute('aria-expanded', 'false'); c?.classList.remove('sp2-chip-open')
     open = null; panel.hidden = true
+    d.host.dispatchEvent(new CustomEvent('sp2-navopen', { detail: null })) // C3k: View from here rings the open body
     if (returnFocus) c?.focus()
   }
   function show(name: string, fromKeyboard: boolean) {
     if (open) close(false)
     open = name
+    d.host.dispatchEvent(new CustomEvent('sp2-navopen', { detail: name }))
     const c = chips.get(name)
     c?.setAttribute('aria-expanded', 'true'); c?.classList.add('sp2-chip-open'); c?.setAttribute('aria-controls', panel.id)
     render(name); panel.hidden = false; place(); reveal(name); place()
@@ -167,6 +175,8 @@ export function createTopNav(d: TopNavDeps) {
     el: nav,
     /** C1: a click on a body in the view selects it: its panel opens (a body with no chip gets the same panel); the camera does not move. */
     select(name: string) { if (open !== name) show(name, false) },
+    /** C3j 2: close the panel (View from here picks a satellite or a star) */
+    close() { close(false) },
     /** The focus changed: the active chip (System when nothing is focused), and an open panel re-reads whether its body is focused. */
     update() {
       const f = d.getFocused()

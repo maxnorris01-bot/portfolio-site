@@ -34,7 +34,7 @@ const rampAlpha = (k: number) => Math.pow(Math.max(0, Math.min(1, k / RAMP_FRAME
 export type EarthHandoff = ReturnType<typeof createEarthHandoff>
 
 export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onShown: (shown: boolean) => void; onZoomOut: () => void; onPickName: (name: string | null) => void; onTick?: () => void }, now: () => number = () => performance.now()) {
-  const axes = axesAt(time)
+  let axes = axesAt(time)
   const box = document.createElement('div')
   box.className = 'sp2-engine'
   box.style.visibility = 'hidden'
@@ -97,7 +97,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
   }
   const ready = () => !!engine && catalogSet && framesSinceMount > 1 && texturesReady()
 
-  return {
+  const api = {
     box,
     log,
     get engine() { return engine },
@@ -106,7 +106,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     /** Mount the engine (once) and load the catalog; resolves when mounted (not necessarily ready). */
     ensure(load: () => Promise<{ objects: CatalogObject[] }>) {
       if (mounting) return mounting
-      mounting = import('../globe/engine').then(({ GlobeEngine: Engine }) => {
+      mounting = import('./earthengine').then(({ GlobeEngine: Engine }) => { // C1 (S2): the old engine with v2's satellite tools attached
         if (disposed) return
         engine = new Engine(box, '/textures/earth-day-2k.jpg', { onTick, onPick: (i) => hooks.onPickName(i === null ? null : objects[i]?.name ?? null) }, '/textures/earth-night-2k.jpg',
           EARTH_LOOK ? { transparent: true, softDots: true, opacity: 0, hideBelowKm: satKm(), level: dotLevel, noDim: true } : undefined)
@@ -138,7 +138,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
     },
     /** While shown and v2 still flies (the rest of a flight): the engine follows v2's pose. */
     /** The engine's camera now, relative to Earth in radii, v2 axes (the under-layer follows it). null while the engine is not shown. */
-    pose(): { rel: Vec3; up: Vec3 } | null { if (!engine || !shown) return null; const c = engine.getCameraPose(); return { rel: axes.engineToV2(c.position), up: axes.engineToV2(c.up) } },
+    pose(): { rel: Vec3; up: Vec3; tg: Vec3; fov: number } | null { if (!engine || !shown) return null; const c = engine.getCameraPose(), v = axes.engineToV2; return { rel: v(c.position), up: v(c.up), tg: v(c.target), fov: (engine as unknown as { camera: { fov: number } }).camera.fov } }, // (tg: where it looks, fov: its field of view: View from here turns and zooms the engine's camera, and the names follow)
     follow(rel: Vec3, up: Vec3) { if (engine && shown) engine.setCameraPose(axes.v2ToEngine(rel), axes.v2ToEngine(up), [0, 0, 0]) },
     /** Hand back after the dots ramp out (about 11 engine frames); `done` gets the engine's pose. Back clears the selected satellite. */
     requestOut(clear: boolean, done: (r: { rel: Vec3; up: Vec3 } | null) => void) {
@@ -177,4 +177,7 @@ export function createEarthHandoff(host: HTMLElement, time: Date, hooks: { onSho
       log.push({ kind: clear ? 'out-back' : 'out', at: performance.now() })
       return { rel, up }
   }
+  /** C3d B: the clock's lazy engine sets the axes between v2 and the engine and the engine's clock through these. */
+  ;(api as { rt?: unknown }).rt = { ax: axesAt, set: (a: typeof axes) => { axes = a }, eng: () => engine }
+  return api
 }

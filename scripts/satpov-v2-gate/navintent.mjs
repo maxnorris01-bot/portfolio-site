@@ -19,8 +19,8 @@ const OURS = (t) => !/Failed to load resource|blocked by CORS|glow-o7|ERR_FAILED
 async function open(url, w, h) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: w < 700 }), p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(`page: ${e}`)); p.on('console', (m) => { if (m.type() === 'error' && OURS(m.text())) errors.push(`console: ${m.text()}`) })
-  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-06T12:00:00Z&w=${w}&h=${h}&dpr=1`, { waitUntil: 'load' })
-  await p.waitForFunction(() => window.__craft?.live?.length === 10 && window.CH, null, { timeout: 90000 })
+  await p.goto(`${url}/scripts/satpov-v2-gate/harness/craft.html?t=2026-12-20T12:00:00Z&w=${w}&h=${h}&dpr=1`, { waitUntil: 'load' })
+  await p.waitForFunction(() => window.__craft?.live?.length >= 10 && window.CH, null, { timeout: 90000 })
   return { ctx, p }
 }
 const pose = (p) => p.evaluate(() => { const q = window.M.pose(); return { pos: q.pos, target: q.target, flying: window.M.flying, focus: window.M.focus?.body ?? null } })
@@ -42,7 +42,7 @@ try {
     await p.locator('.sp2-chip[data-chip="System"]').click(); await p.locator('.sp2-panel .sp2-crow[data-craft="voyager-2"]').click(); await settle(p)
     const b1 = await pose(p), s1 = await p.evaluate(() => window.__craft.selected?.e.slug ?? null)
     await p.evaluate(() => { window.__craft.select(null) }); await p.keyboard.press('Escape'); await settle(p); const b2 = await pose(p)
-    await p.locator('.sp2-find').click(); await p.locator('.sp2-clist .sp2-crow[data-craft="voyager-2"]').click(); await settle(p)
+    await p.locator('.sp2-find:not(.sp2-findstar)').click(); await p.locator('.sp2-clist .sp2-crow[data-craft="voyager-2"]').click(); await settle(p)
     const b3 = await pose(p), s2 = await p.evaluate(() => window.__craft.selected?.e.slug ?? null)
     out.b = { system: dpos(b0, b1), sysSel: s1, find: dpos(b2, b3), findSel: s2 }
     await ctx.close(); return out
@@ -107,7 +107,7 @@ try {
     const { ctx, p } = await open(url, 1280, 720); await settle(p)
     const r = await p.evaluate(async (begin) => { const { project } = await import('/src/satpov2/camera.ts'); const M = window.M, sz = M.size, W = M.view.world
       const tgt = begin === 'Earth' ? W.planets.find((q) => q.name === 'Earth').pos : window.__craft.live.find((x) => x.e.slug === begin).pos
-      if (begin === 'Earth') M.focusOn('Earth'); else { window.__craft.select(begin); const b = document.querySelector('.sp2-ccard .sp2-cnav'); if (b) b.click(); else { document.querySelector('.sp2-find').click(); document.querySelector(`.sp2-clist .sp2-crow[data-craft="${begin}"]`).click() } }
+      if (begin === 'Earth') M.focusOn('Earth'); else { window.__craft.select(begin); const b = document.querySelector('.sp2-ccard .sp2-cnav'); if (b) b.click(); else { document.querySelector('.sp2-find:not(.sp2-findstar)').click(); document.querySelector(`.sp2-clist .sp2-crow[data-craft="${begin}"]`).click() } }
       const T = [], poses = []; let n = 0
       while (M.flying && n++ < 2000) { window.__T += 1000 / 60; M.draw(); const q = M.pose(); poses.push({ pos: q.pos, target: q.target, fov: M.view.fov }); T.push(window.__T) }
       // Visually settled = from that frame on nothing moves by 0.5 px a frame: five probe points (the target and four points one final camera distance away from it, on the axes), so that a change of distance or of direction counts, not only of the target's own place
@@ -123,7 +123,7 @@ try {
   // (a) a drag during a Voyager 2 flight moves the camera on the first frame
   async function dragRun(url) {
     const { ctx, p } = await open(url, 1280, 720); await settle(p)
-    await p.evaluate(() => { window.__craft.select('voyager-2'); const b = document.querySelector('.sp2-ccard .sp2-cnav'); if (b) b.click(); else { document.querySelector('.sp2-find').click(); document.querySelector('.sp2-clist .sp2-crow[data-craft="voyager-2"]').click() } })
+    await p.evaluate(() => { window.__craft.select('voyager-2'); const b = document.querySelector('.sp2-ccard .sp2-cnav'); if (b) b.click(); else { document.querySelector('.sp2-find:not(.sp2-findstar)').click(); document.querySelector('.sp2-clist .sp2-crow[data-craft="voyager-2"]').click() } })
     for (let i = 0; i < 20; i++) await p.evaluate(() => window.CH.step(1000 / 60))
     const A = await pose(p); await p.mouse.move(640, 400); await p.mouse.down(); await p.mouse.move(700, 430, { steps: 1 }); await p.evaluate(() => window.CH.step(1000 / 60)); const B = await pose(p)
     await p.mouse.move(780, 460, { steps: 2 }); await p.evaluate(() => window.CH.step(1000 / 60)); const C = await pose(p); await p.mouse.up()

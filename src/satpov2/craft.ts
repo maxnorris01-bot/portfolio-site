@@ -3,21 +3,23 @@
 // doubles (a Sun-centred table vector; an orbiter's planet position from astronomy-engine, the planet marker's own source, plus its planet-centred table vector) and is
 // drawn once per frame on a 2D overlay through the same pose and field of view as the planet markers. No craft is placed in the solar, planet or Moon frames, so a frame
 // change cannot move or double one; while the Earth engine shows, the overlay is hidden (CSS, with the canvas) and nothing is drawn.
+import { Body, MakeTime, RotateVector, RotationAxis, Rotation_ECL_EQJ, Vector } from 'astronomy-engine'
 import type { CameraState, Pose, clampState as ClampState, project as Project } from './camera'
-import { GM, chipOf, cluster, covers, groupCraft, hermite, inTransit, parseTable, period, rank, stretch, type Entry, type Manifest, type Table } from './crafttable'
+import { GM, chipOf, cluster, covers, groupCraft, heldState, hermite, inTransit, parseTable, pathDue, period, rank, stretch, tEnd, type Entry, type Manifest, type Table } from './crafttable'
 import { CRAFT_IMAGES, CRAFT_NOTES, imageCredit } from './craftimages'
 import { drawIcon, iconFor, CRAFT_ICONS } from './crafticons'
 import type { SolarView } from './view'
 import type { Vec3 } from './world'
+import { panelSlot } from './slot'
 import './craft.css'
 
 export type CraftApi = {
   host: HTMLElement
   view: SolarView
   /** Fly the free camera to a state (the mount's flight, the same one the planets use). */
-  fly: (s: CameraState, label?: string) => void
-  /** Fly to a body and focus it (the mount's focusOn). */
-  focusOn: (name: string) => void
+  fly: (s: CameraState, label?: string, keep?: string) => void
+  /** Fly to a body and focus it (the mount's focusOn); `aim`: the slug of a craft of that body, which becomes the look-at point. */
+  focusOn: (name: string, aim?: string) => void
   request: () => void
   /** Fly back to the whole-system view (the mount's Back). */
   back: () => void
@@ -28,7 +30,7 @@ export type CraftApi = {
   now?: () => number
 }
 type PathPt = { t: number; p: Vec3; a: number }
-type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
+type Live = { e: Entry; tb: Table; centred: boolean; planet?: string; pos: Vec3; speed: number; relKm: number; chip: string; rv: Vec3; vv: Vec3; ellipse: boolean; long?: boolean; built?: number; held?: { body: string; date: string; first?: boolean }; ex?: 'extrapolate' | 'freeze'; path?: PathPt[]; tpath?: PathPt[]; win?: { from: number; to: number; clipped: boolean } }
 
 const BASE = 'https://satellite-conjunction-screening.fly.storage.tigris.dev/craft/v1/'
 const AU_KM = 149597870.7, SUN_RADIUS_AU = 695700 / AU_KM
@@ -56,9 +58,9 @@ function hidden(cam: Vec3, p: Vec3, c: Vec3, r: number) {
 
 export function craft(api: CraftApi) {
   const { host, view, project, clampState } = api
-  const world = view.world, time = world.time, ms = time.getTime()
+  const world = view.world, time = world.time; let ms = time.getTime()
   const live: Live[] = []
-  let drawn: { x: number; y: number; m: Live[] }[] = []
+  let drawn: { x: number; y: number; m: Live[]; lead?: [number, number] }[] = []
   let last: { pose: Pose; w: number; h: number } | null = null
   let merge = true, selected: Live | null = null, listOpen = false, cv: HTMLCanvasElement | null = null, cx: CanvasRenderingContext2D | null = null
   let card: HTMLElement | null = null, list: HTMLElement | null = null, findBtn: HTMLButtonElement | null = null, panel: HTMLElement | null = null, noteEl: HTMLElement | null = null
@@ -87,6 +89,8 @@ export function craft(api: CraftApi) {
     }))
     // Bound orbiters get an osculating ellipse: those drawn around a planet (planet-centred table) or in orbit around the Sun (the Sun chip), when the energy is negative.
     for (const c of live) c.ellipse = (c.centred || c.chip === 'Sun') && period(c.relKm, c.speed, GM[c.planet ?? 'Sun']) !== Infinity
+    // C1 (S3): a planet orbiter whose period is longer than the data (Juno: 53 d against 42 d) shows the tabulated path over the data window, and says so, instead of an ellipse the data cannot back
+    for (const c of live) c.long = c.ellipse && c.centred && period(c.relKm, c.speed, GM[c.planet!]) > (c.tb.n - 1) * c.tb.step
     const order = new Map(m.craft.map((e, i) => [e, i]))
     live.sort((a, b) => order.get(a.e)! - order.get(b.e)!) // the manifest's order, whatever order the tables arrived in
     return skipped
@@ -105,7 +109,7 @@ export function craft(api: CraftApi) {
     for (let i = Math.ceil((8 * (win.from - tb.t0)) / tb.step); i <= Math.floor((8 * (win.to - tb.t0)) / tb.step); i++) ts.add(tb.t0 + (i * tb.step) / 8) // P3: eight points on the Hermite curve per table step, so a halo orbit (JWST) turns a fraction of a degree at each vertex, not 3
     // Comet fade: bright at the craft, fading along the path behind it, and a short fading lead ahead (the direction reads from the fade).
     const alpha = (t: number) => (t <= now ? 0.1 + 0.8 * (1 - (now - t) / Math.max(1e-9, now - win.from)) ** 1.5 : 0.02 + 0.88 * Math.exp((-9 * (t - now)) / Math.max(1e-9, win.to - now)))
-    c.win = win
+    c.win = win; c.built = ms
     return (c.tpath = [...ts].sort((a, b) => a - b).filter((t) => t >= win.from && t <= win.to).map((t) => ({ t, p: toWorld(c, t), a: alpha(t) })))
   }
   /**
@@ -126,9 +130,10 @@ export function craft(api: CraftApi) {
       const a = k <= 0 ? 0.1 + 0.8 * (1 - -phi / (2 * Math.PI)) ** 1.5 : 0.02 + 0.88 * Math.exp((-9 * phi) / LEAD)
       out.push({ t: ms / 1000, p: [base[0] + x[0] / AU_KM, base[1] + x[2] / AU_KM, base[2] - x[1] / AU_KM], a })
     }
+    c.built = ms
     return (c.path = out)
   }
-  const pathOf = (c: Live): PathPt[] => (c.ellipse ? ellipseOf(c) : tablePathOf(c))
+  const pathOf = (c: Live): PathPt[] => (c.ellipse && !c.long ? ellipseOf(c) : tablePathOf(c))
   const NS = 'http://www.w3.org/2000/svg'
   const sv = (tag: string, attrs: Record<string, string | number>, text?: string) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, String(attrs[k])); if (text) e.textContent = text; return e }
   /** A small log ruler (or log bar): reference ticks with labels, the value as a diamond or a bar. The values are in the accessible name and in data attributes. */
@@ -145,21 +150,44 @@ export function craft(api: CraftApi) {
   }
   const PLANET_A: [number, string][] = [[0.387, 'Mer'], [0.723, 'Ven'], [1, 'Ear'], [1.524, 'Mar'], [5.203, 'Jup'], [9.537, 'Sat'], [19.19, 'Ura'], [30.07, 'Nep']] // semi-major axes, AU
 
+  /** C3c2 W 1, 5: the clock moved to `t` (unix ms): every craft is placed at its table's state for t (held at the table's first or last sample outside it, flagged with the body and the date of that sample), and a path is rebuilt only when the clock has left the part of it that is drawn:
+   *  an osculating ellipse after one 720th of its period (its comet fade starts at the craft), a tabulated path after one 200th of its window or when t leaves the window. Positions change in place (the arrays keep their identity). Returns the number of paths dropped. */
+  let xm: typeof import('./extrap') | null = null
+  const mark = (c: Live) => (xm && c.held && c.ex ? xm.labelMark(c.ex) : '')
+  const heldLine = (c: Live) => { const e = card?.querySelector<HTMLElement>('.sp2-ccard-held'); if (!e) return; const t = !xm || !c.held ? '' : c.ex === 'extrapolate' ? xm.EXTRAP_STATUS : xm.frozenStatus(c.held.body, c.held.date, c.held.first); if (e.textContent !== t) e.textContent = t; e.hidden = !t }
+  const retime = (t: number) => {
+    ms = t; let rebuilt = 0
+    for (const c of live) {
+      const { T, held } = heldState(c.tb, t), base = c.planet ? planetPos(c.planet)! : ([0, 0, 0] as Vec3)
+      let h = hermite(c.tb, T)!
+      c.held = held ? { body: c.planet ?? 'Sun', date: held, first: t < c.tb.t0 * 1000 } : undefined
+      // C3d D: past its table's end a craft is extrapolated from its orbit when the back test of extrap.ts allows it, else it stays at the last sample (flagged either way); the module loads the first time one is needed
+      if (held && t > tEnd(c.tb) * 1000) {
+        if (!xm) { void import('./extrap').then((m) => { xm = m; retime(ms) }) } else { c.ex ??= xm.decide(c.tb, hermite, GM[c.planet ?? 'Sun'], xm.pxPerKmOf(c.planet, len(c.pos))); if (c.ex === 'extrapolate') h = xm.extrapolate(c.tb, hermite, GM[c.planet ?? 'Sun'], t) ?? h }
+      } else c.ex = held ? 'freeze' : undefined // (before the table's first row: held at it, said so)
+      if (c === selected) heldLine(c)
+      c.pos[0] = base[0] + h.p[0] / AU_KM; c.pos[1] = base[1] + h.p[2] / AU_KM; c.pos[2] = base[2] - h.p[1] / AU_KM; c.rv = h.p as Vec3; c.vv = h.v as Vec3; c.speed = Math.hypot(...h.v); c.relKm = Math.hypot(...h.p)
+      const ell = c.ellipse && !c.long, span = ell ? (period(c.relKm, c.speed, GM[c.planet ?? 'Sun']) * 1000) / 720 : c.win ? ((c.win.to - c.win.from) * 1000) / 200 : Infinity
+      if ((c.path || c.tpath) && pathDue(t, c.built ?? t, span, ell ? null : c.win)) { c.path = c.tpath = undefined; rebuilt++ }
+    }
+    return rebuilt
+  }
   // ---- DOM: the overlay canvas, the find list, the info card, chip counts, the panel's craft ----
   const placeSheet = (s: HTMLElement) => {
     const hr = host.getBoundingClientRect(), bar = host.querySelector<HTMLElement>('.sp2-bar'), nav = host.querySelector<HTMLElement>('.sp2-nav')
-    const narrow = host.clientWidth < 600, bb = bar?.getBoundingClientRect(), top = Math.max(bb && bb.height ? bb.bottom - hr.top : 0, nav ? nav.offsetTop + nav.offsetHeight : 0) + 8
+    const narrow = host.clientWidth < 600, bb = bar?.getBoundingClientRect(); let top = Math.max(bb && bb.height ? bb.bottom - hr.top : 0, nav ? nav.offsetTop + nav.offsetHeight : 0) + 8
+    for (const m of host.querySelectorAll<HTMLElement>('.sp2-moons, .sp2-clouds, .sp2-cycle, .sp2-sunsc')) if (!m.hidden && m.offsetParent) top = Math.max(top, m.getBoundingClientRect().bottom - hr.top + 8) // (under the Earth and moon buttons too)
     s.style.left = narrow ? '8px' : ''
     s.style.right = '8px'
     s.style.width = narrow ? '' : `${Math.min(320, host.clientWidth - 16)}px`
     const sr = s.getBoundingClientRect()
     let limit = hr.height - 8
-    for (const o of host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit, .sp2-time, .sp2-satlabel, .sp2-cnote')) {
+    for (const o of host.querySelectorAll<HTMLElement>('.sp2-credit, .sp2-skycredit, .sp2-time, .sp2-satlabel, .sp2-cnote, .sp2-skybar > *')) {
       if (o.hidden || o.offsetParent === null) continue
       const r = o.getBoundingClientRect()
       if (r.left < sr.right && r.right > sr.left) limit = Math.min(limit, r.top - hr.top - 6)
     }
-    s.style.maxHeight = `${Math.max(120, limit - top)}px`
+    s.style.maxHeight = `${Math.max(64, limit - top)}px`
     // Wide: under the Back, Reset and Grid row on the right. Narrow: a sheet anchored above the caption and credits at the bottom.
     s.style.top = narrow ? 'auto' : `${top}px`
     s.style.bottom = narrow ? `${hr.height - limit}px` : ''
@@ -174,6 +202,14 @@ export function craft(api: CraftApi) {
   const closePanel = () => { const o = host.querySelector('.sp2-chip[aria-expanded="true"]'); o?.dispatchEvent(clickEvent()) }
   const openPanel = (chip: string) => { const c = host.querySelector(`.sp2-chip[data-chip="${chip}"]`); if (c && c.getAttribute('aria-expanded') !== 'true') c.dispatchEvent(clickEvent()) }
 
+  /** C1 (S3): the planetocentric latitude and longitude (east positive) under a craft that orbits a planet or the Moon: its planet-centred table vector (ecliptic J2000) turned to the equator, then into the body's own axes from the IAU rotation (pole and prime meridian by astronomy-engine). */
+  const subpoint = (c: Live): { lat: number; lon: number } => {
+    const t = MakeTime(new Date(ms)), ax = RotationAxis(c.planet === 'Moon' ? Body.Moon : (c.planet as unknown as Body), t), r = RotateVector(Rotation_ECL_EQJ(), new Vector(c.rv[0], c.rv[1], c.rv[2], t)), n: Vec3 = [ax.north.x, ax.north.y, ax.north.z]
+    const q = norm([-n[1], n[0], 0]), W = (ax.spin * Math.PI) / 180, nq: Vec3 = [n[1] * q[2] - n[2] * q[1], n[2] * q[0] - n[0] * q[2], n[0] * q[1] - n[1] * q[0]]
+    const xb: Vec3 = [Math.cos(W) * q[0] + Math.sin(W) * nq[0], Math.cos(W) * q[1] + Math.sin(W) * nq[1], Math.cos(W) * q[2] + Math.sin(W) * nq[2]], yb: Vec3 = [n[1] * xb[2] - n[2] * xb[1], n[2] * xb[0] - n[0] * xb[2], n[0] * xb[1] - n[1] * xb[0]], rv: Vec3 = [r.x, r.y, r.z], dt = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    return { lat: (Math.asin(dt(rv, n) / len(rv)) * 180) / Math.PI, lon: (Math.atan2(dt(rv, yb), dt(rv, xb)) * 180) / Math.PI }
+  }
+  const fmtLL = (c: Live) => { const s = subpoint(c); return `${Math.abs(s.lat).toFixed(2)}° ${s.lat >= 0 ? 'N' : 'S'}, ${Math.abs(s.lon).toFixed(2)}° ${s.lon >= 0 ? 'E' : 'W'}` }
   const stats = (c: Live) => {
     const sunKm = len(c.pos) * AU_KM, earthKm = len(sub(c.pos, earthPos)) * AU_KM
     return { sunKm, earthKm, light: earthKm / C_KMS }
@@ -181,8 +217,8 @@ export function craft(api: CraftApi) {
   const iso = (t: number) => new Date(t * 1000).toISOString().slice(0, 10)
   const pathLine = (c: Live) => {
     // O3 / O4: a bound orbiter's line is the osculating orbit at this moment; the others show the tabulated path and the card says "path", not "orbit".
-    if (c.ellipse) { const p = el('p', 'sp2-ccard-path', 'Osculating orbit at this moment'); p.dataset.path = 'osculating'; return p }
-    tablePathOf(c); const w = c.win!, p = el('p', 'sp2-ccard-path', `Path shown: ${iso(w.from)} to ${iso(w.to)}`); p.dataset.path = 'path'; return p
+    if (c.ellipse && !c.long) { const p = el('p', 'sp2-ccard-path', 'Osculating orbit at this moment'); p.dataset.path = 'osculating'; return p }
+    tablePathOf(c); const w = c.win!, p = el('p', 'sp2-ccard-path', c.long ? `Orbit longer than the data: its ${(period(c.relKm, c.speed, GM[c.planet!]) / 86400).toFixed(1)} day period against ${(((c.tb.n - 1) * c.tb.step) / 86400).toFixed(1)} days of data, so the line is the path shown: ${iso(w.from)} to ${iso(w.to)}` : `Path shown: ${iso(w.from)} to ${iso(w.to)}`); p.dataset.path = c.long ? 'clipped' : 'path'; return p
   }
   const graphics = (c: Live, s: ReturnType<typeof stats>) => {
     const jup = len(sub(planetPos('Jupiter')!, earthPos)) * AU_KM / C_KMS, rel = c.centred ? c.planet : 'the Sun'
@@ -209,15 +245,15 @@ export function craft(api: CraftApi) {
       img.addEventListener('error', () => fig.remove()); fig.append(img, el('figcaption', 'sp2-ccard-figcap', imageCredit(im))); card!.append(fig)
     }
     card!.append(
-      head, nb, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`),
+      head, nb, el('p', 'sp2-ccard-sub', `${e.agency} · ${e.class}`), el('p', 'sp2-ccard-status', `Status: ${statusLine(e)}`), (() => { const p = el('p', 'sp2-ccard-held'); p.hidden = true; return p })(),
       ...(CRAFT_NOTES[e.slug] ? [el('p', 'sp2-ccard-datanote', CRAFT_NOTES[e.slug])] : []),
       ...graphics(c, s),
       row('Launched', e.launch), row('Distance from the Sun', dist(s.sunKm), 'sunKm', s.sunKm), row('Distance from the Earth', dist(s.earthKm), 'earthKm', s.earthKm),
-      row(c.centred ? `Speed relative to ${c.planet}` : 'Speed relative to the Sun', `${fmt(c.speed, 2)} km/s`, 'speed', c.speed), row('Light time to Earth', lightTime(s.light), 'lightS', s.light),
+      row(c.centred ? `Speed relative to ${c.planet}` : 'Speed relative to the Sun', `${fmt(c.speed, 2)} km/s`, 'speed', c.speed), ...(c.centred ? [row(`Under the craft (${c.planet})`, fmtLL(c), 'sublatlon')] : []), row('Light time to Earth', lightTime(s.light), 'lightS', s.light),
       row('Data until', until, 'until', c.tb.t0 + c.tb.step * (c.tb.n - 1)), pathLine(c), el('p', 'sp2-ccard-desc', e.description),
       el('p', 'sp2-ccard-credit', `${manifest!.attribution.credit}, retrieved ${manifest!.retrieved.slice(0, 10)}; redistribution terms unconfirmed`),
     )
-    card!.setAttribute('aria-labelledby', 'sp2-ccard-title')
+    card!.setAttribute('aria-labelledby', 'sp2-ccard-title'); heldLine(c) // (C3f: a craft selected while the clock is past its data says so at once, not at the next tick)
   }
   function select(c: Live | null, restoreFocus = false) {
     selected = c
@@ -237,15 +273,11 @@ export function craft(api: CraftApi) {
    */
   const navigate = (c: Live) => {
     select(c)
-    const n = last ? last.w / last.h : 1.6, pl = c.planet ? world.planets.find((q) => q.name === c.planet) : undefined
-    if (pl) {
-      const u = norm(sub(c.pos, pl.pos)), d = len(sub(c.pos, pl.pos)), dist = Math.max(1.5 * d, 1.5 * (pl.radiusKm / AU_KM))
-      api.fly(clampState({ target: c.pos, dist, az: Math.atan2(u[2], u[0]), el: Math.asin(Math.max(-1, Math.min(1, u[1]))), far: true }, n), `Flying to ${c.e.name}`)
-      return
-    }
+    const n = last ? last.w / last.h : 1.6
+    if (c.planet) { api.focusOn(c.planet, c.e.slug); return } // C2h 2: a craft of a body: the camera goes to that body as for its chip, with the craft at the centre (the same distance when the body is already the focus)
     const from = last?.pose, p = c.pos, d = from ? norm(sub(from.pos, p)) : ([0.5, 0.6, 0.6] as Vec3)
     navigatedDeep = true
-    api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n), `Flying to ${c.e.name}`)
+    api.fly(clampState({ target: p, dist: Math.max(0.05, 0.05 * len(p)), az: Math.atan2(d[2], d[0]), el: Math.asin(Math.max(-1, Math.min(1, d[1]))), far: true }, n), `Flying to ${c.e.name}`, c.e.slug)
   }
   /** Selecting only selects: the card opens (and the craft is drawn), the camera stays where it is. */
   const choose = (c: Live, fromKeyboard: boolean) => {
@@ -279,8 +311,9 @@ export function craft(api: CraftApi) {
     host.append(list, card)
     findBtn = el('button', 'btn btn-secondary sp2-find', 'Find spacecraft'); findBtn.type = 'button'
     findBtn.setAttribute('aria-expanded', 'false'); findBtn.setAttribute('aria-controls', 'sp2-clist')
-    findBtn.addEventListener('click', (ev) => { if (!listOpen) closePanel(); listOpen = !listOpen; sync(); if (listOpen && ev.detail === 0) list?.querySelector<HTMLElement>('.sp2-crow')?.focus() }) // a keyboard open moves focus to the first row
-    bar?.append(findBtn)
+    findBtn.addEventListener('click', (ev) => { if (!listOpen) closePanel(); listOpen = !listOpen; sync(); if (listOpen) host.dispatchEvent(new CustomEvent('sp2-dropopen', { detail: 'craft' })); if (listOpen && ev.detail === 0) list?.querySelector<HTMLElement>('.sp2-crow')?.focus() }) // a keyboard open moves focus to the first row
+    const backEl = bar?.querySelector('.sp2-back'); if (backEl) bar!.insertBefore(findBtn, backEl); else bar?.append(findBtn) // C2d 3: the header order is Find a star, Find spacecraft, Back to solar system (also the Tab order)
+    host.addEventListener('sp2-dropopen', (e) => { if ((e as CustomEvent<string>).detail !== 'craft' && listOpen) { listOpen = false; sync() } }) // the Find a star list opened: only one dropdown at a time
     // N5: in the Sun view a 'Show spacecraft' button (like Show moons) frames the Sun-orbit craft (Parker, Solar Orbiter) with the free-camera flight.
     if (live.some((c) => c.chip === 'Sun')) {
       sunBtn = el('button', 'btn btn-secondary sp2-sunsc', 'Show spacecraft'); sunBtn.type = 'button'; sunBtn.hidden = true
@@ -327,7 +360,7 @@ export function craft(api: CraftApi) {
   let lastFocused: string | undefined, backOnDeselect = true // the focus of the last frame; DEV: backOnDeselect false is the B4 behaviour (the gate's control)
   let showAll = false // DEV only (the gate's control and geometry checks)
   let pinned: string | null = null // 'Show spacecraft' in the Sun view keeps the Sun's craft drawn after the camera leaves the Sun's focus
-  const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && c.chip === focused) || (!!pinned && c.chip === pinned) || (!!lastFl && c.centred)) // A16 (Q5): the markers of craft that orbit a planet or the Moon stay during flights
+  const visible = (focused?: string) => live.filter((c) => showAll || c === selected || (!!focused && (c.chip === focused || c.planet === focused)) || (!!pinned && c.chip === pinned) || (!!lastFl && c.centred)) // A16 (Q5): the markers of craft that orbit a planet or the Moon stay during flights
   let nameRect: [number, number, number, number] | null = null, nudge = true // nudge: DEV control switch for the B2 behaviour
   let liveEl: HTMLElement | null = null, lastFl: Fl | null = null
   let sunBtn: HTMLButtonElement | null = null, navEl: HTMLElement | null = null, lines: { slug: string; k: number }[] = []
@@ -352,7 +385,7 @@ export function craft(api: CraftApi) {
     last = { pose, w, h }
     lastFocused = focused
     if (!cv || !cx) return
-    if (focused !== prevFocused && focused && selected && selected.chip !== focused) select(null) // a NEW focus planet clears the selection unless it is the craft's own home (a craft selected while another planet was already focused stays selected)
+    if (focused !== prevFocused && focused && selected && selected.chip !== focused && selected.planet !== focused) select(null) // a NEW focus planet clears the selection unless it is the craft's own home (a craft selected while another planet was already focused stays selected)
     prevFocused = focused
     if (pinned && ((focused && focused !== pinned) || (!focused && len(pose.pos) > 20))) pinned = null // another planet, or back at the whole-system view
     if (sunBtn) sunBtn.hidden = focused !== 'Sun'
@@ -370,6 +403,9 @@ export function craft(api: CraftApi) {
       shown.push({ c, p })
     }
     drawn = merge ? cluster(shown.map((s) => s.p), MERGE_PX).map((ix) => ({ x: ix.reduce((a, i) => a + shown[i].p[0], 0) / ix.length, y: ix.reduce((a, i) => a + shown[i].p[1], 0) / ix.length, m: ix.map((i) => shown[i].c) })) : shown.map((s) => ({ x: s.p[0], y: s.p[1], m: [s.c] }))
+    // C3 P1.3: in a focus view a glyph never sits on a body's dot (the Earth or the Moon in Show moons, where a craft orbits at the same pixel): it moves 19 px away, straight up when the two coincide, with a thin line back to the dot.
+    if (focused) { const dots = [[0, 0, 0] as Vec3, ...world.planets.map((q) => q.pos), ...(world.moon ? [world.moon.pos] : [])].map((q) => project(pose, q, w, h, view.fov)).filter((q): q is [number, number] => !!q)
+      for (const d of drawn) { const o = dots.find((q) => Math.hypot(d.x - q[0], d.y - q[1]) < HALF + 8); if (!o) continue; let ux = d.x - o[0], uy = d.y - o[1]; const l = Math.hypot(ux, uy); if (l < 1) { ux = 0; uy = -1 } else { ux /= l; uy /= l } d.x = o[0] + ux * (HALF + 12); d.y = o[1] + uy * (HALF + 12); d.lead = o } }
     // Orbit lines: the selected craft's at full strength, the other craft of the focused planet fainter; hidden behind a planet's disc; segments with an end behind the camera are skipped.
     cx.lineCap = 'round'; cx.lineWidth = 1.6
     lines = vis.map((c) => ({ slug: c.e.slug, k: c === selected ? 1 : 0.4 }))
@@ -386,6 +422,20 @@ export function craft(api: CraftApi) {
       const sp = pts.map((q) => { const p = project(pose, q.p, w, h, view.fov); return p && !spheres.some(([s, r]) => hidden(pose.pos, q.p, s, r)) ? p : null })
       for (let i = 0; i + 1 < pts.length; i++) { const a = sp[i], b = sp[i + 1]; if (!a || !b) continue; cx.strokeStyle = `rgba(228,247,255,${(((pts[i].a + pts[i + 1].a) / 2) * k).toFixed(3)})`; cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke() }
     }
+    // C1 (S3): a craft that orbits a planet or the Moon: a straight line from it to the body's centre (solid to the surface, dashed through the body), a ring where the line meets the surface, hidden behind the disc as the other lines are
+    nadir = null
+    if (selected && selected.centred && vis.includes(selected)) {
+      const c = selected, cen = planetPos(c.planet!)!, rAU = (c.planet === 'Moon' ? 1737.4 : (world.planets.find((q) => q.name === c.planet)?.radiusKm ?? 0)) / AU_KM, dv = sub(c.pos, cen), dl = len(dv), mk: Vec3 = [cen[0] + (dv[0] / dl) * rAU, cen[1] + (dv[1] / dl) * rAU, cen[2] + (dv[2] / dl) * rAU]
+      const sp = project(pose, c.pos, w, h, view.fov), cp = project(pose, cen, w, h, view.fov), mp = project(pose, mk, w, h, view.fov), mvis = !hidden(pose.pos, mk, cen, rAU * 0.995)
+      if (sp && cp) {
+        cx.lineCap = 'round'; cx.lineWidth = 2; cx.strokeStyle = 'rgba(255,210,74,0.95)'
+        if (mp) { cx.beginPath(); cx.moveTo(sp[0], sp[1]); cx.lineTo(mp[0], mp[1]); cx.stroke(); cx.setLineDash([4, 4]); cx.lineWidth = 1.5; cx.strokeStyle = 'rgba(255,210,74,0.6)'; cx.beginPath(); cx.moveTo(mp[0], mp[1]); cx.lineTo(cp[0], cp[1]); cx.stroke(); cx.setLineDash([]) }
+        cx.beginPath(); cx.arc(cp[0], cp[1], 2.5, 0, Math.PI * 2); cx.fillStyle = 'rgba(255,210,74,0.9)'; cx.fill()
+        if (mp && mvis) { cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.beginPath(); cx.arc(mp[0], mp[1], 5, 0, Math.PI * 2); cx.stroke() }
+        cx.lineWidth = 1.6
+        if (import.meta.env.DEV) nadir = { slug: c.e.slug, sat: sp, centre: cp, marker: mp && mvis ? mp : null, markerWorld: mk, centreWorld: cen, radiusAU: rAU }
+      }
+    }
     cx.font = '600 11px system-ui, sans-serif'
     cx.lineJoin = 'miter'
     nameRect = null
@@ -396,9 +446,10 @@ export function craft(api: CraftApi) {
       const q = Math.max(appear, 0.7), gt = fl && sel && !fl.calm ? Math.min(1, Math.max(0, (fl.p - q) / (1 - q))) : 1, gs = fl && sel && !fl.calm ? 0.5 + 0.5 * gt * gt * (3 - 2 * gt) : 1
       cx.globalAlpha = sel && pulse !== undefined ? pulse : 1
       cx.font = `600 ${11 * gs}px system-ui, sans-serif`
+      if (d.lead) { cx.lineWidth = 1; cx.strokeStyle = 'rgba(228,247,255,0.55)'; cx.beginPath(); cx.moveTo(d.lead[0], d.lead[1]); cx.lineTo(d.x, d.y); cx.stroke() }
       drawIcon(cx, d.m.length === 1 ? iconFor(d.m[0].e.class) : CRAFT_ICONS[CRAFT_ICONS.length - 1], d.x, d.y, gs) // A4: the craft's class icon; a merged group is the generic one
       if (sel) { cx.beginPath(); cx.arc(d.x, d.y, (HALF + 6) * gs, 0, Math.PI * 2); cx.lineWidth = 2; cx.strokeStyle = '#ffd24a'; cx.stroke() }
-      const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name : ''
+      const text = d.m.length > 1 ? `+${d.m.length}` : sel ? selected!.e.name + mark(selected!) : ''
       if (text && sel && d.m.length === 1) { const tw = cx.measureText(text).width; nameRect = [d.x + HALF + 9, d.y - 8, d.x + HALF + 9 + tw, d.y + 7] }
       if (text) { cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.fillStyle = sel ? '#ffd24a' : '#e8eefc'; cx.strokeText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4); cx.fillText(text, d.x + HALF + (sel ? 9 : 5), d.y + 4) }
       cx.globalAlpha = 1
@@ -414,7 +465,7 @@ export function craft(api: CraftApi) {
       if (nameRect) solid.push([nameRect[0] - 2, nameRect[1] - 1, nameRect[2] + 2, nameRect[3] + 1])
       for (const d of drawn) {
         if (d.m.length !== 1 || d.m[0] === selected) continue
-        const text = d.m[0].e.name, x = d.x + HALF + 5, tw = cx.measureText(text).width, r: Rect = [x - 1, d.y - 8, x + tw + 2, d.y + 8]
+        const text = d.m[0].e.name + mark(d.m[0]), x = d.x + HALF + 5, tw = cx.measureText(text).width, r: Rect = [x - 1, d.y - 8, x + tw + 2, d.y + 8]
         if (labelRule && (r[0] < 0 || r[2] > w || r[1] < top || r[3] > h || solid.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]))) continue
         cx.lineWidth = 3; cx.strokeStyle = '#05070d'; cx.strokeText(text, x, d.y + 4); cx.fillStyle = '#e8eefc'; cx.fillText(text, x, d.y + 4)
         solid.push(r); labelRects.push({ slug: d.m[0].e.slug, rect: r })
@@ -426,10 +477,10 @@ export function craft(api: CraftApi) {
     if (card && !card.hidden) placeSheet(card)
   }
   /** A tap on a diamond: one craft opens its card; a merged diamond opens the home planet's panel (no flight). true when it hit one. */
-  function tap(x: number, y: number, type: string) {
+  function tap(x: number, y: number, type: string, planet?: unknown) {
     let best: (typeof drawn)[number] | null = null, bd = type === 'mouse' ? 14 : 22
     for (const d of drawn) { const k = Math.hypot(d.x - x, d.y - y); if (k < bd) { bd = k; best = d } }
-    if (!best) return false
+    if (!best) { if (!planet) view.layers.sky?.tap?.(x, y, type); return false } // C1 (S4): nothing of ours under the click and no planet either: a star
     if (best.m.length === 1) { closePanel(); listOpen = false; select(best.m[0]); return true }
     const chip = best.m.slice().sort((a, b) => rank(a.e) - rank(b.e))[0].chip
     listOpen = false
@@ -445,7 +496,8 @@ export function craft(api: CraftApi) {
     if (card && !card.hidden) { e.preventDefault(); deselect() } else if (listOpen) { e.preventDefault(); listOpen = false; sync(); findBtn?.focus() }
   }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => sync())
-  const stop = () => { off = true; document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove(); shells?.dispose() }
+  let stopNav = () => {}
+  const unslot = panelSlot(host), stop = () => { off = true; unslot(); stopNav(); document.removeEventListener('keydown', onKey); ro?.disconnect(); obs.disconnect(); cv?.remove(); list?.remove(); card?.remove(); findBtn?.remove(); sunBtn?.remove(); noteEl?.remove(); shells?.dispose() }
   const gl = view.renderer.domElement, obs = new MutationObserver(() => { if (!gl.isConnected) stop() }) // the mount's dispose removes its canvas (the host itself can be reused, as React StrictMode does)
   obs.observe(document.body, { childList: true, subtree: true })
 
@@ -462,7 +514,8 @@ export function craft(api: CraftApi) {
 
   // DEV hook for the gates: set by the instance that is on the page (React StrictMode mounts twice in dev; the first, disposed instance must not own it).
   const lineDbg: Record<string, Vec3[]> = {}
-  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get lineDbg() { return lineDbg }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, get shells() { return shells?.info }, setShells(v: boolean) { shells?.setOff?.(!v); api.request() }, setFinalOnly(v: boolean) { shells?.setFinalOnly?.(v); api.request() }, get pulse() { return pulse }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
+  let nadir: { slug: string; sat: [number, number]; centre: [number, number]; marker: [number, number] | null; markerWorld: Vec3; centreWorld: Vec3; radiusAU: number } | null = null
+  const exportDev = () => { if (import.meta.env.DEV) (window as unknown as { __craft: unknown }).__craft = { live, iconKeys: () => live.map((c) => [c.e.slug, iconFor(c.e.class).key]), iconPaths: () => live.map((c) => [c.e.slug, iconFor(c.e.class).path]), get drawn() { return drawn }, get nadir() { return nadir }, subpoint: (slug: string) => { const c = live.find((q) => q.e.slug === slug); return c ? subpoint(c) : null }, periodOf: (slug: string) => { const c = live.find((q) => q.e.slug === slug); return c ? { period: period(c.relKm, c.speed, GM[c.planet ?? 'Sun']), window: (c.tb.n - 1) * c.tb.step, long: !!c.long, ellipse: c.ellipse, centred: c.centred } : null }, get lineDbg() { return lineDbg }, get selected() { return selected }, setMerge(v: boolean) { merge = v; api.request() }, setShowAll(v: boolean) { showAll = v; api.request() }, setNudge(v: boolean) { nudge = v; if (!v) host.querySelectorAll<HTMLElement>('.sp2-pname').forEach((e) => { e.style.visibility = '' }); api.request() }, get nameRect() { return nameRect }, pin: (v: string | null) => { pinned = v }, get lines() { return lines }, get labelRects() { return labelRects }, get shells() { return shells?.info }, setShells(v: boolean) { shells?.setOff?.(!v); api.request() }, setFinalOnly(v: boolean) { shells?.setFinalOnly?.(v); api.request() }, get pulse() { return pulse }, setLabelRule(v: boolean) { labelRule = v; api.request() }, setLabels(v: boolean) { labelsOn = v; api.request() }, setBackOnDeselect(v: boolean) { backOnDeselect = v }, select: (slug: string | null) => select(slug ? live.find((c) => c.e.slug === slug) ?? null : null), get card() { return card }, get list() { return list }, get last() { return last }, stats, tap, pathOf, tablePathOf, visible, MERGE_PX, HALF } }
   /** O1: undefined with nothing selected; else the planet the selected craft goes round (its chip), or null for a craft in deep space or round the Sun. */
   const selectedHome = (): string | null | undefined => (selected ? (world.planets.some((q) => q.name === selected!.chip) ? selected.chip : null) : undefined)
   /** A13 (T5): after the view has rendered, the distance spheres (long-haul flights, camera beyond 30 AU), clear of the boxes the page draws. */
@@ -480,5 +533,17 @@ export function craft(api: CraftApi) {
       return rs
     })
   }
-  return { draw, tap, selectedHome, shells: shellPass }
+  // C2h 3: every navigation (the mount's `sp2-nav`) clears the craft selection unless the craft is the target, and the star card; a star selected (any route) clears the craft selection
+  const onNav = (e: Event) => { const k = (e as CustomEvent<{ keep?: string }>).detail?.keep; if (selected && selected.e.slug !== k) select(null); if (k !== 'star') host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden]) .sp2-scard-x')?.click() }
+  const onStar = (e: Event) => { if ((e as CustomEvent<{ id: string }>).detail.id === 'star' && selected) select(null) }
+  // C3 F1: the star card's distance line says which kind of distance it is (parallax, uncertain, or estimated with its +/-): the same rule the flight uses (stardist.ts, in a lazy chunk read when a star card first opens)
+  const starCard = () => host.querySelector<HTMLElement>('.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard)')
+  const fixDist = () => { if (starCard()) void import('./flydata').then(async (m) => m.sync(host, await m.loadStars())) } // the card's Fly to here button and (in the star mode) its distance from here follow every change of the card
+  let flyBtn: HTMLButtonElement | null = null
+  const addFly = (c: HTMLElement) => { if (flyBtn?.parentElement === c) return; const f = flyBtn = el('button', 'sp2-satview sp2-flybtn', ''), hint = el('p', 'sp2-sathint sp2-flyhint', 'Travel to this star.'); f.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Fly to here</span>'; f.type = 'button'; f.addEventListener('click', () => { const k = starCard(); if (k) void import('./flydata').then((m) => m.press(f, { host, view, hip: +(k.dataset.hip ?? 0), name: k.querySelector('.sp2-scard-title')?.textContent ?? 'the star', request: api.request })) }); const hd = c.querySelector('.sp2-scard-head'); if (hd) hd.after(f, hint); else c.append(f, hint) }
+  let starObs: MutationObserver | null = null
+  const onStar2 = (e: Event) => { onStar(e); if ((e as CustomEvent<{ id: string }>).detail.id !== 'star') return; requestAnimationFrame(() => { const c = starCard(); if (c) addFly(c); if (c && !starObs) { starObs = new MutationObserver(fixDist); starObs.observe(c, { childList: true, subtree: true }) } fixDist() }) }
+  host.addEventListener('sp2-nav', onNav); host.addEventListener('sp2-cardopen', onStar2)
+  stopNav = () => { host.removeEventListener('sp2-nav', onNav); host.removeEventListener('sp2-cardopen', onStar2); starObs?.disconnect() }
+  return { retime, held: () => live.filter((c) => c.held).map((c) => [c.e.slug, c.held!.body, c.held!.date]), draw, tap, selectedHome, shells: shellPass, posOf: (slug: string): Vec3 | null => live.find((c) => c.e.slug === slug)?.pos ?? null, rects: (): Rect[] => [...drawn.map((d): Rect => [d.x - HALF - 2, d.y - HALF - 2, d.x + HALF + 2, d.y + HALF + 2]), ...labelRects.map((l) => l.rect)] }
 }

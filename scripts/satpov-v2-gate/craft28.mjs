@@ -36,7 +36,7 @@ try {
     const far = await p.evaluate(() => { window.M.focusOn('Mars'); window.SH.fly(); window.M.focusAt('Mars', 2500); window.SH.fly(); let d = []; for (let k = 0; k < 8; k++) { window.M.turn(0.8); window.M.draw(); d = window.__craft.drawn.map((q) => q.m.map((c) => c.e.slug)); if (d.some((g) => g.length === 4)) break } return d }) // turned about Mars until none of the four is behind its disc (a craft on the far side is hidden by the planet, as before)
     check(`Q6 at far zoom (2500 radii) the Mars orbiters merge into one cluster of 4: ${JSON.stringify(far)}`, far.some((g) => g.length === 4 && ['mro', 'mars-express', 'exomars-tgo', 'hope'].every((s) => g.includes(s))))
     // the list groups (Q1 to Q3)
-    const groups = await p.evaluate(() => { document.querySelector('.sp2-find')?.click(); return [...document.querySelectorAll('.sp2-clist .sp2-cgroup, .sp2-clist h3, .sp2-clist .sp2-chead')].map((e) => e.textContent) })
+    const groups = await p.evaluate(() => { document.querySelector('.sp2-find:not(.sp2-findstar)')?.click(); return [...document.querySelectorAll('.sp2-clist .sp2-cgroup, .sp2-clist h3, .sp2-clist .sp2-chead')].map((e) => e.textContent) })
     console.log('  list groups:', JSON.stringify(groups))
     const need = ['Mars', 'Moon orbit', 'Sun orbit', 'In transit']
     check(`Q1 to Q3 the find list has groups ${need.join(', ')}`, need.every((g) => groups.some((t) => t.startsWith(g))), JSON.stringify(groups))

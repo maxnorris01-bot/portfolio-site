@@ -60,7 +60,8 @@ test('the nav helper adds SatPOV v2 last only when ON', () => {
 })
 
 test('the rendered nav is unchanged with the flag OFF (or not exactly "true") and has SatPOV v2 last with it ON', async () => {
-  const before = ['Home', 'Résumé', 'Contact', 'SatPOV', 'ShopAI', 'UI Editor']
+  // with VITE_SHOW_RELOCATE=true (the other flag) the nav also has (re)Locate, between Contact and SatPOV: the same list, with that one tab, in both settings
+  const before = ['Home', 'Résumé', 'Contact', ...(process.env.VITE_SHOW_RELOCATE === 'true' ? ['(re)Locate'] : []), 'SatPOV', 'ShopAI', 'UI Editor']
   for (const flag of [undefined, 'false']) {
     const off = await loadWithFlag<{ default: ComponentType }>(flag, '/src/components/NavBar.tsx')
     assert.deepEqual(navLabels(inRouter('/', createElement(off.default))), before, String(flag))

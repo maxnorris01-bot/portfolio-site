@@ -55,7 +55,7 @@ try {
     await c2.page.evaluate(async () => window.L3.landed('Saturn')); o.saturn = await vis(c2.page)
     await c2.ctx.close(); return o
   }
-  const okBtn = (o) => o.EarthFocus && o.JupiterFocus && !o.load && !o.EarthFlightOut && !o.JupiterFlightOut && !o.EarthAfterBack && !o.JupiterAfterBack && !o.backLoad && !o.EarthBackAfterBack && !o.JupiterBackAfterBack && o.EarthBackFocus && o.JupiterBackFocus && !o.chipFlight && !o.afterChip && !o.afterReset && !o.moon && !o.saturn
+  const okBtn = (o) => o.EarthFocus && o.JupiterFocus && !o.load && !o.EarthFlightOut && !o.JupiterFlightOut && !o.EarthAfterBack && !o.JupiterAfterBack && !o.backLoad && !o.EarthBackAfterBack && !o.JupiterBackAfterBack && o.EarthBackFocus && o.JupiterBackFocus && !o.chipFlight && !o.afterChip && !o.afterReset && !o.moon && o.saturn /* C3j: Saturn has moon tables now (A17), so its Show moons button exists; it was absent when this check was written */
   { const o = await buttonRun(B.url); check('M8 Show moons (and Back to solar system) are rendered only in the focus views, not on the whole-system view: absent at load, during the flight back out, after Back, after the System chip, after Reset, for the Moon and Saturn', okBtn(o), JSON.stringify(o)) }
   if (Cb) { const o = await buttonRun(Cb.url); check('CONTROL M8: a build where the buttons show on the whole-system view FAILS these checks', !okBtn(o) && o.load, JSON.stringify(o)) }
 
@@ -177,7 +177,7 @@ try {
     }, host)
     const sel = r.rows.filter((x) => x.ramp > 0.5)
     check(`T5 ${host} moons view (${w}x${h}): each moon's tail follows its true path within 1 px, length within 3 px of 6 + 0.14 R, three monotonic steps`, sel.length >= (host === 'Earth' ? 1 : 3) && sel.every((x) => x.cover >= 0.97 && endOk(x) && stepOk(x)) , r.rows.map((x) => `${x.name} R ${f2(x.R)} cover ${f2(x.cover)} end ${f2(x.end)}/${f2(x.len)} steps ${x.v.map(f2).join('/')}`).join('; ') + `; stray ${r.stray.n}`)
-    check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line is dimmed to about 0.05 (no pixel more than 20 above the background; undimmed it is over 60; the limit was 16, Max's outer brightness 1.3 puts the dimmed line at 17: amendment 6)`, r.ownPeak <= 20, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
+    check(`T5 ${host} moons view (${w}x${h}): the focused planet's own orbit line stays at full strength (C2b B8, commit e462bd9: Show moons keeps the host planet's own line undimmed; undimmed it is over 60; this check said dimmed to about 0.05, at most 20, before B8)`, r.ownPeak > 60, `brightest pixel of the line ${f2(r.ownPeak)} above the background`)
     check(`T5 ${host} moons view (${w}x${h}): moon rings at 0.6 (at least 0.5); the other planets' orbit lines at 0.05 (at most 0.08)`, r.sat.every((a) => a >= 0.5) && r.dimmed.filter((d) => d.name !== host).every((d) => d.op * r.ringA <= 0.08), `moon rings ${r.sat.map(f2).join(', ')}; other planets ${r.dimmed.filter((d) => d.name !== host).map((d) => f2(d.op * r.ringA)).join(', ')}`)
     if (w === 1280 && host === 'Jupiter') {
       // B4 (G4a) amendment: since B3 (O1) the other planets' orbit lines fade OUT in a focus (0 when landed), so "restored to full opacity" after Hide moons is no longer the rule. The rule now: Hide moons leaves nothing at the

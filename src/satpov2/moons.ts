@@ -53,6 +53,32 @@ export function at(t: MoonTable, m: number, ms: number): { p: number[]; v: numbe
 const ax = (a: number[]): Vec3 => [a[0] / AU_KM, a[2] / AU_KM, -a[1] / AU_KM] // ecliptic ICRF km to v2's axes (x, z, -y), AU
 const cr = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 
+/** One table moon at `ms`: its offset from the host (AU), the osculating ellipse through it (360 points, vertex 0 the moon, then the next half orbit, then the half before it), its period and its distance from the host (km); null outside the table. */
+function moonAt(host: string, tb: MoonTable, m: number, ms: number) {
+  const h = at(tb, m, ms)
+  if (!h) return null
+  const r = h.p, v = h.v, rl = Math.hypot(...r), gm = GM[host], L = cr(r, v), hl = Math.hypot(...L), hh = L.map((x) => x / hl), vh = cr(v, L)
+  const ev = [0, 1, 2].map((k) => vh[k] / gm - r[k] / rl), e = Math.hypot(...ev), p = (hl * hl) / gm, rh = r.map((x) => x / rl), yh = cr(hh, rh), eh = e > 1e-9 ? ev.map((x) => x / e) : rh
+  const nu0 = Math.atan2(cr(eh, rh).reduce((s, x, k) => s + x * hh[k], 0), eh.reduce((s, x, k) => s + x * rh[k], 0)), N = 360, track: Vec3[] = []
+  for (let k = 0; k < N; k++) {
+    const phi = (k <= N / 2 ? k : k - N) * ((2 * Math.PI) / N), rr = p / (1 + e * Math.cos(nu0 + phi)), cs = Math.cos(phi), sn = Math.sin(phi)
+    track.push(ax([0, 1, 2].map((j) => rr * (cs * rh[j] + sn * yh[j]))))
+  }
+  return { off: ax(r), track, days: days(rl, Math.hypot(...v), gm), km: rl }
+}
+/** C3c2 W 2: the clock moved to `ms`: every table moon read so far is placed at its table's state for that time (held at the table's first or last sample outside it), in place (the arrays keep their identity); `hostPos` gives a host's current heliocentric position. */
+export function retime(sats: Satellite[], ms: number, hostPos: (h: string) => Vec3 | undefined): number {
+  let n = 0
+  for (const s of sats) {
+    const e = TBL.get(s.host), m = e ? e.names.indexOf(s.name) : -1, hp = hostPos(s.host)
+    if (!e || m < 0 || !hp) continue
+    const t = Math.min(e.tb.t0 * 1000 + (e.tb.n - 1) * e.tb.step * 1000, Math.max(e.tb.t0 * 1000, ms)), q = moonAt(s.host, e.tb, m, t)
+    if (!q) continue
+    for (let k = 0; k < 3; k++) { s.offset[k] = q.off[k]; s.pos[k] = hp[k] + q.off[k] }
+    s.track.length = 0; s.track.push(...q.track); s.days = q.days; (s as { kmFromHost?: number }).kmFromHost = q.km; n++
+  }
+  return n
+}
 /**
  * The moons of `host` at `ms` (unix ms) as the viewer's Satellite records (offset from the host in AU, track = the osculating ellipse through the moon, vertex 0 the moon, then the next half orbit,
  * then the half before it, so the seam is on the far side). A moon the table does not cover at that time is left out (never drawn wrongly). `hostPos` is the host's heliocentric position.
@@ -64,17 +90,9 @@ export async function loadMoons(host: string, ms: number, hostPos: Vec3): Promis
   if (!tb) return []
   TBL.set(host, { tb, names: pa.moons.map((q) => q.name) })
   pa.moons.forEach((mo, m) => {
-    const h = at(tb, m, ms)
-    if (!h) return
-    const r = h.p, v = h.v, rl = Math.hypot(...r), gm = GM[host], L = cr(r, v), hl = Math.hypot(...L), hh = L.map((x) => x / hl), vh = cr(v, L)
-    const ev = [0, 1, 2].map((k) => vh[k] / gm - r[k] / rl), e = Math.hypot(...ev), p = (hl * hl) / gm, rh = r.map((x) => x / rl), yh = cr(hh, rh), eh = e > 1e-9 ? ev.map((x) => x / e) : rh
-    const nu0 = Math.atan2(cr(eh, rh).reduce((s, x, k) => s + x * hh[k], 0), eh.reduce((s, x, k) => s + x * rh[k], 0)), N = 360, track: Vec3[] = []
-    for (let k = 0; k < N; k++) {
-      const phi = (k <= N / 2 ? k : k - N) * ((2 * Math.PI) / N), rr = p / (1 + e * Math.cos(nu0 + phi)), cs = Math.cos(phi), sn = Math.sin(phi)
-      track.push(ax([0, 1, 2].map((j) => rr * (cs * rh[j] + sn * yh[j]))))
-    }
-    const off = ax(r)
-    out.push({ host: host as Satellite['host'], name: mo.name, color: COLOR[host], radiusKm: R[mo.name] ?? 0, pos: [hostPos[0] + off[0], hostPos[1] + off[1], hostPos[2] + off[2]], offset: off, track, days: days(rl, Math.hypot(...v), gm), kmFromHost: rl })
+    const q = moonAt(host, tb, m, ms)
+    if (!q) return
+    out.push({ host: host as Satellite['host'], name: mo.name, color: COLOR[host], radiusKm: R[mo.name] ?? 0, pos: [hostPos[0] + q.off[0], hostPos[1] + q.off[1], hostPos[2] + q.off[2]], offset: q.off, track: q.track, days: q.days, kmFromHost: q.km })
   })
   return out
 }

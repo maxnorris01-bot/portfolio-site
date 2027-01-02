@@ -24,7 +24,7 @@ export const SUN_MARKER_PX = 24
 
 export type Layers = { orbits: boolean; markers: boolean; sun: boolean; bodies?: boolean; sky?: Backdrop | null }
 /** The L2 star backdrop (a lazy module, backdrop.ts): drawn first, from the view's orientation only. */
-type Backdrop = { draw(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera, g: number): void }
+type Backdrop = { draw(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera, g: number): void; tap?(x: number, y: number, type: string): boolean }
 /** PR 3: `bodies` adds the per-body frames and passes (globes, rings, the planet's own orbit line, the Moon). */
 export type ViewOptions = { bodies?: boolean }
 
@@ -78,7 +78,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
   const frames = opts.bodies && world.moon ? createFrames(world) : null
   const bodies = frames ? createBodyPasses(world, frames, scene, MARKER_PX * pixelRatio, dim) : null
   if (bodies) for (const m of markers) m.visible = false
-  let events: HandOff[] = []
+  let events: HandOff[] = [], lastPose: Pose | null = null
   // PR 4: the vertical field of view can change (v2 meets the globe engine's 40 degrees at the Earth hand-off).
   let fov: number = VFOV_DEG
   let ratio = pixelRatio
@@ -114,6 +114,7 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
     },
     /** Draw the world from a pose (heliocentric AU doubles). */
     render(pose: Pose) {
+      lastPose = pose
       const cam = pose.pos, f = norm(sub(pose.target, cam))
       events = frames ? frames.update(cam) : []
       // With frames, the active planet (and the Moon with it) are drawn in their own passes: they do not set the solar pass's near plane.
@@ -173,16 +174,18 @@ export function createSolarView(renderer: THREE.WebGLRenderer, world: World, pix
         markers[i].visible = layers.markers && !bodies
       })
       if (!bodies) { renderer.render(scene, camera); return }
-      bodies.placeAttachments(cam, layers.markers)
+      bodies.placeAttachments(cam, layers.markers, layers.bodies === false ? sz.y / 2 / Math.tan((fov * Math.PI) / 360) : 0, sz.y / 2 / Math.tan((fov * Math.PI) / 360))
       renderer.autoClear = false
       renderer.clear()
       layers.sky?.draw(renderer, camera, g)
       renderer.render(scene, camera)
-      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, markers: layers.markers, tails: tailInfo })
+      bodies.render(renderer, camera, pose, { orbits: layers.orbits, bodies: layers.bodies !== false, vfh: layers.bodies === false, markers: layers.markers, tails: tailInfo })
       renderer.autoClear = true
     },
     /** PR 3: the hand-offs of the last render, the frames and the body passes (null without `bodies`). */
     get events() { return events },
+    /** The pose of the last render: the camera everything under the engine was drawn with (the names follow it, so they sit on what is drawn). */
+    get lastPose() { return lastPose },
     /** PR 4: the vertical field of view, degrees. */
     get fov() { return fov },
     setFov(deg: number) { fov = deg },

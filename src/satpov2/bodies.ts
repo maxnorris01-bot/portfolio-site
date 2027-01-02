@@ -59,6 +59,7 @@ void main() {
 }`
 
 /** A constant-size soft point (as the solar markers). */
+const WHITE3 = new THREE.Vector3(1, 1, 1)
 export function pointMarker(color: number, px: number) {
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3))
@@ -71,6 +72,7 @@ export function pointMarker(color: number, px: number) {
     fragmentShader: MARKER_FRAGMENT,
   })
   const p = new THREE.Points(g, m)
+  p.userData.c0 = new THREE.Vector3(c.r, c.g, c.b)
   p.frustumCulled = false
   p.renderOrder = 2
   return p
@@ -197,7 +199,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
   /** Where a body's object is drawn now. */
   const frameFor = (n: BodyName): FrameId => chain(n).find(active)!
 
-  return {
+  const api = {
     passes, attachments, attach, frameFor,
     setMarkerSize(px: number) { basePx = px },
     /** Per frame: each marker's size from the settings (planets and the Moon by inner or outer, the Galilean moons outer). */
@@ -207,24 +209,30 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     },
     /** The host whose moons are shown (null: none). */
     setMoonsFor(host: string | null) { moonsFor = host },
-    /** Show moons: the focused planet's own orbit line (drawn in its pass) drops to about 0.05 opacity and its own tail is hidden. */
-    setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = host === n ? 0.08 : 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
+    /** Show moons: the focused planet's own tail is hidden; its own orbit line stays at full strength (B8: it used to drop to 0.08). */
+    setDimOwn(host: string | null) { for (const [n, e] of passes) { if (e.line) (e.line.obj.material as THREE.Material).opacity = 1; if (e.tail) e.tail.mat.opacity = host === n ? 0 : 1 } },
     sats,
     /** A16 (C3): a moon read later (the moons chunk) joins the host's pass. */
     addSat(s: Parameters<typeof mkSat>[0]) { sats.push(mkSat(s)) },
     /** DEV (the orbit gate): the planet whose own pass drew its orbit line last, and the moon lines drawn. */
+    lineOpacity: import.meta.env.DEV ? () => Object.fromEntries([...passes].map(([n, e]) => [n, e.line ? (e.line.obj.material as THREE.Material).opacity : null])) : undefined, // DEV (the check)
     drawn: import.meta.env.DEV ? () => ({ own: [...lastOwn], moons: [...lastMoons] }) : undefined, // DEV read-outs (the gates run on the dev server)
     /** The focused planet's own tail (the gate reads its level). */
     ownTail: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.tail : undefined,
     ownLine: import.meta.env.DEV ? (n: string) => passes.get(n as BodyName)?.line : undefined,
     satLine: import.meta.env.DEV ? (n: string) => sats.find((q) => q.name === n)?.line : undefined,
     /** Place every attachment for this frame (camera at `cam` AU) in the scene it is drawn in, camera-relative. */
-    placeAttachments(cam: Vec3, visible: boolean) {
+    /** `vk` (px per unit tangent) is set in View from here: the Earth's own marker is not drawn there (the Earth is the disc), and the Moon (a true disc) keeps a small glow only while it is under 8 px across. */
+    /** C3 P1: `kpx` (px per unit tangent, every view): the host of the moons that are shown, when its globe is under 8 px across the radius (the Earth in Show moons: 60 radii out), keeps a marker 1.6 times larger and half way to white, so it reads like the host in the other planets' views. */
+    placeAttachments(cam: Vec3, visible: boolean, vk = 0, kpx = 0) {
+      const dMoon = vk ? 2 * (moon.radiusKm / AU_KM) / len(sub(moon.pos, cam)) * vk : 0
       for (const a of attachments) {
-        const at = frameFor(a.body), rB = rKm(a.body)
+        const at = frameFor(a.body), rB = rKm(a.body), own = vk && native.has(a)
         for (const [id, p] of a.copies) {
-          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth')
+          p.visible = visible && id === at && (a.body !== 'Moon' || !native.has(a) || moonsFor === 'Earth' || !!own) && !(own && (a.body === 'Earth' || (a.body === 'Moon' && dMoon >= 8)))
+          if (own && a.body === 'Moon') (p.material as THREE.ShaderMaterial).uniforms.uSize.value = basePx * 0.8
           if (id !== at) continue
+          if (kpx && native.has(a) && a.body === moonsFor && a.body !== 'Moon') { const u = (p.material as THREE.ShaderMaterial).uniforms, c = u.uColor.value.copy(p.userData.c0); if ((rB / AU_KM / len(sub(posOf(a.body), cam))) * kpx < 8) { u.uSize.value *= 1.6; c.lerp(WHITE3, 0.5) } }
           if (id === 'solar') { const o = posOf(a.body); p.position.set(o[0] + (a.offset[0] * rB) / AU_KM - cam[0], o[1] + (a.offset[1] * rB) / AU_KM - cam[1], o[2] + (a.offset[2] * rB) / AU_KM - cam[2]) }
           else {
             const camF = frames.toFrame(id, cam), rF = rKm(id as BodyName)
@@ -235,7 +243,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
       }
     },
     /** Draw the active body passes after the solar pass. Returns the draw calls. */
-    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3 }, layers: { orbits: boolean; bodies: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
+    render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, pose: { pos: Vec3; target: Vec3; up?: Vec3 }, layers: { orbits: boolean; bodies: boolean; vfh?: boolean; markers: boolean; tails?: Record<string, { r: number; fade: number }> }) {
       if (import.meta.env.DEV) { lastOwn.length = 0; lastMoons.length = 0 }
       const ids: BodyName[] = []
       if (frames.planet) ids.push(frames.planet)
@@ -255,7 +263,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         if (e.moonCopy) {
           const mo = frames.toFrame('Earth', moon.pos), rr = moon.radiusKm / rKm('Earth')
           e.moonCopy.position.set(...rel(mo))
-          e.moonCopy.visible = layers.bodies && !frames.moon
+          e.moonCopy.visible = (layers.bodies || !!layers.vfh) && !frames.moon
           if (!frames.moon) dNear = Math.min(dNear, Math.max(1e-4 * rr, len(sub(mo, cam)) - rr))
         }
         for (const a of attachments) { const p = a.copies.get(id); if (p && p.visible) dNear = Math.min(dNear, Math.max(1e-6, p.position.length())) }
@@ -268,7 +276,7 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
         camera.far = len(cam) + Math.max(RING_OUT, satExtent, e.line ? e.line.extent : 0, e.moonCopy ? len(frames.toFrame('Earth', moon.pos)) + 1 : 0) + 1
         camera.updateProjectionMatrix()
         camera.position.set(0, 0, 0)
-        camera.up.set(0, 1, 0)
+        camera.up.set(...(pose.up ?? [0, 1, 0]))
         camera.lookAt(f[0], f[1], f[2])
         camera.updateMatrixWorld()
         camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
@@ -313,5 +321,8 @@ export function createBodyPasses(world: World, frames: Frames, solarScene: THREE
     orientation(n: BodyName) { const q = n === 'Earth' ? earthLook!.mesh.getWorldQuaternion(new THREE.Quaternion()) : passes.get(n)!.globe.quaternion; const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q), y = new THREE.Vector3(0, 1, 0).applyQuaternion(q); return { x: [x.x, x.y, x.z] as Vec3, y: [y.x, y.y, y.z] as Vec3 } },
     dispose() { for (const e of passes.values()) e.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose?.() }) },
   }
+  /** C3d B: the clock's lazy engine (clockhook.ts) retimes the globes through these handles: the bodies' own quaternion basis, the Moon's body and the Earth's axes at a time. */
+  ;(api as { rt?: unknown }).rt = { q: basisQuat, m: moon, ax: axesAt }
+  return api
 }
 export type BodyPasses = ReturnType<typeof createBodyPasses>

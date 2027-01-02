@@ -47,7 +47,7 @@
 }
 
 .sp2-find[aria-expanded='true'] {
-  border-style: dashed;
+  border-style: solid;
 }
 
 .sp2-clist,
@@ -194,7 +194,7 @@
 .sp2-cnote {
   position: absolute;
   left: 8px;
-  bottom: 28px;
+  bottom: calc(28px + var(--sp2-rowx, 0px));
   z-index: 2;
   max-width: 40%;
   margin: 0;
@@ -355,4 +355,845 @@
   font-size: 12px;
   line-height: 1.4;
   color: #b9c6df;
+}
+
+/* ===== C2d (was skytools.css: a CSS file of its own made the page chunk list one more file, 34 B over its limit; the sky chunk's styles ride with the craft chunk's) ===== */
+/* C2d 1 and 3 (the sky chunk's own CSS, so the page chunk does not grow): the header order Find a star, Find spacecraft, Back to solar system; the star list as a dropdown;
+   the cards that step aside for a chip panel or a Find dropdown. */
+.sp2-view .sp2-bar > .sp2-findstar {
+  order: 1;
+  margin-left: auto !important;
+}
+
+.sp2-view .sp2-bar > .sp2-find:not(.sp2-findstar) {
+  order: 2;
+  margin-left: 0 !important;
+}
+
+.sp2-view .sp2-bar > .sp2-back {
+  order: 3;
+  margin-left: 0 !important;
+}
+
+.sp2-view .sp2-bar::after {
+  order: 4;
+}
+
+.sp2-view .sp2-bar > :not(.sp2-back):not(.sp2-find) {
+  order: 5;
+}
+
+.sp2-skybar {
+  justify-content: center;
+}
+
+.sp2-skyfind {
+  position: absolute;
+  z-index: 6;
+  flex-basis: auto;
+  max-width: calc(100% - 16px);
+  overflow-y: auto;
+}
+
+.sp2-clist {
+  z-index: 6;
+}
+
+.sp2-scard {
+  transition: translate 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-scard {
+    transition: none;
+  }
+}
+
+/* C2e: wider than 900 px the chips and the three buttons share ONE row (the C2c layout): the chips are tighter and scroll (fading on the cut side) in the room the buttons leave;
+   900 px and narrower: the buttons take a row of their own under the chips (the left strip and the cards start under it) */
+.sp2-view.sp2-has-nav .sp2-nav-strip {
+  margin-right: var(--sp2-grp, 450px);
+}
+
+@media (width > 900px) {
+  .sp2-view.sp2-has-nav .sp2-nav-strip {
+    padding-right: 24px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+
+  .sp2-view .sp2-chip {
+    padding: 0 calc(7px * var(--sp2-chip-scale, 1));
+    gap: 4px;
+  }
+
+}
+
+/* the three header buttons: tighter at every width (so they fit one row beside the chips, and the three share one row on a phone) */
+.sp2-view .sp2-bar.sp2-bar {
+  column-gap: 4px;
+}
+
+.sp2-view .sp2-bar > .sp2-find,
+.sp2-view .sp2-bar > .sp2-back {
+  padding-inline: 9px;
+  font-size: 13px;
+}
+
+@media (width <= 900px) {
+  .sp2-view.sp2-has-nav .sp2-nav-strip {
+    margin-right: 0;
+  }
+}
+
+@media (width > 600px) and (width <= 900px) {
+  .sp2-view .sp2-scard:not(.sp2-satcard) {
+    top: max(100px, calc(var(--sp2-hb, 0px) + 8px)); /* C3c2: under the header however many rows its buttons wrap into */
+    max-height: calc(100% - 214px);
+  }
+
+  .sp2-view .sp2-satcard {
+    top: 144px;
+    max-height: calc(100% - 244px);
+  }
+}
+
+/* phones: the star card starts under the header, wherever its rows end (avoid.ts measures it); the three buttons are tighter still so they share one row */
+@media (width <= 600px) {
+  .sp2-view .sp2-bar > .sp2-find,
+  .sp2-view .sp2-bar > .sp2-back {
+    padding-inline: 5px;
+  }
+
+  .sp2-scard:not(.sp2-satcard) {
+    top: calc(var(--sp2-hb, 150px) + 8px);
+    max-height: max(120px, calc(100% - var(--sp2-hb, 150px) - 208px));
+  }
+}
+
+/* C2d 2: what is not on screen, under the constellation's name in the star card */
+.sp2-conhint {
+  display: block;
+  margin-top: 4px;
+  color: #a9b4c6;
+  font-size: 12px;
+}
+
+.sp2-conhint:empty {
+  display: none;
+}
+
+/* C2f 1: slot.ts puts the open panel in the left slot (the System panel's left edge) when it would meet the satellite card; avoid.ts then moves the card the least that clears it */
+.sp2-panel.sp2-slot {
+  left: 8px !important;
+}
+
+/* C3 Part 3, C3b 5: Fly to here: from the hand-over to the star sky the page's own scenes and overlays are hidden (the host has sp2-fly): nothing of the view it was started from stays (Earth imagery credit, texture credit, zoom, hints, the clouds and moons buttons, names, craft, cards); the chips, Find a star, Find spacecraft, Back to solar system and the Constellations button stay. The label, readout, Sun ring and Back button are the mode's own. */
+.sp2-fly .sp2-engine,
+.sp2-fly .sp2-craft,
+.sp2-fly .sp2-satcv,
+.sp2-fly .sp2-ovcv,
+.sp2-fly .sp2-names,
+.sp2-fly .sp2-conlabel,
+.sp2-fly .sp2-satcard,
+.sp2-fly .sp2-mooncard,
+.sp2-fly .sp2-ccard,
+.sp2-fly .sp2-zoom,
+.sp2-fly .sp2-viewhint,
+.sp2-fly .sp2-imgnote,
+.sp2-fly .sp2-credit,
+.sp2-fly .sp2-time,
+.sp2-fly .sp2-satlabel,
+.sp2-fly .sp2-label,
+.sp2-fly .sp2-xf,
+.sp2-fly .sp2-bar > :not(.sp2-find):not(.sp2-back) {
+  display: none !important;
+}
+
+/* C3b2 1: Fly to here is a navigation to the star: no chip is lit while it runs (the page's own focus is kept for the way back) */
+.sp2-flysel .sp2-chip-active {
+  background: transparent;
+}
+
+/* C3b 4: the star's ring and name blink three times (0.9 s) before the flight; steady (outlined) under reduced motion */
+.sp2-blink .sp2-sring,
+.sp2-blink .sp2-scard:not(.sp2-satcard) .sp2-scard-title {
+  animation: sp2-blink 0.3s linear 3;
+}
+
+@keyframes sp2-blink {
+  50% {
+    opacity: 0.08;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-blink .sp2-sring,
+  .sp2-blink .sp2-scard:not(.sp2-satcard) .sp2-scard-title {
+    animation: none;
+    outline: 2px solid #ffd24a;
+  }
+}
+
+.sp2-flybtn {
+  margin: 2px 0 8px;
+}
+
+/* C3b4 4: in the star mode the card and its button stay in every state; while a flight runs ("Arriving…"), at the star we are at ("You are here") or with no distance the button is off but keeps its focus (aria-disabled, not disabled) */
+.sp2-flybtn.sp2-flyoff {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sp2-flyhud {
+  position: absolute;
+  z-index: 5;
+  left: 12px;
+  top: calc(var(--sp2-hb, 52px) + 8px);
+  max-width: min(420px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 14px;
+  background: #0b0f1a;
+  color: #e8eefc;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.sp2-flytitle,
+.sp2-flyread {
+  margin: 0 0 6px;
+}
+
+.sp2-flysun {
+  position: absolute;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  margin: -16px 0 0 -16px;
+  border: 2px solid #ffd24a;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.sp2-flysun[hidden],
+.sp2-flysunl[hidden] {
+  display: none;
+}
+
+.sp2-flysunl {
+  position: absolute;
+  z-index: 4;
+  color: #ffd24a;
+  font-size: 12px;
+  text-shadow: 0 0 3px #05070d, 0 0 6px #05070d;
+  pointer-events: none;
+  max-width: min(300px, calc(50% - 30px));
+}
+
+.sp2-flyback,
+.sp2-flysunbtn,
+.sp2-flyrec {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cfd9ee;
+  border-radius: 999px;
+  background: #0b0f1a;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* C3d P1a: Recentre (the offset's way back to the star): the 44 px target */
+.sp2-flyhud .sp2-flyrec {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.sp2-flyrec[hidden],
+.sp2-flyoffnote[hidden] {
+  display: none;
+}
+
+.sp2-flyoffnote {
+  color: #cfd9ee;
+  font-size: 12px;
+}
+
+.sp2-flysunbtn:focus-visible,
+.sp2-flyrec:focus-visible,
+.sp2-flyback:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 1px;
+}
+
+.sp2-flycons {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sp2-flycon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -7px 0 0 -30px;
+  color: #cfe0ff;
+  font-size: 12px;
+  font-weight: 600;
+  text-shadow: 0 0 3px #05070d, 0 0 6px #05070d;
+  white-space: nowrap;
+}
+
+.sp2-flycon[hidden] {
+  display: none;
+}
+
+.sp2-flynote {
+  color: #a9b4c6;
+  font-size: 12px;
+}
+
+.sp2-flynote[hidden] {
+  display: none;
+}
+
+/* C3b 5: on a phone the HUD is only the Back button, the title and the readout (the notes would reach the Sun at the middle of the view): they are left out there */
+@media (max-width: 600px) {
+  .sp2-flyhud .sp2-flynote {
+    display: none;
+  }
+}
+
+/* C3b3 1: Show the Sun: the button sits next to Back (a row that does not move); the Sun's ring pulses outward three times (1.2 s) and its label brightens (3.2 s); under reduced motion both are steady for the same time */
+.sp2-flyrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 6px;
+}
+
+.sp2-flysunbtn[hidden],
+.sp2-flyrec[hidden] {
+  display: none;
+}
+
+.sp2-flysun.sp2-pulse {
+  animation: sp2-sunp 0.4s ease-out 3;
+}
+
+@keyframes sp2-sunp {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(3);
+    opacity: 0.15;
+  }
+}
+
+.sp2-flysunl.sp2-bright {
+  color: #fff3c4;
+  font-weight: 600;
+  text-shadow: 0 0 6px #ffd24a, 0 0 3px #05070d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-flysun.sp2-pulse {
+    animation: none;
+    box-shadow: 0 0 0 5px rgb(255 210 74 / 60%);
+  }
+}
+
+/* C3b4: tablets: the HUD leaves room for the star card at the right */
+@media (width > 600px) and (width <= 900px) {
+  .sp2-flyhud {
+    max-width: min(390px, calc(100% - 340px));
+  }
+}
+
+/* C3b4: phones: the star card stays in the star mode; it sits at the bottom of the map, above the Constellations button, short (its rows scroll), so that it covers neither the HUD at the top nor the middle of the sky where the Sun is shown */
+@media (width <= 600px) {
+  .sp2-flystart {
+    --sp2-cb: 170px; /* the star card's bottom edge and height on a phone (C3j 3: the HUD above it is kept clear of it by these) */
+    --sp2-ch: 130px;
+  }
+
+  .sp2-flystart .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+    top: auto;
+    bottom: var(--sp2-cb);
+    max-height: var(--sp2-ch);
+  }
+
+  /* C3j 3: the star card never moves, so the HUD makes way: it is never taller than the room between the header and the card (its readout scrolls inside it when the lines wrap), and its padding is smaller; at 360 px the HUD reached 20 px into the card */
+  .sp2-flystart .sp2-flyhud {
+    max-height: max(52px, calc(100% - var(--sp2-hb, 150px) - 8px - var(--sp2-cb) - var(--sp2-ch) - 8px));
+    padding-block: 6px;
+    overflow-y: auto;
+  }
+}
+
+@media (420px < width <= 600px) {
+  .sp2-flystart {
+    --sp2-cb: 212px;
+    --sp2-ch: 120px;
+  }
+}
+
+/* (a short phone: the title and the button only, the rows scroll, so that the Sun at the middle of the map stays clear of the card) */
+@media (width <= 600px) and (height <= 780px) {
+  .sp2-flystart {
+    --sp2-ch: 92px;
+  }
+}
+
+/* C3b3 5b: phones. The star mode's HUD is Back, Show the Sun and the readout (the title stays for screen readers, not drawn: it would reach the Sun at the middle of the view); the buttons are a little smaller so the two fit one row at 360 px;
+   the stars credit may take the whole width (it wrapped into three lines at 360 px and met the Constellations button); in View from here the star card (with its Fly to here button) is kept short and the satellite card below it (they overlapped at 390 px, the satellite card on top of the button). */
+@media (width <= 600px) {
+  .sp2-flytitle {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sp2-flyback,
+  .sp2-flysunbtn,
+  .sp2-flyrec {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .sp2-vfh .sp2-scard:not(.sp2-satcard) {
+    z-index: 5;
+    max-height: 120px;
+  }
+
+  .sp2-vfh .sp2-satcard {
+    max-height: calc(100% - 400px);
+  }
+}
+
+@media (width <= 420px) {
+  .sp2-skycredit {
+    max-width: calc(100% - 24px);
+  }
+}
+
+/* C3c U1: the cards' one layout rule (dock.ts): a card that meets another box moves toward the centre (translate, 150 ms), then below it, then collapses to a header strip: name, Expand, Deselect */
+.sp2-ccard {
+  transition: translate 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp2-ccard {
+    transition: none;
+  }
+}
+
+.sp2-collapsed {
+  overflow: hidden !important;
+  padding-block: 6px !important;
+}
+
+.sp2-collapsed > :not([class$='-head']) {
+  display: none !important;
+}
+
+.sp2-collapsed [class$='-head'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.sp2-expand {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #5b6b8c;
+  border-radius: 999px;
+  background: transparent;
+  color: #e8eefc;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sp2-expand:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .sp2-expand {
+    min-height: 44px;
+  }
+}
+
+.sp2-docked-away {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* C3c U2: the redesigned star card (starcard.ts): the summary, the scale strips, the key facts, the source line. Text is 12 px or more, the primary action 44 px high, the other buttons 32 px (44 px on a coarse pointer), a visible focus ring on every control */
+.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+  font-size: 13px;
+}
+
+.sp2-scard:not([data-full]) .sp2-scard-rows {
+  min-height: 240px; /* the placeholder keeps the card's room: the full card arrives without a jump */
+}
+
+.sp2-scard-sub {
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+
+.sp2-scard-l {
+  font-size: 12px;
+}
+
+.sp2-scard .sp2-flybtn {
+  min-height: 44px; /* the primary action: 44 px (the View from here button's look, .sp2-satview, is 40) */
+  margin: 6px 0 0;
+}
+
+.sp2-scard .sp2-flybtn.sp2-flyoff,
+.sp2-scard .sp2-flybtn.sp2-flyoff:hover {
+  background: #f4f6fb;
+  opacity: 0.6;
+  cursor: default;
+}
+
+.sp2-scard .sp2-flyhint {
+  margin: 6px 0 10px; /* the colour and size are the satellite card's (.sp2-sathint) */
+}
+
+.sp2-scard .sp2-scard-x,
+.sp2-scard .sp2-conrow {
+  min-height: 32px;
+}
+
+.sp2-sc-sum {
+  margin: 4px 0 8px;
+  color: #e8eefc;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sp2-sc-strip {
+  margin: 0 0 6px;
+}
+
+.sp2-sc-cap {
+  margin: 4px 0 0;
+  color: #cfd9ee;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.sp2-sc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sp2-sc-note,
+.sp2-sc-src {
+  margin: 4px 0 6px;
+  color: #b9c6df;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sp2-sc-src {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 14%);
+}
+
+.sp2-scard-x:focus-visible,
+.sp2-conrow:focus-visible,
+.sp2-flybtn:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .sp2-scard .sp2-scard-x,
+  .sp2-scard .sp2-conrow {
+    min-height: 44px;
+  }
+}
+
+@media (width > 600px) {
+  .sp2-scard:not(.sp2-satcard):not(.sp2-mooncard) {
+    max-height: calc(100% - 110px); /* the card is tall: it uses the room down to the credit line and scrolls inside itself */
+  }
+}
+
+/* C3d P1b: "Star depth is exaggerated" (the solar-system views, while the stars are shifted by more than half a light-year) */
+.sp2-depthnote {
+  position: absolute;
+  left: 50%;
+  bottom: calc(56px + var(--sp2-rowx, 0px));
+  z-index: 2;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: #0b0f1a;
+  color: #cfd9ee;
+  font-size: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  text-align: center;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.sp2-depthnote[hidden] {
+  display: none;
+}
+
+/* C3d A: the clock row along the bottom of the map: the controls, the time (the page's caption), the scrubber; two or three lines on a narrow screen. The credits, the Constellations button and the zoom control sit above it (--sp2-rowx, --sp2-rowy). */
+.sp2-clockrow.sp2-time {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: center;
+  pointer-events: none;
+}
+
+.sp2-clockrow > * {
+  pointer-events: auto;
+}
+
+.sp2-clockbtns {
+  display: flex;
+  gap: 4px;
+}
+
+.sp2-clockbtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #cfd9ee;
+  border-radius: 10px;
+  background: #0b0f1a;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* the pressed one is told apart by more than colour: a filled box, bold text, a thicker border */
+.sp2-clockbtn[aria-pressed='true'] {
+  border-width: 3px;
+  background: #f4f6fb;
+  color: #0b0f1a;
+  font-weight: 700;
+}
+
+.sp2-clockbtn:focus-visible,
+.sp2-scrub:focus-visible {
+  outline: 2px solid #ffd24a;
+  outline-offset: 2px;
+}
+
+.sp2-clockscrub {
+  display: flex;
+  flex: 1 1 260px;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  border-radius: 8px;
+  background: rgb(5 7 13 / 70%);
+}
+
+.sp2-clockrow .sp2-time {
+  position: static;
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.sp2-scrubwrap {
+  position: relative;
+  flex: 1 1 120px;
+  min-width: 100px;
+  height: 44px;
+}
+
+.sp2-scrub {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #f4f6fb;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sp2-ticks {
+  position: absolute;
+  right: 6px;
+  bottom: 0;
+  left: 6px;
+  display: flex;
+  justify-content: space-between;
+  color: #9fb0cc;
+  font-size: 12px;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+.sp2-predict {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid #ffd24a;
+  border-radius: 8px;
+  color: #ffd24a;
+  font-size: 12px;
+}
+
+.sp2-predict[hidden],
+.sp2-clockmsg[hidden] {
+  display: none;
+}
+
+.sp2-clockmsg {
+  flex: 1 0 100%;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #0b0f1a;
+  color: #ffd24a;
+  font-size: 12px;
+}
+
+@media (width <= 600px) {
+  .sp2-clockscrub {
+    flex-basis: 100%;
+  }
+}
+
+/* in the clock row: part of its line, not a box of its own */
+.sp2-clockscrub .sp2-depthnote {
+  position: static;
+  flex: none;
+  max-width: none;
+  padding: 1px 8px;
+  border: 1px dashed #9fb0cc;
+  translate: none;
+}
+
+/* the imagery note is a line of the clock row (C3d): the row grows with it */
+.sp2-clockrow .sp2-imgnote {
+  position: static;
+  flex: 1 0 100%;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: #0b0f1a;
+}
+
+/* C3g: the row exists only at Earth scale (clockrow.ts hides it everywhere else) */
+.sp2-clockrow[hidden] {
+  display: none;
+}
+
+/* C3f: the prediction and history labels sit over the top edge of the scrubber (no layout shift when one shows) */
+.sp2-scrubwrap .sp2-predict {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  z-index: 1;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgb(5 7 13 / 85%);
+  line-height: 14px;
+  pointer-events: none;
+}
+
+/* C3f: under 520 px the credits are a block below the map (clockrow.ts moves the same two elements): normal flow, readable text on the page, not an overlay */
+.sp2-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.sp2-credits:empty {
+  display: none;
+}
+
+.sp2-credits .sp2-credit,
+.sp2-credits .sp2-skycredit {
+  position: static;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.sp2-credits .sp2-credit[hidden],
+.sp2-credits .sp2-skycredit[hidden] {
+  display: none;
+}
+
+/* with the credits out, the Constellations button and the zoom control sit just above the row */
+.sp2-credits-out .sp2-skybar {
+  bottom: calc(14px + var(--sp2-rowy, 0px));
+}
+
+/* on a narrow map the View from here hint gives way to the star card (which never moves) */
+.sp2-view.sp2-credits-out:has(.sp2-scard:not(.sp2-satcard):not(.sp2-mooncard):not([hidden])) .sp2-viewhint {
+  display: none;
+}
+
+/* C3i 5: the satellite picked from View from here: its card takes the right-hand slot, where the star card is (one selection at a time); the viewing satellite's card stays on the left */
+.sp2-view .sp2-scard.sp2-pickcard {
+  top: 56px;
+  right: 12px;
+  left: auto;
+  z-index: 5;
+  max-height: calc(100% - 130px);
+}
+
+@media (width > 600px) and (width <= 900px) {
+  .sp2-view .sp2-scard.sp2-pickcard {
+    top: max(100px, calc(var(--sp2-hb, 0px) + 8px));
+    max-height: calc(100% - 214px);
+  }
+}
+
+@media (width <= 600px) {
+  .sp2-view .sp2-scard.sp2-pickcard {
+    top: calc(var(--sp2-hb, 150px) + 8px);
+    max-height: max(120px, calc(100% - var(--sp2-hb, 150px) - 208px));
+  }
 }
